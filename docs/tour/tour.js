@@ -368,7 +368,6 @@
       tick: 1 / value("TICK_RATE"),
       climbSpeed: value("INITIAL_CLIMB_SPEED"),
       finalHeight: value("FINAL_DESCENT_HEIGHT"),
-      climbLimit: value("INITIAL_CLIMB_TIME_LIMIT"),
       vertical: value("VERTICAL_SPEED"),
       minMove: value("MIN_MOVE_DURATION"),
       aimBelow: value("LANDING_APPROACH_AIM_BELOW"),
@@ -476,14 +475,15 @@
     el("text", { x: X(6.2), y: Y(F.touchdownRange) - 4, class: "axis-text" }, svg, "touchdown: down range ≤ " + text("TOUCHDOWN_DOWN_RANGE"));
     el("line", { x1: x0, y1: yFloor, x2: x1, y2: yFloor, style: "stroke:var(--ink-2)" }, svg);
 
-    function vmark(t, label, color, row) {
+    // A time limit's line, its label in lines to the left of it.
+    function vmark(t, lines, color, row) {
       el("line", { x1: X(t), y1: yTop - 6, x2: X(t), y2: yFloor, style: "stroke:" + color + ";stroke-dasharray:4 4;opacity:0.85" }, svg);
-      const left = X(t) > x1 - 200; // near the right edge, the label goes left of its line
-      el("text", { x: X(t) + (left ? -4 : 4), y: yTop + 4 + row * 13, "text-anchor": left ? "end" : "start", class: "axis-text", style: "fill:" + color }, svg, label);
+      lines.forEach(function (line, i) {
+        el("text", { x: X(t) - 4, y: yTop + 4 + (row + i) * 13, "text-anchor": "end", class: "axis-text", style: "fill:" + color }, svg, line);
+      });
     }
-    vmark(F.climbLimit, "climb limit " + text("INITIAL_CLIMB_TIME_LIMIT") + ", not reached", "var(--caution)", 0);
-    vmark(m.backupAt, "approach backup, not needed", "var(--caution)", 0);
-    vmark(m.deadline, "deadline " + fmt(m.deadline, 1) + " s, not reached", "var(--caution)", 1);
+    vmark(m.backupAt, ["landing approach backup", "not needed"], "var(--caution)", 0);
+    vmark(m.deadline, ["touchdown deadline " + fmt(m.deadline, 1) + " s", "not reached"], "var(--caution)", 3);
 
     // The flight path, colored by who commands the motion.
     function path(from, to, color) {
@@ -496,10 +496,11 @@
     path(m.tH, m.tF, "var(--planner)");
     path(m.tF, m.tS, "var(--stream)");
     el("line", { x1: X(m.tS), y1: yFloor, x2: X(m.end), y2: yFloor, style: "stroke:var(--ink-3);stroke-width:2.5" }, svg);
-    [[m.tH, "hand-over"], [m.tF, "final descent"]].forEach(function (pair) {
+    [[m.tH, "hand-over"], [m.tL, "landing approach"], [m.tF, "final descent"]].forEach(function (pair) {
       el("circle", { cx: X(pair[0]), cy: Y(m.h(pair[0])), r: 4.5, style: "fill:var(--bg);stroke:var(--ink);stroke-width:2" }, svg);
     });
     el("text", { x: X(m.tH) + 8, y: Y(F.finalHeight) + 15, class: "axis-text" }, svg, "hand-over");
+    el("text", { x: X(m.tL) + 8, y: Y(m.h(m.tL)) - 9, class: "axis-text" }, svg, "landing approach");
     el("text", { x: X(m.tF) + 10, y: Y(F.finalHeight) - 8, class: "axis-text" }, svg, "final descent");
     el("rect", { x: X(m.lowSince), y: yFloor - 18, width: X(m.tS) - X(m.lowSince), height: 12, rx: 3, style: "fill:var(--good);opacity:0.35" }, svg);
     el("text", { x: X(m.tS) + 8, y: yFloor - 8, class: "axis-text", style: "fill:#6fd66f" }, svg, "hold " + text("TOUCHDOWN_HOLD") + ", then the motor stop");

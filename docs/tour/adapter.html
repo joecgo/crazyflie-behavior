@@ -285,7 +285,7 @@ def __exit__(...) -&gt; None:
     <summary><span class="kind">Python note</span>Why the parts get <code>lambda: self._link.crazyflie</code></summary>
     <div class="body">
       <p>A <code>lambda</code> is a small unnamed function. The commands <span class="term" tabindex="0" data-term="Part">part</span> stores this one as <code>current_crazyflie</code> and calls it whenever it needs the drone. Each call reads <code>self._link</code> afresh, so it always returns the current <span class="term" tabindex="0" data-term="Link">link</span>'s drone, like a C++ lambda that captures <code>this</code> rather than a copy of the pointer. <code>Callable[[], Crazyflie]</code> is its type: a function that takes nothing and returns a <code>Crazyflie</code>, like <code>std::function&lt;Crazyflie*()&gt;</code>.</p>
-      <p>Why not keep the buffer itself? In Python every variable holds a reference to an object, much like a C++ pointer, and passing it copies nothing. But <code>connect()</code> doesn't change the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> in place. It replaces it twice: first with a new log blocks part, which makes a new buffer, then, after the <span class="term" tabindex="0" data-term="Estimate reset">estimate reset</span>, with a new buffer in that same part. A part that had kept its own reference would still point at the old buffer, which nothing writes any more, the way a C++ pointer copied from <code>owner-&gt;buffer</code> still points at the old object after the owner swaps in a new one. Its values would only grow older, and a high-level move would aim at an old position. So every part looks up the drone and the buffer through a lambda on every call, and keeps neither.</p>
+      <p>Why not keep the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> itself? In Python every variable holds a reference to an object, much like a C++ pointer, and passing it copies nothing. But <code>connect()</code> doesn't change the telemetry buffer in place. It replaces it twice: first with a new log blocks part, which makes a new buffer, then, after the <span class="term" tabindex="0" data-term="Estimate reset">estimate reset</span>, with a new buffer in that same part. A part that had kept its own reference would still point at the old buffer, which nothing writes any more, the way a C++ pointer copied from <code>owner-&gt;buffer</code> still points at the old object after the owner swaps in a new one. Its values would only grow older, and a high-level move would aim at an old position. So every part looks up the drone and the buffer through a lambda on every call, and keeps neither.</p>
       <figure class="code"><pre><code>self._commands = CrazyflieCommands(<span class="k">lambda</span>: self._link.crazyflie, <span class="k">lambda</span>: self._log_blocks.telemetry)</code></pre></figure>
       <figure class="code"><pre><code><span class="k">def</span> __init__(
     self, current_crazyflie: Callable[[], Crazyflie], current_telemetry: Callable[[], TelemetryBuffer]
@@ -336,7 +336,14 @@ def __exit__(...) -&gt; None:
   <details class="more why">
     <summary><span class="kind">Why it's built this way</span>Why split the adapter, and why here?</summary>
     <div class="body">
-      <p>The adapter was once one class of 1,421 lines. Size alone is no reason to split a module: <span class="plain">parts</span> that share state, dependencies and reasons to change belong together. The project splits a <span class="term" tabindex="0" data-term="Part">part</span> out only when one of five tests is true of it: it needs fewer dependencies than the file, another module needs it, it runs on a different thread, it has its own state and invariants, or it changes for a different reason.</p>
+      <p>The adapter was once one class of 1,421 lines. Size alone is no reason to split a module. The project splits a <span class="term" tabindex="0" data-term="Part">part</span> out only when one of five tests is true of it:</p>
+      <ol>
+        <li>It needs fewer dependencies than the file.</li>
+        <li>Another module needs it.</li>
+        <li>It runs on a different thread.</li>
+        <li>It has its own state and invariants.</li>
+        <li>It changes for a different reason.</li>
+      </ol>
       <p>Take-off and landing passes four of the five tests (1, 2 once the mock adapter runs it, 4 and 5). The log blocks part and the link part pass 3 and 5. The commands part passes 4 and 5.</p>
       <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0074-split-a-module-by-five-tests-never-by-size.md">ADR-0074, the five tests</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md">ADR-0093, the split</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0004-strict-typing-ruff-and-units-in-names.md">ADR-0004, typing</a></div>
     </div>
@@ -456,7 +463,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 <!-- ======================================================= 4 -->
 <section class="stop" id="s4">
   <div class="stop-head"><span class="stop-num">04</span><h2>Commands</h2></div>
-  <p class="lede">Every <span class="term" tabindex="0" data-term="Command">command</span> starts an action and returns at once. None of them sleeps or waits for the drone, so the <span class="term" tabindex="0" data-term="Tick">tick</span>, <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second, is never held up, and what a command did shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. The drone takes commands two ways: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span>, one low-level <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> every tick, or the <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>, one move that the drone flies by itself. The drone follows one of them at a time, and the adapter hands it from one to the other: the <span class="term" tabindex="0" data-term="Setpoint priority">setpoint priority</span>.</p>
+  <p class="lede">Every <span class="term" tabindex="0" data-term="Command">command</span> starts an action and returns at once. None of them sleeps or waits for the drone, so the <span class="term" tabindex="0" data-term="Tick">tick</span>, <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second, is never held up, and what a command did shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. The drone can be flown two ways: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span>, one low-level <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> every tick, or the <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>, one move that the drone flies by itself. The drone follows one of them at a time, and the adapter hands it from one to the other: the <span class="term" tabindex="0" data-term="Setpoint priority">setpoint priority</span>.</p>
   <p>The firmware's rules make the order of those sends matter, but the code has one path for each order. Every high-level move goes through one <span class="term" tabindex="0" data-term="Hand-over">hand-over</span>, and every motor stop through one function, so no caller can send them in the wrong order. <a href="#s5">Section 5</a> shows both orders, and a planted wrong order fails tests (<a href="#s9">section 9</a>).</p>
 
   <figure class="fig">
@@ -654,19 +661,33 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
     </div>
   </details>
   <details class="more">
-    <summary><span class="kind">More</span>The hand-over at <span data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span>, in three sends</summary>
+    <summary><span class="kind">More</span>The hand-over at <span data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span>, in three steps</summary>
     <div class="body">
-      <p>The climb ends at the first fresh down range at or above the <span class="term" tabindex="0" data-term="Final descent height">final descent height</span>, <span class="from-code" tabindex="0" data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span>. With flow there, a <span class="term" tabindex="0" data-term="Hand-over">hand-over</span> gives the drone to its <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>. The order is the point: a streamed <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> stops the high-level commander, and a stopped high-level commander turns the motors off once the stream is released. So the release must come after the move.</p>
+      <p>The climb ends at the first fresh down range reading at or above the <span class="term" tabindex="0" data-term="Final descent height">final descent height</span>, <span class="from-code" tabindex="0" data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span>. With flow there, a <span class="term" tabindex="0" data-term="Hand-over">hand-over</span> gives the drone to its <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>. Without flow, the drone lands. A hand-over is three steps: the stream's last <span class="term" tabindex="0" data-term="Setpoint">setpoint</span>, the high-level move, then the release.</p>
+      <p><b>The high-level move must be sent before the release.</b> During the climb, the PC steers with a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span>, so the drone's own planner (the high-level commander) is off. Sending a high-level move turns the planner on. The release then hands it control. Released first, control would go to a planner that's off, and the motors would stop in mid-air.</p>
       <figure class="code"><pre><code>@contextmanager
 <span class="k">def</span> _handing_over_to_high_level(self) -&gt; Iterator[None]:
+    ...
+    <span class="c"># Step 1. the last setpoint</span>
     <span class="k">if</span> self._level_vertical_speed <span class="k">is not</span> None:
-        self.send_level_setpoint(self._level_vertical_speed)   <span class="c"># 1. the last setpoint</span>
-    <span class="k">yield</span>                                                      <span class="c"># 2. the high-level move</span>
+        self.send_level_setpoint(self._level_vertical_speed)
+    <span class="c"># Step 2. the high-level move, from the caller (go_to, below)</span>
+    <span class="k">yield</span>
+    <span class="c"># Step 3. the release</span>
     <span class="k">if</span> self._is_streaming:
-        self._current_crazyflie().commander.send_notify_setpoint_stop()   <span class="c"># 3. the release</span>
+        self._current_crazyflie().commander.send_notify_setpoint_stop()
         self._is_streaming = False
-        self._level_vertical_speed = None</code></pre>
-      <figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/commands.py#L110-L125">commands.py 110-125</a>, with numbered comments added · <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L197-L214">test: the order</a></figcaption></figure>
+        self._level_vertical_speed = None
+
+<span class="k">def</span> go_to(self, position: Vector3, duration: float) -&gt; None:
+    ...
+    commander = self._current_crazyflie().high_level_commander
+    <span class="k">with</span> self._handing_over_to_high_level():
+        <span class="c"># Step 2. sent here, while the helper waits at yield</span>
+        commander.go_to(
+            position.x, position.y, position.z, DEFAULT_YAW_RAD, duration
+        )</code></pre>
+      <figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/commands.py#L110-L125">commands.py 110-125</a> · <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/commands.py#L91-L95">commands.py 91-95</a> · <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L197-L214">test: the order</a></figcaption></figure>
       <p><b>Python note.</b> <code>@contextmanager</code> turns a generator into something a <code>with</code> block can use: the code before <code>yield</code> runs when the block starts, and the code after it when the block ends. <code>go_to</code> wraps its one high-level call in it, so no high-level move can skip the hand-over (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/commands.py#L91-L95">commands.py 91-95</a>).</p>
       <p>Flow means a fresh <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> under <span class="from-code" tabindex="0" data-const="FLOW_VELOCITY_UNCERTAINTY">0.03&nbsp;m/s</span>. Missing, stale, negative or not finite counts as no flow (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/bad_flow_zone.py#L20-L31">bad_flow_zone.py 20-31</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_bad_flow_zone.py#L50-L67">test</a>).</p>
     </div>
@@ -695,7 +716,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
       <ul>
         <li><b>The <span class="term" tabindex="0" data-term="Touchdown hold">touchdown hold</span>.</b> The down range must stay at or below <span class="from-code" tabindex="0" data-const="TOUCHDOWN_DOWN_RANGE">0.05&nbsp;m</span> for <span class="from-code" tabindex="0" data-const="TOUCHDOWN_HOLD">0.3&nbsp;s</span>. A higher, missing or stale reading starts the <span class="term" tabindex="0" data-term="Touchdown hold">touchdown hold</span> over, so one noisy reading can't confirm <span class="term" tabindex="0" data-term="Touchdown">touchdown</span>. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L64-L79">touchdown.py 64-79</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_touchdown.py#L86-L91">test: one low reading</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_touchdown.py#L144-L158">test: the hold restarts</a></li>
         <li><b>The deadline.</b> It comes from the highest down range in the last <span class="from-code" tabindex="0" data-const="RECENT_WINDOW">1&nbsp;s</span>, so a short low outlier can't shorten it. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L414-L430">test</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_touchdown.py#L172-L177">test</a></li>
-        <li><b>The height estimate never decides.</b> On this drone the estimate's height comes mostly from the same down sensor, so it can't back that sensor up. <span class="term" tabindex="0" data-term="Drift">Drift</span> can't stop the motors in mid-air either. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_touchdown.py#L161-L169">test</a> <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0019-final-descent-when-touchdown-unconfirmed.md">ADR-0019</a> <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0012-landing-confirms-touchdown.md">ADR-0012</a></li>
+        <li><b>What stops the motors.</b> The down range confirming touchdown, or else the deadline passing. The height estimate isn't used, since it comes mostly from that same down sensor.<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_touchdown.py#L161-L169">test</a> <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0019-final-descent-when-touchdown-unconfirmed.md">ADR-0019</a> <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0012-landing-confirms-touchdown.md">ADR-0012</a></li>
       </ul>
     </div>
   </details>
@@ -750,6 +771,18 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
   <div class="stop-head"><span class="stop-num">06</span><h2>May Be Flying</h2></div>
   <p class="lede">Stopping a flying drone takes a landing, but a landing sent to an armed drone on the floor would spin its motors up. So some <span class="term" tabindex="0" data-term="Command">commands</span> must know whether the drone could be in the air, and the drone's own <span class="term" tabindex="0" data-term="Drone status">drone status</span> can't settle it alone: it shows a take-off late, and keeps saying flying for 2&nbsp;s after the motors stop. The adapter judges <span class="term" tabindex="0" data-term="May be flying">may be flying</span> from what it sent and what the drone says, and when unsure, it says flying.</p>
 
+  <details class="more">
+    <summary><span class="kind">More</span>Each rule, with its test</summary>
+    <div class="body">
+      <ul>
+        <li><b>Rule 1.</b> After our own motor stop, the drone isn't flying, whatever the status says. For example, a <code>hover()</code> sent then is ignored, so it can't start a move from the floor. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L869-L878">test</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_commands.py#L145-L155">test: hover</a></li>
+        <li><b>Rule 2.</b> A <span class="term" tabindex="0" data-term="Stale value">stale</span> status counts as flying. For example, <code>land()</code> then lands, even if that status said on the floor. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L881-L893">test</a></li>
+        <li><b>Rule 3.</b> Right after a take-off, the drone is flying, even while the status says it isn't. For example, <code>land()</code> then lands, even if the status says on the floor. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L379-L389">test</a></li>
+        <li><b>Rule 4.</b> After the <span class="term" tabindex="0" data-term="Take-off grace">take-off grace</span>, a fresh status that says not flying is believed. For example, <code>land()</code> then only stops the motors. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L841-L851">test</a></li>
+      </ul>
+    </div>
+  </details>
+
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Pick an example, or set the inputs yourself, and see the adapter's answer, the rule that gave it and what it changes.</p>
     <div class="split">
@@ -790,7 +823,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
         <dl class="kv" id="mbf-effects"></dl>
       </div>
     </div>
-    <figcaption>The same four rules as the code, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L140-L160">take_off_and_landing.py 140-160</a>). A status exactly <code>STALE_AFTER</code> old still counts as fresh. Taking over a flight sets the take-off's time to minus infinity, so its grace is always over.</figcaption>
+    <figcaption>The same four rules as the code, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L140-L160">take_off_and_landing.py 140-160</a>). Taking over a flight sets the take-off's time to minus infinity, so its grace is always over.</figcaption>
   </figure>
 
   <figure class="fig">
@@ -801,16 +834,6 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
     <figcaption>Why "when unsure, say flying": one mistake costs a few seconds of motor time, the other a fall (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L141-L153">take_off_and_landing.py 141-153</a>, <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0032-landing-with-a-go-to.md">ADR-0032</a>).</figcaption>
   </figure>
 
-  <details class="more">
-    <summary><span class="kind">More</span>Each rule, with its test</summary>
-    <div class="body">
-      <ul>
-        <li><b>Rule 1.</b> After our own motor stop, the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> says not flying while the status still says flying, and a hover then does nothing. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L869-L878">test</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_commands.py#L145-L155">test: hover</a></li>
-        <li><b>Rule 2.</b> An old on-the-floor status counts as unknown, so <code>land()</code> lands. One exactly at its age limit still counts, so <code>land()</code> only stops the motors. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L881-L893">test</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_landing.py#L896-L908">test: at the limit</a></li>
-        <li><b>Rule 3.</b> A land right after a take-off lands, before the status shows flying. One <span class="term" tabindex="0" data-term="Tick">tick</span> before the grace ends it lands, and at exactly its end it only stops the motors. <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L379-L389">test</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L419-L430">test: one tick before</a> <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L405-L416">test: at the end</a></li>
-      </ul>
-    </div>
-  </details>
   <details class="more why">
     <summary><span class="kind">Why it's built this way</span>Why the adapter judges it, not the safety layer</summary>
     <div class="body">
@@ -834,7 +857,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 <!-- ======================================================= 7 -->
 <section class="stop" id="s7">
   <div class="stop-head"><span class="stop-num">07</span><h2>Connect and Disconnect</h2></div>
-  <p class="lede"><code>connect()</code> and <code>disconnect()</code> are the only calls that may block: wait for the drone, or sleep, before they return. A program calls them, never a <span class="term" tabindex="0" data-term="Tick">tick</span>. Each wait for the drone has a time limit, so a drone that never answers ends in an error that says what to check, not a hang. Both end with the same careful <span class="term" tabindex="0" data-term="Link">link</span> close: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s own close sends a zero-thrust <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> first, which would drop a flying drone.</p>
+  <p class="lede"><code>connect()</code> and <code>disconnect()</code> are the only calls that may block while waiting for the drone. A program calls them, never a <span class="term" tabindex="0" data-term="Tick">tick</span>. Each wait for the drone has a time limit, so a drone that never answers ends in an error that says what to check, not a hang. Both end with the same careful <span class="term" tabindex="0" data-term="Link">link</span> close: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s own close sends a zero-thrust <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> first, which would drop a flying drone.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Click a step to see what it does. Each bar is the step's time limit; a step with none doesn't wait.</p>
@@ -1000,7 +1023,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
   <details class="more py">
     <summary><span class="kind">Python note</span><code>except Exception</code> and <code>except BaseException</code></summary>
     <div class="body">
-      <p>Ctrl+C arrives as <code>KeyboardInterrupt</code>, which derives from <code>BaseException</code> but not from <code>Exception</code>. So <code>except Exception</code> catches ordinary errors and lets Ctrl+C through, and <code>connect()</code> uses that split: an ordinary error may be replaced by the <span class="term" tabindex="0" data-term="Lost link">lost link</span>'s error, which explains it, but the operator's Ctrl+C never is. A bare <code>raise</code> re-raises the error being handled, like <code>throw;</code> in C++.</p>
+      <p><code>connect()</code> closes the <span class="term" tabindex="0" data-term="Link">link</span> whatever goes wrong. The two clauses differ in one thing: after an ordinary error, a <span class="term" tabindex="0" data-term="Lost link">lost link</span>'s error is raised instead, because it explains the failure. Ctrl+C (<code>KeyboardInterrupt</code>) isn't an <code>Exception</code>, so it reaches the second clause and is raised unchanged. A bare <code>raise</code> re-raises the error being handled, like <code>throw;</code> in C++.</p>
       <figure class="code"><pre><code><span class="k">except</span> Exception:
     self._close_link()
     self._raise_if_lost_while_connecting()
@@ -1240,10 +1263,10 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
   <details class="more why">
     <summary><span class="kind">Why it's built this way</span>Why a sim clock</summary>
     <div class="body">
-      <p>The adapter reads time only from the <code>Clock</code> it's given, never from the computer directly. A test gives it a sim <span class="term" tabindex="0" data-term="Clock">clock</span>, where sleeping jumps straight to the deadline: simulated time runs as fast as the code does, and every run gives exactly the same times. So a test can check a limit to the <span class="term" tabindex="0" data-term="Tick">tick</span>, at exactly its end and one tick before, with no flaky timing.</p>
+      <p>The adapter reads time only from the <code>Clock</code> it's given, never from the computer directly. A test gives it a sim <span class="term" tabindex="0" data-term="Clock">clock</span>, where sleeping jumps straight to the deadline: simulated time runs as fast as the code does, and every run gives exactly the same times.</p>
       <figure class="code"><pre><code><span class="k">def</span> sleep_until(self, deadline: float) -&gt; None:
     self._time = max(self._time, deadline)</code></pre>
-      <figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/timing/clock.py#L45-L66">clock.py 45-66</a> · <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/tests/drone/crazyflie/test_adapter_take_off.py#L405-L430">tests: at the end, and one tick before</a> · <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0009-clock-abstraction.md">ADR-0009</a></figcaption></figure>
+      <figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/src/crazyflie_behavior/timing/clock.py#L45-L66">clock.py 45-66</a> · <a href="https://github.com/joecgo/crazyflie-behavior/blob/0251d46001167bbefac807fdc979c9c608099ad5/docs/decisions/0009-clock-abstraction.md">ADR-0009</a></figcaption></figure>
     </div>
   </details>
   <details class="more py">
@@ -1606,7 +1629,6 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
   "Crazyflie adapter": "Adapter that talks to a physical Crazyflie through cflib: the drone/crazyflie/ package, the only code in src/ allowed to import cflib. Inside it, only its adapter, link, log-block and command modules do; a fitness function checks it.",
   "Crazyradio": "USB radio dongle the PC uses to talk to the Crazyflie.",
   "Deck": "Plug-in expansion board on the Crazyflie.",
-  "Drift": "Slow, growing error in the state estimate over a flight (flow deck has no absolute reference).",
   "Drone interface": "The abstraction behavior code uses to sense and command a drone, with no knowledge of cflib.",
   "Drone status": "Flags describing the drone's state as the drone reports it: armed, flying, crashed, tumbled, can arm, locked. Part of the snapshot. Its \"flying\" lags: it shows a take-off a little late and keeps saying flying for 2 s after the motors stop. \"Locked\" is the Crazyflie's term: the drone refuses to arm until it's power cycled.",
   "Emergency stop": "Immediately cut all motors. The drone falls.",
