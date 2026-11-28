@@ -18,6 +18,11 @@ or chapter too, apply it and add it here in the same task.
 - "It shouldn't read like a review packet." It's a comprehensive tour: lots of
   visuals, diagrams, links and drop-downs, simple at first, deeper by clicking.
 - Use the glossary's terms exactly.
+- Between words that mean the same thing, choose the glossary's: "a stale
+  status", not "a status too old to trust".
+- An example starts "For example", not "So": "For example, `land()` then
+  lands, even if that status said on the floor", not "So `land()` lands, even
+  if that status said on the floor". "So" reads as part of the rule.
 
 ## Write for the reader
 
@@ -69,6 +74,10 @@ From Joe's feedback on chapter 1 (2026-11-27).
 
 ## Cut clutter
 
+- No detail about testing at exactly a limit, such as a test one tick before
+  a time limit.
+- A list called rules states rules, not what its tests check, and lists
+  every rule.
 - No placeholder marks, and no note anywhere of which values are placeholders.
 - No focus-area tags.
 - No project jargon about how the tour is being built ("pass one", "pass
@@ -87,6 +96,9 @@ From Joe's feedback on chapter 1 (2026-11-27).
 
 ## Interactive parts
 
+- Information a reader needs for a diagram comes before the diagram: for
+  example, the drop-down listing the rules sits above the calculator that
+  applies them.
 - Every interactive diagram opens with a "How to interact" line above it
   (`<p class="interact">`), so the reader sees it before trying the diagram.
   The caption below keeps only sources and notes.
