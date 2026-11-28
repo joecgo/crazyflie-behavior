@@ -8,35 +8,43 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-11-27 (Pacific)
-- **Last commit:** the records after ADR-0091's test, pushed.
+- **Date:** 2026-11-28 (Pacific)
+- **Last commit:** `1ffebe3` Records: work log and portfolio story, backlog
+  #171 to #173, mistakes, review queue, then this brief's own commit, pushed.
   Uncommitted: nothing.
 
 ## Done last
 
-- **ADR-0091's test built** (2026-11-27):
-  `tests/docs/test_work_dependencies.py`, with *Work dependency* in the
-  glossary. Backlog rows 153 and 157 removed.
-- **The tour accepted, linked and published** (2026-11-27,
-  [ADR-0096](decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md)):
-  the pin is `0251d46`, and joecgo.com/crazyflie-project-tour was copied
-  from `06c4d2d` (`joecgo/portfolio` `85be341`). The tour link's screenshot
-  is a hand copy, like the tour (#168).
+- **Project tour questions and revisions** (2026-11-28), published: the pin is
+  still `0251d46`, and joecgo.com/crazyflie-project-tour was copied from
+  `56b6c91` (`joecgo/portfolio` `2b19e23`), the live files matching. New rules
+  in the project-tour skill, and a portfolio story in the work log. Mistakes
+  M-301 to M-305.
+- Posted the slow descent's speed on pull request #31 as an open question;
+  backlog #172 and #173 added, and #171 now covers the tour's velocity
+  sentence.
+- Committed 2026-11-27's work: the transcript tests cut to two (ADR-0093),
+  the review packet reads the review queue, a ruleset for `review/*` branches.
 
 ## In progress
 
-- The private preview (version 8,
-  https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp) is behind: its links name
-  the old pin, `5050718`. Republishing it needs a Read of every line of its
-  saved copy first (about 55k tokens), so only do it if Joe wants a preview.
 - Joe's review of pull request #31. When he's done: fix what he asks on
   `main`, close it unmerged like the earlier review pull requests, and give
   `REVIEW.md`'s log its row.
+- `drafts/tour-fixes/` is applied and can go.
+- The lambda note's title in the tour still names only the drone's lambda: Joe
+  left that rewrite out (M-304).
+- The private preview (version 8,
+  https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp) is behind: it has the
+  old pin, `5050718`, and none of 2026-11-28's changes. Republishing it needs a
+  Read of every line of its saved copy first (about 55k tokens), so only do it
+  if Joe wants a preview.
 
 ## Next three
 
 1. Joe's review of pull request #31, then its fixes. Opus, high.
-2. #165, cutting the transcript tests to two or three. Sonnet, medium.
+2. #171, the velocity staleness check, once that review is done, with its ADR
+   and the tour's sentence. Opus, max.
 3. #158, one shared cflib fake, which needs a test-layout decision first
    (`/decide`). Opus, high.
 
@@ -137,6 +145,6 @@ from `drafts/explain-back-notes.md`; don't open it first.
 `fdcd31c`, pull request #30, closed 2026-11-23. Pull request #31 reads
 everything after it.
 
-Review queue: 4 decisions (ADR-0096 and its dot check), 6 findings
-waiting (`docs/review-queue.md`: the comment at `log_blocks.py:287`, M-288,
-and Joe's five questions on pull request #31 from the tour feedback, 2026-11-27).
+Review queue: 6 decisions (ADR-0096, its dot check and the review workflow),
+7 findings waiting (`docs/review-queue.md`: the comment at `log_blocks.py:287`,
+M-288, and Joe's six questions from the tour, 2026-11-27 and 28).
