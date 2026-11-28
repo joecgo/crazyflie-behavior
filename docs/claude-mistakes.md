@@ -75,8 +75,8 @@ entries go at the top of their section without an ID.
 | environment | 4 | 12 |
 | communication | 21 | 92 |
 | testing | 2 | 43 |
-| process | 9 | 48 |
-| **Total** | **53** | **252** |
+| process | 9 | 49 |
+| **Total** | **53** | **253** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -84,7 +84,7 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 68 |
 | records-ahead-of-code | 40 |
-| how-I-work | 37 |
+| how-I-work | 38 |
 | weak-test | 35 |
 | vocabulary | 30 |
 | safety-judgment | 18 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-306 | 2026-11-28 | Pushed a commit that fails its tests, because the tests ran with an uncommitted file | process | how-I-work | working rule 10: before a push, every file the tests read is committed, or the tests run on the commit being pushed |
 | M-305 | 2026-11-28 | The tour said the drone takes commands two ways | communication | said-without-checking | none yet |
 | M-304 | 2026-11-28 | A tour note asked about "the buffer" before naming one | communication | vocabulary | none yet |
 | M-303 | 2026-11-28 | The hand-over drop-down couldn't be followed | communication | vocabulary | the project-tour skill's "Use the glossary's terms exactly" |
@@ -929,6 +930,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-306, 2026-11-28: Pushed a commit that fails its tests, because the tests ran with an uncommitted file
+
+- **What happened:** asked to commit and push, Claude ran the whole suite on the working tree, where `docs/next-up.md` was already updated, then committed everything but that file and pushed. At `1ffebe3` the old brief still named backlog #165, whose row the same push removed, so continuous integration failed. The brief's commit, `337e1c8`, followed.
+- **Caught at:** watching the push's continuous integration run.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 10: before a push, every file the tests read is committed, or the tests run on the commit being pushed.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-300, 2026-11-27: A transcript flight recommended for a rule it doesn't guard
 

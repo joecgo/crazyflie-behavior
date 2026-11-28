@@ -19,7 +19,7 @@ move the item, renumber "Next three", and update "Last commit" and
   still `0251d46`, and joecgo.com/crazyflie-project-tour was copied from
   `56b6c91` (`joecgo/portfolio` `2b19e23`), the live files matching. New rules
   in the project-tour skill, and a portfolio story in the work log. Mistakes
-  M-301 to M-305.
+  M-301 to M-306.
 - Posted the slow descent's speed on pull request #31 as an open question;
   backlog #172 and #173 added, and #171 now covers the tour's velocity
   sentence.
