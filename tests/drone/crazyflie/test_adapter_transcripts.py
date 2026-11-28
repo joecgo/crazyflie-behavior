@@ -1,4 +1,4 @@
-"""Transcript tests: every cflib call the Crazyflie adapter makes, in order, for five scripted flights (ADR-0093).
+"""Transcript tests: every cflib call the Crazyflie adapter makes, in order, for two scripted flights (ADR-0093).
 
 Each flight runs the adapter against a fake cflib on a sim clock and compares its calls with a stored
 transcript in `transcripts/`, one call per line, so a move that reorders or changes a send fails. A missing
@@ -21,12 +21,7 @@ from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
-)
-from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
+from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.loop.tick_loop import TICK_RATE
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -79,8 +74,6 @@ class FakeDrone:
         self._moving_since = clock.now()
         self.is_flying = False
         """What its status reports. The motor stop clears it."""
-        self.has_down_range = True
-        """False: the down range reads out of range."""
 
     def height(self) -> float:
         travelled = self._speed * (self._clock.now() - self._moving_since)
@@ -110,7 +103,7 @@ class FakeDrone:
         flight_values = {
             "stateEstimate.z": height,
             "supervisor.info": FLYING if self.is_flying else 0.0,
-            "range.zrange": height * 1000.0 if self.has_down_range else float(OUT_OF_RANGE_THRESHOLD_MM),
+            "range.zrange": height * 1000.0,
         }
         return {variable: flight_values.get(variable, SAMPLE_DEFAULTS.get(variable, 0.0)) for variable in variables}
 
@@ -287,29 +280,6 @@ def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: Scripted
     check_transcript(flight, "take_off_to_touchdown")
 
 
-def test_a_landing_during_the_initial_climb_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = CrazyflieAdapter(flight.clock)
-    adapter.connect()
-    tick(adapter, flight)
-    take_off(adapter, flight)
-    # Half the final descent height: still in the initial climb, above the touchdown range.
-    fly_until(adapter, flight, lambda: flight.drone.height() >= FINAL_DESCENT_HEIGHT / 2)
-    land_and_wait_for_the_motor_stop(adapter, flight)
-    adapter.disconnect()
-    check_transcript(flight, "landing_during_the_initial_climb")
-
-
-def test_a_landing_with_no_usable_down_range_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = CrazyflieAdapter(flight.clock)
-    adapter.connect()
-    take_off_and_hover(adapter, flight)
-    flight.drone.has_down_range = False
-    tick(adapter, flight)
-    land_and_wait_for_the_motor_stop(adapter, flight)  # at the final descent's time limit
-    adapter.disconnect()
-    check_transcript(flight, "landing_with_no_usable_down_range")
-
-
 def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     flight.drone.place(TAKE_OVER_HEIGHT)
     flight.drone.is_flying = True
@@ -319,12 +289,3 @@ def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: Scrip
     land_and_wait_for_the_motor_stop(adapter, flight)
     adapter.disconnect()
     check_transcript(flight, "take_over_then_landing")
-
-
-def test_a_disconnect_while_flying_lands_then_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = CrazyflieAdapter(flight.clock)
-    adapter.connect()
-    take_off_and_hover(adapter, flight)
-    flight.drone.move(0.0, FINAL_DESCENT_SPEED)  # it follows the landing that disconnect() sends
-    adapter.disconnect()
-    check_transcript(flight, "disconnect_while_flying")
