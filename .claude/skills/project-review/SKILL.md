@@ -105,8 +105,11 @@ file, a line, the claim, and what it costs if it stays.
 
 ## Afterwards
 
-- Add every finding to `docs/review-queue.md` ("Findings"), one writer at
-  a time (`CLAUDE.md`, "One writer"). After fixes, update its outcome there.
+- Add a line for this review to `docs/review-queue.md` ("Project
+  reviews"), even when it found nothing, and every finding to "Findings",
+  one writer at a time (`CLAUDE.md`, "One writer"). After fixes, update each
+  outcome there. A review stopped at its budget says in its line what it
+  didn't cover.
 - Before one of the user's code reviews, run `/review-packet` next.
 - When a finding is confirmed (fixed, or the user agrees it's real) and the
   code was Claude's, add it to `docs/claude-mistakes.md` under "Mistakes

@@ -1,6 +1,6 @@
 ---
 name: review-packet
-description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings as comments on the review's pull request: the reading order of the source files with the scale of each change, what changed in each and its ADR, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, right after /project-review in the same work session so the packet carries its findings. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
+description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings as comments on the review's pull request: the reading order of the source files with the scale of each change, what changed in each and its ADR, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, after /project-review, whose findings it takes from docs/review-queue.md. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
 ---
 
 # Review packet
@@ -43,16 +43,17 @@ the packet: say so, as step 1 does, and let the user choose.
 
 ## Steps
 
-1. **The findings.** Look back in this work session for a `/project-review`
-   report on the range (its `ReportFindings` call). Nothing records which
-   ranges Claude reviewed, so this conversation is the only place to find
-   out.
-   - If one ran on the range, its findings are section 5. If it covered only
-     part, section 5 says which part.
-   - If none ran, the packet's first line says so: "No project review ran on
-     this range in this work session; run `/project-review` first for a full
-     list." Section 5 then lists the fixes the commits' messages describe.
-     Suggest `/project-review` to the user in the reply too.
+1. **The findings.** Read `docs/review-queue.md`: "Project reviews" says
+   what has been reviewed, and "Findings" what was found. If a report on the
+   range is also in this conversation (its `ReportFindings` call), use its
+   fuller wording.
+   - If the listed reviews cover the range, its findings are section 5. If
+     they cover only part, section 5 says which part.
+   - If none covers any of it, the packet's first line says so: "No project
+     review is listed for this range; run `/project-review` first for a full
+     list." Section 5 then lists the queue's findings in the range and the
+     fixes the commits' messages describe. Suggest `/project-review` to the
+     user in the reply too.
 2. **Read, in one batch:** `git log --oneline` and `git diff --stat` over the
    range; the test names added or changed in `tests/`; the added lines that
    log or print; the project imports of each touched `.py` file; and, for each finding, the line it
@@ -99,7 +100,7 @@ the packet: say so, as step 1 does, and let the user choose.
    `side: "RIGHT"`, `body`. Write the JSON to the scratchpad. Then check
    each comment's `path` and `line` in the pull request's comments. If the
    pull request isn't open yet, post them right after it's opened. Once the
-   comments check out, empty both lists in `docs/review-queue.md`.
+   comments check out, empty all three lists in `docs/review-queue.md`.
 5. **Hand it over.** Give the user the packet's path and the pull request's
    link. The pull request's description names the packet. Committing,
    pushing and opening the pull request follow `REVIEW.md` ("My reviews"),

@@ -238,7 +238,9 @@ tier says which review Claude runs on it:
 For a `.py` file outside `tests/` in no row, Claude asks me which tier it
 goes in.
 
-**Each review is a pull request**, read in PyCharm:
+**Each review is a pull request**, read in PyCharm. A second review on one
+day adds `-2` to its `<date>`, a third `-3`, in the branch names and the
+packet's file name:
 
 - A `reviewed` branch on GitHub marks the last reviewed commit. The first
   review creates it at `0846826`.
@@ -254,6 +256,10 @@ goes in.
 - Nothing is pushed to the review branch once it's open (M-049). Work,
   flights and review fixes stay on `main`, and the fixes are in the next
   review.
+- A GitHub ruleset, "Open review branches take no pushes", refuses every
+  push that updates a `review/*` branch, before or after its pull request
+  opens. It's a repository setting, not a file here. Creating and deleting
+  the branch still work.
 - My comments on the pull request are the review's record; Claude's start
   with "Claude:". When I'm done,
   it's merged with a merge commit, not squashed or rebased: those make new
