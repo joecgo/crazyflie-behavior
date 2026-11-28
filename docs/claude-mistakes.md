@@ -73,20 +73,20 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 22 |
 | recommendation | 7 | 10 |
 | environment | 4 | 12 |
-| communication | 16 | 92 |
-| testing | 2 | 42 |
+| communication | 21 | 92 |
+| testing | 2 | 43 |
 | process | 9 | 48 |
-| **Total** | **48** | **251** |
+| **Total** | **53** | **252** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 65 |
+| said-without-checking | 68 |
 | records-ahead-of-code | 40 |
-| how-I-work | 36 |
+| how-I-work | 37 |
 | weak-test | 35 |
-| vocabulary | 28 |
+| vocabulary | 30 |
 | safety-judgment | 18 |
 | window-between-steps | 17 |
 | recommendation | 15 |
@@ -112,6 +112,12 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-305 | 2026-11-28 | The tour said the drone takes commands two ways | communication | said-without-checking | none yet |
+| M-304 | 2026-11-28 | A tour note asked about "the buffer" before naming one | communication | vocabulary | none yet |
+| M-303 | 2026-11-28 | The hand-over drop-down couldn't be followed | communication | vocabulary | the project-tour skill's "Use the glossary's terms exactly" |
+| M-302 | 2026-11-28 | Two time-limit labels on the flight diagram read as one | communication | how-I-work | none yet |
+| M-301 | 2026-11-28 | A list narrowed to three rules instead of finding the fourth's test | communication | said-without-checking | working rule 2: look for the missing case before narrowing a title to what's there |
+| M-300 | 2026-11-27 | A transcript flight recommended for a rule it doesn't guard | testing | said-without-checking | working rule 1: before saying a test guards a rule, plant a break of the rule and see that test fail |
 | M-299 | 2026-11-27 | Work-log hours committed and pushed as ~5, from commit times, when the day was 3 | process | how-I-work | when a work-log figure is above 3 hours, ask Joe for it before committing the row |
 | M-298 | 2026-11-27 | The brief counted two decisions in a review queue that held three | communication | said-without-checking | working rule 4's habit for the brief: count the queue's lines in the file when writing its totals |
 | M-297 | 2026-11-27 | The brief said only the tests and the tour's script had changed since the tour's pin | communication | said-without-checking | the project-tour skill: when the pin moves, run `git diff --name-only` from the old pin to the new one, and check every line link into a changed file |
@@ -227,7 +233,7 @@ times so far).
 | M-187 | 2026-11-18 | ADR-0076's records left behind by two build choices | process | records-ahead-of-code | working rule 3, and `/project-review` step 3 |
 | M-186 | 2026-11-17 | A Flow definition from ADR-0060 without its amendment | communication | said-without-checking | working rule 2: read an ADR's status line for amendments before quoting its rule |
 | M-185 | 2026-11-17 | A review packet's tier 1 files read as diffs | process | how-I-work | working rule 7: read a rule plainly, and when two parts of it disagree, say so before writing from one |
-| M-184 | 2026-11-17 | Review fixes pushed to the open review branch | process | how-I-work | working rule 2: read REVIEW.md's "My reviews" before committing anything during a review |
+| M-184 | 2026-11-17 | Review fixes pushed to the open review branch | process | how-I-work | a GitHub ruleset refuses every push that updates a `review/*` branch (`REVIEW.md`, "My reviews"; added 2026-11-27) |
 | M-183 | 2026-11-17 | A "here" that didn't say where | communication | vocabulary | the new rule in `docs/coding-style.md`, "Name both places in a contrast" |
 | M-182 | 2026-11-17 | Reasons for changed tests guessed from their names | communication | said-without-checking | working rule 2 |
 | M-181 | 2026-11-17 | The flow check let a negative or infinite uncertainty through | safety design | safety-judgment | REVIEW.md Q-14, and a test for each non-finite value and a negative one |
@@ -417,6 +423,51 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-305, 2026-11-28: The tour said the drone takes commands two ways
+
+- **What happened:** section 4 of the project tour, after "every command", says the drone takes commands two ways. Those are the two ways to fly it: it also takes arming, the emergency stop, motor stops, the priority release and parameter writes. Fixed the same day.
+- **Caught at:** Joe asking whether the sentence was accurate.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** none yet.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-304, 2026-11-28: A tour note asked about "the buffer" before naming one
+
+- **What happened:** a Python note titled for `self._link.crazyflie` goes on to ask "Why not keep the buffer itself?", though the telemetry buffer is first named two sentences later.
+- **Caught at:** Joe asking which buffer it meant.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** none yet.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-303, 2026-11-28: The hand-over drop-down couldn't be followed
+
+- **What happened:** the tour's code excerpt numbered three sends and put number 2 on `yield`, where nothing is sent, without showing the `go_to` that sends it. Its text, and Claude's first rewrites, said "move" for a high-level move, which reads as a setpoint too.
+- **Caught at:** Joe's questions on the text and the code.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** the project-tour skill's "Use the glossary's terms exactly".
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-302, 2026-11-28: Two time-limit labels on the flight diagram read as one
+
+- **What happened:** in section 5's diagram, "approach backup, not needed" and "deadline 8.2 s, not reached" sat side by side and read as one comment.
+- **Caught at:** Joe reading the diagram.
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-301, 2026-11-28: A list narrowed to three rules instead of finding the fourth's test
+
+- **What happened:** rewording the tour's list of may-be-flying rules, Claude retitled it "Rules 1 to 3, with their tests" because only three were listed, without looking for a test of rule 4. `test_land_on_the_floor_just_stops_the_motors` covers it.
+- **Caught at:** Joe asking why only rules 1 to 3.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: look for the missing case before narrowing a title to what's there.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
 ### M-299, 2026-11-27: Work-log hours committed and pushed as ~5, from commit times, when the day was 3
 
 - **What happened:** asked to commit and push, Claude set the day's work-log row to ~5 hours, estimated from commit and usage times with no breaks subtracted, then committed, pushed and only afterwards asked Joe for the right number. A memory note already said to offer a figure well above 2-3 hours for Joe to correct rather than write it in. Joe said about 3.
@@ -517,8 +568,8 @@ times so far).
 - **What happened:** asked to "commit and push" the fixes from Joe's comments on pull request #24, I committed them to `review/2026-11-17` and pushed (`a99a4d5`). REVIEW.md says nothing is pushed to the review branch once it's open; fixes go on `main` and into the next review. Joe pointed it out. The fix was then put on `main` as `d404629`.
 - **Kind:** process.
 - **Pattern:** how-I-work.
-- **Guard:** working rule 2: read REVIEW.md's "My reviews" before committing anything during a review.
-- **Takeaway:** a repeat of M-049 (commits pushed to a pull request already merged), so the escalation ladder calls for a mechanism. Proposal: `/review-packet` or a pre-push hook refuses a push to a `review/*` branch that has an open pull request (backlog #126).
+- **Guard:** a GitHub ruleset refuses every push that updates a `review/*` branch (`REVIEW.md`, "My reviews"; added 2026-11-27).
+- **Takeaway:** a repeat of M-049 (commits pushed to a pull request already merged), so the escalation ladder calls for a mechanism. Joe chose the ruleset over a pre-push hook or a `/review-packet` step (2026-11-27).
 
 ### M-183, 2026-11-17: A "here" that didn't say where
 
@@ -878,6 +929,14 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-300, 2026-11-27: A transcript flight recommended for a rule it doesn't guard
+
+- **What happened:** choosing which transcript flights to keep (ADR-0093's D15), Claude recommended the landing during the initial climb as "the one flight where a landing must go straight down without ever handing over to the high-level commander (ADR-0048)", and Joe chose it. The flight lands at half the final descent height, where a landing approach would also go straight to the final descent. Claude planted that bug only after the cut: the transcript passed, and six other adapter tests failed.
+- **Kind:** testing.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1: before saying a test guards a rule, plant a break of the rule and see that test fail.
+- **Takeaway:** the planted bugs offered with the options covered the other orders, not the one the recommendation rested on. `REVIEW.md` unchanged: this was a claim in a conversation, not code.
 
 ### M-298, 2026-11-27: The brief counted two decisions in a review queue that held three
 
@@ -1658,7 +1717,7 @@ times so far).
 - **Kind:** process.
 - **Pattern:** records-ahead-of-code.
 - **Guard:** REVIEW.md Q-39 and `/project-review` step 3, against the index's note on Built.
-- **Takeaway:** the project review caught it, as designed. A cheap mechanism exists: a test that each ADR whose Built cell is a plain "Yes" is cited by at least one test. Proposed for Joe.
+- **Takeaway:** the project review caught it, as designed. A cheap mechanism exists: a test that each ADR whose Built cell is a plain "Yes" is cited by at least one test. Proposed for Joe. Joe declined it (2026-11-27).
 
 ### M-192, 2026-11-19: A stall of the velocity uncertainty alone, which its log block rules out
 

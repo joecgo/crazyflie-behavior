@@ -35,6 +35,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-11-28 | ~2.5 | Airworthy | **Project tour: questions and revisions on chapter 1.** Answered Joe's questions on its wording, diagrams and the code behind them, revised the page and published it, with new rules in the project-tour skill. Mistakes M-301 to M-305. Posted the slow descent's speed as an open question on pull request #31; backlog #171 to #173. |
 | 2026-11-27 | ~3.75 | Airworthy | **Project tour: feedback on the whole chapter, #166 and #167.** Applied Joe's feedback to chapter 1 ("How to interact" lines, Markdown links opened rendered, section 4's send stepper removed), with the Command and Interactive diagram glossary rows, a reworded Part row and new rules in the project-tour skill. `tools/tour_numbers.py` now writes the module sizes (#166) and the pop-ups' definitions from the pinned commit (#167), and a new test fails on a missing glossary dot. Published private preview versions 7 and 8; committed and pushed, and published the update to joecgo.com. Mistakes M-292 to M-298. **Tour links:** the tour linked under the README's title, and on the joecgo.com project card as the first link, with a screenshot of section 5's flight animation. **Tour accepted:** ADR-0096 (the tour's form, checks and publishing), with its visit-count line and portfolio copy step built, and the Airworthy row reworded. **ADR-0091 built:** `tests/docs/test_work_dependencies.py` fails when a live doc cites a removed backlog row; glossary row Work dependency; backlog #153 and #157 removed. |
 | 2026-11-26 | ~3 | Airworthy | **Project tour pass one; #157's D13 and last fitness functions.** Built pass one of the project tour's first chapter, the Crazyflie adapter (`docs/tour/`: sections 1, 2, 3 and 5), with a link test pinned to one commit, the Chapter glossary row and two facts-register rows; published as a private preview. Mistakes M-287 and M-288. **#157:** Built D13 (ADR-0093: one builder, `_build_parts()`, for `__init__` and `connect()`), with a `/project-review max` and its fixes, committed and pushed. Built #157's last two fitness functions: only four named modules import cflib, and take-off and landing reaches no cflib and keeps pyright strict. Their `/project-review max`: 11 findings, all fixed; D15's cut to two or three transcripts moved to backlog #165; glossary rows Import scanner, Import follower and Comment scanner. Mistakes M-274 to M-284. **Tour feedback and item 7:** round 1 of the preview's feedback; the code's numbers on the page now written by `tools/tour_numbers.py` and checked by a test; the project-tour skill; backlog #166 and #167; mistake M-289. **Launch:** committed and pushed, and the chapter published at joecgo.com/crazyflie-project-tour; backlog #168. **Tour feedback, round 2:** the dots joke is now "See dots", the 15-minute tour and Everything buttons are removed, and a drop-down explains the 2 s setpoint limit; committed and pushed. **Tour pass two:** sections 4 and 6 to 9 (commands and the setpoint priority, may be flying, connect and disconnect, failures, and testing with five planted bugs); seven more constants and a rounded worked-out number in `tools/tour_numbers.py`; preview version 6. Mistakes M-290 and M-291. |
 | 2026-11-25 | ~3 | Airworthy | **#157 stages 4 to 6, ADR-0094 and ADR-0095.** Decided and built ADR-0094 (connecting raises the interrupt signal a CPython 3.12 threading lock error hides). Built #157's stages 4 to 6 (ADR-0093: `take_off_and_landing.py`, `log_blocks.py`, `link.py`), each with a `/project-review max` and its fixes. Decided ADR-0095 (#161: a link lost while connecting ends `connect()` with the lost link's error) and built it as #162, with a test that loses the link before each of `connect()`'s 71 cflib calls once the link is open; its `/project-review max` changed it to raise while handling the step's error, and found a race in cflib's link close (backlog #163). All committed and pushed. Mistakes M-246 to M-273. |
@@ -88,6 +89,30 @@ findings, key design turns. Added only with the architect's OK.
 ### YYYY-MM-DD: <short title>
 A few sentences: what happened, why it matters, links to ADRs, commits or test logs.
 -->
+
+### 2026-11-28: The project tour became a way to question the code
+
+I expected to learn from the project tour how the code Claude wrote works. It
+turned into a back-and-forth discussion, with over 30 revisions in chapter 1
+alone. By revising the wording and the interactive diagrams, adding style
+rules and asking for clarification, I took ownership of the document from
+Claude, closed gaps in my own understanding, and found gaps in the code and
+possible problems in the architecture. Examples, from the
+[review queue](review-queue.md) of 2026-11-27 and 28:
+
+- Asking why the safety pre-check doesn't check the velocity estimate for
+  staleness found no recorded reason. I decided to add the check
+  (backlog #171).
+- Asking why the slow descent is only 0.1 m/s found a placeholder with no
+  recorded reason, a speed that leaves more time to drift (backlog #172).
+- Asking why a hand-over sends a last setpoint just before releasing control
+  found an order that's recorded without a reason for that send
+  (backlog #173).
+- I asked whether the setpoint priority makes the system flimsy, why
+  `connect()` and `disconnect()` block, and whether two names in the adapter
+  say what they do.
+- Asking whether "the drone takes commands two ways" was accurate showed the
+  tour had overstated it: the drone takes other commands too.
 
 ### 2026-11-21: Bug planting beat reading
 
@@ -161,5 +186,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~36.25 |
-| **Total** | **~116** |
+| Airworthy | ~38.75 |
+| **Total** | **~118.5** |
