@@ -43,7 +43,13 @@
 <!-- ======================================================= 1 -->
 <section class="stop" id="s1">
   <div class="stop-head"><span class="stop-num">01</span><h2>Who Owns What</h2></div>
-  <p class="lede">Three owners' code runs a flight. The drone's <span class="term" tabindex="0" data-term="Firmware">firmware</span> senses, estimates and flies. Bitcraze's Python library, <span class="term" tabindex="0" data-term="cflib">cflib</span>, carries packets between the PC and the drone. This project's code, in <code>src/</code>, turns what cflib delivers into its own types, decides, and sends <span class="term" tabindex="0" data-term="Command">commands</span> back through cflib. The drone's <span class="term" tabindex="0" data-term="State estimate">state estimate</span>, its position and velocity, is the firmware's work, from its <span class="term" tabindex="0" data-term="Estimator">estimator</span>: this project reads it and checks its age, and computes none of it.</p>
+  <p class="lede">Three owners' code runs a flight:</p>
+  <ol class="lede">
+    <li>The drone's <span class="term" tabindex="0" data-term="Firmware">firmware</span> senses, estimates and flies.</li>
+    <li>Bitcraze's Python library, <span class="term" tabindex="0" data-term="cflib">cflib</span>, carries packets between the PC and the drone.</li>
+    <li>This project's code, in <code>src/</code>, turns what cflib delivers into its own types, decides, and sends <span class="term" tabindex="0" data-term="Command">commands</span> back through cflib.</li>
+  </ol>
+  <p class="lede">The drone's <span class="term" tabindex="0" data-term="State estimate">state estimate</span>, its position and velocity, is the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s work, from its <span class="term" tabindex="0" data-term="Estimator">estimator</span>: this project reads it and checks its age, and computes none of it.</p>
   <p class="prose">Two threads carry the data. cflib's receive thread brings <span class="term" tabindex="0" data-term="Telemetry">telemetry</span> in, and the <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread, the program's main thread, decides and sends. Telemetry crosses from one to the other through the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span>, the only lock in the data path. Commands cross into cflib's own threads through cflib's queues.</p>
 
   <figure class="fig">
@@ -1007,7 +1013,7 @@ its age at this tick:  73.431 - 73.421 = 0.010 s</pre>
             <span class="k">raise</span> ValueError(<span class="c">f"Tone pitch must be {MIN_TONE_PITCH:g}-{MAX_TONE_PITCH:g} Hz: {self.pitch}"</span>)</code></pre>
   <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/requests.py#L25-L85">requests.py 25-85</a></figcaption></figure>
   <p class="prose"><code>Arm</code> has no fields, <code>MoveTo</code> has two, each with its unit, and <code>Tone</code> checks its pitch in <code>__post_init__</code>, which runs right after the constructor the dataclass writes: a bad pitch raises before the request exists.</p>
-  <p class="prose">A command isn't a script or a queue of structs: it's a direct method call. An approved request stays in its <span class="term" tabindex="0" data-term="Command slot">command slot</span>, which holds one request until the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>. Then the safety layer makes one call on the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> for each filled slot, and each call returns at once. The only queues on the way to the drone are <span class="term" tabindex="0" data-term="cflib">cflib</span>'s: one for the radio, and one for <span class="term" tabindex="0" data-term="Parameter">parameter</span> writes.</p>
+  <p class="prose">An approved request stays in its <span class="term" tabindex="0" data-term="Command slot">command slot</span>, which holds one request until the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>. Then the safety layer makes one call on the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> for each filled slot, and each call returns at once. The only queues on the way to the drone are <span class="term" tabindex="0" data-term="cflib">cflib</span>'s: one for the radio, and one for <span class="term" tabindex="0" data-term="Parameter">parameter</span> writes.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Click a step, or Next, to follow one arm request from the behavior down to the drone.</p>
