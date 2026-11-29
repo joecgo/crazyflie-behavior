@@ -109,6 +109,21 @@ From Joe's feedback on chapter 1 (2026-11-27).
 - Replaying an animation starts at time 0. Time spent paused or finished
   doesn't count.
 
+## Cards and excerpts
+
+- Lead a card with its code, the call or the type, then example data, then
+  a sentence.
+- At a term's first use, say what it is in code: a dataclass, a method call,
+  a slot.
+- Every excerpt's source link sits above its code and names its file, its
+  lines, and the class or function that holds them.
+- Excerpts are written by `tools/tour_excerpts.py` at the pinned commit,
+  never typed: mark the figure `<figure class="code" data-excerpt="PATH:RANGES">`.
+  A planted-bug diff and a formula aren't code at the pin, so they stay typed.
+- Count an interactive figure's cards before building it. On an overview,
+  follow one path in full, and say how the others differ in a sentence at
+  each step.
+
 ## Evidence
 
 - Every claim links to its evidence: the code or a test at the pinned commit,
@@ -145,11 +160,13 @@ never explained, with no consequence shown (section 4, removed).
 
 ## Form
 
-- One HTML page per chapter in `docs/tour/`, sharing `tour.css` and `tour.js`.
+- One HTML page per chapter in `docs/tour/`, plus an unnumbered overview,
+  `index.html`, before chapter 1, all sharing `tour.css` and `tour.js`.
   No build step, libraries or web fonts. Inline SVG, dark theme only
-  ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md)).
+  ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
+  [ADR-0098](../../../docs/decisions/0098-the-project-tour-opens-with-an-unnumbered-overview-and-a-tool-writes-its-code-excerpts-from-the-pinned-commit.md)).
 - The one outside script is the GoatCounter visit count, the last line before
-  `</body>`, the same as the portfolio home page's. Keep it on every chapter.
+  `</body>`, the same as the portfolio home page's. Keep it on every page.
   It skips local files, `localhost` and framed pages (facts register).
 
 ## Numbers from the code
@@ -172,8 +189,8 @@ never explained, with no consequence shown (section 4, removed).
 - Stay hand-written: example inputs, the model's own choices, quotes of a
   transcript, and numbers from the facts register (linked).
 - Moving the pin: replace the hash on the page, in its full and short forms,
-  then run the script. List the files changed since the old pin
-  (`git diff --name-only`) and check every line link into one of them: the
+  then run `tools/tour_numbers.py` and `tools/tour_excerpts.py`. List the
+  files changed since the old pin (`git diff --name-only`) and check every line link into one of them: the
   link test passes on a link whose lines have only shifted.
 - A number is shown in its shortest form, with a non-breaking space before
   its unit: "1 s", not "1.0 s". The script does this.
@@ -192,11 +209,14 @@ never explained, with no consequence shown (section 4, removed).
 - The word "dots" in "Words and numbers with dots" is itself dotted, as the
   example, and its pop-up is a joke definition of dots: "See dots", where "dots" opens
   the same pop-up (`data-pop-title`, `data-pop-see-itself`, `data-pop-from`
-  on the span). Keep it on every chapter.
+  on the span). Keep it on every page.
+- The box lists only what its page has: no "Start simple" box, since a
+  summary first is implied, and "Go deeper" only on a page with drop-downs.
 
 ## Check and publish
 
-1. Run `.venv\Scripts\python tools/tour_numbers.py`, then
+1. Run `.venv\Scripts\python tools/tour_numbers.py` and
+   `.venv\Scripts\python tools/tour_excerpts.py`, then
    `.venv\Scripts\python -m pytest tests/docs`.
 2. Open the page at desktop and phone widths, and try what changed. Headless
    Edge won't make a window narrower than about 500 px: for a phone, load the
@@ -213,11 +233,11 @@ The live tour, `https://joecgo.com/crazyflie-project-tour`, is a copy in
 any tour change Joe accepts, once it's committed.
 
 1. Clone `joecgo/portfolio` into the scratchpad.
-2. Write the three files into its `crazyflie-project-tour/` from the commit,
-   not the working tree, whose line endings differ:
-   `git show <commit>:docs/tour/adapter.html` as `index.html`, then
+2. Write the four files into its `crazyflie-project-tour/` from the commit,
+   not the working tree, whose line endings differ, each under its own name:
+   `git show <commit>:docs/tour/index.html`, then `adapter.html`,
    `tour.css` and `tour.js`.
 3. Show Joe what changed, and commit and push only after Joe's OK.
-4. Download the three live files and compare each one's SHA-256 with
+4. Download the four live files and compare each one's SHA-256 with
    `git show`'s. If they differ, the site may not have updated yet: compare
    again later, and don't report it live until they match.
