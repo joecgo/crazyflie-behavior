@@ -8,10 +8,10 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-11-28 (Pacific)
-- **Last commit:** `1ffebe3` Records: work log and portfolio story, backlog
-  #171 to #173, mistakes, review queue, then this brief's own commit, pushed.
-  Uncommitted: nothing.
+- **Date:** 2026-11-29 (Pacific)
+- **Last commit:** the tour overview's records (ADR-0098), after `b2197f1`
+  Tour: chapter 1 pinned to f223408, and `5f56f88` ADR-0097. Not pushed:
+  seven commits from `f223408` on. Uncommitted: nothing.
 
 ## Done last
 
@@ -28,6 +28,10 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
+- The project tour's overview page (ADR-0098), committed: the overview
+  pinned to `255dc42`, chapter 1 to `f223408`. Left: Joe's checkpoint on
+  chapter 1's changes and the overview preview, the push, then the
+  portfolio copy (four files). Work order: `drafts/tour-overview-handoff.md`.
 - Joe's review of pull request #31. When he's done: fix what he asks on
   `main`, close it unmerged like the earlier review pull requests, and give
   `REVIEW.md`'s log its row.
@@ -39,14 +43,17 @@ move the item, renumber "Next three", and update "Last commit" and
   old pin, `5050718`, and none of 2026-11-28's changes. Republishing it needs a
   Read of every line of its saved copy first (about 55k tokens), so only do it
   if Joe wants a preview.
+- The overview's private preview (version 1, pinned to `255dc42`):
+  https://claude.ai/artifact/S3MiCcaNB8VgHVi1osBxaE
 
 ## Next three
 
-1. Joe's review of pull request #31, then its fixes. Opus, high.
-2. #171, the velocity staleness check, once that review is done, with its ADR
-   and the tour's sentence. Opus, max.
-3. #158, one shared cflib fake, which needs a test-layout decision first
-   (`/decide`). Opus, high.
+1. Follow drafts/tour-overview-handoff.md: the push and the portfolio copy.
+   Sonnet, low.
+2. Joe's review of pull request #31, then its fixes. Opus, high.
+3. #171, the velocity staleness check, once that review is done, with its ADR
+   and the tour's sentence. Opus, max. (#158, one shared cflib fake, waits
+   behind it in the backlog.)
 
 ## Explain-backs waiting
 
@@ -139,6 +146,22 @@ from `drafts/explain-back-notes.md`; don't open it first.
   "Done last" section. Why is a deleted row's number wrong in one part and
   fine in the other, and how could this test pass while checking nothing,
   and what stops that?
+- **E30.** `tools/tour_excerpts.py` runs Python's tokenizer over a whole
+  file, then marks only the excerpt's lines. What would go wrong tokenizing
+  just the excerpt, such as the safety layer card's lines 438, 450 and
+  458-459 of `safety_layer.py`, and why is `match` marked in
+  `match self._step:` but not in `match = None`?
+- **E31.** The overview's section 2 shows the telemetry buffer keeping one
+  slot per value, which a new value overwrites, and the snapshot as a frozen
+  dataclass that the tick step passes by reference to every step of a tick.
+  Why a slot and not a queue, what could go wrong if a step could change the
+  snapshot, and why does the battery voltage alone keep a second slot?
+- **E32.** The overview's section 3 follows a command request into a command
+  slot, which holds one request until `send()` at the end of the tick. Why
+  does a later request replace the earlier one rather than both being sent,
+  why must a behavior that tries options make its real request last, and
+  where is the one queue a movement command passes through, and what can make
+  the tick's thread wait there?
 
 ## Last reviewed
 

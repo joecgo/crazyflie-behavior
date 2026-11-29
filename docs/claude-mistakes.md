@@ -73,18 +73,18 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 22 |
 | recommendation | 7 | 10 |
 | environment | 4 | 12 |
-| communication | 21 | 92 |
+| communication | 21 | 94 |
 | testing | 2 | 43 |
-| process | 9 | 49 |
-| **Total** | **53** | **253** |
+| process | 9 | 51 |
+| **Total** | **53** | **257** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 68 |
-| records-ahead-of-code | 40 |
-| how-I-work | 38 |
+| said-without-checking | 70 |
+| records-ahead-of-code | 41 |
+| how-I-work | 39 |
 | weak-test | 35 |
 | vocabulary | 30 |
 | safety-judgment | 18 |
@@ -112,6 +112,10 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-310 | 2026-11-29 | A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
+| M-309 | 2026-11-29 | The overview's work order called a card rule built while each excerpt's link sat below its code | process | records-ahead-of-code | working rule 3: before a record says a decision is built, find its code and its test |
+| M-308 | 2026-11-28 | Ran the whole test suite while the bug-planting script was changing the files it tests | process | how-I-work | start no other run on the working tree while a plant script changes it, and rerun anything that overlapped |
+| M-307 | 2026-11-28 | Said cflib's thread and the tick's thread meet only at the telemetry buffer's lock | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | M-306 | 2026-11-28 | Pushed a commit that fails its tests, because the tests ran with an uncommitted file | process | how-I-work | working rule 10: before a push, every file the tests read is committed, or the tests run on the commit being pushed |
 | M-305 | 2026-11-28 | The tour said the drone takes commands two ways | communication | said-without-checking | none yet |
 | M-304 | 2026-11-28 | A tour note asked about "the buffer" before naming one | communication | vocabulary | none yet |
@@ -930,6 +934,42 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-310, 2026-11-29: A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them
+
+- **What happened:** asking Joe whether the tour's two pages share a pin, Claude's "two pins" option said the overview's `arm()` excerpt stays at `commands.py` 146-148. The overview's new pin is a facts-register commit made after `f223408`, which adds the hand-over's step comments, so `arm()` is at 149-151 either way. The option described the plan from before the comments were committed.
+- **Caught at:** right after Joe chose, before the pin moved.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1: a fact about the code is read in the source first, or said to be unchecked.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-309, 2026-11-29: The overview's work order called a card rule built while each excerpt's link sat below its code
+
+- **What happened:** the overview's work order recorded Joe's choice of file and lines on the cards, instead of a file tree, as "every card names its file, its class or function, and its lines above its excerpt (the excerpt's caption link does this)". The excerpt tool wrote each link's file and lines, but `tour.css` put the caption below the code, and a card named its class or function only where its code or text happened to show it. Joe accepted sections 1 to 3 at their checkpoints as built.
+- **Caught at:** drafting ADR-0098 from the work order, before the ADR went in the records. Joe chose to build the rule: the tool writes each excerpt's class or function into its link, and a CSS rule puts the link above the code.
+- **Kind:** process.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** working rule 3: before a record says a decision is built, find its code and its test. The excerpt test now fails while a link's file, lines or function differ from what the tool writes.
+- **Takeaway:** records-ahead-of-code is past its third entry, with its mechanisms planned in the 2026-11-13 recommendations. The function in each link is now checked by a test; where the link sits is checked only by screenshot.
+
+### M-308, 2026-11-28: Ran the whole test suite while the bug-planting script was changing the files it tests
+
+- **What happened:** building the tour's overview, Claude started the whole suite, ruff and pyright in the background, then at once ran `drafts/tour-overview/plant_excerpts.py`, which writes each planted bug into `tools/tour_excerpts.py` or `docs/tour/overview.html`, runs the excerpt tests, and restores the file. The suite could read a file while a bug was planted in it, so its result said nothing about the restored code. The background command also detached its own subshell, and its output files were never found.
+- **Caught at:** reading the plant results, before reporting the suite's result. The suite was rerun after the plants: 1256 passed, 1 skipped.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** start no other run on the working tree while a plant script changes it, and rerun anything that overlapped.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-307, 2026-11-28: Said cflib's thread and the tick's thread meet only at the telemetry buffer's lock
+
+- **What happened:** brainstorming the project tour's overview page with Joe, Claude described its first diagram's two thread lanes as meeting "only at the buffer's lock". The buffer's docstring says it's the only lock in the data path, not the only crossing: `log_blocks.py` keeps the latest image quality (written in `_on_diagnostic`, line 322) and the latest status bitfield (`_on_state`, line 279) on cflib's receive thread, and the adapter reads the image quality on the tick's thread at take-off (`adapter.py` 376, `_log_low_light_warning`).
+- **Caught at:** reading the adapter's code for the overview's work order, before anything was built.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1: a fact about the code is read in the source first, or said to be unchecked.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder. The overview's work order says what crosses the threads, and ARCHITECTURE.md section 5's matching sentence goes to the backlog.
 
 ### M-306, 2026-11-28: Pushed a commit that fails its tests, because the tests ran with an uncommitted file
 
