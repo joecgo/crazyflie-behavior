@@ -1,0 +1,1571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Project Tour: Data In, Commands Out</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="The project tour's overview: whose code runs each step of a flight, from the drone's firmware through Bitcraze's library to this project, and the data and calls at each step.">
+<link rel="stylesheet" href="tour.css">
+<script src="tour.js" defer></script>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-inner">
+    <div class="bar-title">Data in, commands out <span>· project tour, overview</span></div>
+    <nav class="route" aria-label="Sections">
+      <a href="#s1">1 Who Owns What</a>
+      <a href="#s2">2 The Snapshot</a>
+      <a href="#s3">3 A Command</a>
+      <a href="adapter.html">Chapter 1 →</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span>, overview</div>
+  <h1>Data In, Commands Out</h1>
+  <p class="lede">A nano drone and a PC trade data <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second. <span class="term" tabindex="0" data-term="Telemetry">Telemetry</span> comes up from the drone, a <span class="term" tabindex="0" data-term="Behavior">behavior</span> decides, and <span class="term" tabindex="0" data-term="Command">commands</span> go back down. This page shows whose code runs each step, the data at each step, and the call that passes it on.</p>
+  <div class="meta">
+    <span>A nano drone, the Crazyflie 2.1+, flown by a PC over a USB radio</span>
+    <span>Every link opens the code at commit <code>255dc42</code></span>
+    <span>Then <a href="adapter.html">chapter 1, the Crazyflie adapter</a></span>
+  </div>
+  <div class="howto">
+    <div><b><span class="term" tabindex="0" data-term="Interactive diagram">Interactive diagrams</span></b>Each one says how to use it, in a "How to interact" line just above it.</div>
+    <div><b>Words and numbers with <span class="term" tabindex="0" data-pop-title="Dots" data-pop-see-itself data-pop-from="Not from the project's glossary">dots</span></b>Hover or tap one. A word shows its definition from the project's <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/glossary.md">glossary</a>, and a number shows where it comes from in the code.</div>
+  </div>
+</section>
+
+<!-- ======================================================= 1 -->
+<section class="stop" id="s1">
+  <div class="stop-head"><span class="stop-num">01</span><h2>Who Owns What</h2></div>
+  <p class="lede">Three owners' code runs a flight. The drone's <span class="term" tabindex="0" data-term="Firmware">firmware</span> senses, estimates and flies. Bitcraze's Python library, <span class="term" tabindex="0" data-term="cflib">cflib</span>, carries packets between the PC and the drone. This project's code, in <code>src/</code>, turns what cflib delivers into its own types, decides, and sends <span class="term" tabindex="0" data-term="Command">commands</span> back through cflib. The drone's <span class="term" tabindex="0" data-term="State estimate">state estimate</span>, its position and velocity, is the firmware's work, from its <span class="term" tabindex="0" data-term="Estimator">estimator</span>: this project reads it and checks its age, and computes none of it.</p>
+  <p class="prose">Two threads carry the data. cflib's receive thread brings <span class="term" tabindex="0" data-term="Telemetry">telemetry</span> in, and the <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread, the program's main thread, decides and sends. Telemetry crosses from one to the other through the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span>, the only lock in the data path. Commands cross into cflib's own threads through cflib's queues.</p>
+
+  <figure class="fig">
+    <p class="interact"><b>How to interact</b>Click a box, or a thread's name, to see the code that runs there and the data it handles.</p>
+    <div class="split">
+      <div class="fig-frame">
+        <svg id="trip" viewBox="0 0 660 676" style="min-width:540px" role="img" aria-label="One round trip in three owners' bands: this project at the top, cflib in the middle, the firmware at the bottom. Telemetry goes up the right side, from the firmware's log blocks through cflib's receive thread and the project's log callback into the telemetry buffer, then each tick's snapshot to a behavior. Commands go down the left side, from the behavior through the safety layer, the Crazyflie adapter and cflib to the firmware.">
+          <defs><marker id="ah-trip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+          <rect class="band project" x="0" y="0" width="660" height="412"/>
+          <rect class="band cflib" x="0" y="412" width="660" height="128"/>
+          <rect class="band firmware" x="0" y="574" width="660" height="102"/>
+
+          <line class="air" x1="0" y1="557" x2="660" y2="557"/>
+          <text class="gl air-label" x="330" y="561" text-anchor="middle">CRTP packets, over the air</text>
+
+          <path class="lane" d="M24,124 H636 V296 H344 V520 H24 Z"/>
+          <rect class="lane" x="352" y="306" width="284" height="214"/>
+          <!-- Band labels paint after the lanes: their outline masks a lane's line. -->
+          <text class="band-label project" x="14" y="21">This project · src/ · on the PC</text>
+          <text class="band-label cflib" x="14" y="431">cflib · Bitcraze's library · on the PC</text>
+          <text class="band-label firmware" x="14" y="593">Firmware · on the drone</text>
+
+          <line class="flow" x1="167" y1="72" x2="243" y2="72" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="415" y1="72" x2="491" y2="72" marker-end="url(#ah-trip)"/>
+          <path class="flow" d="M246,157 H170 V203" fill="none" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="170" y1="252" x2="170" y2="277" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="170" y1="326" x2="170" y2="445" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="170" y1="494" x2="170" y2="603" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="490" y1="606" x2="490" y2="497" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="490" y1="448" x2="490" y2="399" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="490" y1="350" x2="490" y2="327" marker-end="url(#ah-trip)"/>
+          <line class="flow" x1="490" y1="278" x2="490" y2="255" marker-end="url(#ah-trip)"/>
+          <path class="flow" d="M490,206 V157 H417" fill="none" marker-end="url(#ah-trip)"/>
+          <text class="gl" x="164" y="190" text-anchor="end">command requests</text>
+          <text class="gl" x="178" y="270">commands</text>
+          <text class="gl" x="178" y="372">cflib calls</text>
+          <text class="gl" x="178" y="534">cflib's radio thread</text>
+          <text class="gl" x="498" y="534">cflib's radio thread</text>
+          <text class="gl" x="498" y="428">callbacks</text>
+          <text class="gl" x="498" y="342">written</text>
+          <text class="gl" x="498" y="270">copied once a tick</text>
+          <text class="gl" x="498" y="186">the snapshot</text>
+
+          <g class="trip click project" data-trip="inputs" tabindex="0" role="button" aria-label="Inputs"><rect class="box" x="16" y="34" width="150" height="76" rx="6"/><text class="tn" x="28" y="53">Inputs</text><text class="td" x="28" y="71">command line</text><text class="td" x="28" y="86">interrupt signal</text><text class="td" x="28" y="101">clock</text></g>
+          <g class="trip click project sel" data-trip="program" tabindex="0" role="button" aria-label="The hover program"><rect class="box" x="246" y="42" width="168" height="60" rx="6"/><text class="tn" x="330" y="66" text-anchor="middle">Hover program</text><text class="tc" x="330" y="85" text-anchor="middle">main()</text></g>
+          <g class="trip click project" data-trip="outputs" tabindex="0" role="button" aria-label="Outputs"><rect class="box" x="494" y="34" width="150" height="76" rx="6"/><text class="tn" x="506" y="53">Outputs</text><text class="td" x="506" y="71">log file</text><text class="td" x="506" y="86">console</text><text class="td" x="506" y="101">recording</text></g>
+
+          <g class="trip click lane-tag" data-trip="tick-thread" tabindex="0" role="button" aria-label="The tick's thread"><rect class="box" x="34" y="114" width="136" height="20" rx="10"/><text x="102" y="128" text-anchor="middle">the tick's thread</text></g>
+          <g class="trip click lane-tag" data-trip="receive-thread" tabindex="0" role="button" aria-label="cflib's receive thread"><rect class="box" x="362" y="510" width="122" height="20" rx="10"/><text x="423" y="524" text-anchor="middle">the receive thread</text></g>
+
+          <g class="trip click project" data-trip="behavior" tabindex="0" role="button" aria-label="Behavior"><rect class="box" x="246" y="134" width="168" height="46" rx="6"/><text class="tn" x="330" y="154" text-anchor="middle">Behavior</text><text class="tc" x="330" y="171" text-anchor="middle">tick(snapshot, ask)</text></g>
+          <g class="trip click project" data-trip="safety" tabindex="0" role="button" aria-label="Safety layer"><rect class="box" x="40" y="206" width="260" height="46" rx="6"/><text class="tn" x="54" y="226">Safety layer</text><text class="tc" x="54" y="243">request(), then send()</text></g>
+          <g class="trip click project" data-trip="adapter" tabindex="0" role="button" aria-label="Crazyflie adapter"><rect class="box" x="40" y="280" width="260" height="46" rx="6"/><text class="tn" x="54" y="300">Crazyflie adapter</text><text class="td" x="54" y="317">its commands part</text></g>
+          <g class="trip click cflib" data-trip="cflib-out" tabindex="0" role="button" aria-label="Packet out"><rect class="box" x="40" y="448" width="260" height="46" rx="6"/><text class="tn" x="54" y="468">Packet out</text><text class="td" x="54" y="485">queued for the radio</text></g>
+          <g class="trip click firmware" data-trip="firmware-in" tabindex="0" role="button" aria-label="Supervisor and commander"><rect class="box" x="40" y="606" width="260" height="46" rx="6"/><text class="tn" x="54" y="626">Supervisor, commander</text><text class="td" x="54" y="643">act on each packet</text></g>
+          <g class="trip click project" data-trip="snapshot" tabindex="0" role="button" aria-label="Snapshot"><rect class="box" x="360" y="206" width="260" height="46" rx="6"/><text class="tn" x="374" y="226">Snapshot</text><text class="tc" x="374" y="243">take_snapshot(dt)</text></g>
+          <g class="trip click project" data-trip="buffer" tabindex="0" role="button" aria-label="Telemetry buffer"><rect class="box" x="360" y="278" width="260" height="46" rx="6"/><text class="tn" x="374" y="298">Telemetry buffer</text><text class="td" x="374" y="315">latest values, one lock</text></g>
+          <g class="trip click project" data-trip="callback" tabindex="0" role="button" aria-label="Log callback"><rect class="box" x="360" y="350" width="260" height="46" rx="6"/><text class="tn" x="374" y="370">Log callback</text><text class="tc" x="374" y="387">_on_down_range()</text></g>
+          <g class="trip click cflib" data-trip="cflib-in" tabindex="0" role="button" aria-label="Packet in"><rect class="box" x="360" y="448" width="260" height="46" rx="6"/><text class="tn" x="374" y="468">Packet in</text><text class="td" x="374" y="485">unpacked, then callbacks</text></g>
+          <g class="trip click firmware" data-trip="firmware-out" tabindex="0" role="button" aria-label="Sensors and estimator"><rect class="box" x="360" y="606" width="260" height="46" rx="6"/><text class="tn" x="374" y="626">Sensors, estimator</text><text class="td" x="374" y="643">log blocks stream out</text></g>
+        </svg>
+        <div class="legend">
+          <span><i class="own-project"></i>This project, <code>src/</code></span>
+          <span><i class="own-cflib"></i>cflib, Bitcraze's library</span>
+          <span><i class="own-firmware"></i>The firmware, on the drone</span>
+          <span><i class="lane-key"></i>One thread's code</span>
+        </div>
+      </div>
+      <div class="panel" id="trip-info" aria-live="polite">
+
+        <div class="trip-card" data-for="program">
+          <span class="label own project">This project · the main thread</span><h3>The hover program</h3>
+          <pre class="cmd">python -m crazyflie_behavior.programs.hover --crazyflie</pre>
+          <p><code>main()</code> builds everything the run needs and hands it to this:</p>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/programs/start_up.py:352-359"><pre><code>tick_loop = TickLoop(clock, tick_step, HangWatchdog(log_file), on_tick_measured=on_tick_measured)
+<span class="k">with</span> _InterruptSignalHandler(tick_loop) <span class="k">as</span> interrupt_signal_handler:
+    <span class="k">try</span>:
+        drone.connect()
+        interrupt_signal_handler.start_making_stop_requests()
+        tick_loop.run()
+    <span class="k">finally</span>:
+        drone.disconnect()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/start_up.py#L352-L359">start_up.py 352-359 · run_tick_loop()</a></figcaption></figure>
+          <p>The <span class="term" tabindex="0" data-term="Hover program">hover program</span> builds the <span class="term" tabindex="0" data-term="Clock">clock</span>, the drone, the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span>, the <span class="term" tabindex="0" data-term="Hover test">hover test</span> and the <span class="term" tabindex="0" data-term="Recorder">recorder</span>. Then it connects, runs the <span class="term" tabindex="0" data-term="Tick loop">tick loop</span> until the hover test is done, and disconnects, which lands a drone that <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, even after an error.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/hover.py#L96-L109">hover.py 96-109</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L67-L77">interface.py 67-77</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0026-tick-loop-calls-one-tick-step.md">ADR-0026</a></div>
+        </div>
+
+        <div class="trip-card" data-for="inputs" hidden>
+          <span class="label own project">This project · inputs</span><h3>What goes in</h3>
+          <dl class="kv">
+            <dt><span class="plain">Command line</span></dt><dd><code>parser.parse_args(arguments)</code> reads options such as <code>--crazyflie</code> and <code>--take-off-height</code>.</dd>
+            <dt><span class="term" tabindex="0" data-term="Interrupt signal">Interrupt signal</span></dt><dd><code>signal.signal(signal.SIGINT, ...)</code> puts the handler below in place.</dd>
+            <dt><span class="term" tabindex="0" data-term="Clock">Clock</span></dt><dd><code>RealClock.now()</code> returns <code>time.perf_counter()</code>.</dd>
+          </dl>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/programs/start_up.py:319-327"><pre><code><span class="k">def</span> _on_interrupt_signal(self, _signal_number: int, _frame: FrameType | None) -&gt; None:
+    <span class="k">if</span> self._has_interrupted <span class="k">or</span> self._has_made_stop_request:
+        self._ignored_signal_count += 1
+    <span class="k">elif</span> self._makes_stop_requests:
+        self._has_made_stop_request = True
+        self._tick_loop.request_stop()
+    <span class="k">else</span>:
+        self._has_interrupted = True
+        <span class="k">raise</span> KeyboardInterrupt</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/start_up.py#L319-L327">start_up.py 319-327 · _InterruptSignalHandler._on_interrupt_signal()</a></figcaption></figure>
+          <p>While the program connects, the interrupt signal stops it. Once the drone is connected, it makes a <span class="term" tabindex="0" data-term="Stop request">stop request</span>, and a flying drone lands inside the <span class="term" tabindex="0" data-term="Tick loop">tick loop</span>. <span class="term" tabindex="0" data-term="Telemetry">Telemetry</span> is the fourth input: the round trip in the diagram.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/hover.py#L52-L86">hover.py 52-86</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/timing/clock.py#L24-L42">clock.py 24-42</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0009-clock-abstraction.md">ADR-0009</a></div>
+        </div>
+
+        <div class="trip-card" data-for="outputs" hidden>
+          <span class="label own project">This project · outputs</span><h3>What comes out</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/programs/start_up.py:146,170-172"><pre><code>recorder.start(RECORDING_DIRECTORY / <span class="c">f"{Path(log_file.name).stem}.jsonl"</span>, program_name, read_code_version())
+<span class="c">...</span>
+log_directory.mkdir(parents=True, exist_ok=True)
+log_path = log_directory / <span class="c">f"{datetime.now():%Y-%m-%d_%H-%M-%S}_{program_name}.log"</span>
+log_file = log_path.open(<span class="c">"a"</span>, encoding=<span class="c">"utf-8"</span>)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/start_up.py#L146-L172">start_up.py 146-172</a></figcaption></figure>
+          <dl class="kv">
+            <dt><span class="term" tabindex="0" data-term="Log file">Log file</span></dt><dd><code>logs/2026-11-28_21-40-12_hover.log</code>: every log message of ours, from debug level.</dd>
+            <dt><span class="term" tabindex="0" data-term="Console">Console</span></dt><dd>Log messages at info level and above.</dd>
+            <dt><span class="term" tabindex="0" data-term="Recording">Recording</span></dt><dd><code>recordings/2026-11-28_21-40-12_hover.jsonl</code>: JSON Lines, one line per <span class="term" tabindex="0" data-term="Tick">tick</span>.</dd>
+          </dl>
+          <p>A tick's line holds its <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, its <span class="term" tabindex="0" data-term="Command request">command requests</span> with their <span class="term" tabindex="0" data-term="Verdict">verdicts</span>, its <span class="term" tabindex="0" data-term="Event">events</span> and its timing. The recording takes its name from the log file, so the two pair up. <span class="term" tabindex="0" data-term="Command">Commands</span> are the fourth output: the round trip in the diagram.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0034-recorded-flights-as-json-lines.md">ADR-0034</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md">ADR-0088</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/programs/start_up.py#L156-L169">start_up.py 156-169</a></div>
+        </div>
+
+        <div class="trip-card" data-for="tick-thread" hidden>
+          <span class="label own project">This project · a thread</span><h3>The tick's thread</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/loop/tick_step.py:57-69"><pre><code><span class="k">def</span> run(self, time: float, dt: float) -&gt; bool:
+    snapshot = self._drone.take_snapshot(dt)
+    logger.debug(<span class="c">"Snapshot: %s"</span>, snapshot)
+    behavior_is_done = False
+    <span class="k">try</span>:
+        behavior_may_run = self._safety_layer.pre_check(snapshot)
+        self._drone.update_take_off_and_landing(snapshot)
+        <span class="k">if</span> behavior_may_run:
+            ask = self._safety_layer.request <span class="k">if</span> self._recorder <span class="k">is</span> None <span class="k">else</span> self._ask_and_record
+            behavior_is_done = self._behavior.tick(snapshot, ask)
+            <span class="k">if</span> behavior_is_done <span class="k">and</span> snapshot.may_be_flying:
+                self._safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
+        self._safety_layer.send()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_step.py#L57-L69">tick_step.py 57-69 · BehaviorTickStep.run()</a></figcaption></figure>
+          <p>The program's main thread runs the <span class="term" tabindex="0" data-term="Tick loop">tick loop</span>. It sleeps until each <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Due time">due time</span>, then calls the <span class="term" tabindex="0" data-term="Tick step">tick step</span>: the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>, the take-off and landing update, the <span class="term" tabindex="0" data-term="Behavior">behavior</span>, then the send. Nothing in a tick may sleep or wait: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span> is fed every tick, and if it stops, the <span class="term" tabindex="0" data-term="Firmware">firmware</span> stops following it.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_loop.py#L226-L255">tick_loop.py 226-255</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#5-timing-and-threads">ARCHITECTURE.md, threads</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0026-tick-loop-calls-one-tick-step.md">ADR-0026</a></div>
+        </div>
+
+        <div class="trip-card" data-for="receive-thread" hidden>
+          <span class="label own cflib">cflib's thread · this project's code</span><h3>cflib's receive thread</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:265-272"><pre><code><span class="c"># Log callbacks run on cflib's receive thread. Keep them tiny: convert and</span>
+<span class="c"># write to the telemetry buffer, nothing else.</span>
+
+<span class="k">def</span> _drone_time(self, timestamp: int) -&gt; float:
+    <span class="c"># Every log callback runs on cflib's single receive thread, so this</span>
+    <span class="c"># state needs no lock.</span>
+    self._last_drone_time = drone_time_from_timestamp(timestamp, self._last_drone_time)
+    <span class="k">return</span> self._last_drone_time</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L265-L272">log_blocks.py 265-272 · LogBlocks</a></figcaption></figure>
+          <p>A thread of <span class="term" tabindex="0" data-term="cflib">cflib</span>'s unpacks each log packet and runs the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s <span class="term" tabindex="0" data-term="Callback">callbacks</span>: the project's code, on cflib's thread. Each converts, writes the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> and returns. Two more values reach the adapter from this thread without the buffer: the latest <span class="term" tabindex="0" data-term="Image quality">image quality</span>, which it reads at take-off for the <span class="term" tabindex="0" data-term="Low-light warning">low-light warning</span>, and the latest status bitfield.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L145-L150">log_blocks.py 145-150</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L374-L380">adapter.py 374-380</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L1-L9">telemetry_buffer.py 1-9</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the callbacks</a></div>
+        </div>
+
+        <div class="trip-card" data-for="behavior" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>Behavior</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/behaviors/hover_test.py:180-182,185,188,198-200"><pre><code><span class="k">def</span> tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -&gt; bool:
+    status = snapshot.drone_status
+    position = snapshot.position_estimate
+    <span class="c">...</span>
+    now = snapshot.time
+    <span class="c">...</span>
+    <span class="k">match</span> self._step:
+        <span class="c">...</span>
+        <span class="k">case</span> _Step.ARMING:
+            <span class="k">if</span> status.value.is_armed:
+                <span class="k">if</span> self._ask(ask_safety_layer, TakeOff(self._take_off_height), now):</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/behaviors/hover_test.py#L180-L200">hover_test.py 180-200 · HoverTest.tick()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">asks:     TakeOff(height=0.5)
+answered: Verdict(is_approved=True, reason="")</pre>
+          <p>A <span class="term" tabindex="0" data-term="Behavior">behavior</span> reads its <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and asks for <span class="term" tabindex="0" data-term="Command">commands</span> through <code>ask_safety_layer</code>, a function the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> answers at once with a <span class="term" tabindex="0" data-term="Verdict">verdict</span>. It holds no drone and no <span class="term" tabindex="0" data-term="Clock">clock</span>: its time is <code>snapshot.time</code>.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, the boundaries</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#4-dependency-rules">what a behavior may import</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/requests.py#L108-L133">requests.py 108-133</a></div>
+        </div>
+
+        <div class="trip-card" data-for="safety" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>Safety layer</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:438,450,458-459,490,492-494"><pre><code><span class="k">def</span> request(self, command_request: CommandRequest) -&gt; Verdict:
+        <span class="c">...</span>
+        verdict = judge(command_request, self._snapshot)
+        <span class="c">...</span>
+        self._fill(self._movement_slot, command_request)
+    <span class="k">return</span> verdict
+<span class="c">...</span>
+<span class="k">def</span> _send_movement(self, command: MovementRequest) -&gt; None:
+    <span class="c">...</span>
+    <span class="k">match</span> command:
+        <span class="k">case</span> Arm():
+            self._drone.arm()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L438-L494">safety_layer.py 438-494 · SafetyLayer</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">request(Arm())  returns  Verdict(is_approved=True, reason="")
+movement slot:  Arm()
+send():         self._drone.arm()</pre>
+          <p>The <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> judges each <span class="term" tabindex="0" data-term="Command request">command request</span> at once against this <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, and an approved one fills its <span class="term" tabindex="0" data-term="Command slot">command slot</span>. At the end of the tick, <code>send()</code> makes one call on the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> for each filled slot: a <span class="term" tabindex="0" data-term="Command">command</span> that starts an action and returns.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L195-L234">judge()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L461-L477">send()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0025-safety-pre-check-and-command-slots.md">ADR-0025</a></div>
+        </div>
+
+        <div class="trip-card" data-for="adapter" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>Crazyflie adapter</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/commands.py:149-151"><pre><code><span class="k">def</span> arm(self) -&gt; None:
+    <span class="c">"""Send an arming request."""</span>
+    self._current_crazyflie().supervisor.send_arming_request(True)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/commands.py#L149-L151">commands.py 149-151 · CrazyflieCommands.arm()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">drone interface:  arm()
+cflib call:       supervisor.send_arming_request(True)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s <code>arm()</code> logs the <span class="term" tabindex="0" data-term="Drone status">drone status</span>, then its commands <span class="term" tabindex="0" data-term="Part">part</span> makes the <span class="term" tabindex="0" data-term="cflib">cflib</span> call. That part holds the cflib calls for <span class="term" tabindex="0" data-term="Setpoint">setpoints</span>, high-level moves, arming requests and the buzzer's <span class="term" tabindex="0" data-term="Parameter">parameter</span> writes.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L242-L255">adapter.py 242-255</a><a href="adapter.html#s2">chapter 1: the parts</a></div>
+        </div>
+
+        <div class="trip-card" data-for="cflib-out" hidden>
+          <span class="label own cflib">cflib · the tick's thread, then the radio thread</span><h3>Packet out</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/commands.py:71-79"><pre><code><span class="k">def</span> send_level_setpoint(self, vertical_speed: float) -&gt; None:
+    <span class="c">"""One altHold setpoint: roll and pitch held at 0, `vertical_speed` m/s up (ADR-0048)."""</span>
+    packet = CRTPPacket()
+    packet.port = CRTPPort.COMMANDER_GENERIC
+    packet.channel = SET_SETPOINT_CHANNEL
+    packet.data = alt_hold_packet_data(vertical_speed)
+    self._current_crazyflie().send_packet(packet)
+    self._is_streaming = True
+    self._level_vertical_speed = vertical_speed</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/commands.py#L71-L79">commands.py 71-79 · CrazyflieCommands.send_level_setpoint()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">CRTPPacket: port COMMANDER_GENERIC, channel SET_SETPOINT_CHANNEL,
+            data: the level setpoint's bytes</pre>
+          <p>Every <span class="term" tabindex="0" data-term="Command">command</span> reaches the drone as <span class="term" tabindex="0" data-term="CRTP">CRTP</span> packets, like this one the project builds by hand. <span class="term" tabindex="0" data-term="cflib">cflib</span>'s <code>send_packet()</code> runs on the caller's thread and queues the packet for cflib's radio thread, which sends it. During radio trouble, a full queue can hold the <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread for up to 2 s. A <span class="term" tabindex="0" data-term="Parameter">parameter</span> write is queued for cflib's parameter thread instead.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the queues</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#5-timing-and-threads">ARCHITECTURE.md, the 2 s wait</a></div>
+        </div>
+
+        <div class="trip-card" data-for="firmware-in" hidden>
+          <span class="label own firmware">Firmware · on the drone</span><h3>Supervisor and commander</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/interface.py:7-9"><pre><code><span class="c">Rules every adapter follows:</span>
+<span class="c">- Commands are non-blocking (ADR-0003). They start an action and return;</span>
+<span class="c">  outcomes show up in later snapshots.</span></code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L7-L9">interface.py 7-9</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">a later snapshot:  snapshot.drone_status.value.is_armed == True</pre>
+          <p>On the drone, the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s <span class="term" tabindex="0" data-term="Supervisor">supervisor</span> takes the arming request, its commanders follow <span class="term" tabindex="0" data-term="Setpoint">setpoints</span> and high-level moves, and its <span class="term" tabindex="0" data-term="Parameter">parameters</span> take writes. Nothing comes back as a return value: the result shows in later <span class="term" tabindex="0" data-term="Telemetry">telemetry</span>, such as the <span class="term" tabindex="0" data-term="Drone status">drone status</span>. If a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span> stops, the supervisor levels the drone after 0.5 s and cuts its motors after 2 s.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the supervisor</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/glossary.md">glossary: Supervisor</a></div>
+        </div>
+
+        <div class="trip-card" data-for="firmware-out" hidden>
+          <span class="label own firmware">Firmware · on the drone</span><h3>Sensors, estimator and log blocks</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:101-105"><pre><code>_STATUS_VARIABLE = <span class="c">"supervisor.info"</span>  <span class="c"># the supervisor's state bitfield</span>
+_POSITION_VARIABLES = (<span class="c">"stateEstimate.x"</span>, <span class="c">"stateEstimate.y"</span>, <span class="c">"stateEstimate.z"</span>)
+_VELOCITY_VARIABLES = (<span class="c">"stateEstimate.vx"</span>, <span class="c">"stateEstimate.vy"</span>, <span class="c">"stateEstimate.vz"</span>)
+_STATE_VARIABLES = (*_POSITION_VARIABLES, *_VELOCITY_VARIABLES, _STATUS_VARIABLE)
+<span class="c">"""6 floats and a 2-byte bitfield: exactly a log block's 26-byte limit (ADR-0021)."""</span></code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L101-L105">log_blocks.py 101-105</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">a log data packet: the block's id, a 24-bit timestamp, then the
+  variables, at most 26 bytes: stateEstimate.x to .vz as six 4-byte
+  floats, and supervisor.info as two bytes</pre>
+          <p>The <span class="term" tabindex="0" data-term="Firmware">firmware</span> reads its sensors, and its <span class="term" tabindex="0" data-term="Estimator">estimator</span> fuses them into the <span class="term" tabindex="0" data-term="State estimate">state estimate</span>. Each <span class="term" tabindex="0" data-term="Log block">log block</span> streams the variables the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> named when it connected, at the block's period: for example, the <span class="term" tabindex="0" data-term="State block">state block</span> every <span class="from-code" tabindex="0" data-const="STATE_PERIOD_MS">20&nbsp;ms</span>.</p>
+          <div class="links"><a class="src" data-const-link="STATE_PERIOD_MS" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L39-L40">log_blocks.py 39</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the log packet</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0021-drone-status-streams-with-the-state.md">ADR-0021</a></div>
+        </div>
+
+        <div class="trip-card" data-for="cflib-in" hidden>
+          <span class="label own cflib">cflib · its receive thread</span><h3>Packet in</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:251-261"><pre><code>log_config = LogConfig(name=name, period_in_ms=period_ms)
+<span class="k">for</span> variable <span class="k">in</span> variables:
+    log_config.add_variable(variable, fetch_as)
+<span class="k">try</span>:
+    self._current_crazyflie().log.add_config(log_config)
+<span class="k">except</span> KeyError <span class="k">as</span> error:
+    <span class="k">raise</span> RuntimeError(
+        <span class="c">f"The drone's firmware doesn't log a variable this adapter needs ({error}). Update the firmware."</span>
+    ) <span class="k">from</span> error
+log_config.data_received_cb.add_callback(on_data)
+log_config.start()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L251-L261">log_blocks.py 251-261 · LogBlocks._add_log_block()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">timestamp = 1234567
+data = {"range.zrange": 412, "kalman.varPX": 0.0004, "kalman.varPY": 0.0003}</pre>
+          <p>When it connects, the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> asks <span class="term" tabindex="0" data-term="cflib">cflib</span> for each <span class="term" tabindex="0" data-term="Log block">log block</span> and adds its <span class="term" tabindex="0" data-term="Callback">callback</span>. From then on, cflib's receive thread unpacks each log data packet into the timestamp and a <code>dict</code> of variable names to values, and calls the block's callbacks with them.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the log packet</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L107-L110">log_blocks.py 107-110</a></div>
+        </div>
+
+        <div class="trip-card" data-for="callback" hidden>
+          <span class="label own project">This project · cflib's receive thread</span><h3>Log callback</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:307-310"><pre><code><span class="k">def</span> _on_down_range(self, timestamp: int, data: _LogData, log_config: LogConfig) -&gt; None:
+    drone_time = self._drone_time(timestamp)
+    reading = range_reading_from_mm(int(data[_DOWN_RANGE_VARIABLE]))
+    self._telemetry.write_range_readings({RangeDirection.DOWN: reading}, drone_time)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L307-L310">log_blocks.py 307-310 · LogBlocks._on_down_range()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">drone_time = 1234.567
+reading = RangeReading(RangeStatus.DISTANCE, 0.412)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s <span class="term" tabindex="0" data-term="Callback">callback</span> turns <span class="term" tabindex="0" data-term="cflib">cflib</span>'s data into the project's types, in SI units, where it enters: millimeters to meters, and the timestamp to seconds that keep counting past its wrap. Then it writes the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> and returns, so no cflib value goes further.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L1-L7">conversions.py 1-7</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, what crosses</a><a href="adapter.html#s3">chapter 1: the wrap</a></div>
+        </div>
+
+        <div class="trip-card" data-for="buffer" hidden>
+          <span class="label own project">This project · both threads</span><h3>Telemetry buffer</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/telemetry_buffer.py:35-41"><pre><code>self._position_estimate: Stamped[Vector3] | None = None
+self._velocity_estimate: Stamped[Vector3] | None = None
+self._velocity_uncertainty: Stamped[float] | None = None
+self._range_readings: dict[RangeDirection, Stamped[RangeReading]] = {}
+self._battery_voltage: Stamped[float] | None = None
+self._previous_battery_voltage: Stamped[float] | None = None
+self._drone_status: Stamped[DroneStatus] | None = None</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L35-L41">telemetry_buffer.py 35-41 · TelemetryBuffer.__init__()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">self._range_readings[RangeDirection.DOWN] = Stamped(
+    RangeReading(RangeStatus.DISTANCE, 0.412), arrival_time=73.418, drone_time=1234.567)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> keeps the latest value of each <span class="term" tabindex="0" data-term="Telemetry">telemetry</span> variable, one slot each: a new value replaces the old one, so nothing queues up. The receive thread's writers stamp each value with its arrival time on the PC's <span class="term" tabindex="0" data-term="Clock">clock</span> and store it under the lock. The <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread copies the slots out once a tick.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L45-L101">the writers</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0007-snapshot-blackboard-telemetry-buffer.md">ADR-0007</a></div>
+        </div>
+
+        <div class="trip-card" data-for="snapshot" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>Snapshot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/adapter.py:331,334-339"><pre><code><span class="k">def</span> take_snapshot(self, dt: float) -&gt; Snapshot:
+    <span class="c">...</span>
+    self._link.raise_if_lost()
+    <span class="k">return</span> self._log_blocks.telemetry.snapshot(
+        dt,
+        is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb,
+        may_be_flying=self._take_off_and_landing.may_be_flying(),
+    )</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L331-L339">adapter.py 331-339 · CrazyflieAdapter.take_snapshot()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Snapshot(time=73.431, dt=0.051, ..., range_readings=RangeReadings(
+    ..., down=Stamped(...)), ..., may_be_flying=True)</pre>
+          <p>Each <span class="term" tabindex="0" data-term="Tick">tick</span> starts by copying the buffer into a <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, a frozen dataclass that every step of the tick reads. The copy takes the <span class="term" tabindex="0" data-term="Stamped value">stamped values</span>' references under the lock, so each is the object a <span class="term" tabindex="0" data-term="Callback">callback</span> stored. Section 2 opens every field.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L138-L178">telemetry_buffer.py 138-178</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L117-L146">snapshot.py 117-146</a><a href="adapter.html#s3">chapter 1: packets and ticks</a></div>
+        </div>
+
+      </div>
+    </div>
+    <figcaption>The tick's order and what crosses each boundary: <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#1-data-flow">ARCHITECTURE.md, data flow</a> and <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/ARCHITECTURE.md#5-timing-and-threads">threads</a>.</figcaption>
+  </figure>
+
+  <h3 class="sub">Follow One Reading</h3>
+  <p class="prose">One down range reading, the drone's height above the floor, takes six forms on its way from the Flow deck to the code that reads it.</p>
+  <figure class="fig">
+    <p class="interact"><b>How to interact</b>Click a step, or Next, to follow the reading from the drone to its readers.</p>
+    <div class="split reading-split">
+      <div class="mlist" id="reading">
+        <button type="button" class="mod reading firmware sel" data-reading="1" aria-pressed="true"><span class="name">1. On the drone</span><span class="lines">range.zrange</span><span class="job">An integer in millimeters, in a log packet</span></button>
+        <button type="button" class="mod reading cflib" data-reading="2" aria-pressed="false"><span class="name">2. In cflib</span><span class="lines">data["range.zrange"]</span><span class="job">A value in a dict, with the packet's timestamp</span></button>
+        <button type="button" class="mod reading project" data-reading="3" aria-pressed="false"><span class="name">3. Converted</span><span class="lines">RangeReading</span><span class="job">A frozen dataclass, in meters</span></button>
+        <button type="button" class="mod reading project" data-reading="4" aria-pressed="false"><span class="name">4. Stamped</span><span class="lines">Stamped</span><span class="job">With its arrival time, in the buffer's slot</span></button>
+        <button type="button" class="mod reading project" data-reading="5" aria-pressed="false"><span class="name">5. In the snapshot</span><span class="lines">range_readings.down</span><span class="job">The same object, at the next tick</span></button>
+        <button type="button" class="mod reading project" data-reading="6" aria-pressed="false"><span class="name">6. Read</span><span class="lines">fresh_down_distance()</span><span class="job">By the pre-check, take-off and touchdown</span></button>
+      </div>
+      <div class="panel" aria-live="polite">
+
+        <div class="reading-card" data-for="1">
+          <span class="label own firmware">Firmware · on the drone</span><h3>On the drone</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:41-42,62-66"><pre><code>DOWN_RANGE_PERIOD_MS = 20
+<span class="c">"""The Flow deck reads the down range every 25 ms (ADR-0023)."""</span>
+<span class="c">...</span>
+_DOWN_RANGE_VARIABLE = <span class="c">"range.zrange"</span>  <span class="c"># on the Flow deck</span>
+_VELOCITY_VARIANCE_VARIABLES = (<span class="c">"kalman.varPX"</span>, <span class="c">"kalman.varPY"</span>)
+<span class="c">"""m²/s²: the velocity variances in the drone's forward and sideways directions (ADR-0054)."""</span>
+_DOWN_VARIABLES = (_DOWN_RANGE_VARIABLE, *_VELOCITY_VARIANCE_VARIABLES)
+<span class="c">"""A uint16 and 2 floats: 10 bytes of a log block's 26 (ADR-0054)."""</span></code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L41-L66">log_blocks.py 41-66</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">range.zrange = 412</pre>
+          <p>The <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span> measures the distance to the floor, and the <span class="term" tabindex="0" data-term="Firmware">firmware</span> logs it as <code>range.zrange</code>, an unsigned 16-bit integer in millimeters. Its <span class="term" tabindex="0" data-term="Log block">log block</span> carries it with the two velocity variances every <span class="from-code" tabindex="0" data-const="DOWN_RANGE_PERIOD_MS">20&nbsp;ms</span>.</p>
+          <button type="button" class="btn next" data-reading-next="2">Next: in cflib</button>
+        </div>
+
+        <div class="reading-card" data-for="2" hidden>
+          <span class="label own cflib">cflib · its receive thread</span><h3>In cflib</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:107-110"><pre><code><span class="k">type</span> _LogData = dict[str, float]
+<span class="c">"""One log sample: variable name to value, as cflib delivers it."""</span>
+<span class="k">type</span> _LogCallback = Callable[[int, _LogData, LogConfig], None]
+<span class="c">"""cflib's log callback signature: (timestamp in ms, data, the log block)."""</span></code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L107-L110">log_blocks.py 107-110</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">timestamp = 1234567
+data["range.zrange"] = 412</pre>
+          <p><span class="term" tabindex="0" data-term="cflib">cflib</span>'s receive thread unpacks the packet into its 24-bit timestamp and a <code>dict</code> of variable names to values, and passes both to the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s <span class="term" tabindex="0" data-term="Callback">callback</span>. cflib makes no values of its own here: it only unpacks the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s.</p>
+          <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the log packet</a></div>
+          <button type="button" class="btn next" data-reading-next="3">Next: converted</button>
+        </div>
+
+        <div class="reading-card" data-for="3" hidden>
+          <span class="label own project">This project · cflib's receive thread</span><h3>Converted</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/conversions.py:20-24"><pre><code><span class="k">def</span> range_reading_from_mm(range_mm: int) -&gt; RangeReading:
+    <span class="c">"""Convert a raw range sensor value in millimeters into a range reading."""</span>
+    <span class="k">if</span> range_mm &gt;= OUT_OF_RANGE_THRESHOLD_MM:
+        <span class="k">return</span> RangeReading.out_of_range()
+    <span class="k">return</span> RangeReading.at_distance(range_mm / 1000.0)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L20-L24">conversions.py 20-24 · range_reading_from_mm()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">range_reading_from_mm(412)  returns  RangeReading(RangeStatus.DISTANCE, 0.412)
+the timestamp 1234567       becomes  drone_time = 1234.567</pre>
+          <p>The <span class="term" tabindex="0" data-term="Callback">callback</span> turns the integer into a <span class="term" tabindex="0" data-term="Range reading">range reading</span> in meters, a frozen dataclass, and the timestamp into the drone's time in seconds. The battery voltage skips this step: <code>pm.vbat</code> already comes in volts, and <code>_on_battery</code> writes it as it is.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L304-L310">log_blocks.py 304-310</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L51-L76">snapshot.py 51-76</a></div>
+          <button type="button" class="btn next" data-reading-next="4">Next: stamped</button>
+        </div>
+
+        <div class="reading-card" data-for="4" hidden>
+          <span class="label own project">This project · cflib's receive thread</span><h3>Stamped</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/telemetry_buffer.py:60-64,70-75"><pre><code><span class="k">def</span> write_range_readings(
+    self,
+    range_readings: Mapping[RangeDirection, RangeReading],
+    drone_time: float | None,
+) -&gt; None:
+    <span class="c">...</span>
+    arrival_time = self._clock.now()
+    stamped = {
+        direction: Stamped(reading, arrival_time, drone_time) <span class="k">for</span> direction, reading <span class="k">in</span> range_readings.items()
+    }
+    <span class="k">with</span> self._lock:
+        self._range_readings.update(stamped)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L60-L75">telemetry_buffer.py 60-75 · TelemetryBuffer.write_range_readings()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(RangeReading(RangeStatus.DISTANCE, 0.412), arrival_time=73.418, drone_time=1234.567)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span>'s writer stamps the reading with its arrival time on the PC's <span class="term" tabindex="0" data-term="Clock">clock</span>, making it a <span class="term" tabindex="0" data-term="Stamped value">stamped value</span>, then stores it under the lock in place of the down range before it.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L17-L37">snapshot.py 17-37</a></div>
+          <button type="button" class="btn next" data-reading-next="5">Next: in the snapshot</button>
+        </div>
+
+        <div class="reading-card" data-for="5" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>In the snapshot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/telemetry_buffer.py:153,165-172"><pre><code>range_readings = dict(self._range_readings)
+<span class="c">...</span>
+range_readings=RangeReadings(
+    front=range_readings.get(RangeDirection.FRONT),
+    back=range_readings.get(RangeDirection.BACK),
+    left=range_readings.get(RangeDirection.LEFT),
+    right=range_readings.get(RangeDirection.RIGHT),
+    up=range_readings.get(RangeDirection.UP),
+    down=range_readings.get(RangeDirection.DOWN),
+),</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L153-L172">telemetry_buffer.py 153-172 · TelemetryBuffer.snapshot()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">snapshot.time = 73.431
+snapshot.range_readings.down.age(snapshot.time) = 0.013</pre>
+          <p>At the next <span class="term" tabindex="0" data-term="Tick">tick</span>, the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> copies the reference, not the reading: a Python variable holds a reference, never a copy, so the snapshot's down range is the very object the writer stored. Its age is the snapshot's time minus its arrival time.</p>
+          <button type="button" class="btn next" data-reading-next="6">Next: read</button>
+        </div>
+
+        <div class="reading-card" data-for="6" hidden>
+          <span class="label own project">This project · the tick's thread</span><h3>Read</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/touchdown.py:29-39"><pre><code><span class="k">def</span> fresh_down_distance(snapshot: Snapshot, now: float) -&gt; Stamped[float] | None:
+    <span class="c">"""The down range's distance, if it's a fresh distance reading."""</span>
+    down = snapshot.range_readings.down
+    <span class="k">if</span> (
+        down <span class="k">is</span> None
+        <span class="k">or</span> down.age(now) &gt; STALE_AFTER
+        <span class="k">or</span> down.value.status <span class="k">is</span> <span class="k">not</span> RangeStatus.DISTANCE
+        <span class="k">or</span> down.value.distance <span class="k">is</span> None
+    ):
+        <span class="k">return</span> None
+    <span class="k">return</span> Stamped(down.value.distance, down.arrival_time, down.drone_time)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L29-L39">touchdown.py 29-39 · fresh_down_distance()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">fresh_down_distance(snapshot, snapshot.time)  returns  Stamped(0.412, 73.418, 1234.567)</pre>
+          <p>Three places read it. The <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> fails on a down range older than <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span>. A take-off is refused unless it reads the floor. <span class="term" tabindex="0" data-term="Touchdown">Touchdown</span> takes only a fresh distance, as above. The <span class="term" tabindex="0" data-term="Recorder">recorder</span> also writes it into the <span class="term" tabindex="0" data-term="Tick">tick</span>'s line.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L94-L100">the pre-check's values</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L253-L262">the floor check</a></div>
+        </div>
+
+      </div>
+    </div>
+  </figure>
+</section>
+
+<!-- ======================================================= 2 -->
+<section class="stop" id="s2">
+  <div class="stop-head"><span class="stop-num">02</span><h2>The Snapshot</h2></div>
+  <p class="lede">Each <span class="term" tabindex="0" data-term="Tick">tick</span> starts with a <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, and a <span class="term" tabindex="0" data-term="Behavior">behavior</span> gets it as the first argument of <code>tick(snapshot, ask_safety_layer)</code>:</p>
+  <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:117-146"><pre><code>@dataclass(frozen=True, slots=True)
+<span class="k">class</span> Snapshot:
+    <span class="c">"""Everything a behavior knows about the drone for one tick.</span>
+
+<span class="c">    Telemetry fields are None until their first value arrives.</span>
+<span class="c">    """</span>
+
+    time: float
+    <span class="c">"""When the snapshot was taken, in seconds, read after its values are copied (ADR-0046).</span>
+<span class="c">    Behaviors read time here, never from a clock (ADR-0009)."""</span>
+    dt: float
+    <span class="c">"""Seconds since the previous tick."""</span>
+    position_estimate: Stamped[Vector3] | None
+    <span class="c">"""The drone's estimated position: world frame, meters. It drifts. Its height comes</span>
+<span class="c">    mostly from the down range sensor, so it isn't an independent check on that reading."""</span>
+    velocity_estimate: Stamped[Vector3] | None
+    <span class="c">"""The drone's estimated velocity: world frame, meters per second."""</span>
+    velocity_uncertainty: Stamped[float] | None
+    <span class="c">"""Meters per second: how far off the horizontal velocity estimate may be (ADR-0054)."""</span>
+    range_readings: RangeReadings
+    battery_voltage: Stamped[float] | None
+    <span class="c">"""Battery voltage in volts."""</span>
+    previous_battery_voltage: Stamped[float] | None
+    <span class="c">"""The battery reading before `battery_voltage`, in volts (ADR-0069). None until a second one arrives."""</span>
+    drone_status: Stamped[DroneStatus] | None
+    is_in_initial_climb: bool
+    <span class="c">"""Whether the initial climb is running, as the adapter knew when it took the snapshot (ADR-0054)."""</span>
+    may_be_flying: bool
+    <span class="c">"""The adapter's "may be flying" when it took the snapshot (ADR-0039, ADR-0060). Unlike the</span>
+<span class="c">    drone status, it says not flying as soon as our motor stop is sent."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L117-L146">snapshot.py 117-146 · Snapshot</a></figcaption></figure>
+  <p class="prose">The <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> keeps the latest value of each, and once a tick the snapshot copies them. <a href="adapter.html#s3">Chapter 1's section 3</a> draws the packets and ticks on a timeline, with each value's age at a tick.</p>
+
+  <figure class="fig">
+    <p class="interact"><b>How to interact</b>Click a field to see its type, where its value comes from and the code that reads it. A field marked ▸ opens to show its parts.</p>
+    <div class="split snap-split">
+      <div class="fig-frame">
+        <span class="label tree-label">For example: one tick, climbing through 0.41&nbsp;m after a take-off</span>
+        <div class="tree" id="snap">
+          <button type="button" class="node d0 source" data-node="buffer" aria-pressed="false"><span class="nm"><i></i>TelemetryBuffer</span><span class="vl">copied once a tick</span></button>
+          <button type="button" class="node d0" data-node="snapshot" aria-pressed="true"><span class="nm"><i></i>Snapshot</span><span class="vl">a frozen dataclass</span></button>
+          <button type="button" class="node d1 project" data-node="time" aria-pressed="false"><span class="nm"><i></i>time</span><span class="vl">73.431</span></button>
+          <button type="button" class="node d1 project" data-node="dt" aria-pressed="false"><span class="nm"><i></i>dt</span><span class="vl">0.051</span></button>
+          <button type="button" class="node d1 firmware" data-node="position_estimate" aria-pressed="false" aria-expanded="false" aria-controls="snap-position"><span class="nm"><i></i>position_estimate</span><span class="vl">(0.012, -0.018, 0.405)</span></button>
+          <div class="kids" id="snap-position" hidden>
+            <button type="button" class="node d2 firmware" data-node="position_estimate" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">Vector3(x=0.012, y=-0.018, z=0.405)</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.421</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.570</span></button>
+          </div>
+          <button type="button" class="node d1 firmware" data-node="velocity_estimate" aria-pressed="false" aria-expanded="false" aria-controls="snap-velocity"><span class="nm"><i></i>velocity_estimate</span><span class="vl">(0.004, -0.011, 0.287)</span></button>
+          <div class="kids" id="snap-velocity" hidden>
+            <button type="button" class="node d2 firmware" data-node="velocity_estimate" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">Vector3(x=0.004, y=-0.011, z=0.287)</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.421</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.570</span></button>
+          </div>
+          <button type="button" class="node d1 project" data-node="velocity_uncertainty" aria-pressed="false" aria-expanded="false" aria-controls="snap-uncertainty"><span class="nm"><i></i>velocity_uncertainty</span><span class="vl">0.02</span></button>
+          <div class="kids" id="snap-uncertainty" hidden>
+            <button type="button" class="node d2 project" data-node="velocity_uncertainty" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">0.02</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.418</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.567</span></button>
+          </div>
+          <button type="button" class="node d1" data-node="range_readings" aria-pressed="false" aria-expanded="false" aria-controls="snap-ranges"><span class="nm"><i></i>range_readings</span><span class="vl">6 directions</span></button>
+          <div class="kids" id="snap-ranges" hidden>
+            <button type="button" class="node d2 firmware" data-node="multiranger" aria-pressed="false" aria-expanded="false" aria-controls="snap-front"><span class="nm"><i></i>front</span><span class="vl">distance 1.236</span></button>
+            <div class="kids" id="snap-front" hidden>
+              <button type="button" class="node d3 firmware" data-node="multiranger" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.DISTANCE, 1.236)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.375</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.524</span></button>
+            </div>
+            <button type="button" class="node d2 firmware" data-node="multiranger" aria-pressed="false" aria-expanded="false" aria-controls="snap-back"><span class="nm"><i></i>back</span><span class="vl">distance 0.874</span></button>
+            <div class="kids" id="snap-back" hidden>
+              <button type="button" class="node d3 firmware" data-node="multiranger" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.DISTANCE, 0.874)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.375</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.524</span></button>
+            </div>
+            <button type="button" class="node d2 firmware" data-node="multiranger" aria-pressed="false" aria-expanded="false" aria-controls="snap-left"><span class="nm"><i></i>left</span><span class="vl">out of range</span></button>
+            <div class="kids" id="snap-left" hidden>
+              <button type="button" class="node d3 firmware" data-node="multiranger" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.OUT_OF_RANGE, None)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.375</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.524</span></button>
+            </div>
+            <button type="button" class="node d2 firmware" data-node="multiranger" aria-pressed="false" aria-expanded="false" aria-controls="snap-right"><span class="nm"><i></i>right</span><span class="vl">distance 2.105</span></button>
+            <div class="kids" id="snap-right" hidden>
+              <button type="button" class="node d3 firmware" data-node="multiranger" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.DISTANCE, 2.105)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.375</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.524</span></button>
+            </div>
+            <button type="button" class="node d2 firmware" data-node="multiranger" aria-pressed="false" aria-expanded="false" aria-controls="snap-up"><span class="nm"><i></i>up</span><span class="vl">distance 1.952</span></button>
+            <div class="kids" id="snap-up" hidden>
+              <button type="button" class="node d3 firmware" data-node="multiranger" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.DISTANCE, 1.952)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.375</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.524</span></button>
+            </div>
+            <button type="button" class="node d2 firmware" data-node="down" aria-pressed="false" aria-expanded="false" aria-controls="snap-down"><span class="nm"><i></i>down</span><span class="vl">distance 0.412</span></button>
+            <div class="kids" id="snap-down" hidden>
+              <button type="button" class="node d3 firmware" data-node="down" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">RangeReading(RangeStatus.DISTANCE, 0.412)</span></button>
+              <button type="button" class="node d3 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.418</span></button>
+              <button type="button" class="node d3 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.567</span></button>
+            </div>
+          </div>
+          <button type="button" class="node d1 firmware" data-node="battery_voltage" aria-pressed="false" aria-expanded="false" aria-controls="snap-battery"><span class="nm"><i></i>battery_voltage</span><span class="vl">3.95</span></button>
+          <div class="kids" id="snap-battery" hidden>
+            <button type="button" class="node d2 firmware" data-node="battery_voltage" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">3.95</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">72.953</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.102</span></button>
+          </div>
+          <button type="button" class="node d1 firmware" data-node="previous_battery_voltage" aria-pressed="false" aria-expanded="false" aria-controls="snap-previous"><span class="nm"><i></i>previous_battery_voltage</span><span class="vl">3.96</span></button>
+          <div class="kids" id="snap-previous" hidden>
+            <button type="button" class="node d2 firmware" data-node="previous_battery_voltage" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">3.96</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">71.951</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1233.102</span></button>
+          </div>
+          <button type="button" class="node d1 firmware" data-node="drone_status" aria-pressed="false" aria-expanded="false" aria-controls="snap-status"><span class="nm"><i></i>drone_status</span><span class="vl">armed, flying</span></button>
+          <div class="kids" id="snap-status" hidden>
+            <button type="button" class="node d2 firmware" data-node="drone_status" aria-pressed="false"><span class="nm"><i></i>value</span><span class="vl">DroneStatus(is_armed=True, is_flying=True, ...)</span></button>
+            <button type="button" class="node d2 project" data-node="arrival_time" aria-pressed="false"><span class="nm"><i></i>arrival_time</span><span class="vl">73.421</span></button>
+            <button type="button" class="node d2 firmware" data-node="drone_time" aria-pressed="false"><span class="nm"><i></i>drone_time</span><span class="vl">1234.570</span></button>
+          </div>
+          <button type="button" class="node d1 project" data-node="is_in_initial_climb" aria-pressed="false"><span class="nm"><i></i>is_in_initial_climb</span><span class="vl">False</span></button>
+          <button type="button" class="node d1 project" data-node="may_be_flying" aria-pressed="false"><span class="nm"><i></i>may_be_flying</span><span class="vl">True</span></button>
+        </div>
+        <div class="legend">
+          <span><i class="dot own-firmware"></i>Measured or estimated on the drone, by the firmware</span>
+          <span><i class="dot own-project"></i>Worked out on the PC, by this project</span>
+          <span><i class="dot own-cflib"></i>cflib makes none of them: it unpacks packets</span>
+        </div>
+      </div>
+      <div class="panel" id="snap-info" aria-live="polite">
+
+        <div class="snap-card" data-for="snapshot">
+          <span class="label own project">This project · the tick's thread</span><h3>Snapshot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/behaviors/behavior.py:15-25"><pre><code><span class="k">class</span> Behavior(ABC):
+    <span class="c">"""Decision-making logic, run once per tick while the safety pre-check passes."""</span>
+
+    @abstractmethod
+    <span class="k">def</span> tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -&gt; bool:
+        <span class="c">"""Decide this tick, making command requests through `ask_safety_layer`. Returns True when done.</span>
+
+<span class="c">        Only runs after the safety pre-check passed, so every value the safety</span>
+<span class="c">        pre-check checks is present and fresh, and the position estimate and</span>
+<span class="c">        battery voltage are finite (see `safety_pre_check`).</span>
+<span class="c">        """</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/behaviors/behavior.py#L15-L25">behavior.py 15-25 · Behavior</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">snapshot = Snapshot(time=73.431, dt=0.051, position_estimate=Stamped(...), ...)
+behavior.tick(snapshot, ask_safety_layer)  returns  False: not done yet</pre>
+          <p>A <span class="term" tabindex="0" data-term="Behavior">behavior</span> gets the <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> as the first argument of <code>tick()</code>. Python passes it by reference, never as a copy: the <span class="term" tabindex="0" data-term="Tick step">tick step</span> hands the same object to the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>, the take-off and landing update, the behavior and the <span class="term" tabindex="0" data-term="Recorder">recorder</span>. It's a frozen dataclass, so setting a field raises <code>FrozenInstanceError</code>. If a step could change it, a behavior could act on a value the pre-check never checked.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L117-L146">snapshot.py 117-146</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_step.py#L57-L81">tick_step.py 57-81</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0018-frozen-dataclasses-with-slots.md">ADR-0018</a></div>
+        </div>
+
+        <div class="snap-card" data-for="buffer" hidden>
+          <span class="label own project">This project · both threads</span><h3>The telemetry buffer</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/telemetry_buffer.py:77-81"><pre><code><span class="k">def</span> write_battery_voltage(self, voltage: float, drone_time: float | None) -&gt; None:
+    stamped = Stamped(voltage, self._clock.now(), drone_time)
+    <span class="k">with</span> self._lock:
+        self._previous_battery_voltage = self._battery_voltage
+        self._battery_voltage = stamped</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L77-L81">telemetry_buffer.py 77-81 · TelemetryBuffer.write_battery_voltage()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">before:  _battery_voltage          = Stamped(3.96, arrival_time=71.951, drone_time=1233.102)
+write_battery_voltage(3.95, 1234.102), at 72.953
+after:   _previous_battery_voltage = Stamped(3.96, arrival_time=71.951, drone_time=1233.102)
+         _battery_voltage          = Stamped(3.95, arrival_time=72.953, drone_time=1234.102)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span> keeps one slot for each <span class="term" tabindex="0" data-term="Telemetry">telemetry</span> value, and each writer replaces its slot's value. Values never queue up: the <span class="term" tabindex="0" data-term="State block">state block</span> sends a position every <span class="from-code" tabindex="0" data-const="STATE_PERIOD_MS">20&nbsp;ms</span>, faster than the <span class="term" tabindex="0" data-term="Tick rate">tick rate</span> of <span class="from-code" tabindex="0" data-const="TICK_RATE">20&nbsp;Hz</span>, and a queue would hand each <span class="term" tabindex="0" data-term="Tick">tick</span> older positions it has no use for. The battery voltage keeps one more slot, for the reading before. Each <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> copies every slot under the lock.</p>
+          <div class="links"><a href="#s1">section 1: the buffer's slots</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L138-L178">snapshot()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0007-snapshot-blackboard-telemetry-buffer.md">ADR-0007</a></div>
+        </div>
+
+        <div class="snap-card" data-for="time" hidden>
+          <span class="label own project">This project · the PC's clock</span><h3><code>time</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:124-126"><pre><code>time: float
+<span class="c">"""When the snapshot was taken, in seconds, read after its values are copied (ADR-0046).</span>
+<span class="c">Behaviors read time here, never from a clock (ADR-0009)."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L124-L126">snapshot.py 124-126 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">snapshot.time = 73.431
+snapshot.position_estimate.age(snapshot.time) = 0.010</pre>
+          <dl class="kv">
+            <dt>Made by</dt><dd><code>self._clock.now()</code> in <code>TelemetryBuffer.snapshot()</code>, after the copy, under the lock</dd>
+            <dt>Read by</dt><dd>every age check, and every <span class="term" tabindex="0" data-term="Behavior">behavior</span>, as its present time</dd>
+          </dl>
+          <p>The PC's <span class="term" tabindex="0" data-term="Clock">clock</span> when the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> was taken, read after the copy, so no value in the snapshot is newer than its time. A behavior reads its time here, never from a clock: one that read the clock itself would see a later time than the one its values' ages count from, and a test can build a snapshot with any time it needs.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L149-L157">telemetry_buffer.py 149-157</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0046-snapshot-time-read-after-the-copy.md">ADR-0046</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0009-clock-abstraction.md">ADR-0009</a></div>
+        </div>
+
+        <div class="snap-card" data-for="dt" hidden>
+          <span class="label own project">This project · the tick loop</span><h3><code>dt</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/loop/tick_loop.py:231-234"><pre><code>self._clock.sleep_until(due_time)
+start = self._clock.now()
+dt = 0.0 <span class="k">if</span> previous_start <span class="k">is</span> None <span class="k">else</span> start - previous_start
+previous_start = start</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_loop.py#L231-L234">tick_loop.py 231-234 · TickLoop._run_ticks()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">snapshot.dt = 0.051</pre>
+          <dl class="kv">
+            <dt>Made by</dt><dd>the <span class="term" tabindex="0" data-term="Tick loop">tick loop</span>, from the starts of this <span class="term" tabindex="0" data-term="Tick">tick</span> and the one before, passed to <code>take_snapshot(dt)</code></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Mock adapter">mock adapter</span>, which moves its fake drone by it, and the <span class="term" tabindex="0" data-term="Recorder">recorder</span></dd>
+          </dl>
+          <p>Seconds between the starts of the last two ticks, at a <span class="term" tabindex="0" data-term="Tick rate">tick rate</span> of <span class="from-code" tabindex="0" data-const="TICK_RATE">20&nbsp;Hz</span>. It's 0 on the first tick. The <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s code doesn't read it.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_loop.py#L226-L255">tick_loop.py 226-255</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0023-tick-rate-20-hz.md">ADR-0023</a></div>
+        </div>
+
+        <div class="snap-card" data-for="position_estimate" hidden>
+          <span class="label own firmware">Firmware · the state block</span><h3><code>position_estimate</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:129-131"><pre><code>position_estimate: Stamped[Vector3] | None
+<span class="c">"""The drone's estimated position: world frame, meters. It drifts. Its height comes</span>
+<span class="c">mostly from the down range sensor, so it isn't an independent check on that reading."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L129-L131">snapshot.py 129-131 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(Vector3(x=0.012, y=-0.018, z=0.405), arrival_time=73.421, drone_time=1234.570)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>stateEstimate.x</code>, <code>.y</code> and <code>.z</code>: floats in the <span class="term" tabindex="0" data-term="State block">state block</span>, every <span class="from-code" tabindex="0" data-const="STATE_PERIOD_MS">20&nbsp;ms</span></dd>
+            <dt>Written by</dt><dd><code>write_estimates_and_status()</code>, with the velocity estimate and the <span class="term" tabindex="0" data-term="Drone status">drone status</span> from the same packet</dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: present, finite and fresh, and its height for the in-flight check; <code>judge()</code>, for a take-off: still at the <span class="term" tabindex="0" data-term="Reset point">reset point</span>; the <span class="term" tabindex="0" data-term="Hover test">hover test</span>: its height</dd>
+          </dl>
+          <p>The <span class="term" tabindex="0" data-term="State estimate">state estimate</span>'s position, which the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s <span class="term" tabindex="0" data-term="Estimator">estimator</span> fuses from the drone's sensors: meters, in the <span class="term" tabindex="0" data-term="World frame">world frame</span>. It <span class="term" tabindex="0" data-term="Drift">drifts</span>, and its height comes mostly from the down range, so it isn't an independent check on that reading.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L274-L302">_on_state()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/geometry.py#L8-L19">Vector3</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L109-L146">safety_pre_check()</a></div>
+        </div>
+
+        <div class="snap-card" data-for="velocity_estimate" hidden>
+          <span class="label own firmware">Firmware · the state block</span><h3><code>velocity_estimate</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:132-133"><pre><code>velocity_estimate: Stamped[Vector3] | None
+<span class="c">"""The drone's estimated velocity: world frame, meters per second."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L132-L133">snapshot.py 132-133 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(Vector3(x=0.004, y=-0.011, z=0.287), arrival_time=73.421, drone_time=1234.570)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>stateEstimate.vx</code>, <code>.vy</code> and <code>.vz</code>: floats in the <span class="term" tabindex="0" data-term="State block">state block</span>, every <span class="from-code" tabindex="0" data-const="STATE_PERIOD_MS">20&nbsp;ms</span></dd>
+            <dt>Written by</dt><dd><code>write_estimates_and_status()</code>, with the position estimate and the <span class="term" tabindex="0" data-term="Drone status">drone status</span></dd>
+            <dt>Read by</dt><dd><code>judge()</code>, for a take-off: the estimate must be still on the floor; the <span class="term" tabindex="0" data-term="Recorder">recorder</span></dd>
+          </dl>
+          <p>The <span class="term" tabindex="0" data-term="State estimate">state estimate</span>'s velocity, in meters per second: here, climbing at about 0.3&nbsp;m/s. No check reads its age: it comes in the same packet as the position estimate, so the two go stale together.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L265-L294">the take-off's estimate check</a><a href="adapter.html#s3">chapter 1: the state block's 26 bytes</a></div>
+        </div>
+
+        <div class="snap-card" data-for="velocity_uncertainty" hidden>
+          <span class="label own project">This project · from the firmware's variances</span><h3><code>velocity_uncertainty</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/conversions.py:27-35"><pre><code><span class="k">def</span> velocity_uncertainty_from_variances(variance_px: float, variance_py: float) -&gt; float:
+    <span class="c">"""The velocity uncertainty in m/s from `kalman.varPX` and `varPY` in m²/s² (ADR-0054).</span>
+
+<span class="c">    NaN when either variance isn't finite or is negative.</span>
+<span class="c">    """</span>
+    variances = (variance_px, variance_py)
+    <span class="k">if</span> <span class="k">not</span> all(math.isfinite(variance) <span class="k">and</span> variance &gt;= 0.0 <span class="k">for</span> variance <span class="k">in</span> variances):
+        <span class="k">return</span> math.nan
+    <span class="k">return</span> math.sqrt(max(variances))</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L27-L35">conversions.py 27-35 · velocity_uncertainty_from_variances()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">velocity_uncertainty_from_variances(0.0004, 0.0003)  returns  0.02
+Stamped(0.02, arrival_time=73.418, drone_time=1234.567)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>kalman.varPX</code> and <code>kalman.varPY</code>: floats in the down range's <span class="term" tabindex="0" data-term="Log block">log block</span>, every <span class="from-code" tabindex="0" data-const="DOWN_RANGE_PERIOD_MS">20&nbsp;ms</span></dd>
+            <dt>Written by</dt><dd><code>write_velocity_uncertainty()</code>, from <code>_on_down_range()</code></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>, in flight, outside the <span class="term" tabindex="0" data-term="Initial climb">initial climb</span>; <code>judge()</code>, for a take-off; the initial climb, at its end</dd>
+          </dl>
+          <p>The <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span>: how far off the <span class="term" tabindex="0" data-term="Estimator">estimator</span> thinks its horizontal velocity estimate may be. This project works it out from the estimator's two variances. It stays small while <span class="term" tabindex="0" data-term="Flow">flow</span> arrives and grows without it, so flow counts as arriving while it's under a limit: <span class="from-code" tabindex="0" data-const="FLOW_VELOCITY_UNCERTAINTY">0.03&nbsp;m/s</span> at take-off, and in flight a limit that grows with height.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L307-L315">_on_down_range()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L149-L174">the in-flight check</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0054-a-fresh-estimate-for-every-take-off.md">ADR-0054</a></div>
+        </div>
+
+        <div class="snap-card" data-for="range_readings" hidden>
+          <span class="label own project">This project · a frozen dataclass</span><h3><code>range_readings</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:90-100"><pre><code>@dataclass(frozen=True, slots=True)
+<span class="k">class</span> RangeReadings:
+    <span class="c">"""The six range readings in a snapshot. None means no reading has arrived yet."""</span>
+
+    front: Stamped[RangeReading] | None
+    back: Stamped[RangeReading] | None
+    left: Stamped[RangeReading] | None
+    right: Stamped[RangeReading] | None
+    up: Stamped[RangeReading] | None
+    down: Stamped[RangeReading] | None
+    <span class="c">"""Distance to whatever is below. Altitude comes from the position estimate."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L90-L100">snapshot.py 90-100 · RangeReadings</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">RangeReadings(front=Stamped(RangeReading(RangeStatus.DISTANCE, 1.236), ...), ...,
+              down=Stamped(RangeReading(RangeStatus.DISTANCE, 0.412), ...))</pre>
+          <p>The <span class="term" tabindex="0" data-term="Range readings">range readings</span>: one stamped <span class="term" tabindex="0" data-term="Range reading">range reading</span> for each <span class="term" tabindex="0" data-term="Range direction">range direction</span>, front, back, left, right, up and down. The down range comes from the <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span> every <span class="from-code" tabindex="0" data-const="DOWN_RANGE_PERIOD_MS">20&nbsp;ms</span>, and the other five from the <span class="term" tabindex="0" data-term="Multi-ranger deck">Multi-ranger deck</span> every <span class="from-code" tabindex="0" data-const="MULTIRANGER_PERIOD_MS">100&nbsp;ms</span>. None means no reading has arrived yet. Each reading's <span class="term" tabindex="0" data-term="Range status">range status</span> says whether it's a distance, out of range (clear) or invalid (unknown).</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L40-L87">snapshot.py 40-87</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0008-drone-interface.md">ADR-0008</a></div>
+        </div>
+
+        <div class="snap-card" data-for="down" hidden>
+          <span class="label own firmware">Firmware · the Flow deck</span><h3><code>range_readings.down</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:51-62"><pre><code>@dataclass(frozen=True, slots=True)
+<span class="k">class</span> RangeReading:
+    <span class="c">"""The distance a range sensor measures in one direction."""</span>
+
+    status: RangeStatus
+    distance: float | None
+    <span class="c">"""Meters to the detected surface. Set only when `status` is DISTANCE."""</span>
+
+    <span class="k">def</span> __post_init__(self) -&gt; None:
+        has_distance = self.distance <span class="k">is</span> <span class="k">not</span> None
+        <span class="k">if</span> (self.status <span class="k">is</span> RangeStatus.DISTANCE) != has_distance:
+            <span class="k">raise</span> ValueError(<span class="c">f"A {self.status.value} reading can't have distance={self.distance}"</span>)</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L51-L62">snapshot.py 51-62 · RangeReading</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(RangeReading(RangeStatus.DISTANCE, 0.412), arrival_time=73.418, drone_time=1234.567)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>range.zrange</code>: an unsigned 16-bit integer in millimeters, in its <span class="term" tabindex="0" data-term="Log block">log block</span>, every <span class="from-code" tabindex="0" data-const="DOWN_RANGE_PERIOD_MS">20&nbsp;ms</span></dd>
+            <dt>Converted by</dt><dd><code>range_reading_from_mm()</code>, to meters</dd>
+            <dt>Written by</dt><dd><code>write_range_readings()</code>, from <code>_on_down_range()</code></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: fresh; <code>judge()</code>: a take-off or an <span class="term" tabindex="0" data-term="Estimate reset">estimate reset</span> only on the floor; <span class="term" tabindex="0" data-term="Touchdown">touchdown</span></dd>
+          </dl>
+          <p>The distance to the floor, from the <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span>. A <span class="term" tabindex="0" data-term="Range reading">range reading</span> is a frozen dataclass that checks itself when it's made: a distance reading must have a distance, and the other statuses can't. <a href="#s1">Section 1's Follow One Reading</a> follows this value from the drone to its readers.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L29-L39">fresh_down_distance()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L253-L262">the floor check</a></div>
+        </div>
+
+        <div class="snap-card" data-for="multiranger" hidden>
+          <span class="label own firmware">Firmware · the Multi-ranger deck</span><h3>Front, back, left, right, up</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/log_blocks.py:358-363"><pre><code><span class="k">def</span> _on_multiranger(self, timestamp: int, data: _LogData, log_config: LogConfig) -&gt; None:
+    readings = {
+        direction: range_reading_from_mm(int(data[variable]))
+        <span class="k">for</span> direction, variable <span class="k">in</span> _MULTIRANGER_VARIABLES.items()
+    }
+    self._telemetry.write_range_readings(readings, self._drone_time(timestamp))</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L358-L363">log_blocks.py 358-363 · LogBlocks._on_multiranger()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">front = Stamped(RangeReading(RangeStatus.DISTANCE, 1.236), arrival_time=73.375, drone_time=1234.524)
+left  = Stamped(RangeReading(RangeStatus.OUT_OF_RANGE, None), arrival_time=73.375, drone_time=1234.524)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>range.front</code>, <code>.back</code>, <code>.left</code>, <code>.right</code> and <code>.up</code>: millimeters, in their <span class="term" tabindex="0" data-term="Log block">log block</span>, every <span class="from-code" tabindex="0" data-const="MULTIRANGER_PERIOD_MS">100&nbsp;ms</span></dd>
+            <dt>Written by</dt><dd>one <code>write_range_readings()</code> for all five, so a <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> never mixes two samples</dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Bench program">bench program</span> and the <span class="term" tabindex="0" data-term="Recorder">recorder</span>; no <span class="term" tabindex="0" data-term="Behavior">behavior</span> yet</dd>
+          </dl>
+          <p>The <span class="term" tabindex="0" data-term="Multi-ranger deck">Multi-ranger deck</span>'s five sensors. A reading at or above the out-of-range threshold means nothing in range: clear. Without a Multi-ranger, the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> writes all five as invalid once, with no drone time: unknown, never clear.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L192-L204">log_blocks.py 192-204</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L14-L24">conversions.py 14-24</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0022-multi-ranger-keeps-stock-firmware-rate.md">ADR-0022</a></div>
+        </div>
+
+        <div class="snap-card" data-for="battery_voltage" hidden>
+          <span class="label own firmware">Firmware · the battery's log block</span><h3><code>battery_voltage</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:137-140"><pre><code>battery_voltage: Stamped[float] | None
+<span class="c">"""Battery voltage in volts."""</span>
+previous_battery_voltage: Stamped[float] | None
+<span class="c">"""The battery reading before `battery_voltage`, in volts (ADR-0069). None until a second one arrives."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L137-L140">snapshot.py 137-140 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(3.95, arrival_time=72.953, drone_time=1234.102)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>pm.vbat</code>: a float in volts, in its own <span class="term" tabindex="0" data-term="Log block">log block</span>, every <span class="from-code" tabindex="0" data-const="BATTERY_PERIOD_MS" data-form="s">1&nbsp;s</span></dd>
+            <dt>Written by</dt><dd><code>write_battery_voltage()</code>, from <code>_on_battery()</code>, as it comes</dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: fresh, finite, and the <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span>; <code>judge()</code>, for a take-off: the <span class="term" tabindex="0" data-term="Take-off limit">take-off limit</span></dd>
+          </dl>
+          <p>The battery voltage comes in volts, so the <span class="term" tabindex="0" data-term="Callback">callback</span> writes it as it comes. It streams far less often than the other values, so its age limit is <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="BATTERY_STALE_AFTER">3&nbsp;s</span>, not <code>STALE_AFTER</code>'s <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span>.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L304-L305">_on_battery()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L237-L250">the take-off's battery check</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0051-battery-flight-limit-and-take-off-limit.md">ADR-0051</a></div>
+        </div>
+
+        <div class="snap-card" data-for="previous_battery_voltage" hidden>
+          <span class="label own firmware">Firmware · the reading before</span><h3><code>previous_battery_voltage</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:103-106"><pre><code><span class="k">def</span> _was_previous_battery_reading_low(previous: Stamped[float] | None) -&gt; bool:
+    <span class="c">"""For the low-battery limit's two readings in a row (ADR-0069). Missing or not finite counts as low,</span>
+<span class="c">    so the latest reading decides alone."""</span>
+    <span class="k">return</span> previous <span class="k">is</span> None <span class="k">or</span> <span class="k">not</span> math.isfinite(previous.value) <span class="k">or</span> previous.value &lt; LOW_BATTERY_VOLTAGE</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L103-L106">safety_layer.py 103-106 · _was_previous_battery_reading_low()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(3.96, arrival_time=71.951, drone_time=1233.102)</pre>
+          <dl class="kv">
+            <dt>Kept by</dt><dd><code>write_battery_voltage()</code>, which moves the latest reading here before it stores the new one</dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>'s <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span></dd>
+          </dl>
+          <p>The battery reading before the latest, <span class="from-code" tabindex="0" data-const="BATTERY_PERIOD_MS" data-form="s">1&nbsp;s</span> older. The pre-check fails on a low battery only when the latest two readings are both under the limit, so one reading caught in the brief dip as the motors spin up doesn't land the drone. Until a second reading arrives, it's None, and the latest decides alone.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L77-L81">telemetry_buffer.py 77-81</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0069-low-battery-needs-two-readings-in-a-row.md">ADR-0069</a></div>
+        </div>
+
+        <div class="snap-card" data-for="drone_status" hidden>
+          <span class="label own firmware">Firmware · the state block</span><h3><code>drone_status</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:103-114"><pre><code>@dataclass(frozen=True, slots=True)
+<span class="k">class</span> DroneStatus:
+    <span class="c">"""The drone's state flags, as the drone reports them."""</span>
+
+    is_armed: bool
+    is_flying: bool
+    is_crashed: bool
+    is_tumbled: bool
+    can_arm: bool
+    <span class="c">"""An arm request would be accepted now. False while armed."""</span>
+    is_locked: bool
+    <span class="c">"""The drone refuses to arm until it's power cycled (the Crazyflie's term)."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L103-L114">snapshot.py 103-114 · DroneStatus</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">Stamped(DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False,
+                    can_arm=False, is_locked=False), arrival_time=73.421, drone_time=1234.570)</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd><code>supervisor.info</code>: a 2-byte bitfield in the <span class="term" tabindex="0" data-term="State block">state block</span>, every <span class="from-code" tabindex="0" data-const="STATE_PERIOD_MS">20&nbsp;ms</span></dd>
+            <dt>Decoded by</dt><dd><code>drone_status_from_bitfield()</code>, with <span class="term" tabindex="0" data-term="cflib">cflib</span>'s bit positions</dd>
+            <dt>Written by</dt><dd><code>write_estimates_and_status()</code></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: fresh, no crash, not tumbled; <code>judge()</code>: arm and take off; the <span class="term" tabindex="0" data-term="Hover test">hover test</span>: armed yet?</dd>
+          </dl>
+          <p>The <span class="term" tabindex="0" data-term="Drone status">drone status</span>: the state of the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s <span class="term" tabindex="0" data-term="Supervisor">supervisor</span>, as flags. It lags: it says not flying just after a take-off, and flying for a while after the motors stop. Only the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> knows what it sent, so its <code>may_be_flying</code>, below, tells whether the drone may be in the air.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L113-L126">drone_status_from_bitfield()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L195-L234">judge()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0021-drone-status-streams-with-the-state.md">ADR-0021</a></div>
+        </div>
+
+        <div class="snap-card" data-for="is_in_initial_climb" hidden>
+          <span class="label own project">This project · the Crazyflie adapter</span><h3><code>is_in_initial_climb</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:142-143"><pre><code>is_in_initial_climb: bool
+<span class="c">"""Whether the initial climb is running, as the adapter knew when it took the snapshot (ADR-0054)."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L142-L143">snapshot.py 142-143 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">False: the initial climb has ended, and a high-level move climbs on</pre>
+          <dl class="kv">
+            <dt>Set by</dt><dd>the take-off and landing <span class="term" tabindex="0" data-term="Part">part</span>: from a take-off until the climb ends at the <span class="term" tabindex="0" data-term="Final descent height">final descent height</span>, <span class="from-code" tabindex="0" data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: no <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> check while it's True</dd>
+          </dl>
+          <p>Whether the <span class="term" tabindex="0" data-term="Initial climb">initial climb</span> is running. It isn't <span class="term" tabindex="0" data-term="Telemetry">telemetry</span>: the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> passes it in when it takes the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>. The initial climb checks the <span class="term" tabindex="0" data-term="Flow">flow</span> itself, at its end, so the pre-check leaves the velocity uncertainty alone until then.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L139-L146">safety_layer.py 139-146</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L284-L311">the initial climb's update</a><a href="adapter.html#s5">chapter 1: a take-off, animated</a></div>
+        </div>
+
+        <div class="snap-card" data-for="may_be_flying" hidden>
+          <span class="label own project">This project · the Crazyflie adapter</span><h3><code>may_be_flying</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:144-146"><pre><code>may_be_flying: bool
+<span class="c">"""The adapter's "may be flying" when it took the snapshot (ADR-0039, ADR-0060). Unlike the</span>
+<span class="c">drone status, it says not flying as soon as our motor stop is sent."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L144-L146">snapshot.py 144-146 · Snapshot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">True: a take-off was sent, and the drone status says flying</pre>
+          <dl class="kv">
+            <dt>Worked out by</dt><dd>the take-off and landing <span class="term" tabindex="0" data-term="Part">part</span>'s <code>may_be_flying()</code>, from what the adapter sent and the <span class="term" tabindex="0" data-term="Drone status">drone status</span></dd>
+            <dt>Read by</dt><dd>the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>: the in-flight check; the <span class="term" tabindex="0" data-term="Tick step">tick step</span>: a <span class="term" tabindex="0" data-term="Behavior">behavior</span> done in flight ends the flight; the <span class="term" tabindex="0" data-term="Hover test">hover test</span>: landed yet?</dd>
+          </dl>
+          <p>Whether the drone <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, by the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s rules. Unlike the drone status, it says not flying as soon as the motor stop is sent. It isn't <span class="term" tabindex="0" data-term="Telemetry">telemetry</span>: the adapter passes it in when it takes the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>.</p>
+          <div class="links"><a href="adapter.html#s6">chapter 1: try the rules</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L140-L160">may_be_flying()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0039-the-adapter-decides-may-be-flying.md">ADR-0039</a></div>
+        </div>
+
+        <div class="snap-card" data-for="arrival_time" hidden>
+          <span class="label own project">This project · the PC's clock</span><h3><code>arrival_time</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:25-27,32-37"><pre><code>value: T
+arrival_time: float
+<span class="c">"""When the value arrived on the PC, in seconds on the injected clock."""</span>
+<span class="c">...</span>
+<span class="k">def</span> age(self, now: float) -&gt; float:
+    <span class="c">"""Seconds since this value arrived on the PC, never negative in a snapshot (ADR-0046).</span>
+
+<span class="c">    It can be exactly 0, so never divide by an age. Test staleness as `age &gt; limit`.</span>
+<span class="c">    """</span>
+    <span class="k">return</span> now - self.arrival_time</code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L25-L37">snapshot.py 25-37 · Stamped</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">snapshot.position_estimate.arrival_time = 73.421
+its age at this tick:  73.431 - 73.421 = 0.010 s</pre>
+          <dl class="kv">
+            <dt>Stamped by</dt><dd>the buffer's writer, with <code>self._clock.now()</code>, on <span class="term" tabindex="0" data-term="cflib">cflib</span>'s receive thread</dd>
+            <dt>Read by</dt><dd>every age check: a value is <span class="term" tabindex="0" data-term="Stale value">stale</span> once its age passes <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span>, or <span class="from-code" tabindex="0" data-const="BATTERY_STALE_AFTER">3&nbsp;s</span> for the battery voltage</dd>
+          </dl>
+          <p>When the value reached the PC, on the PC's <span class="term" tabindex="0" data-term="Clock">clock</span>, the same clock as the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>'s time, so every <span class="term" tabindex="0" data-term="Stamped value">stamped value</span>'s age counts from it. <a href="adapter.html#s3">Chapter 1's section 3</a> draws each value's age at a <span class="term" tabindex="0" data-term="Tick">tick</span>, and lets you lose packets to see values go stale.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L45-L101">the writers</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0046-snapshot-time-read-after-the-copy.md">ADR-0046</a></div>
+        </div>
+
+        <div class="snap-card" data-for="drone_time" hidden>
+          <span class="label own firmware">Firmware · the drone's clock</span><h3><code>drone_time</code></h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:28-30"><pre><code>drone_time: float | None
+<span class="c">"""When the drone measured it, in seconds on the drone's clock. None if the</span>
+<span class="c">source doesn't provide a timestamp."""</span></code></pre><figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L28-L30">snapshot.py 28-30 · Stamped</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">the packet's timestamp 1234570  becomes  drone_time = 1234.570</pre>
+          <dl class="kv">
+            <dt>Logged as</dt><dd>each log packet's timestamp, 24 bits, which <span class="term" tabindex="0" data-term="cflib">cflib</span> unpacks into an integer</dd>
+            <dt>Converted by</dt><dd><code>drone_time_from_timestamp()</code>, to seconds that keep counting past the wrap</dd>
+            <dt>Kept for</dt><dd>measuring latency, the <span class="term" tabindex="0" data-term="Recording">recording</span> and replay; no check reads it</dd>
+          </dl>
+          <p>When the drone measured the value, on the drone's own <span class="plain">clock</span>, which shares no zero with the PC's: ages count from the arrival time instead. The code reads the timestamp as milliseconds since the drone booted, a unit still marked to verify at the bench. The count restarts every <span class="from-code" tabindex="0" data-const="LOG_TIMESTAMP_RANGE_MS" data-form="hours">4.7&nbsp;hours</span>, and the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span> keeps counting up across it.</p>
+          <div class="links"><a href="adapter.html#s3">chapter 1: the wrap</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L43-L61">conversions.py 43-61</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the log packet</a></div>
+        </div>
+
+      </div>
+    </div>
+    <figcaption>The down range is the reading section 1 follows, at the same tick. The types: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L17-L146">snapshot.py 17-146</a>. The writers that stamp them: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/telemetry_buffer.py#L45-L101">telemetry_buffer.py 45-101</a>.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================= 3 -->
+<section class="stop" id="s3">
+  <div class="stop-head"><span class="stop-num">03</span><h2>A Command</h2></div>
+  <p class="lede">A <span class="term" tabindex="0" data-term="Behavior">behavior</span> asks for a <span class="term" tabindex="0" data-term="Command">command</span> with a <span class="term" tabindex="0" data-term="Command request">command request</span>, a small frozen dataclass such as <code>Arm()</code>, and the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> answers it at once with a <span class="term" tabindex="0" data-term="Verdict">verdict</span>. These are all the requests a behavior can make:</p>
+  <figure class="code" data-excerpt="src/crazyflie_behavior/safety/requests.py:98-105"><pre><code><span class="k">type</span> MovementRequest = Arm | TakeOff | Hover | Land | SetVelocity | MoveTo
+<span class="c">"""The command requests that share the movement slot (ADR-0025)."""</span>
+
+<span class="k">type</span> BuzzerRequest = Chirp | Tone | Silence
+<span class="c">"""The command requests that share the buzzer slot (ADR-0025, ADR-0053)."""</span>
+
+<span class="k">type</span> CommandRequest = MovementRequest | BuzzerRequest | ResetEstimate
+<span class="c">"""What a behavior can ask the drone to do (glossary: Command request)."""</span></code></pre>
+  <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/requests.py#L98-L105">requests.py 98-105</a></figcaption></figure>
+  <p class="prose">Each <code>type</code> line names a union type: a request is any one of the classes it lists. Three of them:</p>
+  <figure class="code" data-excerpt="src/crazyflie_behavior/safety/requests.py:25-27,60-67,75-85"><pre><code>@dataclass(frozen=True, slots=True)
+<span class="k">class</span> Arm:
+    <span class="c">"""Enable the motors."""</span>
+<span class="c">...</span>
+@dataclass(frozen=True, slots=True)
+<span class="k">class</span> MoveTo:
+    <span class="c">"""Fast mode (ADR-0005). TODO: always refused until the speed envelope exists."""</span>
+
+    position: Vector3
+    <span class="c">"""World frame, meters."""</span>
+    duration: float
+    <span class="c">"""Seconds."""</span>
+<span class="c">...</span>
+@dataclass(frozen=True, slots=True)
+<span class="k">class</span> Tone:
+    <span class="c">"""A steady tone from the buzzer at `pitch`, until a silence (ADR-0053)."""</span>
+
+    pitch: float
+    <span class="c">"""Hertz."""</span>
+
+    <span class="k">def</span> __post_init__(self) -&gt; None:
+        <span class="c"># The comparison is false for NaN too.</span>
+        <span class="k">if</span> <span class="k">not</span> MIN_TONE_PITCH &lt;= self.pitch &lt;= MAX_TONE_PITCH:
+            <span class="k">raise</span> ValueError(<span class="c">f"Tone pitch must be {MIN_TONE_PITCH:g}-{MAX_TONE_PITCH:g} Hz: {self.pitch}"</span>)</code></pre>
+  <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/requests.py#L25-L85">requests.py 25-85</a></figcaption></figure>
+  <p class="prose"><code>Arm</code> has no fields, <code>MoveTo</code> has two, each with its unit, and <code>Tone</code> checks its pitch in <code>__post_init__</code>, which runs right after the constructor the dataclass writes: a bad pitch raises before the request exists.</p>
+  <p class="prose">A command isn't a script or a queue of structs: it's a direct method call. An approved request stays in its <span class="term" tabindex="0" data-term="Command slot">command slot</span>, which holds one request until the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>. Then the safety layer makes one call on the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> for each filled slot, and each call returns at once. The only queues on the way to the drone are <span class="term" tabindex="0" data-term="cflib">cflib</span>'s: one for the radio, and one for <span class="term" tabindex="0" data-term="Parameter">parameter</span> writes.</p>
+
+  <figure class="fig">
+    <p class="interact"><b>How to interact</b>Click a step, or Next, to follow one arm request from the behavior down to the drone.</p>
+    <div class="split reading-split">
+      <div>
+        <div class="mlist" id="cmd">
+          <button type="button" class="mod reading cmd project sel" data-cmd="1" aria-pressed="true"><span class="name">1. Command request</span><span class="lines">Arm()</span><span class="job">A frozen dataclass, judged at once</span></button>
+          <button type="button" class="mod reading cmd project" data-cmd="2" aria-pressed="false"><span class="name">2. Command slot</span><span class="lines">movement: Arm()</span><span class="job">One request, until the end of the tick</span></button>
+          <button type="button" class="mod reading cmd project" data-cmd="3" aria-pressed="false"><span class="name">3. Command</span><span class="lines">self._drone.arm()</span><span class="job">A drone interface call, in send()</span></button>
+          <button type="button" class="mod reading cmd cflib" data-cmd="4" aria-pressed="false"><span class="name">4. cflib call</span><span class="lines">send_arming_request(True)</span><span class="job">One packet, queued for the radio</span></button>
+          <button type="button" class="mod reading cmd firmware" data-cmd="5" aria-pressed="false"><span class="name">5. The result</span><span class="lines">drone_status.value.is_armed</span><span class="job">Shown only in a later snapshot</span></button>
+        </div>
+        <div class="legend">
+          <span><i class="dot own-project"></i>This project</span>
+          <span><i class="dot own-cflib"></i>cflib</span>
+          <span><i class="dot own-firmware"></i>The firmware, on the drone</span>
+        </div>
+      </div>
+      <div class="panel" id="cmd-info" aria-live="polite">
+
+        <div class="cmd-card" data-for="1">
+          <span class="label own project">This project · the behavior's tick</span><h3>Arm, judged at once</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:211-218"><pre><code>status = snapshot.drone_status
+<span class="k">if</span> status <span class="k">is</span> None:
+    <span class="k">return</span> Verdict.refused(<span class="c">"no drone status yet"</span>)
+<span class="k">match</span> command_request:
+    <span class="k">case</span> Arm():
+        <span class="k">if</span> status.value.is_flying:
+            <span class="k">return</span> Verdict.refused(<span class="c">"the drone is already flying"</span>)
+        <span class="k">return</span> Verdict.approved()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L211-L218">safety_layer.py 211-218 · judge()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">the drone:  on the floor, not armed
+asks:       ask_safety_layer(Arm())
+answered:   Verdict(is_approved=True, reason="")</pre>
+          <p>Before its take-off, the <span class="term" tabindex="0" data-term="Hover test">hover test</span> asks for <code>Arm()</code>. <code>ask_safety_layer</code> calls the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span>'s <code>request()</code>, which judges the request at once against this <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and returns a <span class="term" tabindex="0" data-term="Verdict">verdict</span>. An arm is refused only with no <span class="term" tabindex="0" data-term="Drone status">drone status</span> yet, or one that says flying.</p>
+          <span class="label">Other requests</span>
+          <p>A hover, a land or a buzzer request is always approved, and a take-off gets the most checks. A velocity request is refused for now, since the <span class="term" tabindex="0" data-term="Speed envelope">speed envelope</span> it needs isn't built: the <span class="term" tabindex="0" data-term="Behavior">behavior</span> gets the reason as text, at once, and a refusal never raises.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/behaviors/hover_test.py#L252-L255">hover_test.py 252-255</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L195-L234">judge()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L438-L459">request()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0025-safety-pre-check-and-command-slots.md">ADR-0025</a></div>
+          <button type="button" class="btn next" data-cmd-next="2">Next: command slot</button>
+        </div>
+
+        <div class="cmd-card" data-for="2" hidden>
+          <span class="label own project">This project · until the end of the tick</span><h3>One request per slot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:297-304"><pre><code><span class="k">class</span> _CommandSlot[T: CommandRequest]:
+    <span class="c">"""One command slot (ADR-0025): the request to send at the end of this tick."""</span>
+
+    <span class="k">def</span> __init__(self, name: str) -&gt; None:
+        self._name = name
+        self._request: T | None = None
+        self._replaced_this_tick = False
+        self._replaced_last_tick = False</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L297-L304">safety_layer.py 297-304 · _CommandSlot</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">movement slot:  Arm()
+buzzer slot:    empty</pre>
+          <p><code>request()</code> puts the approved <code>Arm()</code> in the movement <span class="term" tabindex="0" data-term="Command slot">command slot</span>, a <code>_CommandSlot</code> that keeps one request in <code>_request</code>, not a queue. It stays there until the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>. The class is generic, like a template: the type checker lets the movement slot hold only movement requests, which all share it, since only one of them can be active at a time.</p>
+          <span class="label">Other requests</span>
+          <p>A second movement request in the same tick replaces this one, with a warning once per <span class="term" tabindex="0" data-term="Streak">streak</span>, so a <span class="term" tabindex="0" data-term="Behavior">behavior</span> that tries options must make its real request last. A <span class="term" tabindex="0" data-term="Chirp">chirp</span> goes in the buzzer's own slot, so it never replaces a move.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L310-L329">fill()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L451-L459">request()</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0025-safety-pre-check-and-command-slots.md">ADR-0025</a></div>
+          <button type="button" class="btn next" data-cmd-next="3">Next: command</button>
+        </div>
+
+        <div class="cmd-card" data-for="3" hidden>
+          <span class="label own project">This project · the end of the tick</span><h3>One call per filled slot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:461-477"><pre><code><span class="k">def</span> send(self) -&gt; None:
+    <span class="c">"""Send each command slot's command, if any, then empty the slots for the next tick.</span>
+
+<span class="c">    Movement first, then buzzer, then an approved estimate reset (ADR-0054).</span>
+<span class="c">    TODO: the LED slot comes later (ADR-0025).</span>
+<span class="c">    """</span>
+    movement = self._movement_slot.take()
+    buzzer = self._buzzer_slot.take()
+    is_estimate_reset_requested = self._is_estimate_reset_requested
+    self._is_estimate_reset_requested = False
+    <span class="k">if</span> movement <span class="k">is</span> <span class="k">not</span> None:
+        self._send_movement(movement)
+    <span class="k">if</span> buzzer <span class="k">is</span> <span class="k">not</span> None:
+        self._send_buzzer(buzzer)
+    <span class="k">if</span> is_estimate_reset_requested:
+        logger.info(<span class="c">"Sending %s"</span>, ResetEstimate())
+        self._drone.reset_estimate()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L461-L477">safety_layer.py 461-477 · SafetyLayer.send()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">send()  calls  self._drone.arm()</pre>
+          <p>After the <span class="term" tabindex="0" data-term="Behavior">behavior</span>'s <code>tick()</code> returns, the <span class="term" tabindex="0" data-term="Tick step">tick step</span> calls <code>send()</code>. It empties both slots for the next <span class="term" tabindex="0" data-term="Tick">tick</span> and makes one call for each filled one, movement first: <code>_send_movement()</code> matches <code>Arm()</code> and calls <code>self._drone.arm()</code>. That call is a <span class="term" tabindex="0" data-term="Command">command</span> on the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span>, a plain method call that starts an action and returns. A behavior can't make it: it has no drone to call.</p>
+          <span class="label">Other requests</span>
+          <p>When the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> fails, no behavior runs: the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span>'s own land, the <span class="term" tabindex="0" data-term="Failsafe">failsafe</span>'s, fills the movement slot, and <code>send()</code> still sends it at the end of the tick.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L490-L503">_send_movement()</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L479-L482">the failsafe's land</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_step.py#L57-L81">the tick's order</a></div>
+          <button type="button" class="btn next" data-cmd-next="4">Next: cflib call</button>
+        </div>
+
+        <div class="cmd-card" data-for="4" hidden>
+          <span class="label own cflib">cflib · the tick's thread, then the radio thread</span><h3>One packet, queued</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/drone/crazyflie/adapter.py:242-255"><pre><code><span class="k">def</span> arm(self) -&gt; None:
+    status = self._log_blocks.telemetry.latest_drone_status()
+    <span class="k">if</span> status <span class="k">is</span> <span class="k">not</span> None:
+        <span class="c"># The drone answers an arm request with only "refused", never why (ADR-0058).</span>
+        level = logging.WARNING <span class="k">if</span> status.value.is_locked <span class="k">else</span> logging.INFO
+        logger.log(
+            level,
+            <span class="c">"Arm requested. The drone status, %.2f s old: armed %s, can arm %s, locked %s."</span>,
+            status.age(self._clock.now()),
+            _yes_no(status.value.is_armed),
+            _yes_no(status.value.can_arm),
+            _yes_no(status.value.is_locked),
+        )
+    self._commands.arm()</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L242-L255">adapter.py 242-255 · CrazyflieAdapter.arm()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">cflib call:  supervisor.send_arming_request(True)
+CRTPPacket:  port SUPERVISOR, channel SUPERVISOR_CH_COMMAND,
+             data (CMD_ARM_SYSTEM, True)</pre>
+          <p>The <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>'s <code>arm()</code> logs the <span class="term" tabindex="0" data-term="Drone status">drone status</span> first, since the drone refuses an arm without saying why. Then its commands <span class="term" tabindex="0" data-term="Part">part</span> calls <span class="term" tabindex="0" data-term="cflib">cflib</span>'s <code>send_arming_request(True)</code>, which builds one <span class="term" tabindex="0" data-term="CRTP">CRTP</span> packet and puts it in the radio's queue. That queue holds one packet: cflib's radio thread takes it from there and sends it through the <span class="term" tabindex="0" data-term="Crazyradio">Crazyradio</span>. Up to the queue, everything runs on the <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread. Only a full queue, during radio trouble, holds it up, for at most 2&nbsp;s before cflib reports a link error.</p>
+          <span class="label">Other requests</span>
+          <p>A buzzer <span class="term" tabindex="0" data-term="Command">command</span> is a <span class="term" tabindex="0" data-term="Parameter">parameter</span> write instead: cflib queues it for its parameter thread, which sends one write at a time and waits for each answer, so the tick's thread doesn't wait for it.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/commands.py#L149-L151">commands.py 149-151</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/commands.py#L197-L208">the buzzer's write</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register: the packet and the queues</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0058-release-setpoint-priority-after-motor-stop.md">ADR-0058</a></div>
+          <button type="button" class="btn next" data-cmd-next="5">Next: the result</button>
+        </div>
+
+        <div class="cmd-card" data-for="5" hidden>
+          <span class="label own firmware">Firmware · then later snapshots</span><h3>Armed, in a later snapshot</h3>
+          <figure class="code" data-excerpt="src/crazyflie_behavior/behaviors/hover_test.py:198-205"><pre><code><span class="k">case</span> _Step.ARMING:
+    <span class="k">if</span> status.value.is_armed:
+        <span class="k">if</span> self._ask(ask_safety_layer, TakeOff(self._take_off_height), now):
+            logger.info(<span class="c">"Hover test: armed. Taking off to %.2f m"</span>, self._take_off_height)
+            self._start_step(_Step.TAKING_OFF, now)
+            self._next_chirp_at = now + CHIRP_PERIOD
+    <span class="k">elif</span> time_in_step &gt; ARM_TIME_LIMIT:
+        self._fail(<span class="c">f"the drone didn't report armed within {ARM_TIME_LIMIT:g} s"</span>, now)</code></pre>
+          <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/behaviors/hover_test.py#L198-L205">hover_test.py 198-205 · HoverTest.tick()</a></figcaption></figure>
+          <span class="label">For example</span>
+          <pre class="shape">a later tick:  snapshot.drone_status.value.is_armed == True
+asks:          ask_safety_layer(TakeOff(height=0.5))</pre>
+          <p>On the drone, the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s <span class="term" tabindex="0" data-term="Supervisor">supervisor</span> arms it, or refuses, and nothing comes back as a return value. The <span class="term" tabindex="0" data-term="Hover test">hover test</span> reads each later <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>'s <span class="term" tabindex="0" data-term="Drone status">drone status</span> until it says armed, then asks for the take-off. If the drone isn't armed within a time limit, the test fails.</p>
+          <span class="label">Other requests</span>
+          <p>A take-off is one call too, but it starts a sequence: on every later <span class="term" tabindex="0" data-term="Tick">tick</span>, take-off and landing sends another <span class="term" tabindex="0" data-term="Level setpoint">level setpoint</span>, until the down range reads the <span class="term" tabindex="0" data-term="Final descent height">final descent height</span> with <span class="term" tabindex="0" data-term="Flow">flow</span>. Then a <span class="term" tabindex="0" data-term="Hand-over">hand-over</span> starts a high-level climb. A <span class="term" tabindex="0" data-term="Chirp">chirp</span> shows in no snapshot at all: it's heard, not read.</p>
+          <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/snapshot.py#L103-L114">DroneStatus</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L284-L311">the initial climb's update</a><a href="adapter.html#s5">chapter 1: a take-off, animated</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0058-release-setpoint-priority-after-motor-stop.md">ADR-0058</a></div>
+        </div>
+
+      </div>
+    </div>
+    <figcaption>The tick's order: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_step.py#L57-L81">tick_step.py 57-81</a>. The judging, the slots and the sends: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L195-L513">safety_layer.py 195-513</a>. What cflib does with each call: <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/verified-facts.md">facts register</a>.</figcaption>
+  </figure>
+</section>
+
+<section class="stop next-chapter">
+  <p class="prose">Next: <a href="adapter.html">chapter 1, the Crazyflie adapter</a>, the code where this project meets cflib.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <p>Joe sets the goals and makes every design decision, recorded in the ADRs with the options considered. Most options, and all implementation and verification, are AI-assisted (Claude Code). Each ADR says whose idea its decision was. <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/README.md#how-this-project-is-built">README</a> · <a href="https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/README.md">ADR index</a></p>
+    <p>Every link opens the repository at commit <code>255dc42</code>.</p>
+  </div>
+</footer>
+
+<!-- The code's numbers at the pinned commit, written by tools/tour_numbers.py: don't edit by hand. -->
+<script type="application/json" id="tour-numbers">
+{
+ "commit": "255dc422f85b3cd8ceb059e7c1b5dca429075c0b",
+ "constants": {
+  "TOUCHDOWN_DOWN_RANGE": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "TOUCHDOWN_DOWN_RANGE = 0.05",
+   "description": "Meters. A down range at or below this means the drone is resting on something.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L26-L27",
+   "label": "interface.py 26"
+  },
+  "FLOW_VELOCITY_UNCERTAINTY": {
+   "value": 0.03,
+   "text": "0.03 m/s",
+   "code": "FLOW_VELOCITY_UNCERTAINTY = 0.03",
+   "description": "Meters per second. A velocity uncertainty under this means flow is arriving (ADR-0054). In flight, the safety pre-check's limit grows from this with height (ADR-0064).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L28-L30",
+   "label": "interface.py 28"
+  },
+  "STALE_AFTER": {
+   "value": 0.25,
+   "text": "0.25 s",
+   "code": "STALE_AFTER = 0.25",
+   "description": "Seconds. The age limit of every value but the battery voltage (ADR-0081).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L35-L36",
+   "label": "interface.py 35"
+  },
+  "INITIAL_CLIMB_SPEED": {
+   "value": 0.4,
+   "text": "0.4 m/s",
+   "code": "INITIAL_CLIMB_SPEED = 0.4",
+   "description": "Meters per second: up in the level initial climb (ADR-0070, ADR-0077).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/bad_flow_zone.py#L9-L10",
+   "label": "bad_flow_zone.py 9"
+  },
+  "FINAL_DESCENT_SPEED": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "FINAL_DESCENT_SPEED = 0.3",
+   "description": "Meters per second: down in the level final descent (ADR-0072).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/bad_flow_zone.py#L11-L12",
+   "label": "bad_flow_zone.py 11"
+  },
+  "FINAL_DESCENT_HEIGHT": {
+   "value": 0.15,
+   "text": "0.15 m",
+   "code": "FINAL_DESCENT_HEIGHT = 0.15",
+   "description": "Meters, by the down range: the initial climb ends here and the final descent starts here. Take-off targets must be above it.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/bad_flow_zone.py#L13-L15",
+   "label": "bad_flow_zone.py 13"
+  },
+  "INITIAL_CLIMB_TIME_LIMIT": {
+   "value": 1.5,
+   "text": "1.5 s",
+   "code": "INITIAL_CLIMB_TIME_LIMIT = 1.5",
+   "description": "Seconds from the take-off to the end of the initial climb, or the drone lands.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/bad_flow_zone.py#L16-L17",
+   "label": "bad_flow_zone.py 16"
+  },
+  "LANDING_APPROACH_AIM_BELOW": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "LANDING_APPROACH_AIM_BELOW = 0.05",
+   "description": "How far below the final descent height the landing approach aims, in meters (ADR-0068).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L36-L37",
+   "label": "take_off_and_landing.py 36"
+  },
+  "LANDING_APPROACH_BACKUP": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "LANDING_APPROACH_BACKUP = 1.0",
+   "description": "Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if the down range hasn't started it (ADR-0068).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L38-L40",
+   "label": "take_off_and_landing.py 38"
+  },
+  "VERTICAL_SPEED": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "VERTICAL_SPEED = 0.3",
+   "description": "Meters per second, for the high-level parts of take-off and landing.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L45-L46",
+   "label": "take_off_and_landing.py 45"
+  },
+  "HOVER_SETTLE_DURATION": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "HOVER_SETTLE_DURATION = 1.0",
+   "description": "Seconds to settle into a hover.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L47-L48",
+   "label": "take_off_and_landing.py 47"
+  },
+  "MIN_MOVE_DURATION": {
+   "value": 0.5,
+   "text": "0.5 s",
+   "code": "MIN_MOVE_DURATION = 0.5",
+   "description": "Seconds. The shortest move ever requested from the high-level commander.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L49-L50",
+   "label": "take_off_and_landing.py 49"
+  },
+  "TAKE_OFF_STATUS_GRACE": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "TAKE_OFF_STATUS_GRACE = 1.0",
+   "description": "Seconds after a take-off is sent during which the drone may be flying before its status shows it (ADR-0032).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L53-L55",
+   "label": "take_off_and_landing.py 53"
+  },
+  "TOUCHDOWN_HOLD": {
+   "value": 0.3,
+   "text": "0.3 s",
+   "code": "TOUCHDOWN_HOLD = 0.3",
+   "description": "Seconds the down range must stay at or below TOUCHDOWN_DOWN_RANGE to confirm touchdown, so one noisy reading can't.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L14-L16",
+   "label": "touchdown.py 14"
+  },
+  "RECENT_WINDOW": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "RECENT_WINDOW = 1.0",
+   "description": "Seconds of down range history used to set the final descent's time limit.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L17-L18",
+   "label": "touchdown.py 17"
+  },
+  "SLOW_DESCENT_SPEED": {
+   "value": 0.1,
+   "text": "0.1 m/s",
+   "code": "SLOW_DESCENT_SPEED = 0.1",
+   "description": "Meters per second, downward: the final descent's slow high-level descent, when the down range isn't usable (ADR-0019, ADR-0048).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L19-L21",
+   "label": "touchdown.py 19"
+  },
+  "FINAL_DESCENT_MARGIN": {
+   "value": 2.0,
+   "text": "2 s",
+   "code": "FINAL_DESCENT_MARGIN = 2.0",
+   "description": "Seconds added to the final descent's time limit.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L22-L23",
+   "label": "touchdown.py 22"
+  },
+  "HEIGHT_IF_UNKNOWN": {
+   "value": 2.0,
+   "text": "2 m",
+   "code": "HEIGHT_IF_UNKNOWN = 2.0",
+   "description": "Meters. The most the drone could be above the floor (about the ceiling), assumed when its height is unknown.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/touchdown.py#L24-L26",
+   "label": "touchdown.py 24"
+  },
+  "STATE_PERIOD_MS": {
+   "value": 20,
+   "text": "20 ms",
+   "code": "STATE_PERIOD_MS = 20",
+   "description": "Position, velocity and drone status. The estimate itself updates at 100 Hz (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L39-L40",
+   "label": "log_blocks.py 39"
+  },
+  "DOWN_RANGE_PERIOD_MS": {
+   "value": 20,
+   "text": "20 ms",
+   "code": "DOWN_RANGE_PERIOD_MS = 20",
+   "description": "The Flow deck reads the down range every 25 ms (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L41-L42",
+   "label": "log_blocks.py 41"
+  },
+  "MULTIRANGER_PERIOD_MS": {
+   "value": 100,
+   "text": "100 ms",
+   "code": "MULTIRANGER_PERIOD_MS = 100",
+   "description": "The firmware reads the Multi-ranger every 100 ms (ADR-0022); faster only repeats.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L43-L44",
+   "label": "log_blocks.py 43"
+  },
+  "BATTERY_PERIOD_MS": {
+   "value": 1000,
+   "text": "1,000 ms",
+   "code": "BATTERY_PERIOD_MS = 1000",
+   "description": "",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/log_blocks.py#L45",
+   "label": "log_blocks.py 45"
+  },
+  "LOG_TIMESTAMP_RANGE_MS": {
+   "value": 16777216,
+   "text": "16,777,216 ms",
+   "code": "LOG_TIMESTAMP_RANGE_MS = 1 << 24",
+   "description": "cflib unpacks log timestamps as 24 bits, so they restart at zero every 16,777,216 ms: about 4.7 hours of drone uptime.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/conversions.py#L38-L40",
+   "label": "conversions.py 38"
+  },
+  "LINK_TIME_LIMIT": {
+   "value": 15.0,
+   "text": "15 s",
+   "code": "LINK_TIME_LIMIT = 15.0",
+   "description": "Seconds to open the link and get the drone's variable lists. A first connect, with nothing cached, downloads more.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/link.py#L26-L28",
+   "label": "link.py 26"
+  },
+  "PARAMETERS_TIME_LIMIT": {
+   "value": 10.0,
+   "text": "10 s",
+   "code": "PARAMETERS_TIME_LIMIT = 10.0",
+   "description": "Seconds to read the parameter values.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/link.py#L29-L30",
+   "label": "link.py 29"
+  },
+  "FIRST_TELEMETRY_TIME_LIMIT": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "FIRST_TELEMETRY_TIME_LIMIT = 3.0",
+   "description": "Seconds for every telemetry value to arrive once (ADR-0031). The battery, streamed once a second, is the slowest.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L88-L90",
+   "label": "adapter.py 88"
+  },
+  "NOT_FLYING_TIME_LIMIT": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "NOT_FLYING_TIME_LIMIT = 3.0",
+   "description": "Seconds that closing the link waits, after a motor stop, for the drone to report not flying (ADR-0058). Its status keeps saying flying for 2 s after the motors stop.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L91-L93",
+   "label": "adapter.py 91"
+  },
+  "WAIT_AFTER_SILENCE": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "WAIT_AFTER_SILENCE = 1.0",
+   "description": "Seconds the link stays open after the silence at disconnect: closing it throws away writes not yet sent (ADR-0085).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/adapter.py#L94-L96",
+   "label": "adapter.py 94"
+  },
+  "WAIT_SLICE": {
+   "value": 0.1,
+   "text": "0.1 s",
+   "code": "WAIT_SLICE = 0.1",
+   "description": "Seconds per wait, so the interrupt signal gets through within this long, even on Windows.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/crazyflie/time_limit.py#L17-L18",
+   "label": "time_limit.py 17"
+  },
+  "TICK_RATE": {
+   "value": 20.0,
+   "text": "20 Hz",
+   "code": "TICK_RATE = 20.0",
+   "description": "Ticks per second (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_loop.py#L20-L21",
+   "label": "tick_loop.py 20"
+  },
+  "BATTERY_STALE_AFTER": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "BATTERY_STALE_AFTER = 3.0",
+   "description": "Seconds. The battery voltage streams once a second.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L60-L61",
+   "label": "safety_layer.py 60"
+  }
+ },
+ "formulas": {
+  "deadline-at-final-descent-height": {
+   "value": 2.5,
+   "text": "2.5 s",
+   "formula": "FINAL_DESCENT_HEIGHT / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN",
+   "worked": "0.15 m / 0.3 m/s + 2 s",
+   "uses": [
+    "FINAL_DESCENT_MARGIN",
+    "FINAL_DESCENT_HEIGHT",
+    "FINAL_DESCENT_SPEED"
+   ],
+   "description": "How long after the final descent starts its deadline comes, when the highest recent down range is the final descent height."
+  },
+  "deadline-without-down-range": {
+   "value": 22.0,
+   "text": "22 s",
+   "formula": "HEIGHT_IF_UNKNOWN / SLOW_DESCENT_SPEED + FINAL_DESCENT_MARGIN",
+   "worked": "2 m / 0.1 m/s + 2 s",
+   "uses": [
+    "FINAL_DESCENT_MARGIN",
+    "HEIGHT_IF_UNKNOWN",
+    "SLOW_DESCENT_SPEED"
+   ],
+   "description": "How long after the final descent starts its deadline comes, with no recent down range: a slow descent from the most the drone could be above the floor."
+  },
+  "landing-approach-aim": {
+   "value": 0.09999999999999999,
+   "text": "0.1 m",
+   "formula": "FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW",
+   "worked": "0.15 m - 0.05 m",
+   "uses": [
+    "FINAL_DESCENT_HEIGHT",
+    "LANDING_APPROACH_AIM_BELOW"
+   ],
+   "description": "The height the landing approach aims at."
+  },
+  "last-resort-landing-duration": {
+   "value": 6.666666666666667,
+   "text": "6.7 s",
+   "formula": "HEIGHT_IF_UNKNOWN / VERTICAL_SPEED",
+   "worked": "2 m / 0.3 m/s",
+   "uses": [
+    "HEIGHT_IF_UNKNOWN",
+    "VERTICAL_SPEED"
+   ],
+   "description": "The last-resort landing's fixed time: down from the most the drone could be above the floor, at the high-level vertical speed (ADR-0084)."
+  }
+ },
+ "adrs": {
+  "ADR-0019": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0019-final-descent-when-touchdown-unconfirmed.md",
+  "ADR-0022": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0022-multi-ranger-keeps-stock-firmware-rate.md",
+  "ADR-0023": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0023-tick-rate-20-hz.md",
+  "ADR-0031": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0031-connect-waits-for-first-telemetry.md",
+  "ADR-0032": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0032-landing-with-a-go-to.md",
+  "ADR-0048": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0048-level-through-the-bad-flow-zone.md",
+  "ADR-0054": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0054-a-fresh-estimate-for-every-take-off.md",
+  "ADR-0058": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0058-release-setpoint-priority-after-motor-stop.md",
+  "ADR-0064": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0064-in-flight-flow-limit-grows-with-height.md",
+  "ADR-0068": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0068-landing-approach-aims-below-the-final-descent-height.md",
+  "ADR-0070": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0070-initial-climb-default-0-4-m-per-s.md",
+  "ADR-0072": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0072-final-descent-0-3-m-per-s.md",
+  "ADR-0077": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0077-initial-climb-ends-at-a-fixed-0-15-m.md",
+  "ADR-0081": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0081-one-age-limit-for-every-reading.md",
+  "ADR-0084": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md",
+  "ADR-0085": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0085-the-silence-waits-a-fixed-1-s-with-no-confirmation.md"
+ },
+ "terms": {
+  "Behavior": "Decision-making logic that turns sensed state into commands. Never imports cflib.",
+  "Bench program": "The program for the Bench field test. It connects to the drone, runs the tick loop and logs every snapshot, but never commands the drone.",
+  "CRTP": "The packet protocol between PC and drone. Everything in cflib is built on it.",
+  "Callback": "Function cflib calls when an event or data arrives. Runs on cflib's background thread.",
+  "Chirp": "One short sound from the Buzzer deck, about 1 s: the firmware's built-in two-note tune, which stops by itself. A buzzer command, like tone and silence.",
+  "Clock": "The source of time for the tick loop and adapters. A real clock reads the computer's monotonic time; a sim clock only advances when told to, so tests and simulations run faster than real time and repeat exactly. Behaviors and the safety layer don't read the clock: they use the snapshot's time.",
+  "Command": "A drone interface method that starts an action on the drone and returns at once, such as land() or move_to(); what it did shows in later snapshots. The safety layer calls one for each approved command request, at the end of the tick.",
+  "Command request": "What a behavior asks the drone to do this tick (e.g. a velocity, or fast mode to a point). The safety layer answers at once (approved, clamped or refused, with the reason). At the end of the tick, each command slot's approved request is sent. Never goes directly to the drone.",
+  "Command slot": "A group of commands where only one can be active at a time: movement (arm, take off, land, velocity, move to, hover), buzzer, LEDs. A later approved request in the same tick replaces the earlier one, and the replacement is logged as a warning. Each slot's request is sent at the end of the tick.",
+  "Console": "The text window the program runs in: PyCharm's Run window, or a terminal window. Shows log messages at info level and above; the log file also gets our own debug messages (libraries such as cflib only from info level). The console's thread writes them, so a console that stops reading never blocks the thread that logs. At exit it gets a time limit to catch up; messages it hasn't shown by then are dropped, with a warning in the log file.",
+  "Crazyflie adapter": "Adapter that talks to a physical Crazyflie through cflib: the drone/crazyflie/ package, the only code in src/ allowed to import cflib. Inside it, only its adapter, link, log-block and command modules do; a fitness function checks it.",
+  "Crazyradio": "USB radio dongle the PC uses to talk to the Crazyflie.",
+  "Drift": "Slow, growing error in the state estimate over a flight (flow deck has no absolute reference).",
+  "Drone interface": "The abstraction behavior code uses to sense and command a drone, with no knowledge of cflib.",
+  "Drone status": "Flags describing the drone's state as the drone reports it: armed, flying, crashed, tumbled, can arm, locked. Part of the snapshot. Its \"flying\" lags: it shows a take-off a little late and keeps saying flying for 2 s after the motors stop. \"Locked\" is the Crazyflie's term: the drone refuses to arm until it's power cycled.",
+  "Due time": "When a tick should start: the previous due time plus one tick period, or, after an overrun, the moment the late tick ends.",
+  "Estimate reset": "Restarting the estimator with the drone on the floor: position (0, 0, 0) where it sits, velocity zero, level, and the velocity uncertainty back at its starting value, which looks healthy until flow proves otherwise. Never in flight. The firmware also resets by itself when the estimate passes 100 m or 10 m/s.",
+  "Estimator": "Firmware algorithm (a Kalman filter) that produces the state estimate.",
+  "Event": "Something a tick's code noted that its recording keeps with that tick: the safety pre-check's failure reasons, the flight end reason on the tick it's set, and each replaced request. The adapter's landing phases aren't events yet (backlog #146) (ADR-0087, ADR-0088).",
+  "Failsafe": "The safety layer's automatic response to a failure that makes flying unsafe: hover, land or stop, depending on how serious it is (ADR-0020).",
+  "Final descent height": "The down range where the final descent starts and the initial climb ends: a fixed height just above the bad-flow zone, the same for every take-off and landing. Take-off targets must be above it.",
+  "Firmware": "Code running on the drone itself: stabilization, estimation, motor control at about 1 kHz.",
+  "Flow": "The Flow deck camera's measurement of how the floor moves under the drone. The estimator turns it into horizontal velocity, using the height. Flow counts as arriving while the velocity uncertainty is under a limit: 0.03 m/s at take-off, and in flight 0.03 m/s up to 0.3 m, then growing with height to 0.1 m/s at 1 m. Low light, a plain floor or the bad-flow zone gives no flow or wrong flow. Without it the position estimate runs away.",
+  "Flow deck": "Deck with a downward optical-flow camera and height sensor. Needed to hold position.",
+  "Hand-over": "A high-level move taking over from a setpoint stream: a level stream's last setpoint, the move, then the setpoint priority's release. The initial climb ends with one at the final descent height, made only with flow; without flow the drone lands.",
+  "Hover program": "The program that runs the hover test, like the bench program but flying.",
+  "Hover test": "The behavior for the Hover field test: arm, take off (to 0.5 m unless the hover program sets another height), hover, land, then report done.",
+  "Image quality": "How much detail the Flow deck's camera sees (motion.squal). Low in dim light or over a plain floor.",
+  "Initial climb": "The first part of every take-off: a level climb through the bad-flow zone that ends at the final descent height. If the velocity uncertainty there shows flow, a high-level move climbs to the target; without flow, or if the climb hasn't ended within a time limit, the drone lands. Land, the motor stop, arm and buzzer commands go through; the rest are ignored. It can start without flow, in low light; the safety pre-check doesn't check the velocity uncertainty during it.",
+  "Interactive diagram": "A figure in the project tour that changes when the reader clicks, steps through or plays it. A \"How to interact\" line above it says what to do.",
+  "Interrupt signal": "The operating system's request for the program to stop (SIGINT). Ctrl+C in the console sends it, and other tools can too. Python raises it as KeyboardInterrupt on the main thread unless the program handles it. While connecting it stops the program; once connected it makes a stop request.",
+  "Level setpoint": "A low-level setpoint that holds roll and pitch at 0 and sets only a vertical speed (the firmware's altHold type). The initial climb and the final descent stream them (ADR-0048).",
+  "Log block": "A cflib LogConfig: a named group of variables streamed at a fixed period (max 26 bytes per block).",
+  "Log file": "The file each run writes in logs/, named by its start time and program. Gets every log message of ours from debug level, and libraries' from info level, written on the thread that logs, so it has every message even when the console doesn't.",
+  "Low-battery limit": "The battery voltage below which two battery readings in a row fail the safety pre-check, so the drone lands: 3.2 V. In flight, the reading includes the sag.",
+  "Low-light warning": "A warning the Crazyflie adapter logs at take-off when the Flow deck's image quality is under a limit, or unknown: the take-off may drift sideways until flow arrives. It never refuses a take-off.",
+  "May be flying": "An adapter's judgment of whether the drone could be in the air, so that stopping it needs a landing, not a motor stop. Every snapshot carries it, and the safety pre-check checks the velocity uncertainty only while it's true. In the Crazyflie adapter: not flying if our code hasn't started or taken over a flight since our last motor stop was sent. Otherwise flying, unless a drone status that isn't stale says not flying and the take-off grace is over. In the mock adapter, it always matches the mock's drone status, which has no delay.",
+  "Mock adapter": "Adapter that is itself a simple fake drone: it answers commands and makes up telemetry in-process, with no physics, for tests and development.",
+  "Multi-ranger deck": "Deck with 5 laser distance sensors (front, back, left, right, up). Each sensor sees a cone about 27° wide and reports a single distance for the whole cone.",
+  "Parameter": "Named firmware setting you can read or write at run time, e.g. kalman.resetEstimation.",
+  "Part": "An object a class builds and owns to do one of its jobs, made from a class in a module of its own. The Crazyflie adapter has four: the link, the log blocks, the commands, and take-off and landing (ADR-0093). connect() builds each one afresh, so none carries state from an earlier link.",
+  "Project tour": "An interactive guide that walks a reader through the project: what's interesting and unique about it, and how it's designed to be easy to understand and change. Each claim links to its evidence in the repository (an ADR, a test, a flight log or a doc).",
+  "Range direction": "One of the six named directions a range reading points: front, back, left, right, up, down. Relative to the drone. In code: RangeDirection.",
+  "Range reading": "The distance a range sensor measures in one direction (front, back, left, right, up, down): either a distance, out of range (clear) or invalid (unknown). Named by its direction for short: the down range.",
+  "Range readings": "The set of six range readings in a snapshot, one per named direction (front, back, left, right, up, down).",
+  "Range status": "Whether a range reading is a distance (something detected at a known distance), out of range (clear) or invalid (unknown). In code: RangeStatus, and the reading's field is status. Named after the \"range status\" that the VL53 laser sensors report with each measurement.",
+  "Recorder": "The code that writes a run's recording. The tick step gives it each tick's snapshot, command requests and verdicts, and events; the tick loop gives it the tick's timing; the program writes the header and the last line. A write error stops the recording, never the flight (ADR-0034, ADR-0088).",
+  "Recording": "A file of one run: a header (the code version, the program, the adapter, the settings, the format version), then each tick's snapshot, command requests and verdicts, events and timing, then a last line saying how the run ended, as JSON Lines. One converted from an older text log is marked as converted. Kept in recordings/; chosen ones are committed (ADR-0034, ADR-0087).",
+  "Reset point": "Where the drone sat at its latest estimate reset: (0, 0) in the horizontal position estimate.",
+  "Safety layer": "The layer between behaviors and the drone interface. It runs the safety pre-check on each snapshot, answers command requests at once, and is the only code that sends commands to the drone, apart from the kill switch (ADR-0013) and the forged low battery drone, which only passes them on (ADR-0041): it approves, clamps to the speed envelope, or overrides command requests.",
+  "Safety pre-check": "The safety layer's check of each snapshot at the start of the tick, before behaviors run (missing or stale values, a value that isn't finite, low battery, a crash or tumble the drone reports, too much velocity uncertainty while the drone may be flying, outside the initial climb; a geofence later). If it passes, behaviors run and their requests are judged against it; if it fails, behaviors are skipped and the failsafe takes over.",
+  "Setpoint": "A target the firmware's controller tries to reach: a position, a velocity or a hover height.",
+  "Setpoint stream": "Sending low-level setpoints continuously (≥ every few hundred ms). If they stop, the firmware stops following.",
+  "Snapshot": "Read-only copy of the telemetry buffer, taken at the start of each tick. Every behavior in that tick sees the same snapshot. Each value carries its arrival time (PC clock) and the drone's timestamp. Its time is read after the copy, so no value in it arrived later than that time.",
+  "Speed envelope": "The maximum speed and acceleration allowed in a control mode. The safety layer may tighten it in the moment but never widen it.",
+  "Stale value": "A stamped value older than its age limit, so too old to trust. Every check uses one limit, STALE_AFTER in the drone interface, except the battery voltage's BATTERY_STALE_AFTER. A stale value stays in the snapshot until a newer one arrives. The opposite is fresh.",
+  "Stamped value": "A telemetry value together with its arrival time (PC clock) and the drone's timestamp (converted to seconds). Every value in a snapshot is stamped, so its age can always be checked.",
+  "State block": "The Crazyflie adapter's log block that carries the position estimate, velocity estimate and drone status together (6 floats and a 2-byte bitfield: the full 26 bytes), so all three come from the same moment (ADR-0021).",
+  "State estimate": "The drone's best guess of its own position, velocity and attitude, fused from sensors (stateEstimate.*). Not independent of those sensors: with a Flow deck, height comes mostly from the down range.",
+  "Stop request": "A request from any thread (the interrupt signal, an operator command) to end the run. The tick loop passes it to the tick step and keeps ticking until the tick step reports done. In a program with a safety layer it sets the flight end, so a flying drone lands first. Then the program disconnects.",
+  "Streak": "An unbroken run of the same condition, counted in whatever repeats (ticks, command requests, state packets). It ends the first time the condition doesn't hold. A warning comes once per streak, so a long fault logs once, not every tick.",
+  "Supervisor": "Firmware subsystem tracking safety state (armed, flying, tumbled, crashed).",
+  "Take-off limit": "The lowest resting voltage at which the safety layer approves a take-off: the low-battery limit plus a sag value, 3.62 V.",
+  "Telemetry": "Data streamed from the drone to the PC.",
+  "Telemetry buffer": "Thread-safe store of the latest value of each telemetry variable, written in the background as data arrives (by the Crazyflie adapter, or by the mock or simulator).",
+  "Tick": "One iteration of the behavior update loop.",
+  "Tick loop": "The loop that runs ticks at the tick rate: it calls the tick step, then waits for the next due time. It keeps time, measures each tick and watches for hangs, but doesn't know what a tick does.",
+  "Tick rate": "Ticks per second: 20 Hz.",
+  "Tick step": "What one tick does, in a fixed order: snapshot, safety pre-check, the take-off and landing update, behaviors, send. The update runs even when the pre-check fails; behaviors don't. The tick loop calls it once per tick.",
+  "Touchdown": "The drone resting on the floor, confirmed by the down range, or assumed when the final descent's time limit runs out. Then the motors stop.",
+  "Velocity uncertainty": "How far off the estimator thinks its horizontal velocity estimate may be: its standard deviation in meters per second, the larger of the drone's forward and sideways directions (kalman.varPX, varPY). It grows while the estimator gets no flow and stays small while flow arrives, even wrong flow.",
+  "Verdict": "The safety layer's answer to a command request: approved, clamped (approved with changed values) or refused, with the reason.",
+  "World frame": "Fixed coordinate frame: meters, +X forward (at takeoff), +Y left, +Z up. Right-handed. Origin at the takeoff point.",
+  "cflib": "Bitcraze's official Python library for talking to the Crazyflie."
+ }
+}
+</script>
+<div id="term-pop" role="tooltip" hidden></div>
+<script data-goatcounter="https://joecgo.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

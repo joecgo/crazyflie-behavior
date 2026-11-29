@@ -789,6 +789,40 @@
     bars.forEach(function (bar) { bar.style.width = (100 * value(bar.getAttribute("data-bar"))) / longest + "%"; });
   }
 
+  // --- The overview: a stepper's Next button presses the next step ------------------------
+  function setupNext(itemSelector, keyAttr, nextAttr) {
+    document.querySelectorAll("[" + nextAttr + "]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const item = document.querySelector(itemSelector + "[" + keyAttr + '="' + button.getAttribute(nextAttr) + '"]');
+        if (!item) return;
+        item.click();
+        item.focus({ preventScroll: true }); // the Next button was in the card that just closed
+      });
+    });
+  }
+
+  // --- The overview's snapshot: a click shows a field's card, and opens or closes its parts --
+  function setupTree() {
+    const tree = document.getElementById("snap");
+    if (!tree) return;
+    const nodes = tree.querySelectorAll(".node");
+    nodes.forEach(function (node) {
+      // A button's click also comes from Enter and Space, so no key handler is needed.
+      node.addEventListener("click", function () {
+        nodes.forEach(function (other) { other.setAttribute("aria-pressed", String(other === node)); });
+        const key = node.getAttribute("data-node");
+        document.querySelectorAll(".snap-card").forEach(function (card) {
+          card.hidden = card.getAttribute("data-for") !== key;
+        });
+        const parts = node.hasAttribute("aria-controls") ? document.getElementById(node.getAttribute("aria-controls")) : null;
+        if (!parts) return;
+        const open = node.getAttribute("aria-expanded") !== "true";
+        node.setAttribute("aria-expanded", String(open));
+        parts.hidden = !open;
+      });
+    });
+  }
+
   // --- Evidence links open in a new tab, so the reader keeps their place in the tour ------
   function setupLinks() {
     document.querySelectorAll('a[href^="https://"]').forEach(function (a) {
@@ -806,6 +840,12 @@
     setupSelect("#steps .step", "data-step", ".step-card");
     setupSelect("#whatifs .wi", "data-wi", ".wi-card");
     setupSelect("#plants .plant", "data-plant", ".plant-card");
+    setupSelect("#trip .trip", "data-trip", ".trip-card");
+    setupSelect("#reading .reading", "data-reading", ".reading-card");
+    setupSelect("#cmd .cmd", "data-cmd", ".cmd-card");
+    setupNext("#reading .reading", "data-reading", "data-reading-next");
+    setupNext("#cmd .cmd", "data-cmd", "data-cmd-next");
+    setupTree();
     setupTimeline();
     setupFlight();
     setupWatchdog();

@@ -22,6 +22,10 @@
   --good: #0ca30c;
   --caution: #fab219;
   --critical: #d03b3b;
+  /* Who owns the code: this project, cflib, the firmware (the overview's bands). */
+  --own-project: #3987e5;
+  --own-cflib: #c98500;
+  --own-firmware: #9085e9;
   --font-display: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -318,6 +322,10 @@ figure.code pre { margin: 0; padding: 0.75rem 0.9rem; background: #07080a; borde
 figure.code .c { color: #7f8a96; }
 figure.code .k { color: #c7a6ff; }
 figure.code figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.35rem; }
+/* An excerpt from tools/tour_excerpts.py: its source link (file, lines, class or function) goes above the code. */
+figure.code[data-excerpt] { display: flex; flex-direction: column; }
+figure.code[data-excerpt] figcaption { order: -1; margin: 0 0 0.35rem; }
+figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap: anywhere; }
 
 /* Pop-overs: glossary terms, and numbers from the code */
 .term, .from-code { border-bottom: 1px dotted var(--ink-3); cursor: help; }
@@ -392,6 +400,70 @@ ul.failed a.src { white-space: normal; }
 .later-card { border: 1px dashed var(--line-2); border-radius: 10px; padding: 1rem; color: var(--ink-3); }
 .later-card h3 { color: var(--ink-2); margin-top: 0.4rem; }
 .later-card .stop-num { color: var(--ink-3); border-color: var(--line-2); }
+
+/* --- The overview: who owns what, one color per owner, stated in each legend --- */
+.band.project { fill: #06101b; }
+.band.cflib { fill: #120c02; }
+.band.firmware { fill: #0d0b1d; }
+.band-label { font: 600 11.5px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; paint-order: stroke; stroke-width: 6px; stroke-linejoin: round; }
+.band-label.project { fill: var(--own-project); stroke: #06101b; }
+.band-label.cflib { fill: var(--own-cflib); stroke: #120c02; }
+.band-label.firmware { fill: var(--own-firmware); stroke: #0d0b1d; }
+.trip rect.box { fill: var(--panel-2); stroke-width: 1.2; }
+.trip.project rect.box { stroke: var(--own-project); }
+.trip.cflib rect.box { stroke: var(--own-cflib); }
+.trip.firmware rect.box { stroke: var(--own-firmware); }
+.trip .tn { fill: var(--ink); font-size: 14px; font-weight: 600; }
+.trip .tc { fill: var(--ink-2); font-family: var(--font-mono); font-size: 11.5px; }
+.trip .td { fill: var(--ink-3); font-size: 12px; }
+#trip .gl { font-size: 11.5px; }
+.trip:hover rect.box { stroke-width: 2; }
+.trip.sel rect.box { stroke: var(--ink); stroke-width: 2.2; fill: #1b2029; }
+.lane { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.trip.lane-tag rect.box { fill: var(--bg); stroke: var(--ink-3); }
+.trip.lane-tag text { fill: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
+#trip .air-label { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.legend i.own-project { background: var(--own-project); }
+.legend i.own-cflib { background: var(--own-cflib); }
+.legend i.own-firmware { background: var(--own-firmware); }
+.legend i.lane-key { height: 11px; background: none; border: 1.5px dashed var(--ink-3); border-radius: 3px; }
+.label.own::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.06em; }
+.label.own.project::before { background: var(--own-project); }
+.label.own.cflib::before { background: var(--own-cflib); }
+.label.own.firmware::before { background: var(--own-firmware); }
+pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #07080a; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #dfe3e8; }
+/* Example data: typed by hand, unlike the excerpts, so it looks different from code. */
+pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed var(--line-2); border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; color: var(--ink-2); }
+.mod.reading { border-left-width: 3px; }
+.mod.reading.project { border-left-color: var(--own-project); }
+.mod.reading.cflib { border-left-color: var(--own-cflib); }
+.mod.reading.firmware { border-left-color: var(--own-firmware); }
+.mod.reading .name { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; }
+.mod.reading .lines { font-size: 0.74rem; overflow-wrap: anywhere; }
+@media (min-width: 861px) { .split.reading-split { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
+.btn.next { margin-top: 0.7rem; }
+h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
+.next-chapter { border-bottom: 0; }
+/* The overview's snapshot: its fields as a tree, a dot for who made each value */
+@media (min-width: 861px) { .split.snap-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tree-label { display: block; margin: 0 0 0.55rem; }
+.tree, .kids { display: grid; gap: 2px; }
+.kids[hidden] { display: none; }
+.node { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; width: 100%; text-align: left; font: 0.8rem/1.45 var(--font-mono); color: var(--ink); background: none; border: 1px solid transparent; border-radius: 6px; padding: 0.25rem 0.55rem; cursor: pointer; }
+.node:hover { background: var(--panel-2); }
+.node.source { border-style: dashed; border-color: var(--line-2); margin-bottom: 0.35rem; }
+.node[aria-pressed="true"] { background: #1b2029; border-style: solid; border-color: var(--accent); }
+.node.d0 .nm { font-weight: 600; }
+.node.d1 { padding-left: 1.4rem; }
+.node.d2 { padding-left: 2.5rem; }
+.node.d3 { padding-left: 3.6rem; }
+.node .nm::before { content: ""; display: inline-block; width: 1.1em; color: var(--ink-3); }
+.node[aria-expanded="false"] .nm::before { content: "▸"; }
+.node[aria-expanded="true"] .nm::before { content: "▾"; }
+.node i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.05em; }
+.node.firmware i { background: var(--own-firmware); }
+.node.project i { background: var(--own-project); }
+.node .vl { margin-left: auto; color: var(--ink-2); overflow-wrap: anywhere; }
 
 footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 .foot-inner { padding-block: 2rem 3rem; color: var(--ink-3); font-size: 0.92rem; }
