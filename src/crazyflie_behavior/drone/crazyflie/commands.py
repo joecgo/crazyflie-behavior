@@ -116,9 +116,12 @@ class CrazyflieCommands:
         commander commands the motors off once the stream is released. It plans the
         command from the current estimate (sources in ADR-0056).
         """
+        # 1. The level stream's last setpoint.
         if self._level_vertical_speed is not None:
             self.send_level_setpoint(self._level_vertical_speed)
+        # 2. The high-level move: the caller sends it inside its with block.
         yield
+        # 3. The setpoint priority's release.
         if self._is_streaming:
             self._current_crazyflie().commander.send_notify_setpoint_stop()
             self._is_streaming = False
