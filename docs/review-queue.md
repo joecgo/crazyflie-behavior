@@ -15,6 +15,7 @@ One line each: date, ADR link, the choice in a few words.
 - 2026-11-27, [ADR-0096](decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md): a part's name before "part" ("the link part") is a use of *Part*, not of *Link* or *Command*.
 - 2026-11-27, [ADR-0096](decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md): a part's name alone, as in the list of the four, is dotted when the glossary has the term (*Link*, *Log block*, *Command*).
 - 2026-11-27, [ADR-0096](decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md): the tour's form, checks and publishing: a skill step copies it to the portfolio, with a visit-count line in the page.
+- 2026-11-29, [ADR-0097](decisions/0097-a-new-test-must-catch-a-planted-bug-no-existing-test-catches.md): a new test must catch a planted bug no existing test catches; two targeted looks at the tests already written.
 - 2026-11-27, [`REVIEW.md`](../REVIEW.md) ("My reviews"): a GitHub ruleset refuses every push that updates a `review/*` branch.
 - 2026-11-27, [`/review-packet`](../.claude/skills/review-packet/SKILL.md): the packet takes the findings from this queue, which now lists each project review; a second review on one day adds `-2` to its date.
 

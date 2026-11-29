@@ -177,6 +177,10 @@ each.
   test fails, fails on its own (an escaped KeyboardInterrupt or crash stops
   the whole run) and doesn't hang. Then restore the code. A test that no
   planted bug can fail is a gap.
+- **A new test must catch a planted bug no existing test catches**: run the
+  existing tests against each plant too. If they all catch it, make the new
+  test a parametrized case of an existing one or drop it
+  ([ADR-0097](decisions/0097-a-new-test-must-catch-a-planted-bug-no-existing-test-catches.md)).
 - **For a limit, plant the other comparison** and, for a time limit, the
   limit plus 0.8 of a tick period (`0.8 / TICK_RATE`, 0.04 s at 20 Hz). A
   test one whole tick past the limit lets that pass. This covers what the
