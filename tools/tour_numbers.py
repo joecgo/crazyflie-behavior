@@ -506,7 +506,8 @@ def render_page(page: str, numbers: TourNumbers) -> str:
 # --- Git ------------------------------------------------------------------------------------------------------
 
 
-def _git(*args: str) -> str:
+def git_output(*args: str) -> str:
+    """What git prints for `args`, run in the repository. A failure raises."""
     result = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, check=False, timeout=60)
     if result.returncode != 0:
         raise TourNumbersError(f"git {' '.join(args)}: {result.stderr.decode('utf-8', 'replace').strip()}")
@@ -515,16 +516,16 @@ def _git(*args: str) -> str:
 
 def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
     """Every constant, formula and glossary term the tour shows, and the lengths of `modules`, read at `commit`."""
-    sources = {path: _git("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS})}
+    sources = {path: git_output("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS})}
     constants = {spec.name: read_constant(sources[spec.path], spec) for spec in CONSTANTS}
     formulas = {spec.key: work_out(spec, constants) for spec in FORMULAS}
     adr_files: dict[str, str] = {}
-    for line in _git("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():
+    for line in git_output("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():
         name = line.rsplit("/", 1)[-1]
         if re.fullmatch(r"\d{4}-.*\.md", name):
             adr_files[name[:4]] = name
-    module_lines = {path: count_lines(_git("show", f"{commit}:{path}")) for path in modules}
-    terms = read_glossary(_git("show", f"{commit}:{GLOSSARY}"))
+    module_lines = {path: count_lines(git_output("show", f"{commit}:{path}")) for path in modules}
+    terms = read_glossary(git_output("show", f"{commit}:{GLOSSARY}"))
     return TourNumbers(commit, constants, formulas, adr_files, module_lines, terms)
 
 
