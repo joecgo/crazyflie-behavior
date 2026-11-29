@@ -9,51 +9,40 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-11-29 (Pacific)
-- **Last commit:** the tour overview's records (ADR-0098), after `b2197f1`
-  Tour: chapter 1 pinned to f223408, and `5f56f88` ADR-0097. Not pushed:
-  seven commits from `f223408` on. Uncommitted: nothing.
+- **Last commit:** `cc6ee5e` Tour overview: the three owners as a numbered
+  list, pushed, then this brief's own commit. Uncommitted: nothing.
 
 ## Done last
 
-- **Project tour questions and revisions** (2026-11-28), published: the pin is
-  still `0251d46`, and joecgo.com/crazyflie-project-tour was copied from
-  `56b6c91` (`joecgo/portfolio` `2b19e23`), the live files matching. New rules
-  in the project-tour skill, and a portfolio story in the work log. Mistakes
-  M-301 to M-306.
-- Posted the slow descent's speed on pull request #31 as an open question;
-  backlog #172 and #173 added, and #171 now covers the tour's velocity
-  sentence.
-- Committed 2026-11-27's work: the transcript tests cut to two (ADR-0093),
-  the review packet reads the review queue, a ruleset for `review/*` branches.
+- **The project tour's overview** (ADR-0098): "Data In, Commands Out",
+  `docs/tour/index.html`, pinned to `255dc42`, with `tools/tour_excerpts.py`
+  writing every excerpt on both pages. Chapter 1 moved to `adapter.html`,
+  pinned to `f223408`, which adds step comments to the hand-over. Copied to
+  joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the
+  live files matching. Private preview:
+  https://claude.ai/artifact/S3MiCcaNB8VgHVi1osBxaE
+- ADR-0097 (the other session's) committed on its own. Backlog #176 added.
+  Mistakes M-307 to M-310. Tour rows left the review queue: it holds code only.
 
 ## In progress
 
-- The project tour's overview page (ADR-0098), committed: the overview
-  pinned to `255dc42`, chapter 1 to `f223408`. Left: Joe's checkpoint on
-  chapter 1's changes and the overview preview, the push, then the
-  portfolio copy (four files). Work order: `drafts/tour-overview-handoff.md`.
 - Joe's review of pull request #31. When he's done: fix what he asks on
   `main`, close it unmerged like the earlier review pull requests, and give
   `REVIEW.md`'s log its row.
-- `drafts/tour-fixes/` is applied and can go.
+- `drafts/tour-fixes/` and `drafts/tour-overview-handoff.md` are done and
+  can go.
 - The lambda note's title in the tour still names only the drone's lambda: Joe
   left that rewrite out (M-304).
-- The private preview (version 8,
-  https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp) is behind: it has the
-  old pin, `5050718`, and none of 2026-11-28's changes. Republishing it needs a
-  Read of every line of its saved copy first (about 55k tokens), so only do it
-  if Joe wants a preview.
-- The overview's private preview (version 1, pinned to `255dc42`):
-  https://claude.ai/artifact/S3MiCcaNB8VgHVi1osBxaE
+- Chapter 1's old private preview (https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp)
+  is behind; the live site is current, so republish it only if Joe asks.
 
 ## Next three
 
-1. Follow drafts/tour-overview-handoff.md: the push and the portfolio copy.
-   Sonnet, low.
-2. Joe's review of pull request #31, then its fixes. Opus, high.
-3. #171, the velocity staleness check, once that review is done, with its ADR
-   and the tour's sentence. Opus, max. (#158, one shared cflib fake, waits
-   behind it in the backlog.)
+1. Joe's review of pull request #31, then its fixes. Opus, high.
+2. #171, the velocity staleness check, once that review is done, with its ADR
+   and the tour's sentence. Opus, max.
+3. #158, one shared cflib fake, which needs a test-layout decision first
+   (`/decide`). Opus, high.
 
 ## Explain-backs waiting
 
@@ -168,6 +157,6 @@ from `drafts/explain-back-notes.md`; don't open it first.
 `fdcd31c`, pull request #30, closed 2026-11-23. Pull request #31 reads
 everything after it.
 
-Review queue: 6 decisions (ADR-0096, its dot check and the review workflow),
-7 findings waiting (`docs/review-queue.md`: the comment at `log_blocks.py:287`,
-M-288, and Joe's six questions from the tour, 2026-11-27 and 28).
+Review queue: 3 decisions (ADR-0097, the review workflow), 7 findings
+waiting (`docs/review-queue.md`: the comment at `log_blocks.py:287` and
+Joe's questions on the code from the tour, 2026-11-27 and 28).
