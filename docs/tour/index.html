@@ -26,8 +26,13 @@
 <main>
 
 <section class="hero">
-  <div class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span>, overview</div>
-  <h1>Data In, Commands Out</h1>
+<div class="hero-top">
+    <svg class="blueprint hero-image" viewBox="0 0 170 58" aria-hidden="true"><path class="bp-construct" d="M2,25 H168 M25,2 V48 M85,2 V48 M145,2 V48"/><path class="bp-dim" d="M25,53 H145 M25,50 v6 M85,50 v6 M145,50 v6"/><g transform="translate(25 25)"><g class="bp-project"><rect x="-17" y="-15" width="34" height="23"/><path d="M-21,14 H21 L17,8 H-17 Z"/><path class="bp-thin" d="M-9,-8.5 l-3.5,3.5 l3.5,3.5 M9,-8.5 l3.5,3.5 l-3.5,3.5 M-5,-7.5 H3 M-3,-4 H6 M-5,-0.5 H1"/></g></g><g transform="translate(85 25)"><g class="bp-cflib"><circle r="2.2" class="bp-fill-cflib"/><path d="M-7,-7 A10,10 0 0 0 -7,7 M7,-7 A10,10 0 0 1 7,7"/><path class="bp-thin" d="M-12,-12 A17,17 0 0 0 -12,12 M12,-12 A17,17 0 0 1 12,12"/><path d="M0,3 V17 M-5,17 H5"/></g></g><g transform="translate(145 25)"><g class="bp-firmware"><path d="M-10,-10 L10,10 M10,-10 L-10,10"/><circle cx="-11" cy="-11" r="8"/><circle cx="11" cy="-11" r="8"/><circle cx="-11" cy="11" r="8"/><circle cx="11" cy="11" r="8"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/></g></g></svg>
+    <div>
+    <div class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span>, overview</div>
+    <h1>Data In, Commands Out</h1>
+    </div>
+  </div>
   <p class="lede">A nano drone and a PC trade data <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second. <span class="term" tabindex="0" data-term="Telemetry">Telemetry</span> comes up from the drone, a <span class="term" tabindex="0" data-term="Behavior">behavior</span> decides, and <span class="term" tabindex="0" data-term="Command">commands</span> go back down. This page shows whose code runs each step, the data at each step, and the call that passes it on.</p>
   <div class="meta">
     <span>A nano drone, the Crazyflie 2.1+, flown by a PC over a USB radio</span>
@@ -42,7 +47,7 @@
 
 <!-- ======================================================= 1 -->
 <section class="stop" id="s1">
-  <div class="stop-head"><span class="stop-num">01</span><h2>Who Owns What</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">01</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><rect class="bp-project" x="-26" y="-14" width="52" height="7"/><rect class="bp-cflib" x="-26" y="-3.5" width="52" height="7"/><rect class="bp-firmware" x="-26" y="7" width="52" height="7"/></g></svg><h2>Who Owns What</h2></div>
   <p class="lede">Three owners' code runs a flight:</p>
   <ol class="lede">
     <li>The drone's <span class="term" tabindex="0" data-term="Firmware">firmware</span> senses, estimates and flies.</li>
@@ -521,7 +526,7 @@ snapshot.range_readings.down.age(snapshot.time) = 0.013</pre>
 
 <!-- ======================================================= 2 -->
 <section class="stop" id="s2">
-  <div class="stop-head"><span class="stop-num">02</span><h2>The Snapshot</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">02</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><path class="bp-line" d="M-24,-10 V-17 H-17 M17,-17 H24 V-10 M24,10 V17 H17 M-17,17 H-24 V10"/><circle class="bp-fill-firmware" cx="-12" cy="-7" r="1.8"/><path class="bp-firmware" d="M-7,-7 H14"/><circle class="bp-fill-firmware" cx="-12" cy="0" r="1.8"/><path class="bp-firmware" d="M-7,0 H8"/><circle class="bp-fill-project" cx="-12" cy="7" r="1.8"/><path class="bp-project" d="M-7,7 H11"/></g></svg><h2>The Snapshot</h2></div>
   <p class="lede">Each <span class="term" tabindex="0" data-term="Tick">tick</span> starts with a <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, and a <span class="term" tabindex="0" data-term="Behavior">behavior</span> gets it as the first argument of <code>tick(snapshot, ask_safety_layer)</code>:</p>
   <figure class="code" data-excerpt="src/crazyflie_behavior/snapshot.py:117-146"><pre><code>@dataclass(frozen=True, slots=True)
 <span class="k">class</span> Snapshot:
@@ -975,7 +980,7 @@ its age at this tick:  73.431 - 73.421 = 0.010 s</pre>
 
 <!-- ======================================================= 3 -->
 <section class="stop" id="s3">
-  <div class="stop-head"><span class="stop-num">03</span><h2>A Command</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">03</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><rect class="bp-project" x="-30" y="-6" width="14" height="12"/><path class="bp-cflib bp-packet bp-flow" d="M-13,0 H4"/><path class="bp-cflib" d="M1,-3 L5,0 L1,3"/><g transform="translate(19 0)"><g class="bp-firmware"><path d="M-6,-6 L6,6 M6,-6 L-6,6"/><circle cx="-6.5" cy="-6.5" r="4.5"/><circle cx="6.5" cy="-6.5" r="4.5"/><circle cx="-6.5" cy="6.5" r="4.5"/><circle cx="6.5" cy="6.5" r="4.5"/></g></g></g></svg><h2>A Command</h2></div>
   <p class="lede">A <span class="term" tabindex="0" data-term="Behavior">behavior</span> asks for a <span class="term" tabindex="0" data-term="Command">command</span> with a <span class="term" tabindex="0" data-term="Command request">command request</span>, a small frozen dataclass such as <code>Arm()</code>, and the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> answers it at once with a <span class="term" tabindex="0" data-term="Verdict">verdict</span>. These are all the requests a behavior can make:</p>
   <figure class="code" data-excerpt="src/crazyflie_behavior/safety/requests.py:98-105"><pre><code><span class="k">type</span> MovementRequest = Arm | TakeOff | Hover | Land | SetVelocity | MoveTo
 <span class="c">"""The command requests that share the movement slot (ADR-0025)."""</span>

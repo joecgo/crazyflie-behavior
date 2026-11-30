@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap");
 /* The project tour's shared styles: one reading column, figures that break wider,
    and a sticky instrument bar. One dark look, a black surface, no light variant. */
 :root {
@@ -27,8 +27,9 @@
   --own-project: #3fc1a8;
   --own-cflib: #f7e07a;
   --own-firmware: #ff8f84;
-  --font-display: "Outfit", system-ui, sans-serif;
-  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --blueprint: #8fc3ff;
+  --font-display: "Bai Jamjuree", system-ui, sans-serif;
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --measure: 68ch;
   --wide: 1080px;
@@ -59,7 +60,7 @@ a:hover { text-decoration-thickness: 2px; }
 code, kbd, pre { font-family: var(--font-mono); font-size: 0.88em; }
 p code, li code, td code, summary code, h3 code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.3em; }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
-h2 { font-size: clamp(1.55rem, 3.4vw, 2.1rem); letter-spacing: 0.005em; }
+h2 { font-size: clamp(1.55rem, 3.4vw, 2.1rem); letter-spacing: 0.04em; }
 h3 { font-size: 1.15rem; }
 .label, .eyebrow {
   font-family: var(--font-display);
@@ -114,7 +115,7 @@ main, .foot-inner {
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 .hero { padding-block: 3.5rem 2rem; border-bottom: 1px solid var(--line); }
-.hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.2rem); letter-spacing: -0.01em; margin-top: 0.4rem; }
+.hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.2rem); letter-spacing: 0.04em; margin-top: 0.4rem; }
 .hero .lede { font-size: 1.22rem; color: var(--ink); max-width: 46ch; margin: 1rem 0 0; }
 .hero .meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 1.4rem; color: var(--ink-3); font-size: 0.92rem; }
 .hero .meta code { background: none; border: 0; padding: 0; color: var(--ink-2); }
@@ -123,15 +124,7 @@ main, .foot-inner {
 .howto b { color: var(--ink); font-weight: 600; display: block; font-family: var(--font-display); letter-spacing: 0.02em; }
 
 .stop { padding-block: 3.2rem 1rem; border-bottom: 1px solid var(--line); }
-.stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1rem; align-items: baseline; max-width: var(--measure); }
-.stop-num {
-  font: 600 0.95rem/1 var(--font-mono);
-  color: var(--accent);
-  border: 1px solid var(--accent-dim);
-  border-radius: 6px;
-  padding: 0.35rem 0.45rem;
-  align-self: center;
-}
+.stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1.1rem; align-items: center; max-width: var(--measure); }
 .stop .lede, .prose { max-width: var(--measure); }
 .stop .lede { font-size: 1.12rem; margin: 1rem 0 0.6rem; }
 .prose p, .stop > p { max-width: var(--measure); }
@@ -400,7 +393,6 @@ ul.failed a.src { white-space: normal; }
 .later-grid { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: 1.2rem; }
 .later-card { border: 1px dashed var(--line-2); border-radius: 10px; padding: 1rem; color: var(--ink-3); }
 .later-card h3 { color: var(--ink-2); margin-top: 0.4rem; }
-.later-card .stop-num { color: var(--ink-3); border-color: var(--line-2); }
 
 /* --- The overview: who owns what, one color per owner, stated in each legend --- */
 .band.project { fill: #1d3a38; }
@@ -439,6 +431,10 @@ pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed
 .mod.reading.project { border-left-color: var(--own-project); }
 .mod.reading.cflib { border-left-color: var(--own-cflib); }
 .mod.reading.firmware { border-left-color: var(--own-firmware); }
+/* A selected button's border takes the color of its owner marker (its side bar or bullet). */
+.mod.reading.project[aria-pressed="true"] { border-color: var(--own-project); box-shadow: inset 0 0 0 1px var(--own-project); }
+.mod.reading.cflib[aria-pressed="true"] { border-color: var(--own-cflib); box-shadow: inset 0 0 0 1px var(--own-cflib); }
+.mod.reading.firmware[aria-pressed="true"] { border-color: var(--own-firmware); box-shadow: inset 0 0 0 1px var(--own-firmware); }
 .mod.reading .name { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; }
 .mod.reading .lines { font-size: 0.74rem; overflow-wrap: anywhere; }
 @media (min-width: 861px) { .split.reading-split { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
@@ -464,6 +460,8 @@ h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .node i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.05em; }
 .node.firmware i { background: var(--own-firmware); }
 .node.project i { background: var(--own-project); }
+.node.firmware[aria-pressed="true"] { border-color: var(--own-firmware); }
+.node.project[aria-pressed="true"] { border-color: var(--own-project); }
 .node .vl { margin-left: auto; color: var(--ink-2); overflow-wrap: anywhere; }
 
 footer { border-top: 1px solid var(--line); margin-top: 2rem; }
@@ -480,11 +478,36 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
   * { transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* --- Blueprint images: the hero's and each section's, thin lines in the owner colors --- */
+.hero-top { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+@media (max-width: 600px) { .hero-top { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.9rem; } }
+.blueprint { display: block; width: 100%; height: auto; overflow: visible; }
+.stop-image.blueprint { width: 6.5rem; }
+@media (max-width: 600px) { .stop-image.blueprint { width: 5rem; } }
+.blueprint path, .blueprint rect, .blueprint circle { fill: none; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
+.blueprint .bp-thin { stroke-width: 0.7; }
+.blueprint .bp-project { stroke: var(--own-project); }
+.blueprint .bp-cflib { stroke: var(--own-cflib); }
+.blueprint .bp-firmware { stroke: var(--own-firmware); }
+.blueprint .bp-fill-project { fill: var(--own-project); stroke: none; }
+.blueprint .bp-fill-cflib { fill: var(--own-cflib); stroke: none; }
+.blueprint .bp-fill-firmware { fill: var(--own-firmware); stroke: none; }
+.blueprint .bp-line { stroke: var(--blueprint); stroke-opacity: 0.7; }
+.blueprint .bp-hatch { stroke: var(--blueprint); stroke-opacity: 0.4; stroke-width: 0.6; }
+.blueprint .bp-construct { stroke: var(--blueprint); stroke-opacity: 0.35; stroke-width: 0.5; stroke-dasharray: 6 2 1 2; }
+.blueprint .bp-dim { stroke: var(--blueprint); stroke-opacity: 0.5; stroke-width: 0.5; }
+.blueprint .bp-dashed, .blueprint .bp-dashed * { stroke-dasharray: 2.5 2; }
+.blueprint .bp-packet { stroke-dasharray: 2 2.5; }
+.blueprint .bp-dotted { stroke-dasharray: 1 2; }
+.blueprint .bp-num { fill: var(--accent); font: 600 13px var(--font-display); letter-spacing: 0.04em; }
+.blueprint .bp-num-rule { stroke: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .blueprint .bp-flow { animation: bp-flow 1.2s linear infinite; } }
+@keyframes bp-flow { to { stroke-dashoffset: -9; } }
+
 /* --- Sunset theme: charcoal-teal panels, coral and amber accents, square corners --- */
-h1, h2 { font-weight: 500; }
+h1, h2 { font-weight: 600; }
 .label, .eyebrow { letter-spacing: 0.2em; }
 .panel, .fig-frame, .howto div, details.more { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
-.stop-num { color: var(--accent); border-color: var(--accent-dim); }
 .route a:hover, .route a.here { border-color: var(--accent); color: var(--accent); }
 a { color: #4fd1b8; }
 *, *::before, *::after { border-radius: 0 !important; }
