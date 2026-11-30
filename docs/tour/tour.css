@@ -2,30 +2,30 @@
    and a sticky instrument bar. One dark look, a black surface, no light variant. */
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --panel: #0b0c0f;
-  --panel-2: #13161b;
-  --line: #23272e;
-  --line-2: #363b45;
-  --ink: #eceef1;
-  --ink-2: #b4bac3;
-  --ink-3: #808893;
-  --accent: #7cc4ff;
-  --accent-dim: #1b3a52;
+  --bg: #1a2022;
+  --panel: #232b2e;
+  --panel-2: #2b3538;
+  --line: #3a4649;
+  --line-2: #4f5f61;
+  --ink: #e9edec;
+  --ink-2: #c3cfcc;
+  --ink-3: #9fb0ae;
+  --accent: #f4a261;
+  --accent-dim: #6b4a32;
   /* Chart series (validated dark steps) and status colors. */
-  --stream: #3987e5;
-  --planner: #9085e9;
-  --s-state: #3987e5;
-  --s-down: #d95926;
-  --s-ranger: #199e70;
-  --s-battery: #c98500;
-  --good: #0ca30c;
-  --caution: #fab219;
-  --critical: #d03b3b;
+  --stream: #3fc1a8;
+  --planner: #f4a261;
+  --s-state: #3fc1a8;
+  --s-down: #ef6a5e;
+  --s-ranger: #8fc3ff;
+  --s-battery: #f7e07a;
+  --good: #3fc1a8;
+  --caution: #f7e07a;
+  --critical: #ef6a5e;
   /* Who owns the code: this project, cflib, the firmware (the overview's bands). */
-  --own-project: #3987e5;
-  --own-cflib: #c98500;
-  --own-firmware: #9085e9;
+  --own-project: #3fc1a8;
+  --own-cflib: #f7e07a;
+  --own-firmware: #ff8f84;
   --font-display: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -74,7 +74,7 @@ h3 { font-size: 1.15rem; }
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 20;
-  background: rgba(0, 0, 0, 0.92);
+  background: rgba(26, 32, 34, 0.94);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(6px);
 }
@@ -185,13 +185,13 @@ a.src::after { content: " ↗"; font-size: 0.85em; }
 .layer:hover rect.box { stroke: var(--ink-3); }
 .layer.sel rect.box { stroke: var(--accent); stroke-width: 2; }
 .layer.sel text { fill: var(--ink); }
-.layer.adapter rect.box { fill: #0f2233; }
+.layer.adapter rect.box { fill: #3b2f2e; }
 
 /* Module map */
 .modules { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 720px) { .modules { grid-template-columns: minmax(0, 1fr); } }
 .mgroup { border: 1px dashed var(--line-2); border-radius: 10px; padding: 0.8rem; min-width: 0; }
-.mgroup.cflib { border-style: solid; border-color: #3a2a12; background: #0d0a05; }
+.mgroup.cflib { border-style: solid; border-color: #5f5a32; background: #2b2a1f; }
 .mgroup .label { display: block; margin-bottom: 0.6rem; }
 .mlist { display: grid; gap: 0.45rem; }
 .mod {
@@ -254,15 +254,15 @@ table.ages .checked { font: 600 0.66rem/1.3 var(--font-display); letter-spacing:
 table.ages th { color: var(--ink-3); font-weight: 500; font-size: 0.8rem; }
 table.ages td.num { font-family: var(--font-mono); text-align: right; }
 .state-chip { font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.2rem 0.35rem; border-radius: 3px; border: 1px solid; }
-.state-chip.fresh { color: #6fd66f; border-color: rgba(12, 163, 12, 0.6); }
-.state-chip.stale { color: #ff8a8a; border-color: rgba(208, 59, 59, 0.8); }
+.state-chip.fresh { color: #6fd9c2; border-color: rgba(63, 193, 168, 0.6); }
+.state-chip.stale { color: #ff8f84; border-color: rgba(239, 106, 94, 0.8); }
 .verdict { margin-top: 0.6rem; font-size: 0.95rem; }
 
 /* State machine */
 .sm .node rect { fill: var(--panel-2); stroke: var(--line-2); }
 .sm .node text { fill: var(--ink-2); font-size: 15px; }
 .sm .node text.elabel { font-size: 11px; }
-.sm .node.on rect { stroke: var(--accent); stroke-width: 2.5; fill: #0f2233; }
+.sm .node.on rect { stroke: var(--accent); stroke-width: 2.5; fill: #3b2f2e; }
 .sm .node.on text { fill: var(--ink); }
 .sm .edge { stroke: var(--ink-3); fill: none; stroke-width: 1.5; }
 .sm .edge.fail { stroke: var(--caution); stroke-dasharray: 5 4; }
@@ -275,14 +275,14 @@ table.ages td.num { font-family: var(--font-mono); text-align: right; }
 /* Sends panel (the transcript) */
 .sends { font: 0.78rem/1.55 var(--font-mono); color: var(--ink-3); max-height: 21rem; overflow: auto; border-top: 1px solid var(--line); margin-top: 0.6rem; padding-top: 0.4rem; }
 .sends div { white-space: pre; padding: 0 0.3rem; border-radius: 3px; }
-.sends div.on { color: var(--ink); background: #0f2233; }
+.sends div.on { color: var(--ink); background: #3b2f2e; }
 .sends .n { color: var(--ink-3); display: inline-block; width: 2.4em; }
 
 /* Byte map */
 .bytes { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; margin: 0.8rem 0 0.4rem; min-width: 420px; }
 .bytes span { font: 0.72rem/1 var(--font-mono); text-align: center; padding: 0.55rem 0; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
-.bytes span.f { border-color: rgba(57, 135, 229, 0.6); }
-.bytes span.b { border-color: rgba(201, 133, 0, 0.8); color: var(--ink); }
+.bytes span.f { border-color: rgba(63, 193, 168, 0.6); }
+.bytes span.b { border-color: rgba(247, 224, 122, 0.8); color: var(--ink); }
 
 /* --- Drop-downs -------------------------------------------------------- */
 details.more { max-width: var(--measure); border: 1px solid var(--line); border-radius: 8px; margin: 0.6rem 0; background: var(--panel); }
@@ -311,16 +311,16 @@ details.more > summary::after {
 details.more[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
 details.more > summary .kind { display: block; font: 600 0.7rem/1.2 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.15rem; }
 details.more.why > summary .kind { color: var(--accent); }
-details.more.py > summary .kind { color: #c7a6ff; }
+details.more.py > summary .kind { color: #f4a261; }
 details.more > .body { padding: 0 0.9rem 0.8rem; border-top: 1px solid var(--line); }
 details.more > .body > :first-child { margin-top: 0.7rem; }
 details.more ul { padding-left: 1.2rem; }
 details.more li { margin: 0.25rem 0; }
 
 figure.code { margin: 0.8rem 0; min-width: 0; }
-figure.code pre { margin: 0; padding: 0.75rem 0.9rem; background: #07080a; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; line-height: 1.5; color: #dfe3e8; }
-figure.code .c { color: #7f8a96; }
-figure.code .k { color: #c7a6ff; }
+figure.code pre { margin: 0; padding: 0.75rem 0.9rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; line-height: 1.5; color: #e9edec; }
+figure.code .c { color: #9fb0ae; }
+figure.code .k { color: #f4a261; }
 figure.code figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.35rem; }
 /* An excerpt from tools/tour_excerpts.py: its source link (file, lines, class or function) goes above the code. */
 figure.code[data-excerpt] { display: flex; flex-direction: column; }
@@ -334,7 +334,7 @@ figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap:
   position: absolute;
   z-index: 40;
   max-width: min(26rem, calc(100vw - 32px));
-  background: #0e1116;
+  background: #2b3538;
   color: var(--ink);
   border: 1px solid var(--line-2);
   border-radius: 8px;
@@ -373,7 +373,7 @@ figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap:
 .rules li.on::marker, .rules li.on b { color: var(--accent); }
 .mistakes { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 600px) { .mistakes { grid-template-columns: minmax(0, 1fr); } }
-.mistakes .bad { border-color: rgba(208, 59, 59, 0.6); }
+.mistakes .bad { border-color: rgba(239, 106, 94, 0.6); }
 
 /* Connect and disconnect: a step's bar is its time limit */
 .mod.step .size i { background: var(--accent); opacity: 0.7; }
@@ -385,8 +385,8 @@ table.cmds td { vertical-align: top; }
 table.cmds td:first-child { white-space: nowrap; }
 
 /* Testing */
-figure.code .del { color: #ff8a8a; }
-figure.code .add { color: #6fd66f; }
+figure.code .del { color: #ff8f84; }
+figure.code .add { color: #6fd9c2; }
 ul.failed { list-style: none; padding: 0; margin: 0.4rem 0 0.7rem; font-size: 0.88rem; }
 ul.failed li { margin: 0.3rem 0; }
 ul.failed a.src { white-space: normal; }
@@ -402,13 +402,13 @@ ul.failed a.src { white-space: normal; }
 .later-card .stop-num { color: var(--ink-3); border-color: var(--line-2); }
 
 /* --- The overview: who owns what, one color per owner, stated in each legend --- */
-.band.project { fill: #06101b; }
-.band.cflib { fill: #120c02; }
-.band.firmware { fill: #0d0b1d; }
+.band.project { fill: #1d3a38; }
+.band.cflib { fill: #38351f; }
+.band.firmware { fill: #3b2a2c; }
 .band-label { font: 600 11.5px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; paint-order: stroke; stroke-width: 6px; stroke-linejoin: round; }
-.band-label.project { fill: var(--own-project); stroke: #06101b; }
-.band-label.cflib { fill: var(--own-cflib); stroke: #120c02; }
-.band-label.firmware { fill: var(--own-firmware); stroke: #0d0b1d; }
+.band-label.project { fill: var(--own-project); stroke: #1d3a38; }
+.band-label.cflib { fill: var(--own-cflib); stroke: #38351f; }
+.band-label.firmware { fill: var(--own-firmware); stroke: #3b2a2c; }
 .trip rect.box { fill: var(--panel-2); stroke-width: 1.2; }
 .trip.project rect.box { stroke: var(--own-project); }
 .trip.cflib rect.box { stroke: var(--own-cflib); }
@@ -418,7 +418,7 @@ ul.failed a.src { white-space: normal; }
 .trip .td { fill: var(--ink-3); font-size: 12px; }
 #trip .gl { font-size: 11.5px; }
 .trip:hover rect.box { stroke-width: 2; }
-.trip.sel rect.box { stroke: var(--ink); stroke-width: 2.2; fill: #1b2029; }
+.trip.sel rect.box { stroke: var(--ink); stroke-width: 2.2; fill: #34403f; }
 .lane { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-dasharray: 6 4; }
 .trip.lane-tag rect.box { fill: var(--bg); stroke: var(--ink-3); }
 .trip.lane-tag text { fill: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
@@ -431,7 +431,7 @@ ul.failed a.src { white-space: normal; }
 .label.own.project::before { background: var(--own-project); }
 .label.own.cflib::before { background: var(--own-cflib); }
 .label.own.firmware::before { background: var(--own-firmware); }
-pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #07080a; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #dfe3e8; }
+pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #e9edec; }
 /* Example data: typed by hand, unlike the excerpts, so it looks different from code. */
 pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed var(--line-2); border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; color: var(--ink-2); }
 .mod.reading { border-left-width: 3px; }
@@ -452,7 +452,7 @@ h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .node { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; width: 100%; text-align: left; font: 0.8rem/1.45 var(--font-mono); color: var(--ink); background: none; border: 1px solid transparent; border-radius: 6px; padding: 0.25rem 0.55rem; cursor: pointer; }
 .node:hover { background: var(--panel-2); }
 .node.source { border-style: dashed; border-color: var(--line-2); margin-bottom: 0.35rem; }
-.node[aria-pressed="true"] { background: #1b2029; border-style: solid; border-color: var(--accent); }
+.node[aria-pressed="true"] { background: #34403f; border-style: solid; border-color: var(--accent); }
 .node.d0 .nm { font-weight: 600; }
 .node.d1 { padding-left: 1.4rem; }
 .node.d2 { padding-left: 2.5rem; }
@@ -478,3 +478,13 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* --- Sunset theme: charcoal-teal panels, coral and amber accents, square corners --- */
+h1, h2 { font-weight: 500; }
+.label, .eyebrow { letter-spacing: 0.2em; }
+.panel, .fig-frame, .howto div, details.more { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
+.stop-num { color: var(--accent); border-color: var(--accent-dim); }
+.route a:hover, .route a.here { border-color: var(--accent); color: var(--accent); }
+a { color: #4fd1b8; }
+*, *::before, *::after { border-radius: 0 !important; }
+rect { rx: 0; ry: 0; }
