@@ -187,6 +187,15 @@ a.src::after { content: " ↗"; font-size: 0.85em; }
 .layer.sel.project rect.box { stroke: var(--own-project); }
 .layer.sel.cflib rect.box { stroke: var(--own-cflib); }
 .layer.sel.firmware rect.box { stroke: var(--own-firmware); }
+/* Hover highlights in the owner's color too, on every owner-marked item. */
+.layer.project:hover rect.box { stroke: var(--own-project); }
+.layer.cflib:hover rect.box { stroke: var(--own-cflib); }
+.layer.firmware:hover rect.box { stroke: var(--own-firmware); }
+.mod.reading.project:hover { border-color: var(--own-project); }
+.mod.reading.cflib:hover { border-color: var(--own-cflib); }
+.mod.reading.firmware:hover { border-color: var(--own-firmware); }
+.node.project:hover { border-color: var(--own-project); }
+.node.firmware:hover { border-color: var(--own-firmware); }
 
 /* Module map */
 .modules { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }

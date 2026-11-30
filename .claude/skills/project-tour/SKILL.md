@@ -208,7 +208,7 @@ never explained, with no consequence shown (section 4, removed).
   line-count bar is yellow. Color never carries a meaning the page doesn't
   state.
 - A selected button's border takes the color of its owner marker, a side
-  bar or a bullet, on its whole border. A button with no marker keeps the
+  bar or a bullet, on its whole border, and so does its hover highlight. A button with no marker keeps the
   orange accent.
 - Diagrams of the same kind look the same on every page. A list of steps or
   layers that opens a side card (the overview's Follow One Reading, chapter
