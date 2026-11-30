@@ -501,8 +501,9 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 }
 
 /* --- Blueprint images: the hero's and each section's, thin lines in the owner colors --- */
-.hero-top { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; }
-@media (max-width: 600px) { .hero-top { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.9rem; } }
+.hero-intro { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-top: 1rem; }
+.hero-intro .lede { margin: 0; }
+@media (max-width: 600px) { .hero-intro { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; } .hero-intro .hero-image { width: 12.5rem; } }
 .blueprint { display: block; width: 100%; height: auto; overflow: visible; }
 .stop-image.blueprint { width: 6.5rem; }
 @media (max-width: 600px) { .stop-image.blueprint { width: 5rem; } }
