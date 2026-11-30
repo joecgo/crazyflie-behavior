@@ -153,7 +153,9 @@ main, .foot-inner {
 a.src { font-family: var(--font-mono); font-size: 0.86em; white-space: nowrap; }
 a.src::after { content: " ↗"; font-size: 0.85em; }
 .click { cursor: pointer; }
-.click:focus-visible { outline: none; }
+/* A tap focuses a clickable SVG item too: no browser focus ring, which some phones draw white over the selection. */
+.click:focus, .click:focus-visible { outline: none; }
+.click { -webkit-tap-highlight-color: transparent; }
 .fig .click:focus-visible rect { stroke: var(--accent) !important; stroke-width: 2.5; }
 
 /* Shared SVG marks */
