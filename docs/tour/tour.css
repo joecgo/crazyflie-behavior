@@ -116,7 +116,7 @@ main, .foot-inner {
 }
 .hero { padding-block: 3.5rem 2rem; border-bottom: 1px solid var(--line); }
 .hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.2rem); letter-spacing: 0.04em; margin-top: 0.4rem; }
-.hero .lede { font-size: 1.22rem; color: var(--ink); max-width: 46ch; margin: 1rem 0 0; }
+.hero .lede { font-size: 1.22rem; color: var(--ink); max-width: 62ch; margin: 1rem 0 0; }
 .hero .meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 1.4rem; color: var(--ink-3); font-size: 0.92rem; }
 .hero .meta code { background: none; border: 0; padding: 0; color: var(--ink-2); }
 .howto { margin-top: 1.6rem; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
@@ -523,8 +523,58 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 .blueprint .bp-dotted { stroke-dasharray: 1 2; }
 .blueprint .bp-num { fill: var(--accent); font: 600 13px var(--font-display); letter-spacing: 0.04em; }
 .blueprint .bp-num-rule { stroke: var(--accent); }
-@media (prefers-reduced-motion: no-preference) { .blueprint .bp-flow { animation: bp-flow 1.2s linear infinite; } }
+/* Each image moves a little, on a loop; none moves for a reader who prefers reduced motion. */
+.blueprint .bp-rotor { stroke-width: 0.8; transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-shutter, .blueprint .bp-hop, .blueprint .bp-climb { transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-fail-drone { transform: translate(14px, 7px); }
+.blueprint .bp-planned { stroke-dasharray: 2 2; stroke-opacity: 0.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint .bp-flow { animation: bp-flow 1.2s linear infinite; }
+  .blueprint .bp-rotor { animation: bp-spin 0.5s linear infinite; }
+  .blueprint .bp-cursor { animation: bp-blink 1.1s steps(1) infinite; }
+  .blueprint .bp-wave1 { animation: bp-wave 1.6s ease-in-out infinite; }
+  .blueprint .bp-wave2 { animation: bp-wave 1.6s ease-in-out 0.3s infinite; }
+  .blueprint .bp-seq { animation: bp-seq 2.4s ease-in-out infinite; }
+  .blueprint .bp-seq2 { animation-delay: 0.4s; }
+  .blueprint .bp-seq3 { animation-delay: 0.8s; }
+  .blueprint .bp-shutter { animation: bp-shutter 3s ease-in-out infinite; }
+  .blueprint .bp-hop { animation: bp-hop 3s ease-in-out infinite; }
+  .blueprint .bp-up { animation: bp-up 3s ease-in-out infinite; }
+  .blueprint .bp-down { animation: bp-down 3s ease-in-out infinite; }
+  .blueprint .bp-nudge { animation: bp-nudge 3s ease-in-out infinite; }
+  .blueprint .bp-plugin { animation: bp-plugin 3s ease-in-out infinite; }
+  .blueprint .bp-blink { animation: bp-wave 1.6s ease-in-out infinite; }
+  .blueprint .bp-scroll { animation: bp-scroll 4s linear infinite; }
+  .blueprint .bp-climb { animation: bp-climb 3s ease-in-out infinite; }
+  .blueprint .bp-march, .blueprint .bp-march * { animation: bp-march 1.5s linear infinite; }
+  .blueprint .bp-connect { animation: bp-connect 3s ease-in-out infinite; }
+  .blueprint .bp-draw { stroke-dasharray: 1 2; animation: bp-draw 3s ease-in-out infinite; }
+  .blueprint .bp-check { animation: bp-check 2.25s ease-out infinite; }
+  .blueprint .bp-fail-drone { animation: bp-fail-drone 4s linear infinite; }
+  .blueprint .bp-break { animation: bp-break 4s linear infinite; }
+  .blueprint .bp-land { stroke-dasharray: 1 2; animation: bp-land 4s ease-in-out infinite; }
+}
 @keyframes bp-flow { to { stroke-dashoffset: -9; } }
+@keyframes bp-spin { to { transform: rotate(360deg); } }
+@keyframes bp-blink { 50% { stroke-opacity: 0; } }
+@keyframes bp-wave { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes bp-seq { 0%, 60%, 100% { stroke-opacity: 0.35; } 20% { stroke-opacity: 1; } }
+@keyframes bp-shutter { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(0.85); } }
+@keyframes bp-hop { 0%, 10%, 90%, 100% { transform: translateY(4px); } 40%, 60% { transform: translateY(-4px); } }
+@keyframes bp-up { 0%, 50%, 100% { opacity: 0.3; } 25% { opacity: 1; } }
+@keyframes bp-down { 0%, 50%, 100% { opacity: 0.3; } 75% { opacity: 1; } }
+@keyframes bp-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes bp-plugin { 0%, 15%, 100% { transform: translateY(-3px); } 45%, 75% { transform: translateY(0); } }
+@keyframes bp-scroll { from { transform: translateX(0); } to { transform: translateX(-54px); } }
+@keyframes bp-climb { 0%, 10% { transform: translateY(20px); opacity: 0; } 25% { opacity: 1; } 70%, 100% { transform: translateY(0); opacity: 1; } }
+@keyframes bp-march { to { stroke-dashoffset: -9; } }
+@keyframes bp-connect { 0%, 15%, 100% { transform: translateX(0); } 45%, 75% { transform: translateX(6px); } }
+/* The check draws in 0.75 s, with the same 1.5 s of pause as before. */
+@keyframes bp-check { 0%, 13.3% { stroke-dashoffset: 1.01; } 46.7%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-fail-drone { 0.0% { transform: translate(-22.00px, -8.00px); opacity: 0; } 3.5% { transform: translate(-16.04px, -8.00px); opacity: 1; } 7.0% { transform: translate(-11.26px, -8.00px); } 10.5% { transform: translate(-7.55px, -8.00px); } 14.0% { transform: translate(-4.75px, -8.00px); } 17.5% { transform: translate(-2.75px, -8.00px); } 21.0% { transform: translate(-1.41px, -8.00px); } 24.5% { transform: translate(-0.59px, -8.00px); } 28.0% { transform: translate(-0.18px, -8.00px); } 31.5% { transform: translate(-0.02px, -8.00px); } 35.0% { transform: translate(0.00px, -8.00px); } 45.0% { transform: translate(0.00px, -8.00px); } 46.7% { transform: translate(0.13px, -8.00px); } 48.3% { transform: translate(0.52px, -8.00px); } 50.0% { transform: translate(1.13px, -8.00px); } 51.7% { transform: translate(1.96px, -8.00px); } 53.3% { transform: translate(2.96px, -8.00px); } 55.0% { transform: translate(4.13px, -8.00px); } 56.7% { transform: translate(5.43px, -8.00px); } 58.3% { transform: translate(6.85px, -7.98px); } 60.0% { transform: translate(8.35px, -7.85px); } 61.7% { transform: translate(9.89px, -7.52px); } 63.3% { transform: translate(11.39px, -6.90px); } 65.0% { transform: translate(12.68px, -5.89px); } 66.7% { transform: translate(13.55px, -4.50px); } 68.3% { transform: translate(13.95px, -2.93px); } 70.0% { transform: translate(14.00px, -1.36px); } 71.7% { transform: translate(14.00px, 0.15px); } 73.3% { transform: translate(14.00px, 1.57px); } 75.0% { transform: translate(14.00px, 2.87px); } 76.7% { transform: translate(14.00px, 4.04px); } 78.3% { transform: translate(14.00px, 5.04px); } 80.0% { transform: translate(14.00px, 5.87px); } 81.7% { transform: translate(14.00px, 6.48px); } 83.3% { transform: translate(14.00px, 6.87px); } 85.0% { transform: translate(14.00px, 7.00px); } 94% { transform: translate(14px, 7px); opacity: 1; } 100% { transform: translate(14px, 7px); opacity: 0; } }
+@keyframes bp-break { 0%, 34% { opacity: 0; } 36% { opacity: 1; stroke-width: 2; } 42% { opacity: 1; stroke-width: 1; } 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-land { 0%, 37% { stroke-dashoffset: 1.01; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-draw { 0%, 10% { stroke-dashoffset: 1.01; } 60%, 100% { stroke-dashoffset: 0; } }
 
 /* --- Sunset theme: charcoal-teal panels, coral and amber accents, square corners --- */
 h1, h2 { font-weight: 600; }
