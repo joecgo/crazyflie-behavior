@@ -169,6 +169,8 @@ never explained, with no consequence shown (section 4, removed).
   round "o", which match the theme's reference image. Inline SVG, dark theme only
   ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
   [ADR-0098](../../../docs/decisions/0098-the-project-tour-opens-with-an-unnumbered-overview-and-a-tool-writes-its-code-excerpts-from-the-pinned-commit.md)).
+- Text runs to one width on every page: the hero's intro paragraph ends
+  where the sections' text does, though its font is larger.
 - The one outside script is the GoatCounter visit count, the last line before
   `</body>`, the same as the portfolio home page's. Keep it on every page.
   It skips local files, `localhost` and framed pages (facts register).
@@ -248,6 +250,21 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
 - Balance it: icons of equal size, spaced evenly and centered on one line,
   with the drawing mirrored where the idea allows it (take-off and landing
   arrows on either side of the drone).
+- Every drawing moves, in a loop of a few seconds, and the motion shows the
+  section's idea happening: packets and ticks scrolling across a timing
+  diagram, a drone stopping at a failure and landing, a plug going in. A
+  motion that only decorates (a line drawing itself for no reason) adds
+  nothing. Keep the pause between loops long enough to read the still
+  picture, and make quick things quick: a check mark draws in under a
+  second.
+- Motion is smooth: a moving part eases to a stop and eases along a curve,
+  sampled along the drawn path so it follows the line, never jumping between
+  corners.
+- Nothing moves for a reader who prefers reduced motion, and the still
+  picture then shows the idea's end state (the drone landed, the break
+  showing).
+- The same idea gets the same drawing on every page: the overview's A
+  Command and chapter 1's Commands share the take-off and landing image.
 - A new section gets a new drawing in the same style, shown to Joe before
   it's committed, with two or more options when the idea is hard to draw.
 
