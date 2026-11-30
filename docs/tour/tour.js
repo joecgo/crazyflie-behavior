@@ -503,7 +503,7 @@
     el("text", { x: X(m.tL) + 8, y: Y(m.h(m.tL)) - 9, class: "axis-text" }, svg, "landing approach");
     el("text", { x: X(m.tF) + 10, y: Y(F.finalHeight) - 8, class: "axis-text" }, svg, "final descent");
     el("rect", { x: X(m.lowSince), y: yFloor - 18, width: X(m.tS) - X(m.lowSince), height: 12, rx: 3, style: "fill:var(--good);opacity:0.35" }, svg);
-    el("text", { x: X(m.tS) + 8, y: yFloor - 8, class: "axis-text", style: "fill:#6fd66f" }, svg, "hold " + text("TOUCHDOWN_HOLD") + ", then the motor stop");
+    el("text", { x: X(m.tS) + 8, y: yFloor - 8, class: "axis-text", style: "fill:var(--good)" }, svg, "hold " + text("TOUCHDOWN_HOLD") + ", then the motor stop");
 
     // Moving parts: the playhead and the drone.
     const playhead = el("line", { x1: X(0), y1: yTop - 6, x2: X(0), y2: yFloor, class: "playhead", style: "opacity:0.5" }, svg);
