@@ -8,41 +8,40 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-11-29 (Pacific)
-- **Last commit:** `cc6ee5e` Tour overview: the three owners as a numbered
-  list, pushed, then this brief's own commit. Uncommitted: nothing.
+- **Date:** 2026-11-30 (Pacific)
+- **Last commit:** `7b5fab1` Log M-311 and add a phone tap check to the tour
+  skill, on branch `ccr-9616ef8e-bz46ev` (pushed, not merged to `main`),
+  then this brief's own commit. Uncommitted: nothing.
 
 ## Done last
 
-- **The project tour's overview** (ADR-0098): "Data In, Commands Out",
-  `docs/tour/index.html`, pinned to `255dc42`, with `tools/tour_excerpts.py`
-  writing every excerpt on both pages. Chapter 1 moved to `adapter.html`,
-  pinned to `f223408`, which adds step comments to the hand-over. Copied to
-  joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the
-  live files matching. Private preview:
-  https://claude.ai/artifact/S3MiCcaNB8VgHVi1osBxaE
-- ADR-0097 (the other session's) committed on its own. Backlog #176 added.
-  Mistakes M-307 to M-310. Tour rows left the review queue: it holds code only.
+- **The tour's blueprint style** (ADR-0096 amended 2026-11-30): Bai Jamjuree
+  and Nunito Sans; blueprint images beside each hero and section title on
+  both pages, the section number in each image; chapter 1's layers styled
+  like the overview's step lists; selection and hover in the owner colors;
+  no phone focus ring. The rules are in the project-tour skill.
+- Copied to joecgo.com/crazyflie-project-tour with the home page's new fonts
+  (`joecgo/portfolio` `2195ba7`). The live files weren't compared: this
+  session's network couldn't reach joecgo.com. Mistake M-311.
 
 ## In progress
 
+- Branch `ccr-9616ef8e-bz46ev` holds today's seven tour commits; merge it to
+  `main` on Joe's OK. Four of them (`56df9e6`, `6787d92` and portfolio
+  `3ca4eac`, `b1375e2`) show as Unverified on GitHub; left as they are.
 - Joe's review of pull request #31. When he's done: fix what he asks on
   `main`, close it unmerged like the earlier review pull requests, and give
   `REVIEW.md`'s log its row.
-- `drafts/tour-fixes/` and `drafts/tour-overview-handoff.md` are done and
-  can go.
 - The lambda note's title in the tour still names only the drone's lambda: Joe
   left that rewrite out (M-304).
-- Chapter 1's old private preview (https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp)
-  is behind; the live site is current, so republish it only if Joe asks.
 
 ## Next three
 
-1. Joe's review of pull request #31, then its fixes. Opus, high.
-2. #171, the velocity staleness check, once that review is done, with its ADR
+1. Check joecgo.com's tour and home page against `7b5fab1`, then merge the
+   branch. Sonnet, low.
+2. Joe's review of pull request #31, then its fixes. Opus, high.
+3. #171, the velocity staleness check, once that review is done, with its ADR
    and the tour's sentence. Opus, max.
-3. #158, one shared cflib fake, which needs a test-layout decision first
-   (`/decide`). Opus, high.
 
 ## Explain-backs waiting
 
@@ -130,7 +129,6 @@ from `drafts/explain-back-notes.md`; don't open it first.
 - **E28.** The tour's link test reads the pinned commit with git. Why does
   continuous integration need the full git history for that, and after the
   pin moves, what kind of wrong link can the test still miss?
-
 - **E29.** The work-dependency test reads the next-up brief but skips its
   "Done last" section. Why is a deleted row's number wrong in one part and
   fine in the other, and how could this test pass while checking nothing,

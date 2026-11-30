@@ -35,6 +35,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-11-30 | ~1.25 | Airworthy | **Project tour: the blueprint style.** Bai Jamjuree and Nunito Sans (ADR-0096 amended), blueprint images beside each hero and section title on the overview and chapter 1, chapter 1's layers styled like the overview's step lists, selection and hover in the owner colors, no phone focus ring; the rules in the project-tour skill; M-311; copied to joecgo.com with the home page's fonts (`joecgo/portfolio` `2195ba7`). |
 | 2026-11-29 | ~3.5 | Airworthy | **Project tour: the overview page.** Built and published the tour's overview, "Data In, Commands Out" (`docs/tour/index.html`), with `tools/tour_excerpts.py` writing every excerpt on both pages (ADR-0098); step comments in the hand-over and chapter 1 pinned to them; ADR-0097 committed for the other session; copied to joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the live files matching. |
 | 2026-11-28 | ~2.5 | Airworthy | **Project tour: questions and revisions on chapter 1.** Answered Joe's questions on its wording, diagrams and the code behind them, revised the page and published it, with new rules in the project-tour skill. Mistakes M-301 to M-306. Posted the slow descent's speed as an open question on pull request #31; backlog #171 to #173. |
 | 2026-11-27 | ~3.75 | Airworthy | **Project tour: feedback on the whole chapter, #166 and #167.** Applied Joe's feedback to chapter 1 ("How to interact" lines, Markdown links opened rendered, section 4's send stepper removed), with the Command and Interactive diagram glossary rows, a reworded Part row and new rules in the project-tour skill. `tools/tour_numbers.py` now writes the module sizes (#166) and the pop-ups' definitions from the pinned commit (#167), and a new test fails on a missing glossary dot. Published private preview versions 7 and 8; committed and pushed, and published the update to joecgo.com. Mistakes M-292 to M-298. **Tour links:** the tour linked under the README's title, and on the joecgo.com project card as the first link, with a screenshot of section 5's flight animation. **Tour accepted:** ADR-0096 (the tour's form, checks and publishing), with its visit-count line and portfolio copy step built, and the Airworthy row reworded. **ADR-0091 built:** `tests/docs/test_work_dependencies.py` fails when a live doc cites a removed backlog row; glossary row Work dependency; backlog #153 and #157 removed. |
@@ -187,5 +188,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~42.25 |
-| **Total** | **~122** |
+| Airworthy | ~43.5 |
+| **Total** | **~123.25** |
