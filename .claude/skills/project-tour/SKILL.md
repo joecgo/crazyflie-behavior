@@ -162,8 +162,11 @@ never explained, with no consequence shown (section 4, removed).
 
 - One HTML page per chapter in `docs/tour/`, plus an unnumbered overview,
   `index.html`, before chapter 1, all sharing `tour.css` and `tour.js`.
-  No build step or libraries. Two web fonts, Outfit and DM Sans, with system
-  fonts as the fallback; code stays in the system monospace font. Inline SVG, dark theme only
+  No build step or libraries. Two web fonts, Bai Jamjuree for titles and
+  labels and Nunito Sans for body text, with system fonts as the fallback;
+  code stays in the system monospace font. No more than four fonts in all,
+  the code font included. Joe picked Bai Jamjuree for its squared "t" and
+  round "o", which match the theme's reference image. Inline SVG, dark theme only
   ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
   [ADR-0098](../../../docs/decisions/0098-the-project-tour-opens-with-an-unnumbered-overview-and-a-tool-writes-its-code-excerpts-from-the-pinned-commit.md)).
 - The one outside script is the GoatCounter visit count, the last line before
@@ -204,6 +207,41 @@ never explained, with no consequence shown (section 4, removed).
 - Bars that measure the same thing share one color: every module's
   line-count bar is yellow. Color never carries a meaning the page doesn't
   state.
+- A selected button's border takes the color of its owner marker, a side
+  bar or a bullet, on its whole border. A button with no marker keeps the
+  orange accent.
+
+## Blueprint images
+
+Joe approved these on 2026-11-30, on the overview and chapter 1.
+
+- Each page's hero has a blueprint image to the left of its title, on
+  phones too: three icons of equal size, side by side and evenly spaced, in
+  the three owner colors (this project's code, cflib, the drone). A faint
+  blue centerline runs through all three, and a dimension line underneath
+  marks the equal spacing. That connecting line belongs to the hero only.
+- Each section's number lives in its title image, in the top-left corner, in
+  orange with a short rule under it, like a drawing's sheet label. A small
+  drawing of the section's idea sits below and to its right. No line under
+  a section image.
+- No background, no border, no words. Thin lines, inline SVG, styled by the
+  `.blueprint` classes in `tour.css`. An owner color in a drawing means that
+  owner, as everywhere on the page; anything else (a floor, a frame, an
+  error mark) is the faint blueprint blue.
+- The images are decoration (`aria-hidden`): the heading carries the
+  meaning. A moving part, such as packets on a dashed line, stops for a
+  reader who prefers reduced motion.
+- Recognizable beats clever. Draw a picture an engineer already knows: a
+  padlock, a timing diagram, up and down arrows for take-off and landing, a
+  check mark. Not an abstract mark the reader has to decode (a wavy line over
+  a ruler for two threads), and not a pun (spools of thread).
+- One idea per drawing, in a few strokes, readable at its small size. Leave
+  out a detail that only shows when the drawing is enlarged.
+- Balance it: icons of equal size, spaced evenly and centered on one line,
+  with the drawing mirrored where the idea allows it (take-off and landing
+  arrows on either side of the drone).
+- A new section gets a new drawing in the same style, shown to Joe before
+  it's committed, with two or more options when the idea is hard to draw.
 
 ## The how-to box
 
