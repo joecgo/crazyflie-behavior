@@ -162,9 +162,9 @@ never explained, with no consequence shown (section 4, removed).
 
 - One HTML page per chapter in `docs/tour/`, plus an unnumbered overview,
   `index.html`, before chapter 1, all sharing `tour.css` and `tour.js`.
-  No build step or libraries. Two web fonts, Bai Jamjuree for titles and
-  labels and Nunito Sans for body text, with system fonts as the fallback;
-  code stays in the system monospace font. No more than four fonts in all,
+  No build step or libraries. Three web fonts, Bai Jamjuree for titles and
+  labels, Nunito Sans for body text and JetBrains Mono for code (Rider's
+  font), with system fonts as the fallback. No more than four fonts in all,
   the code font included. Joe picked Bai Jamjuree for its squared "t" and
   round "o", which match the theme's reference image. Inline SVG, dark theme only
   ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
