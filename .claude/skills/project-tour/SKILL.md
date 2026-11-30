@@ -210,6 +210,14 @@ never explained, with no consequence shown (section 4, removed).
 - A selected button's border takes the color of its owner marker, a side
   bar or a bullet, on its whole border. A button with no marker keeps the
   orange accent.
+- Diagrams of the same kind look the same on every page. A list of steps or
+  layers that opens a side card (the overview's Follow One Reading, chapter
+  1's layers) gives each item a side bar in its owner's color and selects it
+  in that color. The card's label opens with the owner's dot and name, as in
+  "This project · layer", and a legend under the diagram names every color
+  it uses. A part no owner color covers, such as the Crazyradio, gets a gray
+  bar, also named in the legend. No extra fill to single out one item: say
+  it in words ("this chapter").
 
 ## Blueprint images
 

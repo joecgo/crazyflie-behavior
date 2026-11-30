@@ -179,7 +179,14 @@ a.src::after { content: " ↗"; font-size: 0.85em; }
 .layer:hover rect.box { stroke: var(--ink-3); }
 .layer.sel rect.box { stroke: var(--accent); stroke-width: 2; }
 .layer.sel text { fill: var(--ink); }
-.layer.adapter rect.box { fill: #3b2f2e; }
+/* Chapter 1's layers match the overview's step lists: an owner side bar, and a selection in the owner's color. */
+.layer rect.bar { stroke: none; fill: var(--line-2); }
+.layer.project rect.bar { fill: var(--own-project); }
+.layer.cflib rect.bar { fill: var(--own-cflib); }
+.layer.firmware rect.bar { fill: var(--own-firmware); }
+.layer.sel.project rect.box { stroke: var(--own-project); }
+.layer.sel.cflib rect.box { stroke: var(--own-cflib); }
+.layer.sel.firmware rect.box { stroke: var(--own-firmware); }
 
 /* Module map */
 .modules { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -419,6 +426,7 @@ ul.failed a.src { white-space: normal; }
 .legend i.own-project { background: var(--own-project); }
 .legend i.own-cflib { background: var(--own-cflib); }
 .legend i.own-firmware { background: var(--own-firmware); }
+.legend i.own-radio { background: var(--line-2); }
 .legend i.lane-key { height: 11px; background: none; border: 1.5px dashed var(--ink-3); border-radius: 3px; }
 .label.own::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.06em; }
 .label.own.project::before { background: var(--own-project); }

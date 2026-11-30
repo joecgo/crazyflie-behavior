@@ -68,13 +68,13 @@
             <line x1="176" y1="284" x2="176" y2="464"/><line x1="176" y1="284" x2="184" y2="284"/><line x1="176" y1="464" x2="184" y2="464"/>
             <text x="166" y="362" text-anchor="end" class="bl">Bitcraze's</text><text x="166" y="378" text-anchor="end" class="bl">library, radio</text><text x="166" y="394" text-anchor="end" class="bl">and firmware</text>
           </g>
-          <g class="layer click" data-layer="behaviors" tabindex="0" role="button" aria-label="Behaviors"><rect class="box" x="190" y="12" width="360" height="44" rx="6"/><text x="206" y="40" class="ln">Behaviors</text><text x="534" y="40" text-anchor="end" class="lr">decide</text></g>
-          <g class="layer click" data-layer="safety" tabindex="0" role="button" aria-label="Safety layer"><rect class="box" x="190" y="80" width="360" height="44" rx="6"/><text x="206" y="108" class="ln">Safety layer</text><text x="534" y="108" text-anchor="end" class="lr">judges and sends</text></g>
-          <g class="layer click" data-layer="interface" tabindex="0" role="button" aria-label="Drone interface"><rect class="box" x="190" y="148" width="360" height="44" rx="6"/><text x="206" y="176" class="ln">Drone interface</text><text x="534" y="176" text-anchor="end" class="lr">the contract</text></g>
-          <g class="layer click adapter sel" data-layer="adapter" tabindex="0" role="button" aria-label="Crazyflie adapter"><rect class="box" x="190" y="216" width="360" height="44" rx="6"/><text x="206" y="244" class="ln">Crazyflie adapter</text><text x="534" y="244" text-anchor="end" class="lr">this chapter</text></g>
-          <g class="layer click" data-layer="cflib" tabindex="0" role="button" aria-label="cflib"><rect class="box" x="190" y="284" width="360" height="44" rx="6"/><text x="206" y="312" class="ln">cflib</text><text x="534" y="312" text-anchor="end" class="lr">Bitcraze's Python library</text></g>
-          <g class="layer click" data-layer="radio" tabindex="0" role="button" aria-label="Crazyradio"><rect class="box" x="190" y="352" width="360" height="44" rx="6"/><text x="206" y="380" class="ln">Crazyradio</text><text x="534" y="380" text-anchor="end" class="lr">USB radio dongle</text></g>
-          <g class="layer click" data-layer="firmware" tabindex="0" role="button" aria-label="Firmware"><rect class="box" x="190" y="420" width="360" height="44" rx="6"/><text x="206" y="448" class="ln">Firmware</text><text x="534" y="448" text-anchor="end" class="lr">on the drone</text></g>
+          <g class="layer click project" data-layer="behaviors" tabindex="0" role="button" aria-label="Behaviors"><rect class="box" x="190" y="12" width="360" height="44" rx="6"/><rect class="bar" x="190" y="12" width="3" height="44"/><text x="206" y="40" class="ln">Behaviors</text><text x="534" y="40" text-anchor="end" class="lr">decide</text></g>
+          <g class="layer click project" data-layer="safety" tabindex="0" role="button" aria-label="Safety layer"><rect class="box" x="190" y="80" width="360" height="44" rx="6"/><rect class="bar" x="190" y="80" width="3" height="44"/><text x="206" y="108" class="ln">Safety layer</text><text x="534" y="108" text-anchor="end" class="lr">judges and sends</text></g>
+          <g class="layer click project" data-layer="interface" tabindex="0" role="button" aria-label="Drone interface"><rect class="box" x="190" y="148" width="360" height="44" rx="6"/><rect class="bar" x="190" y="148" width="3" height="44"/><text x="206" y="176" class="ln">Drone interface</text><text x="534" y="176" text-anchor="end" class="lr">the contract</text></g>
+          <g class="layer click project sel" data-layer="adapter" tabindex="0" role="button" aria-label="Crazyflie adapter"><rect class="box" x="190" y="216" width="360" height="44" rx="6"/><rect class="bar" x="190" y="216" width="3" height="44"/><text x="206" y="244" class="ln">Crazyflie adapter</text><text x="534" y="244" text-anchor="end" class="lr">this chapter</text></g>
+          <g class="layer click cflib" data-layer="cflib" tabindex="0" role="button" aria-label="cflib"><rect class="box" x="190" y="284" width="360" height="44" rx="6"/><rect class="bar" x="190" y="284" width="3" height="44"/><text x="206" y="312" class="ln">cflib</text><text x="534" y="312" text-anchor="end" class="lr">Bitcraze's Python library</text></g>
+          <g class="layer click radio" data-layer="radio" tabindex="0" role="button" aria-label="Crazyradio"><rect class="box" x="190" y="352" width="360" height="44" rx="6"/><rect class="bar" x="190" y="352" width="3" height="44"/><text x="206" y="380" class="ln">Crazyradio</text><text x="534" y="380" text-anchor="end" class="lr">USB radio dongle</text></g>
+          <g class="layer click firmware" data-layer="firmware" tabindex="0" role="button" aria-label="Firmware"><rect class="box" x="190" y="420" width="360" height="44" rx="6"/><rect class="bar" x="190" y="420" width="3" height="44"/><text x="206" y="448" class="ln">Firmware</text><text x="534" y="448" text-anchor="end" class="lr">on the drone</text></g>
           <g class="flows">
             <line class="flow" x1="330" y1="57" x2="330" y2="78" marker-end="url(#ah1)"/><text x="322" y="72" text-anchor="end" class="gl">command requests</text>
             <line class="flow" x1="410" y1="79" x2="410" y2="58" marker-end="url(#ah1)"/><text x="418" y="72" class="gl">snapshot</text>
@@ -95,40 +95,46 @@
           <text x="560" y="200" class="gl">Crazyflie-only words</text><text x="560" y="214" class="gl">stay below this line</text>
           <line x1="190" y1="204" x2="550" y2="204" class="edge-line"/>
         </svg>
+        <div class="legend">
+          <span><i class="own-project"></i>This project, <code>src/</code></span>
+          <span><i class="own-cflib"></i>cflib, Bitcraze's library</span>
+          <span><i class="own-radio"></i>The Crazyradio, Bitcraze's USB radio</span>
+          <span><i class="own-firmware"></i>The firmware, on the drone</span>
+        </div>
       </div>
       <div class="panel" id="layer-info" aria-live="polite">
         <div class="layer-card" data-for="behaviors" hidden>
-          <span class="label">Layer</span><h3>Behaviors</h3>
+          <span class="label own project">This project · layer</span><h3>Behaviors</h3>
           <p><span class="term" tabindex="0" data-term="Behavior">Behaviors</span> decide. Each <span class="term" tabindex="0" data-term="Tick">tick</span>, a behavior reads the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and asks the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> for <span class="term" tabindex="0" data-term="Command">commands</span>. It holds no drone and no <span class="term" tabindex="0" data-term="Clock">clock</span>, so a behavior's test builds a snapshot by hand, with no drone, mock or thread.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, the boundary</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0007-snapshot-blackboard-telemetry-buffer.md">ADR-0007</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L266-L270">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="safety" hidden>
-          <span class="label">Layer</span><h3>Safety layer</h3>
+          <span class="label own project">This project · layer</span><h3>Safety layer</h3>
           <p>Apart from two narrow exceptions, a test wrapper and the operator's kill switch (not built yet), the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> is the only code that sends <span class="term" tabindex="0" data-term="Command">commands</span> to the drone. It runs the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> on every <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and answers each command request at once.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#4-dependency-rules">ARCHITECTURE.md, the exceptions</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L288-L304">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="interface" hidden>
-          <span class="label">Layer</span><h3>Drone interface</h3>
+          <span class="label own project">This project · layer</span><h3>Drone interface</h3>
           <p>The <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> is the contract every adapter implements. Its <span class="term" tabindex="0" data-term="Command">commands</span> start an action and return; what happened shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. Only <code>connect()</code> and <code>disconnect()</code> may block.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/interface.py#L1-L16">interface.py 1-16</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, the contracts</a></div>
         </div>
         <div class="layer-card" data-for="adapter">
-          <span class="label">Layer · this chapter</span><h3>Crazyflie adapter</h3>
+          <span class="label own project">This project · layer, this chapter</span><h3>Crazyflie adapter</h3>
           <p>Implements the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> on a real Crazyflie. It converts between the project's SI units and <span class="term" tabindex="0" data-term="cflib">cflib</span>'s millimeters, degrees and millisecond timestamps, in one place. Crazyflie-only ideas, such as <span class="term" tabindex="0" data-term="Deck">decks</span>, <span class="term" tabindex="0" data-term="Log block">log blocks</span> and radio addresses, stop here.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L4-L19">adapter.py 4-19</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/conversions.py#L1-L7">conversions.py 1-7</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L209-L217">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="cflib" hidden>
-          <span class="label">Layer</span><h3>cflib</h3>
+          <span class="label own cflib">cflib · layer</span><h3>cflib</h3>
           <p>Bitcraze's official Python library for the Crazyflie. It runs threads of its own: its receive thread calls the adapter's log <span class="term" tabindex="0" data-term="Callback">callbacks</span>. It has no type hints, so the four adapter modules that use it run the type checker in its basic mode.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#5-timing-and-threads">ARCHITECTURE.md, threads</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L1-L3">adapter.py 1-3</a></div>
         </div>
         <div class="layer-card" data-for="radio" hidden>
-          <span class="label">Layer</span><h3>Crazyradio</h3>
+          <span class="label ">Bitcraze's USB radio · layer</span><h3>Crazyradio</h3>
           <p>The USB radio dongle the PC uses to talk to the drone. Everything crosses it as <span class="term" tabindex="0" data-term="CRTP">CRTP</span> packets. The adapter's default address is <code>radio://0/80/2M/E7E7E7E7E7</code>.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L82">adapter.py 82</a></div>
         </div>
         <div class="layer-card" data-for="firmware" hidden>
-          <span class="label">Layer</span><h3>Firmware</h3>
+          <span class="label own firmware">Firmware · layer, on the drone</span><h3>Firmware</h3>
           <p>Code running on the drone itself: stabilization, estimation and motor control. Its <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span> plans and flies smooth moves on the drone. If streamed <span class="term" tabindex="0" data-term="Setpoint">setpoints</span> stop, its supervisor warns after 0.5 s and times out after 2 s, which levels the drone and then cuts its motors.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the watchdog</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">the timeout</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">the level-out</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0048-level-through-the-bad-flow-zone.md">ADR-0048, backups</a></div>
         </div>
