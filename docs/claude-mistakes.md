@@ -74,15 +74,15 @@ entries go at the top of their section without an ID.
 | recommendation | 7 | 10 |
 | environment | 4 | 12 |
 | communication | 21 | 94 |
-| testing | 2 | 43 |
+| testing | 3 | 43 |
 | process | 9 | 51 |
-| **Total** | **53** | **257** |
+| **Total** | **54** | **257** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 70 |
+| said-without-checking | 71 |
 | records-ahead-of-code | 41 |
 | how-I-work | 39 |
 | weak-test | 35 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-311 | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
 | M-310 | 2026-11-29 | A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | M-309 | 2026-11-29 | The overview's work order called a card rule built while each excerpt's link sat below its code | process | records-ahead-of-code | working rule 3: before a record says a decision is built, find its code and its test |
 | M-308 | 2026-11-28 | Ran the whole test suite while the bug-planting script was changing the files it tests | process | how-I-work | start no other run on the working tree while a plant script changes it, and rerun anything that overlapped |
@@ -427,6 +428,15 @@ times so far).
 ---
 
 ## Mistakes I had to point out
+
+### M-311, 2026-11-30: Said a tour diagram's selection color was fixed, checked only with a desktop mouse click
+
+- **What happened:** Joe said chapter 1's selected layer showed a white outline instead of its side bar's color. Claude checked the computed stroke after a desktop mouse click, said the layers were already right, and changed the overview's round-trip diagram instead. On a phone, a tap also focuses the SVG item, and the browser drew its own white focus ring over the selection. Fixed the same day by turning off the focus ring on `.click` items.
+- **Caught at:** Joe's phone screenshot of the preview.
+- **Kind:** testing.
+- **Pattern:** said-without-checking.
+- **Guard:** the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-305, 2026-11-28: The tour said the drone takes commands two ways
 

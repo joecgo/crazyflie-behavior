@@ -265,7 +265,9 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
 1. Run `.venv\Scripts\python tools/tour_numbers.py` and
    `.venv\Scripts\python tools/tour_excerpts.py`, then
    `.venv\Scripts\python -m pytest tests/docs`.
-2. Open the page at desktop and phone widths, and try what changed. Headless
+2. Open the page at desktop and phone widths, and try what changed: click it
+   on the desktop, and tap it in a phone emulation (Playwright's devices), since
+   a tap also focuses an item and a phone can draw its own focus ring. Headless
    Edge won't make a window narrower than about 500 px: for a phone, load the
    page in a 390 px iframe.
 3. Republish the private preview at the same URL (`docs/next-up.md` or the
