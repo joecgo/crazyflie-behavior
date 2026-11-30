@@ -162,7 +162,8 @@ never explained, with no consequence shown (section 4, removed).
 
 - One HTML page per chapter in `docs/tour/`, plus an unnumbered overview,
   `index.html`, before chapter 1, all sharing `tour.css` and `tour.js`.
-  No build step, libraries or web fonts. Inline SVG, dark theme only
+  No build step or libraries. Two web fonts, Outfit and DM Sans, with system
+  fonts as the fallback; code stays in the system monospace font. Inline SVG, dark theme only
   ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
   [ADR-0098](../../../docs/decisions/0098-the-project-tour-opens-with-an-unnumbered-overview-and-a-tool-writes-its-code-excerpts-from-the-pinned-commit.md)).
 - The one outside script is the GoatCounter visit count, the last line before

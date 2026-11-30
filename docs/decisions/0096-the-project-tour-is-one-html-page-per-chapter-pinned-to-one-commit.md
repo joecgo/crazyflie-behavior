@@ -2,6 +2,10 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-27
+- **Amended:** 2026-11-29. The ban on web fonts was never a choice I meant to
+  make. The tour uses two Google Fonts, Outfit and DM Sans, with system fonts
+  as the fallback. Code stays in the system monospace font. Everything else
+  stands.
 - **Origin:** Mixed: the tour, its reader and its style are mine; the form, the
   checks and the publishing steps were my choices among options Claude gave,
   with its recommendation accepted
@@ -33,7 +37,8 @@ behind a contents page.
 - **Scope:** one chapter at a time, as a vertical slice. A static site
   generator comes later, with more chapters.
 - **Form:** one HTML page per chapter in `docs/tour/`, sharing `tour.css` and
-  `tour.js`. No build step, libraries or web fonts. Inline SVG, dark theme.
+  `tour.js`. No build step or libraries. Two web fonts, Outfit and DM Sans (amended
+  2026-11-29). Inline SVG, dark theme.
   Each page holds its own term definitions.
 - **Evidence:** links into this repository are pinned to one commit, and a
   test reads that commit with git and fails on a link to a missing file, line
