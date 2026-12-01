@@ -851,5 +851,17 @@
     setupWatchdog();
     setupMayBeFlying();
     setupStepBars();
+    setupHeroTick();
   });
+
+  // The hero's readout counts ticks at the tick rate. It stays still for a reader who prefers reduced motion.
+  function setupHeroTick() {
+    const counter = document.querySelector(".hero-tick");
+    if (!counter || reduceMotion) return;
+    let tick = 0;
+    setInterval(() => {
+      tick = (tick + 1) % 100000;
+      counter.textContent = String(tick).padStart(5, "0");
+    }, 1000 / value("TICK_RATE"));
+  }
 })();

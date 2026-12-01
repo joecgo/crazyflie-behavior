@@ -225,11 +225,21 @@ never explained, with no consequence shown (section 4, removed).
 
 Joe approved these on 2026-11-30, on the overview and chapter 1.
 
-- Each page's hero has a blueprint image to the left of its title, on
-  phones too: three icons of equal size, side by side and evenly spaced, in
-  the three owner colors (this project's code, cflib, the drone). A faint
-  blue centerline runs through all three, and a dimension line underneath
-  marks the equal spacing. That connecting line belongs to the hero only.
+- Each page's hero matches joecgo.com's (Joe, 2026-12-01): the eyebrow in
+  mono with a "·", a two-line title, the intro and a datasheet (`dl.spec`:
+  Drone, Code, then Next or First) on the left, and a framed drawing on the
+  right. On a phone the drawing sits between the title and the intro.
+- The hero's drawing is the one exception to "no background, no border, no
+  words": a sheet on a faint grid with corner marks, and a readout strip
+  under it, a tick counter at the tick rate (`TICK_RATE`, still for reduced
+  motion) and a key. Inside it, three icons of equal size, evenly spaced on a
+  faint blue centerline with a dimension line underneath, in the three owner
+  colors (this project's code, cflib, the drone). Telemetry streams from the
+  drone to the PC and commands from the PC to the drone, as dots in the color
+  of whoever made the data, as in the overview's snapshot. The drone's
+  down range sensor reads the floor. The same drawing on every page; only
+  this project's icon changes (the PC on the overview, the adapter's plug in
+  chapter 1).
 - Each section's number lives in its title image, in the top-left corner, in
   orange with a short rule under it, like a drawing's sheet label. A small
   drawing of the section's idea sits below and to its right. No line under

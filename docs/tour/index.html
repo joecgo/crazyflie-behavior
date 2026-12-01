@@ -26,20 +26,37 @@
 <main>
 
 <section class="hero">
-<div class="hero-top">
-    <div>
-    <div class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span>, overview</div>
-    <h1>Data In, Commands Out</h1>
+  <div class="hero-grid">
+    <div class="hero-head">
+      <p class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span> · Overview</p>
+      <h1>Data In,<br>Commands Out</h1>
     </div>
-  </div>
-  <div class="hero-intro">
-    <svg class="blueprint hero-image" viewBox="0 0 170 58" aria-hidden="true"><path class="bp-construct" d="M2,25 H168 M25,2 V48 M85,2 V48 M145,2 V48"/><path class="bp-dim" d="M25,53 H145 M25,50 v6 M85,50 v6 M145,50 v6"/><g transform="translate(25 25)"><g class="bp-project"><rect x="-17" y="-15" width="34" height="23"/><path d="M-21,14 H21 L17,8 H-17 Z"/><path class="bp-thin" d="M-9,-8.5 l-3.5,3.5 l3.5,3.5 M9,-8.5 l3.5,3.5 l-3.5,3.5 M-5,-7.5 H3 M-3,-4 H6 M-5,-0.5 H1"/><path class="bp-thin bp-cursor" d="M3,-0.5 H6"/></g></g><g transform="translate(85 25)"><g class="bp-cflib"><circle r="2.2" class="bp-fill-cflib"/><path class="bp-wave1" d="M-7,-7 A10,10 0 0 0 -7,7 M7,-7 A10,10 0 0 1 7,7"/><path class="bp-thin bp-wave2" d="M-12,-12 A17,17 0 0 0 -12,12 M12,-12 A17,17 0 0 1 12,12"/><path d="M0,3 V17 M-5,17 H5"/></g></g><g transform="translate(145 25)"><g class="bp-firmware"><path d="M-10,-10 L10,10 M10,-10 L-10,10"/><circle cx="-11" cy="-11" r="8"/><circle cx="11" cy="-11" r="8"/><circle cx="-11" cy="11" r="8"/><circle cx="11" cy="11" r="8"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/><g transform="translate(-11 -11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(11 -11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(-11 11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(11 11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g></g></g></svg>
     <p class="lede">A nano drone and a PC trade data <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second. <span class="term" tabindex="0" data-term="Telemetry">Telemetry</span> comes up from the drone, a <span class="term" tabindex="0" data-term="Behavior">behavior</span> decides, and <span class="term" tabindex="0" data-term="Command">commands</span> go back down. This page shows whose code runs each step, the data at each step, and the call that passes it on.</p>
-  </div>
-  <div class="meta">
-    <span>A nano drone, the Crazyflie 2.1+, flown by a PC over a USB radio</span>
-    <span>Every link opens the code at commit <code>255dc42</code></span>
-    <span>Then <a href="adapter.html">chapter 1, the Crazyflie adapter</a></span>
+    <dl class="spec">
+      <div><dt>Drone</dt><dd>Crazyflie 2.1+, flown by a PC over a USB radio</dd></div>
+      <div><dt>Code</dt><dd>Every link opens commit <code>255dc42</code></dd></div>
+      <div><dt>Next</dt><dd><a href="adapter.html">Chapter 1, the Crazyflie adapter</a></dd></div>
+    </dl>
+    <figure class="sheet" aria-hidden="true">
+      <svg class="blueprint hero-sketch" viewBox="0 20 480 210">
+        <path class="bp-grid" d="M0,25H480M0,50H480M0,75H480M0,100H480M0,125H480M0,150H480M0,175H480M0,200H480M0,225H480M40,0V250M80,0V250M120,0V250M160,0V250M200,0V250M240,0V250M280,0V250M320,0V250M360,0V250M400,0V250M440,0V250"/>
+        <path class="bp-construct" d="M12,110 H468 M80,40 V196 M240,40 V196 M400,40 V196"/>
+        <path class="bp-dim" d="M80,214 H400 M80,208 v12 M240,208 v12 M400,208 v12"/>
+        <path class="bp-rail" d="M352,98 H268 M212,98 H128 M128,122 H212 M268,122 H352"/>
+        <path class="bp-lane bp-lane-in" d="M352,98 H268 M212,98 H128"/>
+        <path class="bp-lane bp-lane-out" d="M128,122 H212 M268,122 H352"/>
+        <path class="bp-fill-firmware" d="M124,98 l7,-3.5 v7 z"/>
+        <path class="bp-fill-project" d="M356,122 l-7,-3.5 v7 z"/>
+        <g transform="translate(80 110) scale(2.2)"><g class="bp-project"><rect x="-17" y="-15" width="34" height="23"/><path d="M-21,14 H21 L17,8 H-17 Z"/><path class="bp-thin" d="M-9,-8.5 l-3.5,3.5 l3.5,3.5 M9,-8.5 l3.5,3.5 l-3.5,3.5 M-5,-7.5 H3 M-3,-4 H6 M-5,-0.5 H1"/><path class="bp-thin bp-cursor" d="M3,-0.5 H6"/></g></g>
+        <g transform="translate(240 110) scale(2.2)"><g class="bp-cflib"><circle r="2.2" class="bp-fill-cflib"/><path class="bp-wave1" d="M-7,-7 A10,10 0 0 0 -7,7 M7,-7 A10,10 0 0 1 7,7"/><path class="bp-thin bp-wave2" d="M-12,-12 A17,17 0 0 0 -12,12 M12,-12 A17,17 0 0 1 12,12"/><path d="M0,3 V17 M-5,17 H5"/></g></g>
+        <path class="bp-firmware bp-thin bp-beam" d="M400,140 V186"/>
+        <path class="bp-line" d="M352,190 H448"/>
+        <path class="bp-hatch" d="M356,190 l-6,8 M368,190 l-6,8 M380,190 l-6,8 M392,190 l-6,8 M404,190 l-6,8 M416,190 l-6,8 M428,190 l-6,8 M440,190 l-6,8"/>
+        <g transform="translate(400 110) scale(2.2)"><g class="bp-firmware"><path d="M-10,-10 L10,10 M10,-10 L-10,10"/><circle cx="-11" cy="-11" r="8"/><circle cx="11" cy="-11" r="8"/><circle cx="-11" cy="11" r="8"/><circle cx="11" cy="11" r="8"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/><g transform="translate(-11 -11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(11 -11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(-11 11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g><g transform="translate(11 11)"><path class="bp-rotor" d="M-5.5,0 H5.5"/></g></g></g>
+        <path class="bp-corner" d="M6,38 V26 H18 M462,26 H474 V38 M474,212 V224 H462 M18,224 H6 V212"/>
+      </svg>
+      <div class="sheet-readout"><span class="tick">tick <b class="hero-tick">00000</b> · <span data-const="TICK_RATE">20&nbsp;Hz</span></span><span class="keys"><span class="key"><i class="firmware"></i>telemetry in</span><span class="key"><i class="project"></i>commands out</span></span></div>
+    </figure>
   </div>
   <div class="howto">
     <div><b><span class="term" tabindex="0" data-term="Interactive diagram">Interactive diagrams</span></b>Each one says how to use it, in a "How to interact" line just above it.</div>
