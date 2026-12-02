@@ -35,6 +35,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-01 | ~2.25 | Airworthy | **Project tour: new heroes.** The overview's hero redone like joecgo.com's: title, intro and a datasheet beside a framed drawing of telemetry and commands streaming between the PC, the radio and the drone, with a tick counter at `TICK_RATE`. Chapter 1's hero, after three tries (a landing story, then the seam), is an assembly drawing of the adapter's four parts lettered A to D with a parts list; each part reuses the tour's picture for it and animates only while seated (`setupAssembly()` in `tour.js`). Rules in the project-tour skill; M-312 and M-313; copied to joecgo.com (`joecgo/portfolio` `67be57c`). |
 | 2026-11-30 | ~1.75 | Airworthy | **Project tour: the blueprint style.** Bai Jamjuree and Nunito Sans (ADR-0096 amended), blueprint images beside each hero and section title on the overview and chapter 1, chapter 1's layers styled like the overview's step lists, selection and hover in the owner colors, no phone focus ring; the rules in the project-tour skill; M-311; copied to joecgo.com with the home page's fonts (`joecgo/portfolio` `2195ba7`); the hero image moved below the title, left of the intro paragraph, and stacked above it on phones; code in JetBrains Mono, Rider's font (ADR-0096 amended); copied again (`joecgo/portfolio` `11fbd65`, `aa80a95`). |
 | 2026-11-29 | ~3.5 | Airworthy | **Project tour: the overview page.** Built and published the tour's overview, "Data In, Commands Out" (`docs/tour/index.html`), with `tools/tour_excerpts.py` writing every excerpt on both pages (ADR-0098); step comments in the hand-over and chapter 1 pinned to them; ADR-0097 committed for the other session; copied to joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the live files matching. |
 | 2026-11-28 | ~2.5 | Airworthy | **Project tour: questions and revisions on chapter 1.** Answered Joe's questions on its wording, diagrams and the code behind them, revised the page and published it, with new rules in the project-tour skill. Mistakes M-301 to M-306. Posted the slow descent's speed as an open question on pull request #31; backlog #171 to #173. |
@@ -188,5 +189,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~44 |
-| **Total** | **~123.75** |
+| Airworthy | ~46.25 |
+| **Total** | **~126** |

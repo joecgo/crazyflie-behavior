@@ -74,15 +74,15 @@ entries go at the top of their section without an ID.
 | recommendation | 7 | 10 |
 | environment | 4 | 12 |
 | communication | 22 | 94 |
-| testing | 3 | 43 |
+| testing | 3 | 44 |
 | process | 9 | 51 |
-| **Total** | **55** | **257** |
+| **Total** | **55** | **258** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 72 |
+| said-without-checking | 73 |
 | records-ahead-of-code | 41 |
 | how-I-work | 39 |
 | weak-test | 35 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-313 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
 | M-312 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | M-311 | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
 | M-310 | 2026-11-29 | A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
@@ -954,6 +955,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-313, 2026-12-01: A hero drawing's range-beam animation lost to an older rule with the same specificity
+
+- **What happened:** Chapter 1's landing drawing gave its range beam two animations in one new rule, `.blueprint .bp-range`. The existing `.blueprint .bp-beam` rule, later in `tour.css` and as specific, set only the dash animation, so the beam stayed at its still length while the drone hovered. Seen in a stepped screenshot of the animation; fixed with `.blueprint .bp-beam.bp-range` before Joe saw the page. That drawing was later replaced.
+- **Caught at:** Claude's frame-by-frame screenshots.
+- **Kind:** testing.
+- **Pattern:** said-without-checking.
+- **Guard:** the project-tour skill's check step: look at a new animation at several moments, not one still.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-310, 2026-11-29: A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them
 
