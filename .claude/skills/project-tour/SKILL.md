@@ -241,15 +241,25 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
   drone to the PC and commands from the PC to the drone, as dots in the color
   of whoever made the data, as in the overview's snapshot. The drone's down
   range sensor reads the floor.
-- Chapter 1's hero is the seam: a one-line title over the intro, then a
-  full-width figure split by a teal line, the Crazyflie adapter. Above it,
-  this project's calls; below it, the cflib names the adapter uses for each,
-  read from the code, with an arrow across the seam and a line under each
-  pair saying what it does; the datasheet runs in one row beneath. A pair
-  that isn't a call (`take_snapshot()` makes none) says so in its line. On a
-  phone each pair is its own small cross-section, with a key at the top.
-- Code in a hero breaks only at a `<wbr>` after a dot or at a space, never
-  inside a name, so a box never wraps by one character.
+- Chapter 1's hero is an assembly drawing (Joe, 2026-12-02): a one-line
+  title over the intro, then a full-width sheet with the drawing and a
+  parts list side by side, and the datasheet in one row beneath. The
+  drawing shows the four parts over the adapter's housing, which sits on
+  cflib, with a legend of the owner colors. The parts drop into their slots
+  in turn and lift out again; still, they sit in their slots. No big chapter
+  number.
+- Parts are lettered A to D, in balloons and in the list, never numbered:
+  numbers are the sections'. The list gives each part's name, its job in
+  section 2's words, and its module; the adapter itself is the last row,
+  with no letter. On a phone each module's name goes under its part.
+- A part's icon reuses the picture the tour already has for it: the link,
+  the plug going into its socket (section 7); the log blocks, cflib's train
+  of packets (section 3); take-off and landing, the up and down arrows
+  either side of the drone (section 4). Commands, with no picture of its
+  own, gets the overview's stream of command dots. Each picture keeps its
+  owner colors.
+- Code in a hero breaks only at a `<wbr>` after a dot or an underscore, or at
+  a space, never inside a name, so a line never wraps by one character.
 - Each section's number lives in its title image, in the top-left corner, in
   orange with a short rule under it, like a drawing's sheet label. A small
   drawing of the section's idea sits below and to its right. No line under

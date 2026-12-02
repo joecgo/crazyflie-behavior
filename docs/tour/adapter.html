@@ -30,21 +30,35 @@
 
 <main>
 
-<section class="hero hero-seam">
+<section class="hero hero-asm">
   <p class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span> · <span class="term" tabindex="0" data-term="Chapter">chapter</span> 1</p>
   <h1>The Crazyflie adapter</h1>
   <p class="lede">The one place where this project's Python code talks to a real drone. It has two jobs: turn the project's own types into calls to Bitcraze's library, and never drop a flying drone.</p>
-  <figure class="seam">
-    <span class="tint above" aria-hidden="true"></span><span class="tint below" aria-hidden="true"></span>
-    <p class="zone-label above"><i></i>This project · its own types and words</p>
-    <div class="pair down"><code class="above">drone.set_velocity(velocity)</code><span class="cross" aria-hidden="true"><i></i></span><code class="below">commander.<wbr>send_velocity_world_setpoint(…)</code><p class="why">One velocity setpoint, in the world frame.</p></div>
-    <div class="pair down"><code class="above">drone.move_to(position, duration)</code><span class="cross" aria-hidden="true"><i></i></span><code class="below">high_level_commander.<wbr>go_to(…)</code><p class="why">One move, which the drone flies by itself.</p></div>
-    <div class="pair up"><code class="above">drone.take_snapshot(dt)</code><span class="cross" aria-hidden="true"><i></i></span><code class="below">log_config.<wbr>data_received_cb</code><p class="why">No call goes down: cflib calls the adapter back with each log block packet, and each tick copies the latest values into a snapshot.</p></div>
-    <div class="seam-line" aria-hidden="true"><span>Crazyflie adapter</span></div>
-    <p class="zone-label below"><i></i>cflib · Bitcraze's library</p>
-    <p class="zone-label seam-key"><i></i>The Crazyflie adapter, between them</p>
+  <figure class="sheet asm">
+    <div class="asm-drawing" aria-hidden="true">
+      <svg class="blueprint hero-sketch" viewBox="0 0 560 300">
+          <path class="bp-grid" d="M0,25H560M0,50H560M0,75H560M0,100H560M0,125H560M0,150H560M0,175H560M0,200H560M0,225H560M0,250H560M0,275H560M25,0V300M50,0V300M75,0V300M100,0V300M125,0V300M150,0V300M175,0V300M200,0V300M225,0V300M250,0V300M275,0V300M300,0V300M325,0V300M350,0V300M375,0V300M400,0V300M425,0V300M450,0V300M475,0V300M500,0V300M525,0V300M550,0V300"/>
+          <path class="bp-cflib" d="M44,262 H516 V282 H44 Z"/>
+          <path class="bp-cflib bp-thin" d="M115,262 V252 M225,262 V252 M335,262 V252 M445,262 V252"/>
+          <rect class="bp-project" x="60" y="196" width="440" height="56"/>
+          <path class="bp-project bp-thin" d="M101,196 V206 H129 V196 M211,196 V206 H239 V196 M321,196 V206 H349 V196 M431,196 V206 H459 V196"/>
+          <g class="asm-part" style="--asm-delay:0.0s"><g transform="translate(115 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><g class="bp-connect"><path class="bp-project" d="M-28,0 H-22"/><rect class="bp-project" x="-22" y="-7" width="13" height="14"/><path class="bp-project" d="M-9,-3.5 H-3 M-9,3.5 H-3"/></g><rect class="bp-cflib" x="4" y="-8" width="15" height="16"/><path class="bp-cflib bp-thin" d="M4,-3.5 H8 M4,3.5 H8"/><path class="bp-cflib" d="M19,0 H28"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">A</text></g></g><g class="asm-part" style="--asm-delay:0.2s"><g transform="translate(225 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><clipPath id="asm-clip-log"><rect x="-28" y="-14" width="56" height="26"/></clipPath><g clip-path="url(#asm-clip-log)"><g class="bp-scroll"><path class="bp-cflib" d="M-27,3 H-22 V-4 H-19 V3 H-14 V-4 H-12 V3 H1 V-4 H4 V3 H8 V-4 H10 V3 H27 H32 V-4 H35 V3 H40 V-4 H42 V3 H55 V-4 H58 V3 H62 V-4 H64 V3 H81"/></g></g><path class="bp-line bp-dotted" d="M-27,9 H27"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">B</text></g></g><g class="asm-part" style="--asm-delay:0.4s"><g transform="translate(335 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><path class="bp-rail" d="M-26,0 H14"/><path class="bp-lane bp-lane-out" d="M-26,0 H14"/><path class="bp-fill-project" d="M15,-4.5 L23,0 L15,4.5 Z"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">C</text></g></g><g class="asm-part" style="--asm-delay:0.6s"><g transform="translate(445 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><path class="bp-project bp-up" d="M-22,10 V-10 M-26,-6 L-22,-11 L-18,-6"/><g class="bp-hop"><g class="bp-firmware"><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g><path class="bp-project bp-down" d="M22,-10 V10 M18,6 L22,11 L26,6"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">D</text></g></g>
+          <path class="bp-corner" d="M6,18 V6 H18 M542,6 H554 V18 M554,282 V294 H542 M18,294 H6 V282"/>
+        </svg>
+      <div class="legend"><span><i class="own-project"></i>This project</span><span><i class="own-cflib"></i>cflib</span><span><i class="own-firmware"></i>The drone</span></div>
+    </div>
+    <table class="asm-parts">
+      <thead><tr><th>Ref.</th><th>Part</th><th>Module</th></tr></thead>
+      <tbody>
+          <tr><td>A</td><td>Link<small>The radio link</small></td><td>link.py</td></tr>
+          <tr><td>B</td><td>Log blocks<small>Telemetry in, on cflib's thread</small></td><td>log_<wbr>blocks.py</td></tr>
+          <tr><td>C</td><td>Commands<small>Every send to the drone</small></td><td>commands.py</td></tr>
+          <tr><td>D</td><td>Take-off and landing<small>A tick at a time</small></td><td>take_off_<wbr>and_<wbr>landing.py</td></tr>
+          <tr class="housing"><td></td><td>The adapter<small>Builds the parts, runs connect and disconnect</small></td><td>adapter.py</td></tr>
+      </tbody>
+    </table>
   </figure>
-    <dl class="spec spec-row">
+  <dl class="spec spec-row">
       <div><dt>Drone</dt><dd>Crazyflie 2.1+, flown by a PC over a USB radio</dd></div>
       <div><dt>Code</dt><dd>Every link opens commit <code>f223408</code></dd></div>
       <div><dt>First</dt><dd><a href="index.html">The overview, Data In, Commands Out</a></dd></div>
