@@ -530,11 +530,13 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 .asm-drawing .legend { margin: 0; padding: 0 0.9rem 0.7rem; font: 0.72rem/1.4 var(--font-mono); color: var(--ink-3); }
 .blueprint .asm-balloon { stroke: var(--accent); stroke-width: 1.2; fill: var(--panel); }
 .blueprint .asm-letter { fill: var(--accent); font: 600 13px var(--font-display); }
+/* Still (no script, or reduced motion), every part sits in its slot. tour.js's setupAssembly() marks the drawing
+   live, then drops each part in (.in) and seats it (.seated). A part's own picture plays only while it's seated,
+   and freezes where it is while the part is out. */
 .blueprint .asm-part { transform: translateY(56px); }
-@media (prefers-reduced-motion: no-preference) {
-  .blueprint .asm-part { animation: asm-part 7s ease-in-out infinite; animation-delay: var(--asm-delay); }
-}
-@keyframes asm-part { 0%, 12% { transform: translateY(0); } 35%, 75% { transform: translateY(56px); } 95%, 100% { transform: translateY(0); } }
+.blueprint.asm-live .asm-part { transform: none; transition: transform 0.9s ease-in-out; }
+.blueprint.asm-live .asm-part.in { transform: translateY(56px); }
+.blueprint.asm-live .asm-part:not(.seated) * { animation-play-state: paused !important; }
 .asm-parts { border-collapse: collapse; width: 100%; align-self: stretch; border-left: 1px solid var(--line); font-size: 0.9rem; }
 @media (max-width: 860px) { .asm-parts { border-left: 0; border-top: 1px solid var(--line); } }
 .asm-parts th { font: 500 0.68rem/1.3 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--line); }

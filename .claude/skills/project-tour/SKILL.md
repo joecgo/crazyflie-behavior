@@ -246,8 +246,10 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
   parts list side by side, and the datasheet in one row beneath. The
   drawing shows the four parts over the adapter's housing, which sits on
   cflib, with a legend of the owner colors. The parts drop into their slots
-  in turn and lift out again; still, they sit in their slots. No big chapter
-  number.
+  in turn, stay seated about 6.5 s after the last one lands, and lift out
+  again (`setupAssembly()` in `tour.js`). Each part's own picture plays only
+  while it's seated, long enough to play through, and freezes while the part
+  is out. Still, they sit in their slots. No big chapter number.
 - Parts are lettered A to D, in balloons and in the list, never numbered:
   numbers are the sections'. The list gives each part's name, its job in
   section 2's words, and its module; the adapter itself is the last row,
