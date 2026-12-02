@@ -225,21 +225,31 @@ never explained, with no consequence shown (section 4, removed).
 
 Joe approved these on 2026-11-30, on the overview and chapter 1.
 
-- Each page's hero matches joecgo.com's (Joe, 2026-12-01): the eyebrow in
-  mono with a "·", a two-line title, the intro and a datasheet (`dl.spec`:
-  Drone, Code, then Next or First) on the left, and a framed drawing on the
-  right. On a phone the drawing sits between the title and the intro.
-- The hero's drawing is the one exception to "no background, no border, no
-  words": a sheet on a faint grid with corner marks, and a readout strip
+- Every hero has the eyebrow in mono with a "·", the title, the intro, a
+  datasheet (`dl.spec`: Drone, Code, then Next or First) and a framed figure
+  on a faint blueprint grid. Each page's hero looks different from the
+  others at a glance, and its figure shows that page's own idea (Joe,
+  2026-12-01). The hero's figure is the one exception to "no background, no
+  border, no words".
+- The overview's hero matches joecgo.com's: a two-line title, the intro and
+  the datasheet on the left, and on the right a drawing with a readout strip
   under it, a tick counter at the tick rate (`TICK_RATE`, still for reduced
-  motion) and a key. Inside it, three icons of equal size, evenly spaced on a
-  faint blue centerline with a dimension line underneath, in the three owner
+  motion) and a key. On a phone the drawing sits between the title and the
+  intro. In the drawing, three icons of equal size, evenly spaced on a faint
+  blue centerline with a dimension line underneath, in the three owner
   colors (this project's code, cflib, the drone). Telemetry streams from the
   drone to the PC and commands from the PC to the drone, as dots in the color
-  of whoever made the data, as in the overview's snapshot. The drone's
-  down range sensor reads the floor. The same drawing on every page; only
-  this project's icon changes (the PC on the overview, the adapter's plug in
-  chapter 1).
+  of whoever made the data, as in the overview's snapshot. The drone's down
+  range sensor reads the floor.
+- Chapter 1's hero is the seam: a one-line title over the intro, then a
+  full-width figure split by a teal line, the Crazyflie adapter. Above it,
+  this project's calls; below it, the cflib names the adapter uses for each,
+  read from the code, with an arrow across the seam and a line under each
+  pair saying what it does; the datasheet runs in one row beneath. A pair
+  that isn't a call (`take_snapshot()` makes none) says so in its line. On a
+  phone each pair is its own small cross-section, with a key at the top.
+- Code in a hero breaks only at a `<wbr>` after a dot or at a space, never
+  inside a name, so a box never wraps by one character.
 - Each section's number lives in its title image, in the top-left corner, in
   orange with a short rule under it, like a drawing's sheet label. A small
   drawing of the section's idea sits below and to its right. No line under

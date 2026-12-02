@@ -519,6 +519,69 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 }
 
 /* --- Blueprint images: the hero's and each section's, thin lines in the owner colors --- */
+/* Chapter 1's hero: the adapter as the seam between this project's calls (above) and cflib's (below).
+   Three pairs share the rows on a wide screen; on a phone each pair is its own cross-section. */
+.hero-seam h1 { font-size: clamp(2.5rem, 6.6vw, 5rem); line-height: 0.95; letter-spacing: 0.035em; margin-top: 0.8rem; }
+.hero-seam .lede { max-width: var(--measure); }
+.seam { position: relative; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 2.6rem 2.6rem auto auto auto; column-gap: 1.2rem; padding: 0 1.2rem; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
+.seam::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(143, 195, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(143, 195, 255, 0.06) 1px, transparent 1px); background-size: 24px 24px; pointer-events: none; }
+.seam .tint { grid-column: 1 / -1; margin-inline: -1.2rem; }
+.seam .tint.above { grid-row: 1 / 4; background: rgba(63, 193, 168, 0.07); }
+.seam .tint.below { grid-row: 4 / 7; background: rgba(247, 224, 122, 0.05); }
+.zone-label { grid-column: 1 / -1; margin: 0; display: flex; gap: 0.5rem; align-items: center; font: 500 0.7rem/1.3 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; position: relative; }
+.zone-label i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.zone-label.above { grid-row: 1; padding: 1rem 0 0.9rem; color: var(--own-project); }
+.zone-label.above i { background: var(--own-project); }
+.zone-label.below { grid-row: 6; padding: 0.9rem 0 1rem; color: var(--own-cflib); }
+.zone-label.below i { background: var(--own-cflib); }
+.zone-label.seam-key { display: none; color: var(--own-project); }
+.zone-label.seam-key i { width: 14px; height: 0; border-radius: 0; border-top: 2px solid var(--own-project); }
+.seam-line { grid-row: 4; grid-column: 1 / -1; margin-inline: -1.2rem; align-self: start; border-top: 2px solid var(--own-project); position: relative; }
+.seam-line span { position: absolute; left: 66.7%; transform: translateX(-50%); white-space: nowrap; top: -0.75rem; font: 600 0.7rem/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--bg); background: var(--own-project); padding: 0.35rem 0.5rem; }
+.pair { display: contents; }
+.pair:nth-of-type(1) > * { grid-column: 1; }
+.pair:nth-of-type(2) > * { grid-column: 2; }
+.pair:nth-of-type(3) > * { grid-column: 3; }
+/* A long name breaks only after a dot (its <wbr>), never inside a word. */
+.pair code { position: relative; z-index: 1; justify-self: center; text-align: center; max-width: 100%; font-size: 0.8rem; padding: 0.4rem 0.55rem; background: var(--bg); border: 1px solid; white-space: normal; overflow-wrap: normal; word-break: normal; }
+.pair .above { grid-row: 2; align-self: end; border-color: var(--own-project); color: var(--ink); }
+.pair .below { grid-row: 5; align-self: start; border-color: var(--own-cflib); color: var(--ink-2); }
+.pair .cross { grid-row: 3 / 5; justify-self: center; position: relative; z-index: 1; width: 2px; }
+.pair .cross i { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, var(--flow) 0 3px, transparent 3px 9px); }
+.pair { --flow: var(--own-project); }
+.pair .cross::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); border: 6px solid transparent; }
+.pair.down .cross::after { bottom: -1px; border-top-color: var(--flow); border-bottom: 0; }
+.pair.up .cross::after { top: -1px; border-bottom-color: var(--flow); border-top: 0; }
+.pair .why { grid-row: 7; position: relative; margin: 0; padding: 0.9rem 0 1.1rem; font-size: 0.88rem; line-height: 1.45; color: var(--ink-2); text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .pair.down .cross i { animation: seam-down 0.6s linear infinite; }
+  .pair.up .cross i { animation: seam-up 0.6s linear infinite; }
+}
+@keyframes seam-down { to { background-position: 0 9px; } }
+@keyframes seam-up { to { background-position: 0 -9px; } }
+@media (max-width: 760px) {
+  .seam { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.9rem 0.8rem 0.4rem; }
+  .seam .tint, .seam-line { display: none; }
+  .zone-label { padding: 0 !important; }
+  .zone-label.below { order: -2; }
+  .zone-label.above { order: -3; }
+  .zone-label.seam-key { display: flex; order: -1; }
+  .pair { display: grid; grid-template-rows: auto 1.5rem 1.5rem auto auto; position: relative; }
+  .pair > * { grid-column: 1 !important; }
+  .pair::before, .pair::after { content: ""; grid-column: 1; margin-inline: -0.8rem; }
+  .pair::before { grid-row: 1 / 3; background: rgba(63, 193, 168, 0.08); }
+  .pair::after { grid-row: 3 / 5; background: rgba(247, 224, 122, 0.06); border-top: 2px solid var(--own-project); }
+  .pair .above { grid-row: 1; margin-top: 0.7rem; }
+  .pair .cross { grid-row: 2 / 4; }
+  .pair .below { grid-row: 4; margin-bottom: 0.7rem; }
+  .pair .why { grid-row: 5; padding: 0.6rem 0 0.4rem; }
+}
+.spec-row { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; gap: 0 1.5rem; margin-top: 1.4rem; }
+.spec-row div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; border-bottom: 0; border-top: 1px solid var(--line); padding-top: 0.55rem; }
+@media (max-width: 760px) {
+  .spec-row { grid-template-columns: minmax(0, 1fr); }
+  .spec-row div { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; }
+}
 /* The hero's drawing: a framed sheet, telemetry and commands streaming along its lanes, a tick readout under it */
 .sheet { margin: 0; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
 .hero-sketch.blueprint { overflow: hidden; }
