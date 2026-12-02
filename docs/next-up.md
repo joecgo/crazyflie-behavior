@@ -8,27 +8,27 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-11-30 (Pacific)
-- **Last commit:** `7b5fab1` Log M-311 and add a phone tap check to the tour
-  skill, on branch `ccr-9616ef8e-bz46ev` (pushed, not merged to `main`),
-  then this brief's own commit. Uncommitted: nothing.
+- **Date:** 2026-12-01 (Pacific)
+- **Last commit:** `b40bcf6` Tour: chapter 1's parts play their pictures only
+  while seated, on branch `ccr-5cde934c-25uyqx` (pushed, not merged to
+  `main`; it holds 2026-11-30's tour commits too), then this brief's own
+  commit. Uncommitted: nothing.
 
 ## Done last
 
-- **The tour's blueprint style** (ADR-0096 amended 2026-11-30): Bai Jamjuree
-  and Nunito Sans; blueprint images beside each hero and section title on
-  both pages, the section number in each image; chapter 1's layers styled
-  like the overview's step lists; selection and hover in the owner colors;
-  no phone focus ring. The rules are in the project-tour skill.
-- Copied to joecgo.com/crazyflie-project-tour with the home page's new fonts
-  (`joecgo/portfolio` `2195ba7`). The live files weren't compared: this
-  session's network couldn't reach joecgo.com. Mistake M-311.
+- **The tour's heroes.** The overview's is like joecgo.com's: title, intro
+  and datasheet beside a framed drawing of telemetry and commands streaming,
+  with a tick counter. Chapter 1's is an assembly drawing of the adapter's
+  four parts, lettered A to D, with a parts list; each part animates only
+  while seated (`setupAssembly()`). Rules in the project-tour skill.
+- Copied to joecgo.com (`joecgo/portfolio` `67be57c`). The live files weren't
+  compared: this session's network couldn't reach joecgo.com.
+- Mistakes M-312 and M-313.
 
 ## In progress
 
-- Branch `ccr-9616ef8e-bz46ev` holds today's seven tour commits; merge it to
-  `main` on Joe's OK. Four of them (`56df9e6`, `6787d92` and portfolio
-  `3ca4eac`, `b1375e2`) show as Unverified on GitHub; left as they are.
+- Branch `ccr-5cde934c-25uyqx` holds 2026-11-30's and 2026-12-01's tour
+  commits; merge it to `main` on Joe's OK.
 - Joe's review of pull request #31. When he's done: fix what he asks on
   `main`, close it unmerged like the earlier review pull requests, and give
   `REVIEW.md`'s log its row.
@@ -37,8 +37,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Next three
 
-1. Check joecgo.com's tour and home page against `7b5fab1`, then merge the
-   branch. Sonnet, low.
+1. Check joecgo.com's tour against `b40bcf6` (SHA-256 of the four files),
+   then merge the branch to `main`. Sonnet, low.
 2. Joe's review of pull request #31, then its fixes. Opus, high.
 3. #171, the velocity staleness check, once that review is done, with its ADR
    and the tour's sentence. Opus, max.
