@@ -254,9 +254,9 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
   with no letter. On a phone each module's name goes under its part.
 - A part's icon reuses the picture the tour already has for it: the link,
   the plug going into its socket (section 7); the log blocks, cflib's train
-  of packets (section 3); take-off and landing, the up and down arrows
-  either side of the drone (section 4). Commands, with no picture of its
-  own, gets the overview's stream of command dots. Each picture keeps its
+  of packets (section 3); the commands, the up and down arrows either side
+  of the drone (section 4, Commands); take-off and landing, the drone
+  climbing out of the bad-flow zone (section 5). Each picture keeps its
   owner colors.
 - Code in a hero breaks only at a `<wbr>` after a dot or an underscore, or at
   a space, never inside a name, so a line never wraps by one character.
