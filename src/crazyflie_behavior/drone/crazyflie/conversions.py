@@ -46,7 +46,7 @@ def drone_time_from_timestamp(timestamp_ms: int, previous_drone_time: float | No
     Keeps counting up across the 24-bit wrap instead of jumping back to zero,
     using the previous drone time as the reference. A jump of more than half
     the range is a wrap; anything smaller is an ordinary out-of-order packet.
-    Milliseconds since boot per the firmware: VERIFY at the bench.
+    Assumes the firmware counts milliseconds since boot, which a bench log fits: VERIFY in its source.
     """
     if previous_drone_time is None:
         return timestamp_ms / 1000.0

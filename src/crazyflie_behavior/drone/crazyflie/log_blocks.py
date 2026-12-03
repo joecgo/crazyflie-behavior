@@ -52,6 +52,8 @@ TAKE_OFF_PERIOD_MS = 10
 TAKE_OFF_BLOCK_DURATION = 2.0
 """Seconds the take-off block runs from the end of connect and from each take-off (ADR-0065)."""
 
+_BATTERY_VARIABLE = "pm.vbat"
+"""The battery voltage, which streams in a log block of its own."""
 _MULTIRANGER_VARIABLES = {
     RangeDirection.FRONT: "range.front",
     RangeDirection.BACK: "range.back",
@@ -149,7 +151,7 @@ class LogBlocks:
         """The latest image quality (`motion.squal`), for the low-light warning (ADR-0054).
         Written on cflib's receive thread."""
         self._take_off_block: LogConfig | None = None
-        """Created last in connect with `take_off_log`, for this link."""
+        """None until `create_take_off_block()`, which runs only with `--take-off-log` (ADR-0065)."""
         self._is_take_off_block_running = False
         """A start or create was sent for the take-off block, and no stop since."""
         self._take_off_block_stops_at = 0.0
@@ -177,7 +179,7 @@ class LogBlocks:
         self._add_log_block("state", STATE_PERIOD_MS, list(_STATE_VARIABLES), self._on_state)
 
     def start_remaining_logging(self, has_multiranger: bool) -> None:
-        self._add_log_block("battery", BATTERY_PERIOD_MS, ["pm.vbat"], self._on_battery)
+        self._add_log_block("battery", BATTERY_PERIOD_MS, [_BATTERY_VARIABLE], self._on_battery)
         self._add_log_block("down", DOWN_RANGE_PERIOD_MS, list(_DOWN_VARIABLES), self._on_down_range)
         # A take-over connects to a drone that may be flying: a missing debug-only variable mustn't fail it (ADR-0067).
         if not self._take_over_flight:
@@ -302,7 +304,7 @@ class LogBlocks:
         self._dropped_state_count += 1
 
     def _on_battery(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
-        self._telemetry.write_battery_voltage(data["pm.vbat"], self._drone_time(timestamp))
+        self._telemetry.write_battery_voltage(data[_BATTERY_VARIABLE], self._drone_time(timestamp))
 
     def _on_down_range(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
         drone_time = self._drone_time(timestamp)
