@@ -58,7 +58,6 @@ from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, drone_statu
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
     HOVER_SETTLE_DURATION,
     MIN_MOVE_DURATION,
-    VERTICAL_SPEED,
     TakeOffAndLanding,
 )
 
@@ -92,13 +91,13 @@ NOT_FLYING_TIME_LIMIT = 3.0
 WAIT_AFTER_SILENCE = 1.0
 """Seconds the link stays open after the silence at disconnect: closing it throws away writes not yet sent
 (ADR-0085)."""
+
 LOW_LIGHT_IMAGE_QUALITY = 60
 """The Flow deck's image quality (`motion.squal`) under which a take-off logs a low-light warning
 (ADR-0054)."""
-# ------------------------------------------------------------------------------
-
-LAST_RESORT_LANDING_DURATION = HEIGHT_IF_UNKNOWN / VERTICAL_SPEED
-"""Seconds: the last-resort landing's fixed time, down from the highest height assumed (ADR-0084)."""
+LAST_RESORT_LANDING_SPEED = 0.3
+"""Meters per second: sets the last-resort landing's fixed time, the time to come down from the highest
+height assumed (ADR-0084, ADR-0099)."""
 
 
 def _yes_no(flag: bool) -> str:
@@ -231,7 +230,7 @@ class CrazyflieAdapter(DroneInterface):
             if was_airborne and not self._link.is_lost:
                 land_as_a_last_resort(
                     lambda: self._link.crazyflie,
-                    LAST_RESORT_LANDING_DURATION,
+                    HEIGHT_IF_UNKNOWN / LAST_RESORT_LANDING_SPEED,
                     self._clock,
                     self._link.close_radio_link_only,
                 )

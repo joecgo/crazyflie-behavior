@@ -1,7 +1,8 @@
 """Take-off and landing for the Crazyflie adapter: the initial climb, the landing approach, the final descent and
 "may be flying" (ADR-0012, ADR-0019, ADR-0048, ADR-0049).
 
-It sends through `FlightCommands`, which the adapter's commands part satisfies, so it never imports cflib (ADR-0093).
+It sends its commands through `FlightCommands`, so it never imports cflib. The adapter passes in its
+`CrazyflieCommands`, which has every method `FlightCommands` lists (ADR-0093).
 """
 
 import logging
@@ -20,7 +21,6 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
 from crazyflie_behavior.drone.crazyflie.conversions import move_duration
 from crazyflie_behavior.drone.crazyflie.touchdown import (
     HEIGHT_IF_UNKNOWN,
-    SLOW_DESCENT_SPEED,
     TouchdownDetector,
     final_descent_deadline,
     fresh_down_distance,
@@ -38,12 +38,10 @@ LANDING_APPROACH_AIM_BELOW = 0.05
 LANDING_APPROACH_BACKUP = 1.0
 """Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if
 the down range hasn't started it (ADR-0068)."""
-
-# --- PLACEHOLDERS, NOT DECISIONS ---------------------------------------------
-# Flight parameters wait on speed envelopes (ADR-0005) and the safety layer.
-# These values just let the adapter run.
-VERTICAL_SPEED = 0.3
-"""Meters per second, for the high-level parts of take-off and landing."""
+LANDING_APPROACH_SPEED = 0.3
+"""Meters per second: down in the landing approach's high-level move (ADR-0099)."""
+TAKE_OFF_HEIGHT_SPEED = 0.3
+"""Meters per second: the high-level move to a take-off height, up or down (ADR-0099)."""
 HOVER_SETTLE_DURATION = 1.0
 """Seconds to settle into a hover."""
 MIN_MOVE_DURATION = 0.5
@@ -53,7 +51,6 @@ TOUCHDOWN_POLL_PERIOD = 0.05
 TAKE_OFF_STATUS_GRACE = 1.0
 """Seconds after a take-off is sent during which the drone may be flying before its
 status shows it (ADR-0032). VERIFY at the bench."""
-# ------------------------------------------------------------------------------
 
 
 class _LandingPhase(Enum):
@@ -64,12 +61,12 @@ class _LandingPhase(Enum):
     LANDING_APPROACH = "landing_approach"
     """A high-level move down to the final descent height."""
     FINAL_DESCENT = "final_descent"
-    """Down through the bad-flow zone until touchdown: level, or slowly by the high-level
-    commander when the down range isn't usable."""
+    """Down through the bad-flow zone until touchdown: level, or by the high-level commander without
+    a fresh down range distance."""
 
 
 class FlightCommands(Protocol):
-    """The sends take-off and landing makes. The adapter's `CrazyflieCommands` satisfies it (ADR-0093)."""
+    """The sends take-off and landing makes. The adapter's `CrazyflieCommands` has them all (ADR-0093)."""
 
     def send_level_setpoint(self, vertical_speed: float) -> None: ...
 
@@ -115,7 +112,7 @@ class TakeOffAndLanding:
         """When the landing approach ends if the down range hasn't ended it: its backup (ADR-0068).
         Meaningful while LANDING_APPROACH."""
         self._is_final_descent_level = False
-        """Meaningful while FINAL_DESCENT: level on the down range, or the slow high-level descent."""
+        """Meaningful while FINAL_DESCENT: level on the down range, or the high-level descent."""
         self._final_descent_deadline = 0.0
         """When the final descent must be over. Meaningful while FINAL_DESCENT."""
         self._touchdown_detector = TouchdownDetector()
@@ -267,7 +264,7 @@ class TakeOffAndLanding:
             self._commands.go_to_relative(Vector3.ZERO, HOVER_SETTLE_DURATION)
             return
         here = position_estimate.value
-        duration = move_duration(height - here.z, VERTICAL_SPEED, MIN_MOVE_DURATION)
+        duration = move_duration(height - here.z, TAKE_OFF_HEIGHT_SPEED, MIN_MOVE_DURATION)
         self._commands.go_to(Vector3(here.x, here.y, height), duration)
 
     def _start_initial_climb(self, height: float) -> None:
@@ -331,12 +328,12 @@ class TakeOffAndLanding:
         if position_estimate is None:
             # No estimate yet: straight down from the commander's own position, until the
             # down range reaches the final descent height.
-            duration = move_duration(HEIGHT_IF_UNKNOWN, VERTICAL_SPEED, MIN_MOVE_DURATION)
+            duration = move_duration(HEIGHT_IF_UNKNOWN, LANDING_APPROACH_SPEED, MIN_MOVE_DURATION)
             self._commands.go_to_relative(Vector3(0.0, 0.0, -HEIGHT_IF_UNKNOWN), duration)
         else:
             here = position_estimate.value
             height = min(here.z, FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW)
-            duration = move_duration(here.z - height, VERTICAL_SPEED, MIN_MOVE_DURATION)
+            duration = move_duration(here.z - height, LANDING_APPROACH_SPEED, MIN_MOVE_DURATION)
             self._commands.go_to(Vector3(here.x, here.y, height), duration)
         # The drone trails the `go_to`, so the down range, not the `go_to`'s end, should start
         # the final descent (ADR-0068).
@@ -377,9 +374,9 @@ class TakeOffAndLanding:
                     self._commands.send_level_setpoint(-FINAL_DESCENT_SPEED)
 
     def _start_final_descent(self, down: Stamped[float] | None) -> None:
-        """Level on a usable down range, else ADR-0019's slow high-level descent (ADR-0048).
+        """Level with a fresh down range distance, else one high-level move down (ADR-0019, ADR-0048, ADR-0099).
 
-        `down`: the latest fresh down range, if any.
+        `down`: the latest fresh down range distance, if any.
         """
         now = self._clock.now()
         if self._touchdown_detector.touchdown_confirmed(now):
@@ -390,20 +387,19 @@ class TakeOffAndLanding:
         self._is_ignoring_commands = False  # a new crossing: a new streak
         heights = [self._touchdown_detector.highest_recent_distance(), None if down is None else down.value]
         highest = max((height for height in heights if height is not None), default=None)
+        # Both final descents go at one speed (ADR-0099), so they share one time limit.
+        self._final_descent_deadline = final_descent_deadline(now, highest, FINAL_DESCENT_SPEED)
         if down is not None:
             self._is_final_descent_level = True
-            self._final_descent_deadline = final_descent_deadline(now, highest, FINAL_DESCENT_SPEED)
             logger.info("Final descent: level, from %.3f m by the down range.", down.value)
             self._commands.send_level_setpoint(-FINAL_DESCENT_SPEED)
             return
         self._is_final_descent_level = False
-        self._final_descent_deadline = final_descent_deadline(now, highest, SLOW_DESCENT_SPEED)
-        logger.warning("Final descent without a usable down range: descending slowly.")
-        # One high-level move straight down at SLOW_DESCENT_SPEED until the
-        # deadline, past the floor if need be. Unlike streamed setpoints, it
-        # keeps going if ticks stop (ADR-0011).
+        logger.warning("Final descent without a fresh down range distance: one high-level move down.")
+        # One high-level move straight down until the time limit, past the floor if need be. Unlike streamed
+        # setpoints, it keeps going if ticks stop (ADR-0011).
         duration = self._final_descent_deadline - now
-        self._commands.go_to_relative(Vector3(0.0, 0.0, -SLOW_DESCENT_SPEED * duration), duration, linear=True)
+        self._commands.go_to_relative(Vector3(0.0, 0.0, -FINAL_DESCENT_SPEED * duration), duration, linear=True)
 
     def _latest_fresh_down_distance(self) -> Stamped[float] | None:
         snapshot = self._take_snapshot(0.0)

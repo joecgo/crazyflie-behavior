@@ -9,7 +9,8 @@ from crazyflie_behavior.snapshot import Snapshot
 INITIAL_CLIMB_SPEED = 0.4
 """Meters per second: up in the level initial climb (ADR-0070, ADR-0077)."""
 FINAL_DESCENT_SPEED = 0.3
-"""Meters per second: down in the level final descent (ADR-0072)."""
+"""Meters per second: down in the final descent, level or by one high-level move; it also sets the final
+descent's time limit (ADR-0072, ADR-0099)."""
 FINAL_DESCENT_HEIGHT = 0.15
 """Meters, by the down range: the initial climb ends here and the final descent starts here. Take-off
 targets must be above it."""

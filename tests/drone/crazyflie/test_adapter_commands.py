@@ -131,7 +131,7 @@ def test_hover_without_an_estimate_holds_where_it_is(
     adapter.hover()
 
     fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.0, 0.0, 0.0, DEFAULT_YAW_RAD, HOVER_SETTLE_DURATION, relative=True
+        0.0, 0.0, 0.0, DEFAULT_YAW_RAD, HOVER_SETTLE_DURATION, relative=True, linear=False
     )
 
 

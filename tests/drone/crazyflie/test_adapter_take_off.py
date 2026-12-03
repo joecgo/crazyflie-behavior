@@ -17,12 +17,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
+from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
 from crazyflie_behavior.drone.crazyflie.adapter import (
     DEFAULT_YAW_RAD,
     LOW_LIGHT_IMAGE_QUALITY,
     TAKE_OFF_STATUS_GRACE,
     TOUCHDOWN_POLL_PERIOD,
-    VERTICAL_SPEED,
     CrazyflieAdapter,
 )
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
@@ -32,6 +32,7 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     INITIAL_CLIMB_TIME_LIMIT,
 )
 from crazyflie_behavior.drone.crazyflie.conversions import alt_hold_packet_data
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED
 from crazyflie_behavior.drone.crazyflie.touchdown import TOUCHDOWN_HOLD
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
@@ -210,7 +211,7 @@ def test_the_climb_hands_over_at_the_final_descent_height_last_setpoint_then_go_
     ]
     assert level_setpoints(fake_link)[-1] == pytest.approx(INITIAL_CLIMB_SPEED)
     fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, 1.0, DEFAULT_YAW_RAD, pytest.approx((1.0 - heights[-1]) / VERTICAL_SPEED)
+        0.5, -0.25, 1.0, DEFAULT_YAW_RAD, pytest.approx((1.0 - heights[-1]) / TAKE_OFF_HEIGHT_SPEED)
     )
 
 
@@ -296,7 +297,7 @@ def test_a_climb_that_never_reaches_the_final_descent_height_lands_level_at_its_
     assert any("initial climb hasn't ended" in record.getMessage() for record in caplog.records)
 
 
-def test_a_climb_without_a_usable_down_range_lands_at_its_time_limit(
+def test_a_climb_without_a_fresh_down_range_distance_lands_at_its_time_limit(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
     adapter.take_off(1.0)
@@ -308,7 +309,7 @@ def test_a_climb_without_a_usable_down_range_lands_at_its_time_limit(
             break
 
     assert clock.now() - take_off_sent_at == pytest.approx(INITIAL_CLIMB_TIME_LIMIT)
-    # The slow high-level descent, since the down range is unusable (ADR-0019).
+    # The high-level final descent, since there's no fresh down range distance (ADR-0019).
     assert fake_link.cf.high_level_commander.go_to.call_args.kwargs == {"relative": True, "linear": True}
 
 
@@ -358,7 +359,7 @@ def test_land_during_the_initial_climb_starts_the_level_final_descent_from_there
     fake_link.cf.high_level_commander.go_to.assert_not_called()  # no landing approach
 
 
-def test_land_during_the_initial_climb_without_a_usable_down_range_hands_over_to_the_slow_descent(
+def test_land_during_the_initial_climb_without_a_fresh_down_range_distance_hands_over_to_the_high_level_descent(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
     adapter.take_off(1.0)
@@ -512,7 +513,25 @@ def test_a_take_off_while_flying_above_the_bad_flow_zone_is_a_high_level_climb(
 
     assert call_names(fake_link) == ["cf.high_level_commander.go_to"]
     fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / VERTICAL_SPEED)
+        0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / TAKE_OFF_HEIGHT_SPEED)
+    )
+
+
+def test_a_take_off_while_flying_moves_at_its_own_speed(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows the move to a take-off height reads its own constant (ADR-0099).
+    speed = min(LANDING_APPROACH_SPEED, FINAL_DESCENT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "TAKE_OFF_HEIGHT_SPEED", speed)
+    adapter.take_off(1.0)
+    climb_until_handed_over(adapter, clock)
+    adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 1.0), Vector3.ZERO, FLYING, None)
+    fake_link.reset_mock()
+
+    adapter.take_off(1.5)
+
+    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
+        0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / speed)
     )
 
 

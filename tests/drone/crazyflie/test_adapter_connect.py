@@ -23,6 +23,7 @@ from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.drone.crazyflie.adapter import TAKE_OFF_BLOCK_DURATION, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
 from crazyflie_behavior.geometry import Vector3
@@ -986,7 +987,7 @@ def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
         0.0,
         pytest.approx(aim),
         adapter_module.DEFAULT_YAW_RAD,
-        pytest.approx((0.6 - aim) / adapter_module.VERTICAL_SPEED),
+        pytest.approx((0.6 - aim) / LANDING_APPROACH_SPEED),
     )
     commander.stop.assert_not_called()
 

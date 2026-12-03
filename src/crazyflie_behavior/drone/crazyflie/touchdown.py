@@ -10,15 +10,11 @@ type-checked strictly and unit-tested without a drone.
 from crazyflie_behavior.drone.interface import STALE_AFTER, TOUCHDOWN_DOWN_RANGE
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
 
-# PLACEHOLDERS, to VERIFY at the bench (ADR-0012, ADR-0019).
 TOUCHDOWN_HOLD = 0.3
 """Seconds the down range must stay at or below TOUCHDOWN_DOWN_RANGE to confirm
 touchdown, so one noisy reading can't."""
 RECENT_WINDOW = 1.0
 """Seconds of down range history used to set the final descent's time limit."""
-SLOW_DESCENT_SPEED = 0.1
-"""Meters per second, downward: the final descent's slow high-level descent, when the down
-range isn't usable (ADR-0019, ADR-0048)."""
 FINAL_DESCENT_MARGIN = 2.0
 """Seconds added to the final descent's time limit."""
 HEIGHT_IF_UNKNOWN = 2.0

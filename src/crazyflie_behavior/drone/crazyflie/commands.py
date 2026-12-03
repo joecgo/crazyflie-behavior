@@ -95,17 +95,11 @@ class CrazyflieCommands:
             commander.go_to(position.x, position.y, position.z, DEFAULT_YAW_RAD, duration)
 
     def go_to_relative(self, offset: Vector3, duration: float, *, linear: bool = False) -> None:
-        """A high-level move by `offset` from the commander's own position, in `duration` seconds.
-
-        `linear` goes to the high-level commander's `go_to` only when True, so the other moves' calls keep the
-        arguments they had before the split (ADR-0093).
-        """
+        """A high-level move by `offset` from the commander's own position, in `duration` seconds. `linear`
+        asks for a constant speed instead of the smooth curve that slows to a stop."""
         commander = self._current_crazyflie().high_level_commander
         with self._handing_over_to_high_level():
-            if linear:
-                commander.go_to(offset.x, offset.y, offset.z, DEFAULT_YAW_RAD, duration, relative=True, linear=True)
-            else:
-                commander.go_to(offset.x, offset.y, offset.z, DEFAULT_YAW_RAD, duration, relative=True)
+            commander.go_to(offset.x, offset.y, offset.z, DEFAULT_YAW_RAD, duration, relative=True, linear=linear)
 
     @contextmanager
     def _handing_over_to_high_level(self) -> Iterator[None]:

@@ -1,6 +1,6 @@
 # 0019: Only the down range confirms touchdown; otherwise a bounded final descent
 
-- **Status:** Accepted. Supersedes part of [ADR-0012](0012-landing-confirms-touchdown.md): the height-estimate fallback, and holding at the landing target when touchdown isn't confirmed. Two notes below are outdated: the VERIFY now asks about a `go_to` after our landing's `go_to`, not after the firmware's landing ([ADR-0032](0032-landing-with-a-go-to.md)); and the interrupt signal no longer cuts shutdown short, since later ones are ignored ([ADR-0026](0026-tick-loop-calls-one-tick-step.md)).
+- **Status:** Accepted. Supersedes part of [ADR-0012](0012-landing-confirms-touchdown.md): the height-estimate fallback, and holding at the landing target when touchdown isn't confirmed. Two notes below are outdated: the VERIFY now asks about a `go_to` after our landing's `go_to`, not after the firmware's landing ([ADR-0032](0032-landing-with-a-go-to.md)); and the interrupt signal no longer cuts shutdown short, since later ones are ignored ([ADR-0026](0026-tick-loop-calls-one-tick-step.md)). Amended by [ADR-0099](0099-the-final-descent-without-a-usable-down-range-goes-at-the-final-descent-speed.md), 2026-12-03: the slow descent's 0.1 m/s is gone, and both final descents go at the final descent speed.
 - **Date:** 2026-10-24
 - **Origin:** Mixed. Finding that the fallback can drop the drone, and requiring that it always lands rather than hovering until the battery dies: mine, from code review. The bounded final descent and its safeguards: AI recommendations accepted.
 
@@ -44,6 +44,7 @@ Option D. Cutting the motors in mid-air is the danger; descending isn't.
 - Placeholders to verify at the bench: a 0.3 s hold, 0.1 m/s, a 2 s margin, and
   2.0 m when the height is unknown (up to 22 s of final descent). VERIFY that a
   relative `go_to` is accepted after the high-level landing finishes.
+- Since 2026-12-03 the hold, the margin and the 2.0 m count as tuned by use, with no bench check planned (my decision in PR 31's review). ADR-0099 replaced the 0.1 m/s. The `go_to` VERIFY stays.
 - **Risks I accept knowingly:**
   - The time limit assumes the drone really descends at 0.1 m/s. With a failed
     down sensor, the estimate the controller uses is degraded too, so the real

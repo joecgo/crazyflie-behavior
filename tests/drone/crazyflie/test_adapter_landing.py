@@ -16,15 +16,15 @@ from unittest.mock import MagicMock
 import pytest
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
+from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
 from crazyflie_behavior.drone.crazyflie.adapter import (
     DEFAULT_YAW_RAD,
     LANDING_APPROACH_AIM_BELOW,
     LANDING_APPROACH_BACKUP,
-    LAST_RESORT_LANDING_DURATION,
+    LAST_RESORT_LANDING_SPEED,
     MIN_MOVE_DURATION,
     NOT_FLYING_TIME_LIMIT,
     TAKE_OFF_STATUS_GRACE,
-    VERTICAL_SPEED,
     WAIT_AFTER_SILENCE,
     CrazyflieAdapter,
 )
@@ -33,11 +33,11 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import (
     FINAL_DESCENT_MARGIN,
     HEIGHT_IF_UNKNOWN,
-    SLOW_DESCENT_SPEED,
     TOUCHDOWN_HOLD,
 )
 from crazyflie_behavior.drone.interface import STALE_AFTER
@@ -49,15 +49,22 @@ TICK = 0.05
 START = 10.0
 TIME_LIMIT = 100.0
 """Simulated seconds after which a test fails instead of waiting forever."""
+LAST_RESORT_LANDING_DURATION = HEIGHT_IF_UNKNOWN / LAST_RESORT_LANDING_SPEED
+"""Seconds: the last-resort landing's fixed time (ADR-0084)."""
 
 
 class BoundedSimClock(SimClock):
-    """A sim clock that fails the test if a loop keeps waiting past TIME_LIMIT."""
+    """A sim clock that fails the test if a loop keeps waiting or ticking past TIME_LIMIT."""
 
     def sleep_until(self, deadline: float) -> None:
         if deadline > START + TIME_LIMIT:
             raise AssertionError(f"still waiting at t={deadline:.1f} s: the motors never stopped")
         super().sleep_until(deadline)
+
+    def advance(self, duration: float) -> None:
+        if self.now() + duration > START + TIME_LIMIT:
+            raise AssertionError(f"still ticking at t={self.now():.1f} s: the motors never stopped")
+        super().advance(duration)
 
 
 @pytest.fixture
@@ -147,8 +154,8 @@ def level_setpoints(fake_link: MagicMock) -> list[float]:
     return [struct.unpack("<Bffff", call.args[0].data)[4] for call in fake_link.cf.send_packet.call_args_list]
 
 
-def slow_descent_moves(fake_link: MagicMock) -> list[object]:
-    """The final descent without a usable down range: a relative, constant-speed go_to."""
+def high_level_descent_moves(fake_link: MagicMock) -> list[object]:
+    """The final descent without a fresh down range distance: a relative, constant-speed go_to."""
     return [
         call
         for call in fake_link.cf.high_level_commander.go_to.call_args_list
@@ -179,7 +186,22 @@ def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_no
 
     fake_link.cf.high_level_commander.land.assert_not_called()
     fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / VERTICAL_SPEED)
+        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED)
+    )
+
+
+def test_the_landing_approach_goes_at_its_own_speed(
+    adapter: CrazyflieAdapter, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows the landing approach reads its own constant (ADR-0099).
+    speed = min(TAKE_OFF_HEIGHT_SPEED, FINAL_DESCENT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "LANDING_APPROACH_SPEED", speed)
+    height = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
+
+    adapter.land()
+
+    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
+        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / speed)
     )
 
 
@@ -201,7 +223,7 @@ def test_after_an_estimate_that_isnt_finite_the_landing_approach_goes_to_the_las
     adapter.land()
 
     fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / VERTICAL_SPEED)
+        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED)
     )
 
 
@@ -220,8 +242,33 @@ def test_without_a_position_estimate_the_landing_approach_goes_straight_down(
         0.0,
         -HEIGHT_IF_UNKNOWN,
         DEFAULT_YAW_RAD,
-        pytest.approx(HEIGHT_IF_UNKNOWN / VERTICAL_SPEED),
+        pytest.approx(HEIGHT_IF_UNKNOWN / LANDING_APPROACH_SPEED),
         relative=True,
+        linear=False,
+    )
+
+
+def test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed(
+    clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows this move reads the landing approach's constant too (ADR-0099).
+    speed = min(TAKE_OFF_HEIGHT_SPEED, FINAL_DESCENT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "LANDING_APPROACH_SPEED", speed)
+    adapter = CrazyflieAdapter(clock)
+    adapter._sync_crazyflie = fake_link
+    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
+    read_down(adapter, RangeReading.at_distance(1.0))
+
+    adapter.land()
+
+    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
+        0.0,
+        0.0,
+        -HEIGHT_IF_UNKNOWN,
+        DEFAULT_YAW_RAD,
+        pytest.approx(HEIGHT_IF_UNKNOWN / speed),
+        relative=True,
+        linear=False,
     )
 
 
@@ -359,7 +406,7 @@ def test_the_final_descent_is_level_one_setpoint_each_tick(
     tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.6))
 
     assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)] * round(1.0 / TICK)
-    assert slow_descent_moves(fake_link) == []
+    assert high_level_descent_moves(fake_link) == []
     fake_link.cf.commander.send_notify_setpoint_stop.assert_not_called()
 
 
@@ -408,7 +455,7 @@ def test_a_down_range_lost_mid_descent_keeps_it_level_until_its_time_limit(
 
     assert clock.now() == pytest.approx(final_descent_starts + 0.6 / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN)
     assert all(speed == pytest.approx(-FINAL_DESCENT_SPEED) for speed in level_setpoints(fake_link))
-    assert slow_descent_moves(fake_link) == []
+    assert high_level_descent_moves(fake_link) == []
 
 
 def test_a_short_outlier_does_not_shorten_the_time_limit(
@@ -430,7 +477,7 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     assert clock.now() >= final_descent_starts + 0.9 / FINAL_DESCENT_SPEED
 
 
-def test_without_a_usable_down_range_the_final_descent_is_one_slow_high_level_descent(
+def test_without_a_fresh_down_range_distance_the_final_descent_is_one_high_level_descent_at_the_final_descent_speed(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
@@ -438,24 +485,53 @@ def test_without_a_usable_down_range_the_final_descent_is_one_slow_high_level_de
     tick_for(adapter, clock, 1.0, RangeReading.invalid())
 
     assert not motors_stopped(fake_link)
-    moves = slow_descent_moves(fake_link)
+    moves = high_level_descent_moves(fake_link)
     assert len(moves) == 1
     _, _, z, _, duration = moves[0].args  # type: ignore[attr-defined]
-    assert z == pytest.approx(-SLOW_DESCENT_SPEED * duration)
+    assert z == pytest.approx(-FINAL_DESCENT_SPEED * duration)
     assert level_setpoints(fake_link) == []
+
+
+def test_the_level_final_descent_goes_at_its_own_speed(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows the final descent reads its own constant (ADR-0099).
+    speed = min(LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "FINAL_DESCENT_SPEED", speed)
+    land_and_wait_for_the_landing_approach(adapter, clock)
+
+    tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.6))
+
+    assert level_setpoints(fake_link) == [pytest.approx(-speed)] * round(1.0 / TICK)
+
+
+def test_the_high_level_final_descent_and_its_time_limit_use_the_final_descent_speed(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows the move and its time limit read the final descent's constant (ADR-0099).
+    speed = min(LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "FINAL_DESCENT_SPEED", speed)
+    land_and_wait_for_the_landing_approach(adapter, clock)
+
+    tick(adapter, clock, RangeReading.invalid())  # the landing approach's backup starts the final descent
+
+    _, _, z, _, duration = high_level_descent_moves(fake_link)[0].args  # type: ignore[attr-defined]
+    assert duration == pytest.approx(HEIGHT_IF_UNKNOWN / speed + FINAL_DESCENT_MARGIN)
+    assert z == pytest.approx(-speed * duration)
 
 
 def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
+    tick(adapter, clock, RangeReading.invalid())  # the landing approach's backup starts the final descent
     final_descent_starts = clock.now()
-    limit = HEIGHT_IF_UNKNOWN / SLOW_DESCENT_SPEED + FINAL_DESCENT_MARGIN
+    limit = HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
 
     while not motors_stopped(fake_link):
         tick(adapter, clock, RangeReading.invalid())
 
-    assert clock.now() >= final_descent_starts + limit
+    assert final_descent_starts + limit <= clock.now() < final_descent_starts + limit + TICK
 
 
 def test_a_land_during_the_final_descent_does_not_restart_the_landing(
@@ -506,7 +582,7 @@ def test_touchdown_confirmed_right_after_the_landing_approach_is_logged(
         while not motors_stopped(fake_link):
             tick(adapter, clock, RangeReading.at_distance(0.02))
 
-    assert not slow_descent_moves(fake_link)
+    assert not high_level_descent_moves(fake_link)
     assert [record.levelno for record in touchdown_logs(caplog)] == [logging.INFO]
 
 
@@ -576,6 +652,20 @@ def test_a_landing_that_raises_sends_the_firmwares_land_then_the_release_then_cl
     fake_link.close_link.assert_not_called()  # cflib's close sends a zero-thrust setpoint
     fake_link.cf.commander.send_setpoint.assert_not_called()
     fake_link.cf.param.set_value.assert_not_called()  # no silence after a failed landing
+
+
+def test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed(
+    adapter: CrazyflieAdapter, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows the last-resort landing reads its own constant (ADR-0099).
+    speed = min(TAKE_OFF_HEIGHT_SPEED, LANDING_APPROACH_SPEED, FINAL_DESCENT_SPEED) / 2
+    monkeypatch.setattr(adapter_module, "LAST_RESORT_LANDING_SPEED", speed)
+    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
+
+    with pytest.raises(OSError, match="made-up landing error"):
+        adapter.disconnect()
+
+    fake_link.cf.high_level_commander.land.assert_called_once_with(0.0, pytest.approx(HEIGHT_IF_UNKNOWN / speed))
 
 
 def test_the_last_resort_landing_itself_closes_the_radio_link_before_disconnect_cleans_up(

@@ -1,10 +1,10 @@
 import pytest
 
+from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED
 from crazyflie_behavior.drone.crazyflie.touchdown import (
     FINAL_DESCENT_MARGIN,
     HEIGHT_IF_UNKNOWN,
     RECENT_WINDOW,
-    SLOW_DESCENT_SPEED,
     TOUCHDOWN_HOLD,
     TouchdownDetector,
     final_descent_deadline,
@@ -217,6 +217,6 @@ def test_the_final_descent_deadline_comes_from_the_recent_distance_at_the_descen
 
 
 def test_without_a_recent_distance_the_deadline_assumes_the_highest_height() -> None:
-    expected = NOW + HEIGHT_IF_UNKNOWN / SLOW_DESCENT_SPEED + FINAL_DESCENT_MARGIN
+    expected = NOW + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
 
-    assert final_descent_deadline(NOW, None, SLOW_DESCENT_SPEED) == pytest.approx(expected)
+    assert final_descent_deadline(NOW, None, FINAL_DESCENT_SPEED) == pytest.approx(expected)
