@@ -81,13 +81,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_URI = "radio://0/80/2M/E7E7E7E7E7"
 
-# --- PLACEHOLDERS, NOT DECISIONS ---------------------------------------------
-# Flight parameters wait on speed envelopes (ADR-0005) and the safety layer.
-# These values just let the adapter run.
-# Time limits for connecting (ADR-0029). VERIFY at the bench, and measure (backlog #25).
-FIRST_TELEMETRY_TIME_LIMIT = 3.0
-"""Seconds for every telemetry value to arrive once (ADR-0031). The battery,
-streamed once a second, is the slowest."""
+# Time limits for connecting and closing the link (ADR-0029). VERIFY at the bench, and measure (backlog #25).
+TELEMETRY_WAIT_TIME_LIMIT = 3.0
+"""Seconds for telemetry to arrive for the first time, in each of connect's two waits: for the drone status
+(ADR-0038), then for every value (ADR-0031). The battery voltage comes last: it streams least often
+(`BATTERY_PERIOD_MS`)."""
 NOT_FLYING_TIME_LIMIT = 3.0
 """Seconds that closing the link waits, after a motor stop, for the drone to report not flying
 (ADR-0058). Its status keeps saying flying for 2 s after the motors stop."""
@@ -178,7 +176,13 @@ class CrazyflieAdapter(DroneInterface):
             # Find out whether the drone is flying before anything else touches it: the
             # estimate reset below expects a drone sitting still (ADR-0038).
             self._log_blocks.start_state_logging()
-            self._settle_whether_the_drone_is_flying(self._wait_for_drone_status())
+            bitfield = self._wait_for_drone_status()
+            if self._take_over_flight:
+                self._take_over_the_flight()
+            else:
+                self._raise_if_flying(bitfield)
+                self._is_drone_state_unknown = False  # on the floor: a normal link close is safe from here
+                self._reset_the_estimate_and_the_telemetry_buffer()
             self._link.write_thrust_base()
             self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached("deck.bcMultiranger"))
             self._wait_for_first_telemetry()
@@ -513,7 +517,7 @@ class CrazyflieAdapter(DroneInterface):
     def _is_thrust_base_confirmed(self) -> bool:
         return self._link.is_thrust_base_confirmed
 
-    # --- Telemetry ----------------------------------------------------------
+    # --- Connect's and disconnect's steps -----------------------------------
 
     def _wait_for_drone_status(self) -> int:
         """Return the supervisor bitfield of the first state packet since connecting (ADR-0038).
@@ -523,9 +527,9 @@ class CrazyflieAdapter(DroneInterface):
         """
         self._wait_until(
             lambda: self._log_blocks.latest_status_bitfield is not None,
-            FIRST_TELEMETRY_TIME_LIMIT,
+            TELEMETRY_WAIT_TIME_LIMIT,
             lambda: (
-                f"Waiting for the drone's status took longer than {FIRST_TELEMETRY_TIME_LIMIT:g} s. "
+                f"Waiting for the drone's status took longer than {TELEMETRY_WAIT_TIME_LIMIT:g} s. "
                 "Check the Crazyflie is in range, and that its firmware logs its status."
             ),
         )
@@ -534,22 +538,27 @@ class CrazyflieAdapter(DroneInterface):
             raise RuntimeError("The drone's status vanished after it arrived")  # the callback never clears it
         return bitfield
 
-    def _settle_whether_the_drone_is_flying(self, bitfield: int) -> None:
-        """Refuse a flying drone, take over its flight, or reset the estimate (ADR-0038, ADR-0054)."""
-        if self._take_over_flight:
-            logger.warning("Taking over the flight: no estimate reset.")
-            self._take_off_and_landing.take_over_flight()
-            self._is_drone_state_unknown = False
-            return
+    def _take_over_the_flight(self) -> None:
+        """Take over the flight: count the drone as flying, whatever its status says, and skip the estimate
+        reset (ADR-0038)."""
+        logger.warning("Taking over the flight: no estimate reset.")
+        self._take_off_and_landing.take_over_flight()
+        self._is_drone_state_unknown = False
+
+    def _raise_if_flying(self, bitfield: int) -> None:
+        """Refuse a drone whose status says flying, before the estimate reset (ADR-0038)."""
         if drone_status_from_bitfield(bitfield).is_flying:
-            # Raised before the estimate reset. The drone stays unknown-or-flying for the
-            # link close, which then leaves it alone. A drone that just landed also lands
-            # here: its status says flying for a while after the motors stop (ADR-0032).
+            # Its state stays unknown, so closing the link sends nothing that could stop its motors (ADR-0038).
+            # A drone that just landed ends up here too: its status says flying for a while after the motors
+            # stop (ADR-0032).
             raise RuntimeError(
                 "The drone is still flying: run the rescue landing, or wait a few seconds if it just landed."
             )
-        self._is_drone_state_unknown = False  # on the floor: a normal link close is safe from here
-        # No wait for the estimate to settle: the take-off rule judges it (ADR-0054).
+
+    def _reset_the_estimate_and_the_telemetry_buffer(self) -> None:
+        """Send the estimate reset, then replace the telemetry buffer, dropping every value from before it
+        (ADR-0038, ADR-0054)."""
+        # No wait for the estimate to settle: the safety layer judges it at each take-off request (ADR-0054).
         self._commands.send_estimate_reset()
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
@@ -569,14 +578,14 @@ class CrazyflieAdapter(DroneInterface):
         # it can't change what the message says.
         self._wait_until(
             has_every_value,
-            FIRST_TELEMETRY_TIME_LIMIT,
+            TELEMETRY_WAIT_TIME_LIMIT,
             lambda: self._first_telemetry_time_limit_message(missing_values),
         )
 
     def _first_telemetry_time_limit_message(self, missing_values: list[str]) -> str:
         message = (
             f"Waiting for the first telemetry took longer than "
-            f"{FIRST_TELEMETRY_TIME_LIMIT:g} s. Still missing: {', '.join(missing_values)}. "
+            f"{TELEMETRY_WAIT_TIME_LIMIT:g} s. Still missing: {', '.join(missing_values)}. "
         )
         if self._take_over_flight and ("position estimate" in missing_values or "velocity estimate" in missing_values):
             # The status wait already got a state packet, which carries the estimates too, so

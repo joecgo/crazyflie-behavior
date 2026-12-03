@@ -1112,7 +1112,7 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
             # The first clock reading after the battery block starts. Simulated time doesn't move between
             # then and the start of the wait, so it is the wait's start time.
             self._wait_started_at = now
-        elif now >= self._wait_started_at + adapter_module.FIRST_TELEMETRY_TIME_LIMIT:
+        elif now >= self._wait_started_at + adapter_module.TELEMETRY_WAIT_TIME_LIMIT:
             self._has_arrived = True  # set first: the write reads the clock too
             self._arrive(self.adapter)
         return now
