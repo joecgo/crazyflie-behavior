@@ -8,12 +8,15 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-11-29 (Pacific)
-- **Last commit:** `cc6ee5e` Tour overview: the three owners as a numbered
-  list, pushed, then this brief's own commit. Uncommitted: nothing.
+- **Date:** 2026-12-03 (Pacific)
+- **Last commit:** `f56c646` Use the theme green for the hold label in the
+  tour's flight chart, pushed. Uncommitted: PR 31's fixes, parts 1 and 2 (the
+  code, the tests, ADR-0099 and the records).
 
 ## Done last
 
+- **The tour's restyle** (2026-11-29): the sunset theme and square corners,
+  then Outfit and DM Sans, amending ADR-0096 (`1938a8c` to `f56c646`).
 - **The project tour's overview** (ADR-0098): "Data In, Commands Out",
   `docs/tour/index.html`, pinned to `255dc42`, with `tools/tour_excerpts.py`
   writing every excerpt on both pages. Chapter 1 moved to `adapter.html`,
@@ -26,9 +29,19 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-- Joe's review of pull request #31. When he's done: fix what he asks on
-  `main`, close it unmerged like the earlier review pull requests, and give
-  `REVIEW.md`'s log its row.
+- **PR 31's review fixes: the work order is `drafts/pr31-fixes-handoff.md`.**
+  Joe's comments are built on `main`, uncommitted: ADR-0099, the separate
+  speed constants with a test each, the split connect steps, the placeholder
+  headers gone, `log_helpers.py`, the records and the glossary's *Fact*.
+  The project review ran (max, fresh): its 19 findings are fixed or decided
+  (`docs/review-queue.md`), with ADR-0100 (helper modules) and ADR-0101
+  (#171's check, not built yet). Joe kept every choice made while building.
+  "Usable down range" now reads "a fresh down range distance" (Joe's choice:
+  no new term), in the glossary's *Final descent* too. Left: the commits,
+  the replies on PR 31 and its close with `REVIEW.md`'s log row, then #177's
+  options with `/decide`. The time rule stays broken in
+  `_update_initial_climb`, `_update_landing`, the take-off block's stop check
+  and the mock adapter's update until #177 is built.
 - `drafts/tour-fixes/` and `drafts/tour-overview-handoff.md` are done and
   can go.
 - The lambda note's title in the tour still names only the drone's lambda: Joe
@@ -38,11 +51,11 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Next three
 
-1. Joe's review of pull request #31, then its fixes. Opus, high.
-2. #171, the velocity staleness check, once that review is done, with its ADR
-   and the tour's sentence. Opus, max.
-3. #158, one shared cflib fake, which needs a test-layout decision first
-   (`/decide`). Opus, high.
+1. Finish PR 31's fixes: Joe's choices, the commits and PR 31's close
+   (`drafts/pr31-fixes-handoff.md`). Sonnet, medium.
+2. #177, the snapshot revision: its options with `/decide`, before any code.
+   Opus, high.
+3. Build ADR-0101 (#171), the take-off request's velocity age check. Opus, max.
 
 ## Explain-backs waiting
 
@@ -151,12 +164,24 @@ from `drafts/explain-back-notes.md`; don't open it first.
   why must a behavior that tries options make its real request last, and
   where is the one queue a movement command passes through, and what can make
   the tick's thread wait there?
+- **E33.** The own-speed tests each set one speed constant to half the
+  smallest of the others, with `monkeypatch.setattr` on the module that reads
+  it. Why did every old test pass when the landing approach read
+  `VERTICAL_SPEED`, why half the smallest, why patch the module's name rather
+  than the copy the test file imported, and why is the last-resort landing's
+  time now worked out where it's sent?
+- **E34.** `CrazyflieLink` keeps `_are_drivers_initialized` on the class,
+  not on each link. What does cflib do on a second `init_drivers()` call, why
+  would a flag on each link miss it, and why do the tests set the flag with
+  `monkeypatch` rather than plain assignment?
 
 ## Last reviewed
 
 `fdcd31c`, pull request #30, closed 2026-11-23. Pull request #31 reads
 everything after it.
 
-Review queue: 3 decisions (ADR-0097, the review workflow), 7 findings
-waiting (`docs/review-queue.md`: the comment at `log_blocks.py:287` and
-Joe's questions on the code from the tour, 2026-11-27 and 28).
+Review queue: 9 decisions (ADR-0101, ADR-0100, Joe's answers on the project
+review, ADR-0099, the coding-style rules, Joe's answers on PR 31's fixes,
+ADR-0097, the review workflow), 1 project review, 32 findings waiting (`docs/review-queue.md`: the project review's 19, PR 31's
+findings, the comment at `log_blocks.py:287` and Joe's questions on the code
+from the tour).
