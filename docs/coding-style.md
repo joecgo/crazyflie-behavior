@@ -125,6 +125,13 @@ each.
   A copy at the top of each method is easy to forget in the next one. Where
   one place won't do, a test must fail for a method without the check: it
   gets its list of methods from the class, not from a list written by hand.
+- **A helper two modules need goes in one shared module,** never a copy in
+  each. Move it there as soon as a second module is about to need it. A
+  module of helper functions ends in `helpers`, after its one job
+  (`log_helpers.py`), never a catch-all such as `utils.py`, so unrelated
+  helpers don't collect in it. Give it its rows in `ARCHITECTURE.md`: what
+  it owns, and what it may import
+  ([ADR-0100](decisions/0100-a-helper-two-modules-need-goes-in-one-helpers-module-named-for-its-job.md)).
 
 ## Docstrings and comments
 

@@ -322,6 +322,13 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
     assert offenders == []
 
 
+def test_log_helpers_imports_nothing_from_the_project() -> None:
+    """ADR-0100: every layer may use it, so it uses none of them."""
+    imported = imported_modules(PACKAGE_ROOT / "log_helpers.py")
+
+    assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
+
+
 def test_only_the_failsafe_program_imports_the_forged_battery_wrapper() -> None:
     """ADR-0041: the fault must be unreachable from a game program, a behavior or the safety layer.
 

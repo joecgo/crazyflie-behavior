@@ -18,6 +18,7 @@ import sys
 from collections.abc import Callable
 
 from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.log_helpers import yes_or_no
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
     add_take_off_log_option,
@@ -91,8 +92,8 @@ def snapshot_summary(snapshot: Snapshot) -> str:
             snapshot.drone_status,
             now,
             lambda s: (
-                f"armed {_yes_no(s.is_armed)}, flying {_yes_no(s.is_flying)}, "
-                f"crashed {_yes_no(s.is_crashed)}, tumbled {_yes_no(s.is_tumbled)}"
+                f"armed {yes_or_no(s.is_armed)}, flying {yes_or_no(s.is_flying)}, "
+                f"crashed {yes_or_no(s.is_crashed)}, tumbled {yes_or_no(s.is_tumbled)}"
             ),
         ),
     ]
@@ -121,10 +122,6 @@ def _describe_range(reading: RangeReading) -> str:
     if reading.status is RangeStatus.DISTANCE and reading.distance is not None:
         return f"{reading.distance:.2f} m"
     return "out of range" if reading.status is RangeStatus.OUT_OF_RANGE else "invalid"
-
-
-def _yes_no(flag: bool) -> str:
-    return "yes" if flag else "no"
 
 
 def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> int:

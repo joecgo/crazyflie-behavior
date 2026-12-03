@@ -16,7 +16,7 @@ A review walks only the sections for the paths it touches:
 | Touched paths | Sections to walk |
 |---|---|
 | `drone/crazyflie/`, `tools/` | Facts about the hardware and libraries; Fakes and the real drone; Failures; Time; Rules and records |
-| `safety/`, `loop/`, `timing/`, `drone/interface.py`, `drone/telemetry_buffer.py`, `snapshot.py`, `geometry.py` | Failures; Time; Rules and records |
+| `safety/`, `loop/`, `timing/`, `drone/interface.py`, `drone/telemetry_buffer.py`, `snapshot.py`, `geometry.py`, `log_helpers.py` | Failures; Time; Rules and records |
 | `behaviors/` | Failures; Rules and records |
 | `programs/` | Failures; Time; How I run things; Rules and records |
 | `recording/` | Failures; Rules and records |
@@ -232,7 +232,7 @@ tier says which review Claude runs on it:
 | Tier | Paths | Claude's review |
 |---|---|---|
 | 1 | `safety/`, `loop/`, `drone/crazyflie/`, `drone/interface.py`, `drone/telemetry_buffer.py`, `snapshot.py`, `programs/start_up.py`, `tools/emergency_stop.py` | `/project-review` at the level CLAUDE.md asks for, with `fresh` |
-| 2 | `behaviors/`, the other programs, `drone/mock_adapter.py`, `timing/`, `geometry.py`, the other scripts in `tools/` | `/project-review` at high |
+| 2 | `behaviors/`, the other programs, `drone/mock_adapter.py`, `timing/`, `geometry.py`, `log_helpers.py`, the other scripts in `tools/` | `/project-review` at high |
 | 3 | tests (test fakes included), docs | test fakes: `/project-review` at high; the rest: the path map's questions |
 
 For a `.py` file outside `tests/` in no row, Claude asks me which tier it

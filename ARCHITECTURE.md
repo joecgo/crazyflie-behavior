@@ -46,6 +46,7 @@ request through the safety layer to the drone. Nothing skips a step.
 |---|---|
 | `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`. All frozen (ADR-0018). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
+| `log_helpers.py` | Helpers that put values into words for log messages, such as `yes_or_no` (ADR-0100). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and the limits the safety layer and the adapters share. |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, copied out once per tick. The only lock in the data path (ADR-0007). |
 | `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). Crazyflie-only concepts stop here (ADR-0006). |
@@ -115,7 +116,7 @@ layer, then the drone, then the shared values.
 
 | Module | May import, from the project |
 |---|---|
-| `geometry.py`, `timing/clock.py` | nothing |
+| `geometry.py`, `log_helpers.py` (ADR-0100), `timing/clock.py` | nothing |
 | `snapshot.py`, `safety/requests.py` | `geometry` |
 | `drone/interface.py` | `geometry`, `snapshot` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
