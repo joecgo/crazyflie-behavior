@@ -35,7 +35,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
-| 2026-12-03 | ~3.75 | Airworthy | **Pull request #31's review and its fixes.** Joe finished reading the code, and Claude built the fixes: ADR-0099 (both final descents at one speed, a speed constant per part), `log_helpers.py` (ADR-0100), `is_take_off_log_enabled`, `connect()`'s steps split and the placeholder headers removed. Decided ADR-0101 (#171's take-off velocity check, not built). `/project-review` at max: 19 findings, all fixed or decided. Mistakes M-311 to M-327. |
+| 2026-12-03 | ~6.25 | Airworthy | **Pull request #31's review and its fixes.** Joe finished reading the code, and Claude built the fixes: ADR-0099 (both final descents at one speed, a speed constant per part), `log_helpers.py` (ADR-0100), `is_take_off_log_enabled`, `connect()`'s steps split and the placeholder headers removed. Decided ADR-0101 (#171's take-off velocity check, not built). `/project-review` at max: 19 findings, all fixed or decided. Committed, pull request #32 opened, #31 answered and closed, and a coding-style rule against global data. Counted from late on 12-02. Mistakes M-311 to M-328. |
 | 2026-12-02 | ~1.75 | Airworthy | **Pull request #31's review.** Joe read the code and asked about the link part, drone time and the snapshot, the take-off block, `commands.py` and take-off and landing. |
 | 2026-11-29 | ~3.5 | Airworthy | **Project tour: the overview page.** Built and published the tour's overview, "Data In, Commands Out" (`docs/tour/index.html`), with `tools/tour_excerpts.py` writing every excerpt on both pages (ADR-0098); step comments in the hand-over and chapter 1 pinned to them; ADR-0097 committed for the other session; copied to joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the live files matching. |
 | 2026-11-28 | ~2.5 | Airworthy | **Project tour: questions and revisions on chapter 1.** Answered Joe's questions on its wording, diagrams and the code behind them, revised the page and published it, with new rules in the project-tour skill. Mistakes M-301 to M-306. Posted the slow descent's speed as an open question on pull request #31; backlog #171 to #173. |
@@ -189,5 +189,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~47.75 |
-| **Total** | **~127.5** |
+| Airworthy | ~50.25 |
+| **Total** | **~130** |

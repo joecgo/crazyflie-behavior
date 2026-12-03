@@ -73,16 +73,16 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 23 |
 | recommendation | 7 | 10 |
 | environment | 4 | 13 |
-| communication | 22 | 95 |
+| communication | 22 | 96 |
 | testing | 2 | 46 |
 | process | 9 | 57 |
-| **Total** | **57** | **270** |
+| **Total** | **57** | **271** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 74 |
+| said-without-checking | 75 |
 | records-ahead-of-code | 47 |
 | how-I-work | 41 |
 | weak-test | 38 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-328 | 2026-12-03 | A drafted review reply put a wait in `connect()` that is in `disconnect()` | communication | said-without-checking | working rule 2: read the code, and its caller, before saying where it runs |
 | M-327 | 2026-12-03 | `_init_drivers_once` set its once-only flag on the calling class | design | said-without-checking | the flag is read and set on `CrazyflieLink` by name, in a static method |
 | M-326 | 2026-12-03 | New names, docstrings and comments broke the rules written that morning | communication | vocabulary | the project review's fresh read (step 7), which caught them |
 | M-325 | 2026-12-03 | The timestamp's docstring cited a facts row that says the unit isn't checked | process | said-without-checking | the VERIFY is back; Q-01 checks each such claim against the register |
@@ -484,6 +485,14 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-328, 2026-12-03: A drafted review reply put a wait in `connect()` that is in `disconnect()`
+
+- **What happened:** the draft reply to a comment on `adapter.py` said the clock read was inside `connect()`'s wait. The line is `_wait_for_not_flying`, which only `disconnect()` calls. Claude had written it from the diff hunk, without finding the caller.
+- **Caught at:** checking the draft's claims against the code, before it was shown or posted.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: read the code, and its caller, before saying where it runs.
 
 ### M-327, 2026-12-03: `_init_drivers_once` set its once-only flag on the calling class
 
