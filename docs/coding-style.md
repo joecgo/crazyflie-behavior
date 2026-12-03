@@ -131,6 +131,10 @@ each.
   helpers don't collect in it. Give it its rows in `ARCHITECTURE.md`: what
   it owns, and what it may import
   ([ADR-0100](decisions/0100-a-helper-two-modules-need-goes-in-one-helpers-module-named-for-its-job.md)).
+- **No global data.** Data that changes belongs to a class: a field of the
+  object that uses it, or a `ClassVar` only when the whole program must share
+  it. A module level holds constants, its `logger`, classes and functions. A
+  helper that keeps no data needn't be in a class.
 
 ## Docstrings and comments
 
