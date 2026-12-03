@@ -140,14 +140,14 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     add_take_off_log_option(parser)
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
-    take_off_log: bool = parsed_arguments.take_off_log
+    is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    drone = make_drone(use_crazyflie, clock, take_off_log=take_off_log)
+    drone = make_drone(use_crazyflie, clock, is_take_off_log_enabled=is_take_off_log_enabled)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     description = f"Bench program, {adapter_name}"
-    if take_off_log:
+    if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
     return run_program("bench", description, drone, BenchTickStep(drone, recorder), clock, recorder)
 

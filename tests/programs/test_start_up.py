@@ -512,15 +512,15 @@ def test_an_error_ends_a_program_with_exit_code_1_and_goes_to_the_log(
 def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    mock_drone = make_drone(use_crazyflie=False, clock=clock, take_off_log=True)
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, take_off_log=True)
+    mock_drone = make_drone(use_crazyflie=False, clock=clock, is_take_off_log_enabled=True)
+    crazyflie = make_drone(use_crazyflie=True, clock=clock, is_take_off_log_enabled=True)
     default = make_drone(use_crazyflie=True, clock=clock)
 
     assert isinstance(mock_drone, MockAdapter)  # it has no take-off block
     assert isinstance(crazyflie, CrazyflieAdapter)
-    assert crazyflie._take_off_log  # pyright: ignore[reportPrivateUsage]
+    assert crazyflie._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
     assert isinstance(default, CrazyflieAdapter)
-    assert not default._take_off_log  # pyright: ignore[reportPrivateUsage]
+    assert not default._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
 
 
 def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_has_none() -> None:

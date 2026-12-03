@@ -117,20 +117,20 @@ class CrazyflieAdapter(DroneInterface):
         cache_directory: str = "./cache",
         *,
         take_over_flight: bool = False,
-        take_off_log: bool = False,
+        is_take_off_log_enabled: bool = False,
     ) -> None:
         """`take_over_flight`: only the rescue landing sets this (ADR-0038). `connect()` then
         accepts a drone that is flying, skips the position estimate reset and treats the
         drone as airborne, as if this adapter had sent the take-off. It also skips the
         diagnostic and controller blocks (ADR-0067).
 
-        `take_off_log`: run the take-off block, from the end of connect and from each take-off
+        `is_take_off_log_enabled`: run the take-off block, from the end of connect and from each take-off
         (ADR-0063, ADR-0065)."""
         self._clock = clock
         self._uri = uri
         self._cache_directory = cache_directory
         self._take_over_flight = take_over_flight
-        self._take_off_log = take_off_log
+        self._is_take_off_log_enabled = is_take_off_log_enabled
         self._is_drone_state_unknown = False
         """True from the start of `connect()` until the drone is known to be on the floor or its
         flight is taken over (ADR-0038). It stays True when the drone is found flying and refused:
@@ -184,7 +184,7 @@ class CrazyflieAdapter(DroneInterface):
             self._wait_for_first_telemetry()
             self._log_whether_the_drone_arms_itself()
             self._log_whether_the_buzzer_deck_is_attached()
-            if self._take_off_log:
+            if self._is_take_off_log_enabled:
                 # Last, so its run falls in the first ticks: cflib starts a block once it's created (ADR-0065).
                 self._log_blocks.create_take_off_block()
         except Exception:

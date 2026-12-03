@@ -272,7 +272,7 @@ def land_and_wait_for_the_motor_stop(adapter: CrazyflieAdapter, flight: Scripted
 
 def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     # The take-off log is on, so the take-off block's runs from connect and from the take-off are in it (ADR-0065).
-    adapter = CrazyflieAdapter(flight.clock, take_off_log=True)
+    adapter = CrazyflieAdapter(flight.clock, is_take_off_log_enabled=True)
     adapter.connect()
     take_off_and_hover(adapter, flight)
     land_and_wait_for_the_motor_stop(adapter, flight)

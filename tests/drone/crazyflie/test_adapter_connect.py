@@ -521,7 +521,7 @@ def test_the_diagnostic_block_carries_the_battery_voltage(adapter: CrazyflieAdap
 
 def test_log_periods_are_ones_the_firmware_accepts(fake_cflib: FakeCflib) -> None:
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_off_log=True)  # every block
+    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)  # every block
 
     adapter.connect()
 
@@ -1354,7 +1354,7 @@ def test_connect_does_not_wait_for_the_controller_block(adapter: CrazyflieAdapte
 def test_only_the_controller_block_fetches_its_variables_as_fp16(fake_cflib: FakeCflib) -> None:
     """10 floats in 20 bytes (ADR-0063); every other variable comes as the type the drone stores."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_off_log=True)
+    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
 
     adapter.connect()
 
@@ -1366,7 +1366,7 @@ def test_only_the_controller_block_fetches_its_variables_as_fp16(fake_cflib: Fak
 def test_with_every_block_the_drones_limits_hold(fake_cflib: FakeCflib) -> None:
     """The firmware takes up to 16 log blocks and 128 variables, and cflib raises past either."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_off_log=True)
+    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
 
     adapter.connect()
 
@@ -1377,7 +1377,7 @@ def test_with_every_block_the_drones_limits_hold(fake_cflib: FakeCflib) -> None:
 def connected_with_the_take_off_log(fake_cflib: FakeCflib) -> tuple[CrazyflieAdapter, StreamingSimClock, float]:
     """A connected adapter with the take-off log, its clock, and when the take-off block's run from connect ends."""
     clock = StreamingSimClock(fake_cflib, start=10.0)
-    adapter = CrazyflieAdapter(clock, take_off_log=True)
+    adapter = CrazyflieAdapter(clock, is_take_off_log_enabled=True)
     adapter.connect()
     return adapter, clock, clock.now() + TAKE_OFF_BLOCK_DURATION
 
@@ -1396,7 +1396,7 @@ def test_with_the_take_off_log_the_take_off_block_is_created_last_in_connect(
     fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """After the wait for the first telemetry, so its run falls in the first ticks (ADR-0065)."""
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_off_log=True)
+    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
     wait_for_first_telemetry = adapter._wait_for_first_telemetry
 
     def recorded_wait() -> None:
@@ -1490,7 +1490,9 @@ def test_disconnecting_stops_the_take_off_block_before_its_landing(fake_cflib: F
     fake_cflib.samples["down"]["range.zrange"] = 400.0
     if not is_confirmed:
         fake_cflib.silent_blocks.add("take_off")
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True, take_off_log=True)
+    adapter = CrazyflieAdapter(
+        StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True, is_take_off_log_enabled=True
+    )
     adapter.connect()
 
     def record_the_landing_approach(*arguments: object, **keywords: object) -> None:
@@ -1535,7 +1537,7 @@ def test_a_lost_link_is_logged_once_as_an_error_and_the_next_call_raises(
 def adapter_with_every_block(fake_cflib: FakeCflib, clock: SimClock) -> CrazyflieAdapter:
     """An adapter whose connect makes every cflib call it can: with the Multi-ranger's block and the take-off block."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    return CrazyflieAdapter(clock, take_off_log=True)
+    return CrazyflieAdapter(clock, is_take_off_log_enabled=True)
 
 
 def described_call(name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> str:

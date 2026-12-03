@@ -54,12 +54,12 @@ class MockAdapterMaker:
         """If set, the mock drone starts with this battery voltage in place of a charged one."""
         self.down_range: float | None = None
         """If set, the mock drone's down range is fixed at this, in meters, instead of following its height."""
-        self.take_off_log: bool | None = None
+        self.is_take_off_log_enabled: bool | None = None
         """What the program asked for."""
 
-    def __call__(self, use_crazyflie: bool, clock: Clock, *, take_off_log: bool = False) -> DroneInterface:
+    def __call__(self, use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool = False) -> DroneInterface:
         assert not use_crazyflie
-        self.take_off_log = take_off_log
+        self.is_take_off_log_enabled = is_take_off_log_enabled
         self.mock_adapter = self.adapter_class(clock)
         if self.battery_voltage is not None:
             self.mock_adapter.set_battery_voltage(self.battery_voltage)
@@ -274,7 +274,7 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
 
     main(["--fault-at", "hover", *arguments], clock=sim_clock)
 
-    assert mock_adapter_maker.take_off_log is expected
+    assert mock_adapter_maker.is_take_off_log_enabled is expected
     assert descriptions[0].endswith(", with the take-off block (the mock adapter has none)") == expected
 
 

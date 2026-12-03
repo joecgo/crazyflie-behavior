@@ -226,7 +226,7 @@ def test_a_link_lost_on_the_floor_ends_the_run_at_once_with_1_and_says_the_drone
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         return LinkLostOnTheThirdTickMockAdapter(clock)
 
     monkeypatch.setattr(bench_module, "make_drone", make_mock_adapter)
@@ -247,8 +247,8 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     take_off_logs: list[bool] = []
     descriptions: list[str] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
-        take_off_logs.append(take_off_log)
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
+        take_off_logs.append(is_take_off_log_enabled)
         return MockAdapter(clock)
 
     def record_the_description(program_name: str, description: str, *_rest: object) -> int:

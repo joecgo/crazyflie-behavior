@@ -61,15 +61,17 @@ def make_drone(
     clock: Clock,
     *,
     take_over_flight: bool = False,
-    take_off_log: bool = False,
+    is_take_off_log_enabled: bool = False,
 ) -> DroneInterface:
     """The real Crazyflie only when asked for, otherwise the mock adapter (ADR-0028).
 
-    `take_over_flight` is for the rescue landing program only (ADR-0038); `take_off_log` runs
-    the Crazyflie adapter's take-off block (ADR-0063), which the mock adapter doesn't have.
+    `take_over_flight` is for the rescue landing program only (ADR-0038). With `is_take_off_log_enabled`, the
+    Crazyflie adapter runs its take-off block (ADR-0063), which the mock adapter doesn't have.
     """
     if use_crazyflie:
-        return CrazyflieAdapter(clock, take_over_flight=take_over_flight, take_off_log=take_off_log)
+        return CrazyflieAdapter(
+            clock, take_over_flight=take_over_flight, is_take_off_log_enabled=is_take_off_log_enabled
+        )
     return MockAdapter(clock, take_over_flight=take_over_flight)
 
 
@@ -78,6 +80,7 @@ def add_take_off_log_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--take-off-log",
         action="store_true",
+        dest="is_take_off_log_enabled",
         help=(
             f"run the take-off block: attitude and motor power to the log file every {TAKE_OFF_PERIOD_MS} ms, "
             f"for {TAKE_OFF_BLOCK_DURATION:g} s from connecting and from each take-off (the Crazyflie only)"

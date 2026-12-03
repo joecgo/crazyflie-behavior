@@ -50,7 +50,7 @@ def test_with_chirp_the_buzzer_commands_reach_the_drone(
     monkeypatch.chdir(tmp_path)
     drones: list[MockAdapter] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         drone = MockAdapter(clock)
         drones.append(drone)
         return drone
@@ -78,7 +78,7 @@ def capture_the_mock_adapter[T: MockAdapter](
     """Has the hover program make its drone with `adapter_class`, and returns the list it lands in."""
     drones: list[T] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         drones.append(adapter_class(clock))
         return drones[-1]
 
@@ -210,7 +210,7 @@ def test_a_hover_the_safety_layer_cut_short_exits_with_1(
     """ADR-0062, with no line of its own in the log (ADR-0066)."""
     monkeypatch.chdir(tmp_path)
 
-    def make_sagging_drone(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_sagging_drone(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         return SaggingBatteryMockAdapter(clock)
 
     monkeypatch.setattr(hover_module, "make_drone", make_sagging_drone)
@@ -241,7 +241,7 @@ def test_the_interrupt_signal_while_connecting_still_exits_with_130(
     """Though the hover test never ran, so it has failed (ADR-0062)."""
     monkeypatch.chdir(tmp_path)
 
-    def make_drone(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_drone(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         return InterruptedWhileConnectingMockAdapter(clock)
 
     monkeypatch.setattr(hover_module, "make_drone", make_drone)
@@ -255,7 +255,7 @@ def test_an_error_after_a_full_hover_still_exits_with_1(
     """Though the hover test passed (ADR-0062)."""
     monkeypatch.chdir(tmp_path)
 
-    def make_drone(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_drone(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         return FailingDisconnectMockAdapter(clock)
 
     monkeypatch.setattr(hover_module, "make_drone", make_drone)
@@ -299,8 +299,8 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     take_off_logs: list[bool] = []
     descriptions: list[str] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
-        take_off_logs.append(take_off_log)
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
+        take_off_logs.append(is_take_off_log_enabled)
         return MockAdapter(clock)
 
     def record_the_description(program_name: str, description: str, *_rest: object) -> int:
@@ -336,7 +336,7 @@ def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
 ) -> None:
     drones_made: list[bool] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_off_log: bool) -> DroneInterface:
+    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
         drones_made.append(use_crazyflie)
         return MockAdapter(clock)
 

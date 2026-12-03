@@ -68,9 +68,11 @@ one tick took.
   function that sends commands or changes state says so in its name. Work
   that has to run every tick gets its own call, decided like any interface
   change, not hidden in a function that already runs each tick.
-- **A function that only answers yes or no asks a question:** `is_finite`,
-  `has_failed`, `_is_hovering`. A function that does work and returns a
-  bool, such as `tick`, keeps its verb.
+- **A bool reads as a yes-or-no question,** whether it's a function's
+  answer, a variable, an attribute or a parameter: `is_finite`, `has_failed`,
+  `_is_hovering`, `is_take_off_log_enabled`. A function that does work and
+  returns a bool, such as `tick`, keeps its verb. A parameter that mirrors
+  cflib's (`linear`) keeps cflib's name.
 - **Name what the code receives, not the raw input that usually sends it:**
   the interrupt signal, not Ctrl+C; a command, not its key. Only instructions
   for the operator name the key to press.

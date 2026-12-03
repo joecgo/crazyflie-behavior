@@ -79,11 +79,13 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
     trigger = FaultTrigger(parsed_arguments.fault_at)
-    take_off_log: bool = parsed_arguments.take_off_log
+    is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     height = FAILSAFE_TAKE_OFF_HEIGHT
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    drone = ForgedLowBatteryDrone(make_drone(use_crazyflie, clock, take_off_log=take_off_log), trigger)
+    drone = ForgedLowBatteryDrone(
+        make_drone(use_crazyflie, clock, is_take_off_log_enabled=is_take_off_log_enabled), trigger
+    )
     safety_layer = SafetyLayer(drone)
     failsafe_test = FailsafeTest(height)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
@@ -91,7 +93,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, recorder)
     test_name = TEST_NAMES[trigger]
     description = f"Failsafe program, {adapter_name}, {test_name} ({height:g} m)"
-    if take_off_log:
+    if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
     exit_code = run_program("failsafe", description, drone, tick_step, clock, recorder)
     if exit_code != EXIT_OK:

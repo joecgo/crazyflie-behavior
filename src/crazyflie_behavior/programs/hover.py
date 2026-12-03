@@ -83,7 +83,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     hover_duration: float = parsed_arguments.hover_seconds
     chirp: bool = parsed_arguments.chirp
     take_off_height: float = parsed_arguments.take_off_height
-    take_off_log: bool = parsed_arguments.take_off_log
+    is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     # Checked first, so a bad height isn't reported as a bad --hover-seconds.
     try:
         check_take_off_height(take_off_height)
@@ -95,14 +95,14 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         parser.error(f"--hover-seconds: {error}")
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    drone = make_drone(use_crazyflie, clock, take_off_log=take_off_log)
+    drone = make_drone(use_crazyflie, clock, is_take_off_log_enabled=is_take_off_log_enabled)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     tick_step = BehaviorTickStep(drone, SafetyLayer(drone), hover_test, recorder)
     description = f"Hover program, {adapter_name}, hovering {hover_duration:g} s at {take_off_height:g} m"
     if chirp:
         description += ", with chirps"
-    if take_off_log:
+    if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
     exit_code = run_program("hover", description, drone, tick_step, clock, recorder)
     # A failed hover test exits 1 even though the program itself ran fine: see `has_failed` (ADR-0062).
