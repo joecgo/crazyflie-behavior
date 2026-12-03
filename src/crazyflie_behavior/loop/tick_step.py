@@ -11,11 +11,9 @@ from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyLayer
 
 logger = logging.getLogger(__name__)
 
-# --- PLACEHOLDER, NOT A DECISION (ADR-0083) ------------------------------------
 FLIGHT_END_TIME_LIMIT = 60.0
 """Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and
-`disconnect()` lands it."""
-# ------------------------------------------------------------------------------
+`disconnect()` lands it (ADR-0083)."""
 
 
 class BehaviorTickStep(TickStep):

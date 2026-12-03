@@ -22,9 +22,8 @@ from typing import Self
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
 
-# PLACEHOLDERS, to verify in flight (ADR-0012, ADR-0054).
 TOUCHDOWN_DOWN_RANGE = 0.05
-"""Meters. A down range at or below this means the drone is resting on something."""
+"""Meters. A down range at or below this means the drone is resting on something (ADR-0012)."""
 FLOW_VELOCITY_UNCERTAINTY = 0.03
 """Meters per second. A velocity uncertainty under this means flow is arriving (ADR-0054). In flight,
 the safety pre-check's limit grows from this with height (ADR-0064)."""

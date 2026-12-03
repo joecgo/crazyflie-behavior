@@ -25,7 +25,6 @@ from crazyflie_behavior.snapshot import RangeStatus, Snapshot
 
 logger = logging.getLogger(__name__)
 
-# --- PLACEHOLDERS, NOT DECISIONS: tune in the Failsafe low and Failsafe high field tests ---
 HOVER_DURATION_BEFORE_FAULT = 3.0
 """Seconds the drone hovers at the take-off height before the battery voltage is forged."""
 FORGED_BATTERY_VOLTAGE = LOW_BATTERY_VOLTAGE - 0.2
@@ -36,7 +35,6 @@ to 0.000-0.003 m at spin-up, so the floor itself never counts."""
 CLIMB_FAULT_READINGS = 2
 """Down range readings in a row that must be at least `CLIMB_FAULT_DOWN_RANGE`, so one bad sample doesn't
 fire it. Counted by reading, not by snapshot: a late reading can show up in two snapshots."""
-# ------------------------------------------------------------------------------------------
 
 
 class FaultTrigger(Enum):

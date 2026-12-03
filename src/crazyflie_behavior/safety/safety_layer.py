@@ -55,11 +55,9 @@ from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
 
 logger = logging.getLogger(__name__)
 
-# --- PLACEHOLDERS, NOT DECISIONS: measure in the Bench field test (ADR-0030) --
 # Every other value's age limit is STALE_AFTER, in the drone interface (ADR-0081).
 BATTERY_STALE_AFTER = 3.0
 """Seconds. The battery voltage streams once a second."""
-# ------------------------------------------------------------------------------
 
 # Battery limits (ADR-0051). TODO: revisit after the first flight down to the limit (backlog #57).
 LOW_BATTERY_VOLTAGE = 3.2
@@ -69,13 +67,13 @@ BATTERY_SAG_VOLTAGE = 0.42
 TAKE_OFF_BATTERY_VOLTAGE = LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE
 """Volts. The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at once."""
 
-# The take-off rule's estimate check, with flow arriving (ADR-0054). A PLACEHOLDER, to verify in flight.
+# The estimate check on a take-off request, with flow arriving (ADR-0054).
 # Its speed limit is FLOOR_MAX_SPEED, shared with the adapter (ADR-0060).
 TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT = 0.05
 """Meters: how far from the reset point (0, 0) the horizontal position estimate may be."""
 
 # The in-flight check's velocity uncertainty limit grows with height (ADR-0064), from
-# FLOW_VELOCITY_UNCERTAINTY up to a cap. The growth is a PLACEHOLDER, to verify in flight.
+# FLOW_VELOCITY_UNCERTAINTY up to a cap.
 VELOCITY_UNCERTAINTY_LIMIT_PER_METER = 0.1
 """Meters per second, per meter of height."""
 MAX_VELOCITY_UNCERTAINTY_LIMIT = 0.1

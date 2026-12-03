@@ -41,6 +41,7 @@ that drifts.
 - A fresh down-range distance decides. "Out of range" below means still in the
   air. Only a missing, stale or invalid reading lets the height estimate decide.
 - Placeholder thresholds (5 cm, readings at most 0.5 s old); VERIFY at the bench.
+  Since 2026-12-03 the code's values count as tuned by use, with no bench check planned (my decision in PR 31's review).
 - During flight, an unconfirmed touchdown is logged and the motors stay on at
   the landing target.
 - At shutdown, `disconnect()` waits up to a grace period for touchdown. If it's

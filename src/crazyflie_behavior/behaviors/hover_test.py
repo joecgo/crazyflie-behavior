@@ -44,7 +44,6 @@ MAX_TAKE_OFF_HEIGHT = 1.0
 DEFAULT_HOVER_DURATION = 10.0
 """Seconds."""
 
-# --- PLACEHOLDERS, NOT DECISIONS: tune in the Hover field test ----------------
 HEIGHT_TOLERANCE = 0.1
 """Meters. This close to the take-off height counts as there."""
 ARM_TIME_LIMIT = 2.0
@@ -52,7 +51,6 @@ ARM_TIME_LIMIT = 2.0
 TAKE_OFF_TIME_LIMIT = 5.0
 """Seconds to reach the take-off height. It leaves room for the worst case to MAX_TAKE_OFF_HEIGHT:
 the initial climb's time limit, then the high-level climb."""
-# ------------------------------------------------------------------------------
 
 # The chirp schedule (ADR-0053).
 FLOOR_CHIRP_WAIT = 5.0
@@ -78,7 +76,6 @@ class Note(NamedTuple):
     """Seconds."""
 
 
-# --- PLACEHOLDERS, NOT DECISIONS: tune by ear (ADR-0053) ----------------------
 CHARGE_OCTAVE = 4
 """The octave "Charge" starts in: 4 plays G4 C5 E5 G5 E5 G5."""
 CHARGE = (
@@ -89,8 +86,7 @@ CHARGE = (
     Note("E", 1, 0.150),
     Note("G", 1, 0.600),
 )
-"""The bugle call, played after landing."""
-# ------------------------------------------------------------------------------
+"""The bugle call, played after landing (ADR-0053)."""
 
 CONCERT_PITCH = 440.0
 """Hertz: A4, the tuning reference."""

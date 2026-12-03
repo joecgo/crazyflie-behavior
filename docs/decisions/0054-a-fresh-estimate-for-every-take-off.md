@@ -87,7 +87,7 @@ A and B, and an estimate reset that behaviors request.
   line: it doesn't refuse.
 - Placeholders to verify: 0.03 m/s, 0.05 m/s, 0.05 m, and the image quality
   of 60 (First flight 2: 22-42 on the dark floor, about 100 with a
-  flashlight).
+  flashlight). Since 2026-12-03 they count as tuned by use, with no bench check planned (my decision in PR 31's review).
 
 ## Failure modes
 

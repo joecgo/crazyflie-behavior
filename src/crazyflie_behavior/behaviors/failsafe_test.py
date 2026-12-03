@@ -29,7 +29,6 @@ from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
 
-# --- PLACEHOLDERS, NOT DECISIONS: tune in the Failsafe low and Failsafe high field tests ---
 HEIGHT_TOLERANCE = 0.05
 """Meters: this close to the take-off height counts as there. A fixed distance, not a fraction
 of the height. It must stay below the take-off height, or the floor counts as being there.
@@ -38,7 +37,6 @@ HOVER_TIME_LIMIT = 10.0
 """Seconds of hovering after which the injected fault is taken never to have worked. Longer
 than the failsafe program's wait before it forges the battery (`HOVER_DURATION_BEFORE_FAULT`
 in `programs/failsafe_fault.py`, ADR-0041): a test keeps it so."""
-# ------------------------------------------------------------------------------------------
 
 
 def is_at_take_off_height(height: float, take_off_height: float) -> bool:
