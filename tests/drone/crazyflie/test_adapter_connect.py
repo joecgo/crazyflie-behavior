@@ -316,7 +316,7 @@ class StreamingSimClock(SimClock):
 def install_fake_cflib(monkeypatch: pytest.MonkeyPatch) -> FakeCflib:
     """A fake cflib in place of the adapter's cflib classes, until `monkeypatch` puts them back."""
     fake = FakeCflib()
-    monkeypatch.setattr(link_module, "_drivers_initialized", True)
+    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", True)
     monkeypatch.setattr(link_module, "SyncCrazyflie", fake.sync_crazyflie_class)
     monkeypatch.setattr(link_module, "Crazyflie", fake.crazyflie_class)
     monkeypatch.setattr(log_blocks_module, "LogConfig", fake.make_log_block)
@@ -350,6 +350,21 @@ def test_connecting_resets_the_estimate_and_starts_telemetry(adapter: CrazyflieA
     # The controller block too (ADR-0063); the take-off block only with the take-off log.
     assert fake_cflib.log_block_names == ["state", "battery", "down", "diagnostic", "controller"]
     fake_cflib.link.close_link.assert_not_called()
+
+
+def test_connecting_twice_initializes_cflibs_drivers_once(
+    adapter: CrazyflieAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """cflib's driver list is one for the program, and each `connect()` builds a new link part."""
+    init_drivers = MagicMock()
+    monkeypatch.setattr(link_module.cflib.crtp, "init_drivers", init_drivers)
+    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", False)
+
+    adapter.connect()
+    adapter.disconnect()
+    adapter.connect()
+
+    init_drivers.assert_called_once_with()
 
 
 def test_connecting_opens_the_link_to_the_uri_with_the_cache_directory(fake_cflib: FakeCflib) -> None:

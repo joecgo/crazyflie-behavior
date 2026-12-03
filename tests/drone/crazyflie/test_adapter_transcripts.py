@@ -185,7 +185,7 @@ class ScriptedFlight:
 def flight(monkeypatch: pytest.MonkeyPatch) -> ScriptedFlight:
     scripted_flight = ScriptedFlight()
     cflib = scripted_flight.cflib.root
-    monkeypatch.setattr(link_module, "_drivers_initialized", True)
+    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", True)
     monkeypatch.setattr(link_module, "SyncCrazyflie", cflib.SyncCrazyflie)
     monkeypatch.setattr(link_module, "Crazyflie", cflib.Crazyflie)
     monkeypatch.setattr(log_blocks_module, "LogConfig", cflib.LogConfig)

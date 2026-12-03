@@ -9,6 +9,7 @@ to it.
 """
 
 import logging
+from typing import ClassVar
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
@@ -19,37 +20,26 @@ from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
 
-# --- PLACEHOLDERS, NOT DECISIONS ---------------------------------------------
-# Flight parameters wait on speed envelopes (ADR-0005) and the safety layer.
-# These values just let the adapter run.
 # Time limits for connecting (ADR-0029). VERIFY at the bench, and measure (backlog #25).
 LINK_TIME_LIMIT = 15.0
 """Seconds to open the link and get the drone's variable lists. A first connect,
 with nothing cached, downloads more."""
 PARAMETERS_TIME_LIMIT = 10.0
 """Seconds to read the parameter values."""
+
 THRUST_BASE = 43_000
 """Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's
 motor outputs."""
-# ------------------------------------------------------------------------------
 
 _THRUST_BASE_PARAMETER = "posCtlPid.thrustBase"
-
-_drivers_initialized = False
-
-
-def _init_drivers_once() -> None:
-    # cflib.crtp.init_drivers() appends to a global driver list on every call,
-    # so a second call would register every driver twice.
-    global _drivers_initialized
-    if not _drivers_initialized:
-        cflib.crtp.init_drivers()
-        _drivers_initialized = True
 
 
 class CrazyflieLink:
     """The radio link to one Crazyflie: opening and closing it, the parameters and decks, the lost link and the
     thrust base (ADR-0093)."""
+
+    _are_drivers_initialized: ClassVar[bool] = False
+    """On the class, not each link: `connect()` builds a new link, and cflib's driver list is one for the program."""
 
     def __init__(self, clock: Clock, uri: str, cache_directory: str, *, take_over_flight: bool) -> None:
         """`take_over_flight`: leave the thrust base as it is, since the drone may be flying (ADR-0061)."""
@@ -94,7 +84,7 @@ class CrazyflieLink:
 
     def open(self) -> None:
         """Open the link and read the parameters, each with its time limit (ADR-0029). Blocks."""
-        _init_drivers_once()
+        self._init_drivers_once()
         sync_crazyflie = SyncCrazyflie(self._uri, cf=Crazyflie(rw_cache=self._cache_directory))
         self._sync_crazyflie = sync_crazyflie  # tracked from the start, so cleanup always finds it
         # Before the link opens, so no lost link goes unheard (ADR-0084).
@@ -119,6 +109,15 @@ class CrazyflieLink:
             what_to_check="The link may have dropped: check the Crazyflie is still switched on.",
             clock=self._clock,
         )
+
+    @staticmethod
+    def _init_drivers_once() -> None:
+        # cflib.crtp.init_drivers() appends to a global driver list on every call,
+        # so a second call would register every driver twice. The flag is set on CrazyflieLink itself,
+        # so a subclass shares it.
+        if not CrazyflieLink._are_drivers_initialized:
+            cflib.crtp.init_drivers()
+            CrazyflieLink._are_drivers_initialized = True
 
     def close(self, *, radio_link_only: bool) -> None:
         """Close the link if there is one, only its radio link when `radio_link_only` (ADR-0038). Blocks."""
