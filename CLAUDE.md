@@ -140,7 +140,8 @@ ignores one:
   or written down at the time: a false claim, a bug, a broken ADR or rule, a
   missed case, or an explanation that misled. A recommendation the user
   decides against, a rule the user later changes, or a preference stated for
-  the first time is not a mistake.
+  the first time is not a mistake. A mistake known to be made entirely by Sonnet
+  is not logged: say so and fix it.
 
 ## Working rules from the mistakes log
 

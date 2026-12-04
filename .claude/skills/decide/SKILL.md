@@ -99,7 +99,9 @@ code the hits point to.
 9. **Report.** The files written, and the choices made while writing them,
    for the user to confirm (working rule 8).
 10. **One explain-back question** about the decision, using only terms the
-    user knows; define a new one briefly first. If the answer is incomplete,
+    user knows; define a new one briefly first. At most two parts, in
+    concrete words, with the code it needs quoted in it (`CLAUDE.local.md`'s
+    Teaching mode). If the answer is incomplete,
     say what's right and give one hint, then let the user try once more.
     The full answer comes after the second try. Ask it now only while
     Messages are under about 50k tokens; otherwise add it to the next-up

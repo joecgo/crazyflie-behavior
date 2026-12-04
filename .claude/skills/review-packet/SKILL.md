@@ -80,7 +80,8 @@ the packet: say so, as step 1 does, and let the user choose.
       the pull request (step 4).
    6. **Explain-back questions:** one for each significant change, with a few
       words on why it counted. Use only glossary terms, and put no answers in
-      the packet or the comments.
+      the packet or the comments. At most two parts each, in concrete words,
+      with the code it needs quoted in it (`CLAUDE.local.md`'s Teaching mode).
 4. **The comments.** Draft one per finding in `docs/review-queue.md` (and
    any from this range's project review not in it yet), at its line in the
    pull request's last commit. The queue's decisions go in the review's
