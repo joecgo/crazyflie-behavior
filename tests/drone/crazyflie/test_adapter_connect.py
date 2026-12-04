@@ -1181,7 +1181,7 @@ def test_connecting_again_waits_for_a_new_status_not_the_last_connections(
     adapter.disconnect()
     fake_cflib.silent_blocks.add("state")
     second_adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
-    second_adapter._latest_status_bitfield = 0  # as if left from an earlier connection
+    second_adapter._latest_status_flags = 0  # as if left from an earlier connection
 
     with pytest.raises(TimeoutError, match="Waiting for the drone's status"):
         second_adapter.connect()

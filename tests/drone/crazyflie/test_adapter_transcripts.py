@@ -35,7 +35,7 @@ TAKE_OVER_HEIGHT = 0.6
 FLIGHT_TIME_LIMIT = 60.0
 """Seconds a scripted flight may tick while waiting for something, before its test fails."""
 FLYING = float(1 << adapter_module.BIT_IS_FLYING)
-"""The supervisor bitfield of a drone that reports flying."""
+"""The status flags of a drone that reports flying."""
 PARAMETERS = {"deck.bcFlow2": "1", "deck.bcMultiranger": "0", "deck.bcBuzzer": "1"}
 """Parameter values as cflib returns them, as text. A missing one raises KeyError, as in cflib."""
 SAMPLE_DEFAULTS = {

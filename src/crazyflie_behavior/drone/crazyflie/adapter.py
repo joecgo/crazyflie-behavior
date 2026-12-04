@@ -54,7 +54,7 @@ from crazyflie_behavior.drone.crazyflie.log_blocks import _TAKE_OFF_VARIABLES as
 from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION as TAKE_OFF_BLOCK_DURATION
 
 # The adapter's own.
-from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, drone_status_from_bitfield
+from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
     HOVER_SETTLE_DURATION,
     MIN_MOVE_DURATION,
@@ -74,7 +74,7 @@ from crazyflie_behavior.drone.interface import STALE_AFTER, DroneInterface
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import yes_or_no
-from crazyflie_behavior.snapshot import Snapshot, Stamped
+from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -178,11 +178,11 @@ class CrazyflieAdapter(DroneInterface):
             # Find out whether the drone is flying before anything else touches it: the
             # estimate reset below expects a drone sitting still (ADR-0038).
             self._log_blocks.start_state_logging()
-            bitfield = self._wait_for_drone_status()
+            drone_status = self._wait_for_drone_status()
             if self._take_over_flight:
                 self._take_over_the_flight()
             else:
-                self._raise_if_flying(bitfield)
+                self._raise_if_flying(drone_status)
                 self._is_drone_state_unknown = False  # on the floor: a normal link close is safe from here
                 self._reset_the_estimate_and_the_telemetry_buffer()
             self._link.write_thrust_base()
@@ -439,12 +439,12 @@ class CrazyflieAdapter(DroneInterface):
         return self._log_blocks._log_configs
 
     @property
-    def _latest_status_bitfield(self) -> int | None:
-        return self._log_blocks.latest_status_bitfield
+    def _latest_status_flags(self) -> int | None:
+        return self._log_blocks.latest_status_flags
 
-    @_latest_status_bitfield.setter
-    def _latest_status_bitfield(self, bitfield: int | None) -> None:
-        self._log_blocks._latest_status_bitfield = bitfield
+    @_latest_status_flags.setter
+    def _latest_status_flags(self, status_flags: int | None) -> None:
+        self._log_blocks._latest_status_flags = status_flags
 
     @property
     def _latest_image_quality(self) -> Stamped[int] | None:
@@ -518,24 +518,24 @@ class CrazyflieAdapter(DroneInterface):
 
     # --- Connect's and disconnect's steps -----------------------------------
 
-    def _wait_for_drone_status(self) -> int:
-        """Return the supervisor bitfield of the first state packet since connecting (ADR-0038).
+    def _wait_for_drone_status(self) -> DroneStatus:
+        """Return the drone status of the first state packet since connecting (ADR-0038).
 
         It arrives after the state block started, so it's fresh. A status that
         never arrives is a time-limit error: unknown fails safe.
         """
         self._wait_until(
-            lambda: self._log_blocks.latest_status_bitfield is not None,
+            lambda: self._log_blocks.latest_status_flags is not None,
             TELEMETRY_WAIT_TIME_LIMIT,
             lambda: (
                 f"Waiting for the drone's status took longer than {TELEMETRY_WAIT_TIME_LIMIT:g} s. "
                 "Check the Crazyflie is in range, and that its firmware logs its status."
             ),
         )
-        bitfield = self._log_blocks.latest_status_bitfield
-        if bitfield is None:
+        status_flags = self._log_blocks.latest_status_flags
+        if status_flags is None:
             raise RuntimeError("The drone's status vanished after it arrived")  # the callback never clears it
-        return bitfield
+        return drone_status_from_flags(status_flags)
 
     def _take_over_the_flight(self) -> None:
         """Take over the flight: count the drone as flying, whatever its status says, and skip the estimate
@@ -544,9 +544,9 @@ class CrazyflieAdapter(DroneInterface):
         self._take_off_and_landing.take_over_flight()
         self._is_drone_state_unknown = False
 
-    def _raise_if_flying(self, bitfield: int) -> None:
+    def _raise_if_flying(self, drone_status: DroneStatus) -> None:
         """Refuse a drone whose status says flying, before the estimate reset (ADR-0038)."""
-        if drone_status_from_bitfield(bitfield).is_flying:
+        if drone_status.is_flying:
             # Its state stays unknown, so closing the link sends nothing that could stop its motors (ADR-0038).
             # A drone that just landed ends up here too: its status says flying for a while after the motors
             # stop (ADR-0032).
@@ -648,10 +648,10 @@ class CrazyflieAdapter(DroneInterface):
 
     def _log_whether_the_drone_arms_itself(self) -> None:
         """Log once whether the firmware arms the drone by itself (ADR-0037)."""
-        bitfield = self._log_blocks.latest_status_bitfield
-        if bitfield is None:
+        status_flags = self._log_blocks.latest_status_flags
+        if status_flags is None:
             return  # can't happen once the first telemetry has arrived (ADR-0031)
-        if (bitfield >> BIT_IS_AUTO_ARMED) & 1:
+        if (status_flags >> BIT_IS_AUTO_ARMED) & 1:
             logger.info("The drone arms itself (auto-arming is on): a disarm won't last.")
         else:
             logger.info("The drone doesn't arm itself: it needs an arm request before it can fly.")

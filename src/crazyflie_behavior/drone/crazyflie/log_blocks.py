@@ -112,11 +112,11 @@ type _LogCallback = Callable[[int, _LogData, LogConfig], None]
 """cflib's log callback signature: (timestamp in ms, data, the log block)."""
 
 
-def drone_status_from_bitfield(bitfield: int) -> DroneStatus:
-    """Decode the supervisor's state bitfield (bit positions from cflib)."""
+def drone_status_from_flags(status_flags: int) -> DroneStatus:
+    """Decode the drone status from its flags, the supervisor's state bitfield (bit positions from cflib)."""
 
     def bit(position: int) -> bool:
-        return bool((bitfield >> position) & 1)
+        return bool((status_flags >> position) & 1)
 
     return DroneStatus(
         is_armed=bit(BIT_IS_ARMED),
@@ -144,8 +144,8 @@ class LogBlocks:
         self._last_drone_time: float | None = None
         self._dropped_state_count = 0
         """State packets in a row with an estimate that isn't finite."""
-        self._latest_status_bitfield: int | None = None
-        """The supervisor bitfield of the latest state packet, for bits `DroneStatus`
+        self._latest_status_flags: int | None = None
+        """The status flags of the latest state packet, for bits `DroneStatus`
         doesn't carry (auto-arming, ADR-0037). Written on cflib's receive thread."""
         self._latest_image_quality: Stamped[int] | None = None
         """The latest image quality (`motion.squal`), for the low-light warning (ADR-0054).
@@ -164,8 +164,8 @@ class LogBlocks:
         return self._telemetry
 
     @property
-    def latest_status_bitfield(self) -> int | None:
-        return self._latest_status_bitfield
+    def latest_status_flags(self) -> int | None:
+        return self._latest_status_flags
 
     @property
     def latest_image_quality(self) -> Stamped[int] | None:
@@ -277,9 +277,9 @@ class LogBlocks:
         drone_time = self._drone_time(timestamp)
         position = Vector3(*(data[variable] for variable in _POSITION_VARIABLES))
         velocity = Vector3(*(data[variable] for variable in _VELOCITY_VARIABLES))
-        bitfield = int(data[_STATUS_VARIABLE])
-        self._latest_status_bitfield = bitfield
-        status = drone_status_from_bitfield(bitfield)
+        status_flags = int(data[_STATUS_VARIABLE])
+        self._latest_status_flags = status_flags
+        status = drone_status_from_flags(status_flags)
         if position.is_finite() and velocity.is_finite():
             self._telemetry.write_estimates_and_status(position, velocity, status, drone_time)
             if self._dropped_state_count > 0:
