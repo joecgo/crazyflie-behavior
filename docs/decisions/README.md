@@ -117,5 +117,6 @@ it" means the code cites the ADR and no test does.
 | [0100](0100-a-helper-two-modules-need-goes-in-one-helpers-module-named-for-its-job.md) | A helper two modules need goes in one helpers module named for its one job, never a copy in each or a catch-all `utils.py`; `log_helpers.py` first, importing nothing from the project | Mine; recording it as an ADR was an AI recommendation accepted | Yes |
 | [0101](0101-the-safety-layers-answer-to-a-take-off-request-checks-the-velocity-estimates-age.md) | The safety layer's answer to a take-off request checks the velocity estimate's age and finiteness; the safety pre-check stays as it is | Mine | No (#171) |
 | [0102](0102-connect-raises-while-a-link-is-still-open.md) | `connect()` raises while a link is still open, after a lost link too, in both adapters | Mixed: guarding against a second open was mine (as an early return); raising, in both adapters, was an AI recommendation accepted | Yes |
+| [0103](0103-hover-is-always-a-relative-zero-go-to.md) | `hover()` is always a relative zero `go_to`: it holds at the high-level commander's own setpoint, or its own estimate after a stream, keeping the yaw | Mixed: the relative zero `go_to` was mine; the firmware check and options were the AI's | Yes |
 
 Open questions waiting for a decision: [decision backlog](../decision-backlog.md).

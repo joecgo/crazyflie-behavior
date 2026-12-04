@@ -85,7 +85,7 @@ Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000
 Crazyflie().high_level_commander.go_to(0.0, 0.0, 0.5, 0.0, 1.133333333333326)
 Crazyflie().commander.send_notify_setpoint_stop()
 log_block_take_off.stop()
-Crazyflie().high_level_commander.go_to(0.0, 0.0, 0.5, 0.0, 1.0)
+Crazyflie().high_level_commander.go_to(0.0, 0.0, 0.0, 0.0, 1.0, relative=True, linear=False)
 Crazyflie().high_level_commander.go_to(0.0, 0.0, 0.09999999999999999, 0.0, 1.3333333333333335)
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000000009a9999be))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000000009a9999be))

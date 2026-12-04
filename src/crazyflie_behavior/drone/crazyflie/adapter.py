@@ -296,20 +296,17 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
         if not self._take_off_and_landing.may_be_flying():
-            # Ignored on the floor: a hover is a go_to to the current position, and on the
-            # floor that would spin up an armed drone's motors (ADR-0039).
+            # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
+            # an armed drone's motors (ADR-0039).
             if not self._is_ignoring_hover:
                 logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
                 self._is_ignoring_hover = True
             return
         self._is_ignoring_hover = False  # this hover goes through: the streak is over
         self._take_off_and_landing.cancel_landing()
-        position_estimate = self._log_blocks.telemetry.latest_position_estimate()
-        if position_estimate is None:
-            # No estimate yet: hold relative to the commander's own position.
-            self._commands.go_to_relative(Vector3.ZERO, HOVER_SETTLE_DURATION)
-        else:
-            self._commands.go_to(position_estimate.value, HOVER_SETTLE_DURATION)
+        # Holds at the high-level commander's own setpoint, or its own estimate after a setpoint stream, with no
+        # radio delay, and keeps the yaw (ADR-0103).
+        self._commands.go_to_relative(Vector3.ZERO, HOVER_SETTLE_DURATION)
 
     def emergency_stop(self) -> None:
         self._take_off_and_landing.emergency_stop()

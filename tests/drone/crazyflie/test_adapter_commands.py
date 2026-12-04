@@ -110,23 +110,12 @@ def test_move_to_rejects_a_non_positive_duration(adapter: CrazyflieAdapter) -> N
         adapter.move_to(Vector3(1.0, 0.0, 0.5), duration=0.0)
 
 
-def test_hover_holds_the_latest_position_estimate(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+@pytest.mark.parametrize("with_position", [True, False], ids=["with an estimate", "without one"])
+def test_hover_is_a_relative_zero_go_to_with_or_without_a_position_estimate(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, with_position: bool
 ) -> None:
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link)
-    adapter._telemetry.write_position_estimate(Vector3(0.5, -0.25, 1.0), None)
-
-    adapter.hover()
-
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, 1.0, DEFAULT_YAW_RAD, HOVER_SETTLE_DURATION
-    )
-
-
-def test_hover_without_an_estimate_holds_where_it_is(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
-) -> None:
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
+    """Our position estimate arrives late: the firmware holds at its own setpoint, or its own estimate (ADR-0103)."""
+    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=with_position)
 
     adapter.hover()
 
