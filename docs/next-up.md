@@ -10,8 +10,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - **Date:** 2026-12-03 (Pacific)
 - **Last commit:** the records commit after `b777fb7` (ADR-0102 `4d113df`,
-  ADR-0103 `bef130b`, the status-flags rename `b777fb7`), not pushed until Joe
-  says yes. Uncommitted: nothing.
+  ADR-0103 `bef130b`, the status-flags rename `b777fb7`), pushed; then this
+  page's own commit. Uncommitted: nothing.
 
 ## Done last
 
@@ -30,8 +30,8 @@ move the item, renumber "Next three", and update "Last commit" and
 - Pull request #32 (https://github.com/joecgo/crazyflie-behavior/pull/32,
   `acb0903..1c2feab`) is open for Joe to read, with no review packet. Its
   branch takes no pushes, so ADR-0102, ADR-0103 and the fix for Joe's
-  `bitfield` comment are on `main` for the next review; the comment has no
-  reply on the pull request yet.
+  `bitfield` comment are on `main` for the next review; the comment's reply
+  says so.
 - The time rule stays broken in `_update_initial_climb`, `_update_landing`,
   the take-off block's stop check and the mock adapter's update until #177 is
   built.
