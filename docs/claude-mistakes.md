@@ -75,8 +75,8 @@ entries go at the top of their section without an ID.
 | environment | 4 | 14 |
 | communication | 23 | 96 |
 | testing | 2 | 46 |
-| process | 9 | 57 |
-| **Total** | **58** | **272** |
+| process | 9 | 58 |
+| **Total** | **58** | **273** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -84,7 +84,7 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 75 |
 | records-ahead-of-code | 47 |
-| how-I-work | 41 |
+| how-I-work | 42 |
 | weak-test | 38 |
 | vocabulary | 32 |
 | safety-judgment | 18 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-331 | 2026-12-03 | Pushed a commit that fails its tests, because a pipe hid the failure | process | how-I-work | working rule 10; the fix's command checks pytest's own exit status before it commits or pushes |
 | M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
 | M-329 | 2026-12-03 | The drone status's local variables were named `bitfield`, after their type | communication | vocabulary | Q-58 |
 | M-328 | 2026-12-03 | A drafted review reply put a wait in `connect()` that is in `disconnect()` | communication | said-without-checking | working rule 2: read the code, and its caller, before saying where it runs |
@@ -496,6 +497,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-331, 2026-12-03: Pushed a commit that fails its tests, because a pipe hid the failure
+
+- **What happened:** the records commit for pull request #33 (`fbcb16e`) said "after #32", which the work-dependency test reads as a backlog row. The command ran the docs tests through `| tail -1`, which returns the pipe's status, not pytest's, so the `&&` chain went on to commit, push `main` and create the review branch. Fixed in `3b81729`; the review branch was deleted and created again at it before the pull request opened.
+- **Caught at:** the test output printed by the same command, right after the push.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 10; the fix's command checks pytest's own exit status before it commits or pushes.
+- **Takeaway:** the second push of a failing commit (M-306), so the step is a helper: a pre-push hook that runs the tests and refuses the push when they fail. Proposed to Joe.
 
 ### M-330, 2026-12-03: A bug-planting script wrote Windows line endings into three files again
 
