@@ -1,6 +1,6 @@
 # 0098: The project tour opens with an unnumbered overview, and a tool writes its code excerpts from the pinned commit
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended 2026-12-04: a second tool, `tools/tour_link_loss.py`, writes chapter 1's lost-link cases from its pinned commit (Joe took the AI's recommendation; see "Lost-link cases" below).
 - **Date:** 2026-11-29
 - **Origin:** Mixed: the reader's questions (my brother's), owners in every
   diagram, no attribution in the content, file and lines on the cards
@@ -62,6 +62,12 @@ asked for no mock-up: each section was built in full, then checked with me.
   inside a string or a block is marked right, and shows a cut as `...`.
   Section 9's planted-bug diffs and its formula stay typed, since they
   aren't code at the pin. `tour_numbers.py` keeps its name and its job.
+- **Lost-link cases** (amended 2026-12-04): `tools/tour_link_loss.py`
+  runs the connect test's lost-link cases against its fake cflib, in a copy
+  of the pinned commit's `src/` and `tests/`, and writes each case's call,
+  `connect()`'s line and what ends the run into chapter 1. The cases come
+  from running the code, which `git show` can't give, and
+  `tests/docs/test_tour_link_loss.py` fails while the page differs.
 - **Pins:** each page has its own. The overview's is the commit that adds
   the facts register rows it cites. Chapter 1's moves from `0251d46` to the
   commit that adds three step comments to the hand-over in `commands.py`,

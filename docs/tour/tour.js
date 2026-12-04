@@ -823,6 +823,136 @@
     });
   }
 
+  // --- Section 8: the link lost before each cflib call of connect() ---------------------
+  // The cases are written into the page's link-loss data by tools/tour_link_loss.py, from the pinned commit.
+  const LL_W = 760, LL_X0 = 8, LL_GAP = 2, LL_GROUP_GAP = 14, LL_Y = 32, LL_H = 40;
+  const LL_OUTCOMES = {
+    radio_link_only: {
+      short: "The drone may be flying: only the radio link closes",
+      close: 'The <span class="term" tabindex="0" data-term="Drone status">drone status</span> hasn\'t arrived yet, so the drone may be flying. Only the radio link closes: cflib\'s own <code>close_link()</code> sends a zero-thrust setpoint first, which would drop a flying drone.',
+    },
+    cflib_close: {
+      short: "The drone status said on the floor: cflib's close",
+      close: 'The <span class="term" tabindex="0" data-term="Drone status">drone status</span> said the drone is on the floor, so cflib\'s own <code>close_link()</code> is safe, zero-thrust setpoint and all.',
+    },
+    first_snapshot: {
+      short: "connect() has returned: the first snapshot raises",
+      close: "Nothing in <code>connect()</code> fails, so it returns with the link still open. The drone is on the floor, and nothing has been sent that moves it.",
+    },
+  };
+  function escapeHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function linkLossCard(c, position, total, pin) {
+    const raise = c.outcome === "first_snapshot"
+      ? 'The first tick\'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> raises the <span class="term" tabindex="0" data-term="Lost link">lost link</span>\'s error, as it would in flight, and the run ends.'
+      : '<code>connect()</code> raises the <span class="term" tabindex="0" data-term="Lost link">lost link</span>\'s error once the link is closed, and the run ends.';
+    const test = pin + "tests/drone/crazyflie/test_adapter_connect.py#L1566-L1603";
+    return '<span class="label">Link lost before call ' + position + " of " + total + "</span>" +
+      '<code class="call">' + escapeHtml(c.call) + "</code>" +
+      '<ol class="chain">' +
+      "<li>It drops while <code>connect()</code> runs line " + c.connect_line + ':<code class="call">' + escapeHtml(c.connect_step) + "</code></li>" +
+      "<li>" + LL_OUTCOMES[c.outcome].close + "</li>" +
+      "<li>" + raise + '<span class="log">' + escapeHtml(c.error) + "</span></li>" +
+      "</ol>" +
+      '<div class="links"><a class="src" target="_blank" rel="noopener" href="' + pin + "src/crazyflie_behavior/drone/crazyflie/adapter.py#L" + c.connect_line + '">adapter.py ' + c.connect_line + " · connect()</a>" +
+      '<a class="src" target="_blank" rel="noopener" href="' + test + '">test, case ' + c.index + "</a></div>";
+  }
+  function setupLinkLoss() {
+    const svg = document.getElementById("ll-strip");
+    const data = document.getElementById("link-loss");
+    if (!svg || !data) return;
+    const cases = JSON.parse(data.textContent).cases;
+    // The repository at the pinned commit, from the figure's own link to the test.
+    const testLink = svg.closest("figure").querySelector("figcaption a.src");
+    const pin = testLink.href.slice(0, testLink.href.indexOf("/blob/") + "/blob/".length + NUMBERS.commit.length + 1);
+    document.querySelectorAll("[data-link-loss-count]").forEach(function (node) { node.textContent = String(cases.length); });
+
+    // Runs of cases with the same outcome, in order: the strip's groups.
+    const groups = [];
+    cases.forEach(function (c, i) {
+      const last = groups[groups.length - 1];
+      if (last && last.outcome === c.outcome) last.last = i;
+      else groups.push({ outcome: c.outcome, first: i, last: i });
+    });
+    const tickW = (LL_W - 2 * LL_X0 - (groups.length - 1) * LL_GROUP_GAP + LL_GAP) / cases.length - LL_GAP;
+    const xs = [];
+    let x = LL_X0;
+    groups.forEach(function (g, n) {
+      if (n > 0) x += LL_GROUP_GAP;
+      g.x0 = x;
+      for (let i = g.first; i <= g.last; i++) { xs.push(x); x += tickW + LL_GAP; }
+      g.x1 = x - LL_GAP;
+      const mid = (g.x0 + g.x1) / 2;
+      el("line", { class: "bracket o-" + g.outcome, x1: g.x0, x2: g.x1, y1: LL_Y - 6, y2: LL_Y - 6 }, svg);
+      el("circle", { class: "marker o-" + g.outcome, cx: mid, cy: 13, r: 11 }, svg);
+      el("text", { class: "marker-n", x: mid, y: 18, "text-anchor": "middle" }, svg, String(n + 1));
+    });
+    const ticks = cases.map(function (c, i) {
+      return el("rect", { class: "tick o-" + c.outcome, x: xs[i], y: LL_Y, width: tickW, height: LL_H, rx: 1.5 }, svg);
+    });
+    const cutLine = el("line", { class: "cut", y1: LL_Y - 3, y2: LL_Y + LL_H + 8 }, svg);
+
+    const outcomes = document.getElementById("ll-outcomes");
+    const groupButtons = groups.map(function (g, n) {
+      const button = document.createElement("button");
+      button.type = "button";
+      const calls = g.first === g.last ? "Call " + (g.first + 1) : "Calls " + (g.first + 1) + "–" + (g.last + 1);
+      button.innerHTML = '<i class="o-' + g.outcome + '">' + (n + 1) + "</i>" +
+        '<span class="calls">' + calls + "</span>" + escapeHtml(LL_OUTCOMES[g.outcome].short);
+      button.addEventListener("click", function () { setCut(g.first); });
+      outcomes.appendChild(button);
+      return button;
+    });
+
+    const card = document.getElementById("ll-card");
+    const readout = document.getElementById("ll-readout");
+    let cut = 0;
+    function render() {
+      const c = cases[cut];
+      ticks.forEach(function (t, i) { t.classList.toggle("picked", i === cut); });
+      const cx = xs[cut] - LL_GAP / 2;
+      cutLine.setAttribute("x1", cx);
+      cutLine.setAttribute("x2", cx);
+      svg.setAttribute("aria-valuenow", String(cut + 1));
+      svg.setAttribute("aria-valuemax", String(cases.length));
+      svg.setAttribute("aria-valuetext", "Lost before " + c.call);
+      groupButtons.forEach(function (button, n) {
+        button.setAttribute("aria-pressed", String(cut >= groups[n].first && cut <= groups[n].last));
+      });
+      readout.textContent = "call " + (cut + 1) + " of " + cases.length;
+      card.innerHTML = linkLossCard(c, cut + 1, cases.length, pin);
+    }
+    function setCut(i) { cut = Math.max(0, Math.min(cases.length - 1, i)); render(); }
+    function fromPointer(event) {
+      const box = svg.getBoundingClientRect();
+      const vx = (event.clientX - box.left) * LL_W / box.width;
+      let best = 0, bestDistance = Infinity;
+      xs.forEach(function (tx, i) {
+        const d = Math.abs(tx + tickW / 2 - vx);
+        if (d < bestDistance) { bestDistance = d; best = i; }
+      });
+      return best;
+    }
+    let dragging = false;
+    svg.addEventListener("pointerdown", function (e) { dragging = true; svg.setPointerCapture(e.pointerId); setCut(fromPointer(e)); });
+    svg.addEventListener("pointermove", function (e) { if (dragging) setCut(fromPointer(e)); });
+    svg.addEventListener("pointerup", function () { dragging = false; });
+    svg.addEventListener("pointercancel", function () { dragging = false; });
+    svg.addEventListener("keydown", function (e) {
+      const moves = { ArrowLeft: cut - 1, ArrowDown: cut - 1, ArrowRight: cut + 1, ArrowUp: cut + 1, Home: 0, End: cases.length - 1 };
+      if (e.key in moves) { setCut(moves[e.key]); e.preventDefault(); }
+    });
+    document.getElementById("ll-prev").addEventListener("click", function () { setCut(cut - 1); });
+    document.getElementById("ll-next").addEventListener("click", function () { setCut(cut + 1); });
+    document.getElementById("ll-random").addEventListener("click", function () {
+      let i = cut;
+      while (i === cut) i = Math.floor(Math.random() * cases.length);
+      setCut(i);
+    });
+    // Opens on the first call where the loss leads to cflib's own close.
+    const start = cases.findIndex(function (c) { return c.outcome === "cflib_close"; });
+    setCut(start < 0 ? 0 : start);
+  }
+
   // --- Evidence links open in a new tab, so the reader keeps their place in the tour ------
   function setupLinks() {
     document.querySelectorAll('a[href^="https://"]').forEach(function (a) {
@@ -839,7 +969,6 @@
     setupSelect("#sm .branch", "data-branch", ".branch-card");
     setupSelect("#steps .step", "data-step", ".step-card");
     setupSelect("#whatifs .wi", "data-wi", ".wi-card");
-    setupSelect("#plants .plant", "data-plant", ".plant-card");
     setupSelect("#trip .trip", "data-trip", ".trip-card");
     setupSelect("#reading .reading", "data-reading", ".reading-card");
     setupSelect("#cmd .cmd", "data-cmd", ".cmd-card");
@@ -851,5 +980,6 @@
     setupWatchdog();
     setupMayBeFlying();
     setupStepBars();
+    setupLinkLoss();
   });
 })();

@@ -378,7 +378,7 @@ figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap:
 
 /* Connect and disconnect: a step's bar is its time limit */
 .mod.step .size i { background: var(--accent); opacity: 0.7; }
-.mod.step .name, .mod.wi .name, .mod.plant .name { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; }
+.mod.step .name, .mod.wi .name { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; }
 .label [data-const] { text-transform: none; letter-spacing: 0.03em; }
 .panel ul, .chain { padding-left: 1.3rem; margin: 0.5rem 0; }
 .panel li { margin: 0.3rem 0; }
@@ -386,12 +386,7 @@ table.cmds td { vertical-align: top; }
 table.cmds td:first-child { white-space: nowrap; }
 
 /* Testing */
-figure.code .del { color: #ff8f84; }
-figure.code .add { color: #6fd9c2; }
-ul.failed { list-style: none; padding: 0; margin: 0.4rem 0 0.7rem; font-size: 0.88rem; }
-ul.failed li { margin: 0.3rem 0; }
-ul.failed a.src { white-space: normal; }
-#plants > .label, #whatifs > .label { margin-bottom: 0.1rem; }
+#whatifs > .label { margin-bottom: 0.1rem; }
 .kinds { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin: 1.4rem 0; }
 .kinds h3 { margin: 0.2rem 0 0.3rem; }
 .kinds p { font-size: 0.95rem; line-height: 1.55; }
@@ -489,3 +484,37 @@ h1, h2 { font-weight: 500; }
 a { color: #4fd1b8; }
 *, *::before, *::after { border-radius: 0 !important; }
 rect { rx: 0; ry: 0; }
+/* Section 8's lost-link strip: one tick per cflib call of connect(), coloured by what ends the run */
+.ll-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0 0 0.6rem; }
+.ll-tools button, .ll-outcomes button {
+  font: 500 0.85rem var(--font-body); color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer;
+}
+.ll-tools button:hover, .ll-outcomes button:hover { border-color: var(--ink-3); }
+.ll-tools .readout { margin-left: auto; font: 0.85rem var(--font-mono); color: var(--ink-2); }
+#ll-strip { display: block; width: 100%; touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+#ll-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+#ll-strip .tick { opacity: 0.75; }
+#ll-strip .tick.picked { opacity: 1; stroke: var(--ink); stroke-width: 2; }
+#ll-strip .o-radio_link_only { fill: var(--s-ranger); stroke: var(--s-ranger); }
+#ll-strip .o-cflib_close { fill: var(--good); stroke: var(--good); }
+#ll-strip .o-first_snapshot { fill: var(--caution); stroke: var(--caution); }
+#ll-strip .tick { stroke-width: 0; }
+#ll-strip .bracket { stroke-width: 2; }
+#ll-strip .marker { stroke-width: 0; }
+#ll-strip .marker-n { fill: var(--bg); font: 700 14px var(--font-display); }
+#ll-strip .cut { stroke: var(--critical); stroke-width: 3; }
+.ll-outcomes { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.8rem 0 0; }
+.ll-outcomes button { text-align: left; display: flex; align-items: baseline; gap: 0.55rem; }
+.ll-outcomes button i { flex: none; font: 700 0.75rem/1.35rem var(--font-display); font-style: normal; color: var(--bg); width: 1.35rem; text-align: center; border-radius: 50%; }
+.ll-outcomes button i.o-radio_link_only { background: var(--s-ranger); }
+.ll-outcomes button i.o-cflib_close { background: var(--good); }
+.ll-outcomes button i.o-first_snapshot { background: var(--caution); }
+.ll-outcomes button .calls { flex: none; font: 0.82rem var(--font-mono); color: var(--ink-3); min-width: 6.5rem; }
+.ll-outcomes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ll-card { margin-top: 1rem; }
+.ll-card .call { display: block; font: 0.86rem var(--font-mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.55rem; overflow-x: auto; white-space: nowrap; margin: 0.3rem 0 0.5rem; }
+.ll-card .chain li { margin: 0.45rem 0; }
+.ll-card .log { font: 0.8rem var(--font-mono); color: var(--ink-2); display: block; margin-top: 0.2rem; overflow-wrap: anywhere; }
+/* Section 8's drop-down of what the lost-link test guards against: one column inside the drop-down's width */
+.kinds.ll-risks { grid-template-columns: 1fr; }

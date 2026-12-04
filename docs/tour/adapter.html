@@ -23,7 +23,6 @@
       <a href="#s6">6 May Be Flying</a>
       <a href="#s7">7 Connect</a>
       <a href="#s8">8 Failures</a>
-      <a href="#s9">9 Testing</a>
     </nav>
   </div>
 </header>
@@ -478,7 +477,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 <section class="stop" id="s4">
   <div class="stop-head"><span class="stop-num">04</span><h2>Commands</h2></div>
   <p class="lede">Every <span class="term" tabindex="0" data-term="Command">command</span> starts an action and returns at once. None of them sleeps or waits for the drone, so the <span class="term" tabindex="0" data-term="Tick">tick</span>, <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second, is never held up, and what a command did shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. The drone can be flown two ways: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span>, one low-level <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> every tick, or the <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>, one move that the drone flies by itself. The drone follows one of them at a time, and the adapter hands it from one to the other: the <span class="term" tabindex="0" data-term="Setpoint priority">setpoint priority</span>.</p>
-  <p>The firmware's rules make the order of those sends matter, but the code has one path for each order. Every high-level move goes through one <span class="term" tabindex="0" data-term="Hand-over">hand-over</span>, and every motor stop through one function, so no caller can send them in the wrong order. <a href="#s5">Section 5</a> shows both orders, and a planted wrong order fails tests (<a href="#s9">section 9</a>).</p>
+  <p>The firmware's rules make the order of those sends matter, but the code has one path for each order. Every high-level move goes through one <span class="term" tabindex="0" data-term="Hand-over">hand-over</span>, and every motor stop through one function, so no caller can send them in the wrong order. <a href="#s5">Section 5</a> shows both orders.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Press Play: the ticks stop at 1&nbsp;s, and the line is the age of the drone's latest setpoint. Switch to a high-level move to compare.</p>
@@ -1045,7 +1044,6 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
     <span class="c">...</span>
     self._link.close(radio_link_only=self._take_off_and_landing.is_airborne <span class="k">or</span> self._is_drone_state_unknown)</code></pre>
       <figcaption><a class="src" data-excerpt-source href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L348-L351">adapter.py 348-351 · CrazyflieAdapter._close_link()</a> · <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/link.py#L133-L157">link.py 133-157</a> · <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the zero-thrust setpoint</a> · <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0038-connecting-to-a-flying-drone.md">ADR-0038</a></figcaption></figure>
-      <p>A planted bug that always calls cflib's close fails tests in both <code>connect()</code> and <code>disconnect()</code> (section 9).</p>
     </div>
   </details>
   <details class="more py">
@@ -1080,7 +1078,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 <!-- ======================================================= 8 -->
 <section class="stop" id="s8">
   <div class="stop-head"><span class="stop-num">08</span><h2>Failures</h2></div>
-  <p class="lede">While the <span class="term" tabindex="0" data-term="Link">link</span> is up, every flying path ends in a landing or a motor stop, even after an error, and the log says what happened.</p>
+  <p class="lede">While the <span class="term" tabindex="0" data-term="Link">link</span> is up, every flying path ends in a landing or a motor stop, even after an error, and the log says what happened. None of it is tested with a drone or a radio: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s objects are replaced by mocks and fakes, a sim <span class="term" tabindex="0" data-term="Clock">clock</span> moves only when a test says so, and the whole suite runs headless in continuous integration on every push.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Click a failure to see what the adapter does, what it logs, and what it leaves to the operator.</p>
@@ -1101,7 +1099,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
             <li><code>disconnect()</code> can't land: nothing reaches the drone. It closes only the radio <span class="term" tabindex="0" data-term="Link">link</span>, and says what to do: "Closing without landing: the link is lost and the drone may still be flying. Run the <span class="term" tabindex="0" data-term="Rescue landing">rescue landing</span>, or tools/emergency_stop.py with something soft under the drone."</li>
             <li>What the drone does next is the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span> that stops ages into its watchdog, and a high-level move doesn't (section 4).</li>
           </ol>
-          <p>While connecting, a step that fails after the loss ends <code>connect()</code> with the <span class="term" tabindex="0" data-term="Lost link">lost link</span>'s error. One test loses the link before each cflib call a connect makes once the link is open.</p>
+          <p>While connecting, a step that fails after the loss ends <code>connect()</code> with the <span class="term" tabindex="0" data-term="Lost link">lost link</span>'s error. One test loses the link before each cflib call a connect makes once the link is open: the strip below steps through every case.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/link.py#L195-L206">link.py 195-206</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L359-L366">adapter.py 359-366</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L942-L957">test: the next snapshot</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L960-L975">test: no landing</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1566-L1603">test: every call of connect</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md">ADR-0084</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0086-a-lost-link-raises-at-the-next-snapshot.md">ADR-0086</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0095-a-link-lost-while-connecting-ends-connect-with-the-lost-links-error.md">ADR-0095</a></div>
         </div>
         <div class="wi-card" data-for="landing" hidden>
@@ -1152,110 +1150,60 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
       <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0086-a-lost-link-raises-at-the-next-snapshot.md">ADR-0086</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md">ADR-0084</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the thread</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L331-L339">adapter.py 331-339</a></div>
     </div>
   </details>
-</section>
 
-<!-- ======================================================= 9 -->
-<section class="stop" id="s9">
-  <div class="stop-head"><span class="stop-num">09</span><h2>Testing</h2></div>
-  <p class="lede">No test here needs a drone or a radio. <span class="term" tabindex="0" data-term="cflib">cflib</span>'s objects are replaced by mocks and fakes, a sim <span class="term" tabindex="0" data-term="Clock">clock</span> moves only when a test says so, and the whole suite runs headless in continuous integration on every push. <span class="term" tabindex="0" data-term="Bug planting">Bug planting</span> proves that each new test can fail.</p>
+  <h3 class="sub">One test, <span data-link-loss-count>71</span> cases: the link lost before every cflib call of <code>connect()</code></h3>
+  <p class="prose">The connect tests' fake <span class="term" tabindex="0" data-term="cflib">cflib</span> can lose the <span class="term" tabindex="0" data-term="Link">link</span> just before any call, the way the real one does. One test does that before each cflib call <code>connect()</code> makes once the link is open, and checks that every case ends the run with the <span class="term" tabindex="0" data-term="Lost link">lost link</span>'s error, raised by <code>connect()</code> only after the link closes.</p>
+
+  <details class="more why">
+    <summary><span class="kind">Why it's built this way</span>What it guards against</summary>
+    <div class="body">
+  <p>Three failures a change to <code>connect()</code> could cause, which no other test would notice.</p>
+  <div class="kinds ll-risks">
+    <div class="panel">
+      <span class="label">Without it</span><h3>A drone dropped from the air</h3>
+      <p>A <span class="term" tabindex="0" data-term="Rescue landing">rescue landing</span> connects over a <span class="term" tabindex="0" data-term="Link">link</span> that just failed, to a drone that may be hovering. <span class="term" tabindex="0" data-term="cflib">cflib</span>'s own <code>close_link()</code> sends a zero-thrust <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> first, so closing that way before the <span class="term" tabindex="0" data-term="Drone status">drone status</span> arrives would stop the motors in the air. Outcome 1 on the strip.</p>
+      <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0038-connecting-to-a-flying-drone.md">ADR-0038</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: close_link()</a></div>
+    </div>
+    <div class="panel">
+      <span class="label">Without it</span><h3>An error that points the wrong way</h3>
+      <p>Once the <span class="term" tabindex="0" data-term="Link">link</span> is lost, <span class="term" tabindex="0" data-term="cflib">cflib</span>'s calls fail in other ways: the emptied parameters read as no <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span>. The run would end with "Flow deck not detected", and the operator would check the <span class="term" tabindex="0" data-term="Deck">deck</span>, not the radio.</p>
+      <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0095-a-link-lost-while-connecting-ends-connect-with-the-lost-links-error.md">ADR-0095</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the emptied parameters</a></div>
+    </div>
+    <div class="panel">
+      <span class="label">Without it</span><h3>A run that never ends</h3>
+      <p><span class="term" tabindex="0" data-term="cflib">cflib</span>'s wait for the parameters has no end once the <span class="term" tabindex="0" data-term="Link">link</span> is lost. Without the adapter's time limit around it, the program would wait forever.</p>
+      <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the wait</a></div>
+    </div>
+  </div>
+    </div>
+  </details>
 
   <figure class="fig">
-    <p class="interact"><b>How to interact</b>Click a planted bug to see the change and every test that failed with it.</p>
-    <div class="split">
-      <div class="mlist" id="plants">
-        <span class="label">Plant a bug</span>
-        <button type="button" class="mod plant" data-plant="release-first" aria-pressed="true"><span class="name">Release before the move</span><span class="job">commands.py, the hand-over</span></button>
-        <button type="button" class="mod plant" data-plant="no-release" aria-pressed="false"><span class="name">No release after the motor stop</span><span class="job">commands.py, the motor stop</span></button>
-        <button type="button" class="mod plant" data-plant="no-grace" aria-pressed="false"><span class="name">No take-off grace</span><span class="job">take_off_and_landing.py, may be flying</span></button>
-        <button type="button" class="mod plant" data-plant="stale-status" aria-pressed="false"><span class="name">Trust a stale status</span><span class="job">take_off_and_landing.py, may be flying</span></button>
-        <button type="button" class="mod plant" data-plant="close-link" aria-pressed="false"><span class="name">Always cflib's close</span><span class="job">adapter.py, the link close</span></button>
+    <p class="interact"><b>How to interact</b>Drag along the strip, or click a call, to lose the link just before it. The arrow keys and the ◀ ▶ buttons move one call, and each outcome under the strip jumps to its first call. The card says what the adapter does next.</p>
+    <div class="fig-frame">
+      <div class="ll-tools">
+        <button type="button" id="ll-prev" aria-label="One call earlier">&#9664;</button>
+        <button type="button" id="ll-next" aria-label="One call later">&#9654;</button>
+        <button type="button" id="ll-random">Lose it at random</button>
+        <span class="readout" id="ll-readout"></span>
       </div>
-      <div class="panel" id="plant-info" aria-live="polite">
-        <div class="plant-card" data-for="release-first">
-          <span class="label">The bug</span>
-          <figure class="code"><pre><code><span class="del">-    yield</span>
-     # 3. The setpoint priority's release.
-     if self._is_streaming:
-         self._current_crazyflie().commander.send_notify_setpoint_stop()
-         ...
-<span class="add">+    yield</span></code></pre><figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/commands.py#L119-L128">commands.py 119-128</a></figcaption></figure>
-          <span class="label">The tests that failed</span>
-          <ul class="failed">
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_take_off.py#L197-L214">the climb hands over at the final descent height: last setpoint, then go_to, then release</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_take_off.py#L361-L376">land during the initial climb without a usable down range hands over to the slow descent</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_commands.py#L225-L234">after steering mode, a hover goes out before the stream is released</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_commands.py#L237-L245">after steering mode, a move-to goes out before the stream is released</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L979-L997">after connecting, a landing hands over from the velocity setpoints before it</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_transcripts.py#L273-L280">transcript: take-off to touchdown</a></li>
-          </ul>
-        </div>
-        <div class="plant-card" data-for="no-release" hidden>
-          <span class="label">The bug</span>
-          <figure class="code"><pre><code>     crazyflie.high_level_commander.stop()  # stops the trajectory and the motors
-<span class="del">-    # The release hands the motors to the high-level commander, so it comes after its stop.</span>
-<span class="del">-    commander.send_notify_setpoint_stop()</span></code></pre><figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/commands.py#L145-L147">commands.py 145-147</a></figcaption></figure>
-          <span class="label">The tests that failed</span>
-          <ul class="failed">
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_commands.py#L266-L277">a motor stop releases the setpoint priority after both stops</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_commands.py#L280-L287">a motor stop without a stream still releases the setpoint priority</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L731-L740">the motor stop at touchdown releases the setpoint priority last</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_transcripts.py#L273-L280">transcript: take-off to touchdown</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_transcripts.py#L283-L291">transcript: a take-over, then a landing</a></li>
-          </ul>
-          <p class="caption">Both transcripts fail: each flight ends in a motor stop.</p>
-        </div>
-        <div class="plant-card" data-for="no-grace" hidden>
-          <span class="label">The bug</span>
-          <figure class="code"><pre><code><span class="del">-    return now - self._take_off_sent_at &lt; TAKE_OFF_STATUS_GRACE</span>
-<span class="add">+    return False</span></code></pre><figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L160">take_off_and_landing.py 160</a></figcaption></figure>
-          <span class="label">The tests that failed</span>
-          <ul class="failed">
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_take_off.py#L379-L389">land right after a take-off lands before the status shows flying</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_take_off.py#L419-L430">land one tick before the end of the take-off grace lands</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_take_off.py#L701-L712">an estimate reset while the drone may be flying is ignored and warned once per streak</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_commands.py#L171-L180">a hover right after the initial climb still flies before the status shows flying</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L459-L476">connecting again warns again about an ignored estimate reset</a></li>
-          </ul>
-        </div>
-        <div class="plant-card" data-for="stale-status" hidden>
-          <span class="label">The bug</span>
-          <figure class="code"><pre><code><span class="del">-    if status is None or status.age(now) &gt; STALE_AFTER or status.value.is_flying:</span>
-<span class="add">+    if status is None or status.value.is_flying:</span></code></pre><figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py#L158">take_off_and_landing.py 158</a></figcaption></figure>
-          <span class="label">The tests that failed</span>
-          <ul class="failed">
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L881-L893">an old on-the-floor status counts as unknown, so it lands</a></li>
-          </ul>
-          <p class="caption">One test caught this one. <span class="term" tabindex="0" data-term="Bug planting">Bug planting</span> shows how many tests stand behind a rule, not only whether one does.</p>
-        </div>
-        <div class="plant-card" data-for="close-link" hidden>
-          <span class="label">The bug</span>
-          <figure class="code"><pre><code><span class="del">-    self._link.close(radio_link_only=self._take_off_and_landing.is_airborne or self._is_drone_state_unknown)</span>
-<span class="add">+    self._link.close(radio_link_only=False)</span></code></pre><figcaption><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L351">adapter.py 351</a></figcaption></figure>
-          <span class="label">The tests that failed</span>
-          <ul class="failed">
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L541-L550">without a Flow deck it refuses to fly and closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L606-L615">opening the link has a time limit, then stops the connection under way without a setpoint</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L618-L638">the time limit itself stops the connection under way before connect cleans up</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L641-L650">reading the parameters has a time limit, then closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L699-L707">the interrupt signal while the link opens gets through and stops the connection under way</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L710-L718">the interrupt signal while reading the parameters gets through and closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L742-L748">a missing log variable says to update the firmware</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L859-L868">a flying drone is refused before the estimate reset and without a zero-thrust setpoint</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L871-L881">a status that never arrives is a time-limit error that closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1030-L1038">a failure while connecting to take over closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1041-L1055">taking over a drone with no finite estimate points to the emergency stop (two cases)</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1120-L1136">an estimate arriving after a take-over times out still points to the emergency stop</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L552-L578">a landing that raises sends the firmware's land, then the release, then closes only the radio link</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L603-L617">an error in the last resort is logged, not raised, and the radio link still closes</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L620-L646">a release that raises in the last resort is logged and the link stays open for the land</a></li>
-            <li><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_landing.py#L960-L975">after a lost link in flight, disconnect closes without landing and says the drone may still be flying</a></li>
-          </ul>
-        </div>
-      </div>
+      <svg id="ll-strip" viewBox="0 0 760 84" role="slider" tabindex="0" aria-label="The cflib call the link is lost before" aria-valuemin="1"></svg>
+      <div class="ll-outcomes" id="ll-outcomes" aria-label="The three outcomes"></div>
     </div>
-    <figcaption>Each bug was planted alone in a copy of the code at the pinned commit, and the tests in <code>tests/drone/crazyflie/</code> were run once; the list is every test that failed. A planted bug is never committed. The project's rule: break the behavior a test guards, one small change at a time, and check that the test fails (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/coding-style.md#tests">coding-style.md, tests</a>).</figcaption>
+    <div class="panel ll-card" id="ll-card" aria-live="polite"></div>
+    <figcaption>Recorded by running the test's cases at the pinned commit: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1566-L1603">test_adapter_connect.py 1566-1603</a>, against its <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L104-L301">fake cflib</a>. What each cflib call does with no link is in the <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register</a>. <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0095-a-link-lost-while-connecting-ends-connect-with-the-lost-links-error.md">ADR-0095</a>, <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0038-connecting-to-a-flying-drone.md">ADR-0038</a>.</figcaption>
   </figure>
 
+  <details class="more why">
+    <summary><span class="kind">Why it's built this way</span>Why one test lists the calls itself</summary>
+    <div class="body">
+      <p>A <span class="term" tabindex="0" data-term="Lost link">lost link</span> can come at any moment, and each <span class="term" tabindex="0" data-term="cflib">cflib</span> call fails in its own way once it has: a parameter read raises, a <span class="term" tabindex="0" data-term="Log block">log block</span>'s start does nothing, and the wait for the parameters never ends. A hand-written test for a few moments would miss the rest, and a call added to <code>connect()</code> later would get no test at all.</p>
+      <p>Instead, when pytest collects the tests, the file runs one <code>connect()</code> against the fake, lists every cflib call it made, and makes one case of the test per call. A new call gets its case with no new test. Each new test is also checked the other way, by <span class="term" tabindex="0" data-term="Bug planting">bug planting</span>: break the rule it guards and see that it fails (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/coding-style.md#tests">coding-style.md, tests</a>).</p>
+      <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1555-L1558">test: the calls are listed</a></div>
+    </div>
+  </details>
+
+  <h3 class="sub">How it's tested</h3>
   <div class="kinds">
     <div class="panel">
       <span class="label">Unit tests</span><h3>Rules, one at a time</h3>
@@ -1269,7 +1217,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
     </div>
     <div class="panel">
       <span class="label">Connecting</span><h3>A fake cflib that can fail anywhere</h3>
-      <p>The connect tests' fake cflib sends each log block's first sample, delays it or never sends it, and can lose the link just before any call. One test loses the link before every cflib call of a real connect, so a call added later gets its case with no new test.</p>
+      <p>The connect tests' fake cflib sends each log block's first sample, delays it or never sends it, and can lose the link just before any call: the strip above.</p>
       <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L104-L301">the fake cflib</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1555-L1558">test: the calls are listed</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/drone/crazyflie/test_adapter_connect.py#L1566-L1603">test: each call</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0095-a-link-lost-while-connecting-ends-connect-with-the-lost-links-error.md">ADR-0095</a></div>
     </div>
     <div class="panel">
@@ -1316,6 +1264,83 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
     <p>Every link opens the repository at commit <code>f223408</code>.</p>
   </div>
 </footer>
+
+<!-- The lost-link strip's cases in section 8, written by tools/tour_link_loss.py from the pinned commit. -->
+<script type="application/json" id="link-loss">
+{"cases": [
+{"index": 2, "call": "wait_for_params()", "connect_line": 175, "connect_step": "self._link.open()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 3, "call": "cf.param.get_value('deck.bcFlow2')", "connect_line": 176, "connect_step": "if not self._link.is_deck_attached(\"deck.bcFlow2\", \"deck.bcFlow\"):", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 4, "call": "log_block_state.add_variable('stateEstimate.x', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 5, "call": "log_block_state.add_variable('stateEstimate.y', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 6, "call": "log_block_state.add_variable('stateEstimate.z', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 7, "call": "log_block_state.add_variable('stateEstimate.vx', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 8, "call": "log_block_state.add_variable('stateEstimate.vy', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 9, "call": "log_block_state.add_variable('stateEstimate.vz', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 10, "call": "log_block_state.add_variable('supervisor.info', None)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 11, "call": "cf.log.add_config(...)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 12, "call": "log_block_state.data_received_cb.add_callback(...)", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 13, "call": "log_block_state.start()", "connect_line": 180, "connect_step": "self._log_blocks.start_state_logging()", "outcome": "radio_link_only", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 14, "call": "cf.param.set_value('kalman.resetEstimation', 1)", "connect_line": 181, "connect_step": "self._settle_whether_the_drone_is_flying(self._wait_for_drone_status())", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 15, "call": "cf.param.add_update_callback(...)", "connect_line": 182, "connect_step": "self._link.write_thrust_base()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 16, "call": "cf.param.set_value('posCtlPid.thrustBase', 43000)", "connect_line": 182, "connect_step": "self._link.write_thrust_base()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 17, "call": "cf.param.get_value('deck.bcMultiranger')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 18, "call": "log_block_battery.add_variable('pm.vbat', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 19, "call": "cf.log.add_config(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 20, "call": "log_block_battery.data_received_cb.add_callback(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 21, "call": "log_block_battery.start()", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 22, "call": "log_block_down.add_variable('range.zrange', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 23, "call": "log_block_down.add_variable('kalman.varPX', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 24, "call": "log_block_down.add_variable('kalman.varPY', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 25, "call": "cf.log.add_config(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 26, "call": "log_block_down.data_received_cb.add_callback(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 27, "call": "log_block_down.start()", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 28, "call": "log_block_diagnostic.add_variable('stateEstimate.roll', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 29, "call": "log_block_diagnostic.add_variable('stateEstimate.pitch', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 30, "call": "log_block_diagnostic.add_variable('stateEstimate.yaw', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 31, "call": "log_block_diagnostic.add_variable('motor.m1', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 32, "call": "log_block_diagnostic.add_variable('motor.m2', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 33, "call": "log_block_diagnostic.add_variable('motor.m3', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 34, "call": "log_block_diagnostic.add_variable('motor.m4', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 35, "call": "log_block_diagnostic.add_variable('motion.squal', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 36, "call": "log_block_diagnostic.add_variable('motion.shutter', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 37, "call": "log_block_diagnostic.add_variable('pm.vbatMV', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 38, "call": "cf.log.add_config(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 39, "call": "log_block_diagnostic.data_received_cb.add_callback(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 40, "call": "log_block_diagnostic.start()", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 41, "call": "log_block_controller.add_variable('pid_attitude.roll_outI', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 42, "call": "log_block_controller.add_variable('pid_attitude.pitch_outI', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 43, "call": "log_block_controller.add_variable('pid_rate.roll_outI', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 44, "call": "log_block_controller.add_variable('pid_rate.pitch_outI', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 45, "call": "log_block_controller.add_variable('controller.cmd_roll', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 46, "call": "log_block_controller.add_variable('controller.cmd_pitch', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 47, "call": "log_block_controller.add_variable('controller.roll', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 48, "call": "log_block_controller.add_variable('controller.pitch', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 49, "call": "log_block_controller.add_variable('gyro.x', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 50, "call": "log_block_controller.add_variable('gyro.y', 'FP16')", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 51, "call": "cf.log.add_config(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 52, "call": "log_block_controller.data_received_cb.add_callback(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 53, "call": "log_block_controller.start()", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 54, "call": "log_block_multiranger.add_variable('range.front', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 55, "call": "log_block_multiranger.add_variable('range.back', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 56, "call": "log_block_multiranger.add_variable('range.left', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 57, "call": "log_block_multiranger.add_variable('range.right', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 58, "call": "log_block_multiranger.add_variable('range.up', None)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 59, "call": "cf.log.add_config(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 60, "call": "log_block_multiranger.data_received_cb.add_callback(...)", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 61, "call": "log_block_multiranger.start()", "connect_line": 183, "connect_step": "self._log_blocks.start_remaining_logging(has_multiranger=self._link.is_deck_attached(\"deck.bcMultiranger\"))", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 62, "call": "cf.param.get_value('deck.bcBuzzer')", "connect_line": 186, "connect_step": "self._log_whether_the_buzzer_deck_is_attached()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 63, "call": "log_block_take_off.add_variable('stateEstimate.roll', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 64, "call": "log_block_take_off.add_variable('stateEstimate.pitch', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 65, "call": "log_block_take_off.add_variable('stateEstimate.yaw', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 66, "call": "log_block_take_off.add_variable('motor.m1', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 67, "call": "log_block_take_off.add_variable('motor.m2', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 68, "call": "log_block_take_off.add_variable('motor.m3', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 69, "call": "log_block_take_off.add_variable('motor.m4', None)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 70, "call": "cf.log.add_config(...)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "cflib_close", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 71, "call": "log_block_take_off.data_received_cb.add_callback(...)", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "first_snapshot", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"},
+{"index": 72, "call": "log_block_take_off.start()", "connect_line": 189, "connect_step": "self._log_blocks.create_take_off_block()", "outcome": "first_snapshot", "error": "ConnectionError: The radio link to the drone was lost: Too many packets lost"}
+]}
+</script>
 
 <!-- The code's numbers at the pinned commit, written by tools/tour_numbers.py: don't edit by hand. -->
 <script type="application/json" id="tour-numbers">
