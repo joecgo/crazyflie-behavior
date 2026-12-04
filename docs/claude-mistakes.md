@@ -72,11 +72,11 @@ entries go at the top of their section without an ID.
 | design | 8 | 26 |
 | safety design | 5 | 23 |
 | recommendation | 7 | 10 |
-| environment | 4 | 13 |
-| communication | 22 | 96 |
+| environment | 4 | 14 |
+| communication | 23 | 96 |
 | testing | 2 | 46 |
 | process | 9 | 57 |
-| **Total** | **57** | **271** |
+| **Total** | **58** | **272** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -86,13 +86,13 @@ entries go at the top of their section without an ID.
 | records-ahead-of-code | 47 |
 | how-I-work | 41 |
 | weak-test | 38 |
-| vocabulary | 31 |
+| vocabulary | 32 |
 | safety-judgment | 18 |
 | window-between-steps | 17 |
 | recommendation | 15 |
 | message-misstates-outcome | 15 |
 | reading-field-data | 15 |
-| environment | 12 |
+| environment | 13 |
 | leftover-state | 4 |
 <!-- end generated -->
 
@@ -112,6 +112,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
+| M-329 | 2026-12-03 | The drone status's local variables were named `bitfield`, after their type | communication | vocabulary | Q-58 |
 | M-328 | 2026-12-03 | A drafted review reply put a wait in `connect()` that is in `disconnect()` | communication | said-without-checking | working rule 2: read the code, and its caller, before saying where it runs |
 | M-327 | 2026-12-03 | `_init_drivers_once` set its once-only flag on the calling class | design | said-without-checking | the flag is read and set on `CrazyflieLink` by name, in a static method |
 | M-326 | 2026-12-03 | New names, docstrings and comments broke the rules written that morning | communication | vocabulary | the project review's fresh read (step 7), which caught them |
@@ -446,6 +448,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-329, 2026-12-03: The drone status's local variables were named `bitfield`, after their type
+
+- **What happened:** splitting `connect()`'s status step (`49a72a9`, M-313) named the value `_wait_for_drone_status` returns `bitfield`, which says how it's stored, not what it holds: against "Name things after what they hold", in the coding style since 2026-10-18. `_log_whether_the_drone_arms_itself` and `LogBlocks._on_state` had the same name since 2026-11-03. Fixed: `_wait_for_drone_status` returns a `DroneStatus`, held in `drone_status`; the raw value is `status_flags` everywhere, in `latest_status_flags` and `drone_status_from_flags` too.
+- **Caught at:** Joe's review of pull request #32 (`adapter.py` 175).
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-58.
+- **Takeaway:** no lint can tell a type's name from a name for what a value holds, so the step is a review question: Q-58.
+
 ### M-314, 2026-12-03: Take-off and landing's tick updates read the clock though they have the tick's snapshot
 
 - **What happened:** `_update_initial_climb` and `_update_landing` take the tick's snapshot but read "now" from `clock.now()`, so one tick's decisions can see two times. They came with `9deb5a4` (2026-11-07, 14:54); the coding-style rule "Code that has a snapshot takes 'now' from `snapshot.time`" came 46 minutes later in `ddd1c3b`, with no search for code that already broke it. Stage 4 of the adapter split (ADR-0093) moved both functions as they were, and no review question asks where a function's time comes from. Still unfixed: the snapshot revision (backlog #177) decides how.
@@ -485,6 +496,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-330, 2026-12-03: A bug-planting script wrote Windows line endings into three files again
+
+- **What happened:** planting bugs for ADR-0102 and ADR-0103, the script used `read_text` and `write_text`, which write CRLF on Windows. `adapter.py`, `mock_adapter.py` and `docs/decision-backlog.md` came out CRLF: M-319's mistake, the same day, by another script.
+- **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`. Converted back to LF and checked for no `\r`.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree.
+- **Takeaway:** the second time, so the step is a helper: a bug-planting script reads and writes bytes (`read_bytes`, `write_bytes`), never text.
 
 ### M-328, 2026-12-03: A drafted review reply put a wait in `connect()` that is in `disconnect()`
 

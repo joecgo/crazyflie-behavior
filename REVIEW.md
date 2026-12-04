@@ -193,6 +193,8 @@ A review walks only the sections for the paths it touches:
   a golden file the new code wrote replacing the old one? Does the golden
   file's diff show only that change? A golden file edited in place is the
   missed bump it exists to catch (ADR-0089). (M-222)
+- **Q-58.** Does each new name, local variables included, say what the value
+  holds, not its type or storage (`bitfield`, `result`, `data`)? (M-329)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.
