@@ -50,6 +50,11 @@ From Joe's feedback on chapter 1 (2026-11-27).
   evidence, and the evidence against.
 - A diagram that shows a failure also shows what the design does about it.
   A failure with no answer only alarms.
+- A figure about a test says what would go wrong without it: the failures
+  it prevents, each with its evidence. More than a sentence goes in a
+  drop-down above the figure (section 8's "What it guards against"). Write
+  them as what a change could cause, not "bring back": the reader would
+  take that as a failure that happened.
 
 ## Glossary dots
 
@@ -145,8 +150,7 @@ Joe reviewed chapter 1 and left these with no notes, so reuse them:
 - A stack of layers in SVG, each opening a side card (section 1).
 - A list of buttons with a side card: modules with a length bar (section 2),
   steps with a time-limit bar (section 7), failures with a numbered chain of
-  what happens (section 8), planted bugs with every test that failed
-  (section 9).
+  what happens (section 8).
 - A timeline of packets and ticks: click a tick for each value's age in a
   table, and a button that drops packets (section 3).
 - An animated flight with a time slider, and a state machine and the
@@ -154,9 +158,18 @@ Joe reviewed chapter 1 and left these with no notes, so reuse them:
   (section 5).
 - A calculator with example presets that highlights the rule that decided
   (section 6).
+- A strip of every case a test runs, grouped and coloured by outcome, with
+  a numbered button per outcome and a three-line card: where, what the
+  design does, how the run ends (section 8, the link lost before each cflib
+  call).
 
-What didn't work: a step-through of sends whose states used words the page
-never explained, with no consequence shown (section 4, removed).
+What didn't work:
+
+- A step-through of sends whose states used words the page never
+  explained, with no consequence shown (section 4, removed).
+- A list of planted bugs with every test that failed (section 9, removed
+  2026-12-04): Joe found the interaction weak, and the tour doesn't need
+  to show how bug planting works.
 
 ## Form
 
@@ -190,7 +203,8 @@ never explained, with no consequence shown (section 4, removed).
 - Stay hand-written: example inputs, the model's own choices, quotes of a
   transcript, and numbers from the facts register (linked).
 - Moving the pin: replace the hash on the page, in its full and short forms,
-  then run `tools/tour_numbers.py` and `tools/tour_excerpts.py`. List the
+  then run `tools/tour_numbers.py`, `tools/tour_excerpts.py` and
+  `tools/tour_link_loss.py` (chapter 1's lost-link cases). List the
   files changed since the old pin (`git diff --name-only`) and check every line link into one of them: the
   link test passes on a link whose lines have only shifted.
 - A number is shown in its shortest form, with a non-breaking space before
