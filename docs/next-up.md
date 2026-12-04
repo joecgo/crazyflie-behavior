@@ -30,9 +30,10 @@ move the item, renumber "Next three", and update "Last commit" and
 - Pull request #32 (https://github.com/joecgo/crazyflie-behavior/pull/32,
   `acb0903..1c2feab`) is open for Joe to read, with no review packet.
 - Pull request #33 (`review-base/2026-12-03-2..review/2026-12-03-2`, from
-  `1c2feab` to this page's commit) holds what came after #32: ADR-0102,
-  ADR-0103, the fix for Joe's `bitfield` comment and the no-global-data
-  rule. The review queue is posted as its comments; no review packet.
+  `1c2feab` to this page's commit) holds what came after pull request #32:
+  ADR-0102, ADR-0103, the fix for Joe's `bitfield` comment and the
+  no-global-data rule. The review queue is posted as its comments; no review
+  packet.
 - The time rule stays broken in `_update_initial_climb`, `_update_landing`,
   the take-off block's stop check and the mock adapter's update until #177 is
   built.
