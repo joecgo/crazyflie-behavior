@@ -69,30 +69,30 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 26 |
+| design | 8 | 27 |
 | safety design | 5 | 23 |
 | recommendation | 7 | 10 |
-| environment | 4 | 14 |
-| communication | 23 | 97 |
+| environment | 4 | 15 |
+| communication | 24 | 99 |
 | testing | 2 | 46 |
-| process | 9 | 58 |
-| **Total** | **58** | **274** |
+| process | 9 | 60 |
+| **Total** | **59** | **280** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 76 |
+| said-without-checking | 78 |
 | records-ahead-of-code | 47 |
-| how-I-work | 42 |
+| how-I-work | 45 |
 | weak-test | 38 |
 | vocabulary | 32 |
 | safety-judgment | 18 |
 | window-between-steps | 17 |
+| environment | 15 |
 | recommendation | 15 |
 | message-misstates-outcome | 15 |
 | reading-field-data | 15 |
-| environment | 13 |
 | leftover-state | 4 |
 <!-- end generated -->
 
@@ -112,6 +112,13 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-339 | 2026-12-04 | "For example" put on a sentence that described the mechanism | communication | how-I-work | working rule 7 |
+| M-338 | 2026-12-04 | A lost-link key swatch took the page's `.stop` section style | design | environment | the project-tour skill's screenshot step |
+| M-337 | 2026-12-04 | A shell command that waited for input | process | how-I-work | none yet |
+| M-336 | 2026-12-04 | The tour's "bring back" wording implied failures that had happened | communication | said-without-checking | none yet |
+| M-335 | 2026-12-04 | Shared records written while another work session held them, again | process | how-I-work | none yet |
+| M-334 | 2026-12-04 | ADR-0102 gave a wrong reason for `connect()`'s check coming before the `try` | communication | said-without-checking | working rule 2 |
+| M-333 | 2026-12-04 | A bug-planting script wrote Windows line endings again, against M-330's takeaway | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
 | M-332 | 2026-12-04 | A suggested docstring wording that was wrong after a failed `connect()` | communication | said-without-checking | working rule 2 |
 | M-331 | 2026-12-03 | Pushed a commit that fails its tests, because a pipe hid the failure | process | how-I-work | working rule 10; the fix's command checks pytest's own exit status before it commits or pushes |
 | M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
@@ -450,6 +457,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-336, 2026-12-04: The tour's "bring back" wording implied failures that had happened
+
+- **What happened:** drafting why chapter 1's lost-link test matters, Claude wrote that without it a change to `connect()` "could bring back any of three failures", one of them a drone dropped from the air. None had happened.
+- **Caught at:** Joe read the draft: it made it sound as if Joe had dropped a drone before. Reworded before any commit.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** none yet.
+- **Takeaway:** "bring back" and "again" claim a history, so write them only for a failure that happened.
+
 ### M-329, 2026-12-03: The drone status's local variables were named `bitfield`, after their type
 
 - **What happened:** splitting `connect()`'s status step (`49a72a9`, M-313) named the value `_wait_for_drone_status` returns `bitfield`, which says how it's stored, not what it holds: against "Name things after what they hold", in the coding style since 2026-10-18. `_log_whether_the_drone_arms_itself` and `LogBlocks._on_state` had the same name since 2026-11-03. Fixed: `_wait_for_drone_status` returns a `DroneStatus`, held in `drone_status`; the raw value is `status_flags` everywhere, in `latest_status_flags` and `drone_status_from_flags` too.
@@ -498,6 +514,60 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-339, 2026-12-04: "For example" put on a sentence that described the mechanism
+
+- **What happened:** porting the lost-link mockup's drop-down, Claude changed "So when pytest collects the tests" to "For example, when pytest", applying the tour skill's rule about examples to a sentence that wasn't one.
+- **Caught at:** rereading, before Joe saw it. Now "Instead, when pytest".
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 7.
+- **Takeaway:** read a rule plainly before acting on it.
+
+### M-338, 2026-12-04: A lost-link key swatch took the page's `.stop` section style
+
+- **What happened:** the strip's key used `<i class="stop">`, and `tour.css` styles `.stop` as a section, so the swatch drew as a tall bar.
+- **Caught at:** the desktop screenshot, before the commit. The classes are now `k-before`, `k-stop` and so on.
+- **Kind:** design.
+- **Pattern:** environment.
+- **Guard:** the project-tour skill's screenshot step.
+- **Takeaway:** prefix the class names of a new figure.
+
+### M-337, 2026-12-04: A shell command that waited for input
+
+- **What happened:** writing two scratch files in one Bash call, Claude left a `cat >` with no heredoc in front of the real one. It waited on stdin until the 2-minute time limit, and nothing was written.
+- **Caught at:** the time limit. Stopped, and redone with the Write tool.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** write a file of more than a few lines with the Write tool.
+
+### M-335, 2026-12-04: Shared records written while another work session held them, again
+
+- **What happened:** adding the explain-back rule, Claude edited the next-up brief and the mistakes log (an entry, numbered with `mistakes_log.py write`) without asking whether another work session held them. Both files already had uncommitted changes from today when the session started. Joe was working in another session. Nothing was lost: the files' last changes were Claude's own, so they were undone and the edits moved to `drafts/2026-12-04-explain-back-rule-records.md`.
+- **Caught at:** Joe's answer to a question about ADR-0102, that he was working in another session.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** the second time (M-167), so the ladder's second step: a helper. Proposed to Joe: before a work session edits a shared record, it asks whether another work session is open when `git status` shows uncommitted changes to any of them at its start.
+
+### M-334, 2026-12-04: ADR-0102 gave a wrong reason for `connect()`'s check coming before the `try`
+
+- **What happened:** ADR-0102, the comment above the check in the Crazyflie adapter's `connect()` and E35's notes say a check inside the `try` would raise into its cleanup, which would close the open link. But `_build_parts()` runs before the `try` and replaces `self._link` with a new, unopened link part: a check there never raises, a second link opens, and the first is orphaned. The cleanup would close only the new link.
+- **Caught at:** reading `connect()` and `_build_parts()` to quote them in E35's rewrite, after Joe asked that explain-backs quote their code. Nothing in the code's behavior was wrong: the check is first. ADR-0102 and the comment are unchanged for now, since another work session is working on that code.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2.
+- **Takeaway:** a reason why lines must come in an order is a claim about the code: trace what each earlier line changes, here which object `self._link` names.
+
+### M-333, 2026-12-04: A bug-planting script wrote Windows line endings again, against M-330's takeaway
+
+- **What happened:** planting bugs for ADR-0101, the script used `read_text` and `write_text`, though M-330's takeaway the day before said to read and write bytes. `safety_layer.py` came out CRLF, and the script's "restored: True" compared text, which can't see line endings.
+- **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`, before the project review. Converted back to LF; `git ls-files --eol` shows `w/lf`.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree.
+- **Takeaway:** the third time for a planting script (M-169, M-265, M-330), so the ladder's third step: a machine check. A test that fails when a tracked text file's working copy has CRLF would catch it at the planting run's own test pass. Proposed to Joe, who chose no mechanism (2026-12-04): it stays a rule, and a planting script reads and writes bytes.
 
 ### M-332, 2026-12-04: A suggested docstring wording that was wrong after a failed `connect()`
 
