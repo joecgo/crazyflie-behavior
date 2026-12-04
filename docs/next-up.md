@@ -9,8 +9,10 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-04 (Pacific)
-- **Last commit:** the records commit that closes pull request #33, after the
-  `connect()` docstring fix. All pushed. Uncommitted: nothing.
+- **Last commit:** the records commit that sets Airworthy's tour at the
+  overview and chapters 1 and 2. All pushed. Uncommitted: nothing.
+- **The tour:** chapter 2 (the safety layer) is left for Airworthy, proposed
+  after #171; chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 

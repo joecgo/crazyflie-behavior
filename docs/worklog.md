@@ -29,12 +29,16 @@ Milestones so far:
      regression suite (failsafe low, failsafe high, and a 0.5 m hover for
      5 s with chirps) is flown partway through (after the take-off and
      landing refactor) and at the end. Done when the final session passes.
-  6. The project tour. Done when it's published.
+  6. The project tour. Done when the overview, chapter 1 (the Crazyflie
+     adapter) and chapter 2 (the safety layer) are published. Chapter 3 (the
+     tick) belongs to the next milestone, on an interaction loop with a
+     human.
   7. Joe reviews all the code line by line, aside from tests. Done when
      REVIEW.md's review log covers every file that isn't a test.
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-04 | ~0.5 | Airworthy | **Closing out #33, and the tour's scope.** Closed pull request #33 after rewording `connect()`'s already-connected error (M-332). Looked at which files remain to be reviewed and planned the tour's chapters. Joe set Airworthy's tour at the overview and chapters 1 and 2 (the safety layer), with chapter 3 (the tick) in the next milestone; the goal and the glossary's *Airworthy* say so. |
 | 2026-12-03 | ~7.25 | Airworthy | **Pull request #31's review and its fixes.** Joe finished reading the code, and Claude built the fixes: ADR-0099 (both final descents at one speed, a speed constant per part), `log_helpers.py` (ADR-0100), `is_take_off_log_enabled`, `connect()`'s steps split and the placeholder headers removed. Decided ADR-0101 (#171's take-off velocity check, not built). `/project-review` at max: 19 findings, all fixed or decided. Committed, pull request #32 opened, #31 answered and closed, and a coding-style rule against global data. In the evening, ADR-0102 (`connect()` raises while a link is open) and ADR-0103 (a hover is a relative zero `go_to`) decided and built, and Joe's PR 32 comment fixed (`status_flags`). Counted from late on 12-02. Mistakes M-311 to M-331. |
 | 2026-12-02 | ~1.75 | Airworthy | **Pull request #31's review.** Joe read the code and asked about the link part, drone time and the snapshot, the take-off block, `commands.py` and take-off and landing. |
 | 2026-11-29 | ~3.5 | Airworthy | **Project tour: the overview page.** Built and published the tour's overview, "Data In, Commands Out" (`docs/tour/index.html`), with `tools/tour_excerpts.py` writing every excerpt on both pages (ADR-0098); step comments in the hand-over and chapter 1 pinned to them; ADR-0097 committed for the other session; copied to joecgo.com/crazyflie-project-tour (`joecgo/portfolio` `a3862c0`), the live files matching. |
@@ -189,5 +193,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~51.25 |
-| **Total** | **~131** |
+| Airworthy | ~51.75 |
+| **Total** | **~131.5** |
