@@ -893,12 +893,38 @@ def test_a_take_off_is_refused_without_a_fresh_velocity_uncertainty() -> None:
     stale = snapshot(ARMED, velocity_uncertainty_age=STALE_AFTER + 0.01)
     not_a_number = snapshot(ARMED, velocity_uncertainty=math.nan)
 
-    for refused in (missing, stale, not_a_number):
-        assert judge(TakeOff(1.0), refused) == Verdict.refused("no fresh velocity uncertainty")
+    assert judge(TakeOff(1.0), missing) == Verdict.refused("no velocity uncertainty yet")
+    assert judge(TakeOff(1.0), stale) == Verdict.refused(
+        f"velocity uncertainty is {STALE_AFTER + 0.01:.2f} s old (stale after {STALE_AFTER:g} s)"
+    )
+    assert judge(TakeOff(1.0), not_a_number) == Verdict.refused("velocity uncertainty isn't a number")
 
 
 def test_a_take_off_is_approved_on_a_velocity_uncertainty_exactly_at_its_age_limit() -> None:
     assert judge(TakeOff(1.0), snapshot(ARMED, velocity_uncertainty_age=STALE_AFTER)).is_approved
+
+
+@pytest.mark.parametrize("velocity_uncertainty", [0.01, NO_FLOW], ids=["with flow", "without flow"])
+def test_a_take_off_is_refused_without_a_fresh_finite_velocity_estimate(velocity_uncertainty: float) -> None:
+    """A velocity estimate that isn't finite isn't written, so the last finite one can go stale
+    while the position estimate stays fresh (ADR-0101)."""
+    base = snapshot(ARMED, velocity_uncertainty=velocity_uncertainty)
+    missing = replace(base, velocity_estimate=None)
+    stale = replace(base, velocity_estimate=stamped(Vector3.ZERO, STALE_AFTER + 0.01))
+    not_finite = with_estimate(base, velocity=Vector3(0.0, 0.0, math.inf))
+
+    assert safety_pre_check(stale) == []  # the safety pre-check doesn't check the velocity estimate
+    assert judge(TakeOff(1.0), missing) == Verdict.refused("no velocity estimate yet")
+    assert judge(TakeOff(1.0), stale) == Verdict.refused(
+        f"velocity estimate is {STALE_AFTER + 0.01:.2f} s old (stale after {STALE_AFTER:g} s)"
+    )
+    assert judge(TakeOff(1.0), not_finite) == Verdict.refused("velocity estimate isn't finite: (0.00, 0.00, inf) m/s")
+
+
+def test_a_take_off_is_approved_on_a_velocity_estimate_exactly_at_its_age_limit() -> None:
+    at_the_limit = replace(snapshot(ARMED), velocity_estimate=stamped(Vector3.ZERO, STALE_AFTER))
+
+    assert judge(TakeOff(1.0), at_the_limit).is_approved
 
 
 def test_an_estimate_reset_is_approved_only_on_the_floor() -> None:

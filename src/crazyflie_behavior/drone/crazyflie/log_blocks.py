@@ -286,10 +286,12 @@ class LogBlocks:
                 logger.info("Finite estimates are back after %d dropped state packets", self._dropped_state_count)
                 self._dropped_state_count = 0
             return
-        # An estimate that isn't finite is dropped, so any earlier finite one stays
-        # and goes stale, and the safety pre-check fails on it (ADR-0030). The
-        # drone's own estimate is then NaN, so it can't follow the failsafe's
-        # landing either (ADR-0045, backlog #45).
+        # A position or velocity estimate that isn't finite isn't written, so the
+        # last finite one stays in the telemetry buffer and goes stale. The safety
+        # pre-check fails on a stale position estimate (ADR-0030); a stale velocity
+        # estimate only refuses a take-off (ADR-0101). These values are the drone's
+        # own estimate, so the drone can't follow the failsafe's landing either
+        # (ADR-0045, backlog #45).
         if position.is_finite():
             self._telemetry.write_position_estimate(position, drone_time)
         if velocity.is_finite():

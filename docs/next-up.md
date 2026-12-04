@@ -12,10 +12,13 @@ move the item, renumber "Next three", and update "Last commit" and
 - **Last commit:** the records commit that sets Airworthy's tour at the
   overview and chapters 1 and 2. All pushed. Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy, proposed
-  after #171; chapter 3 (the tick) is in the next milestone.
+  after ADR-0101's build; chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **ADR-0101** (2026-12-04): the take-off rule refuses a velocity estimate
+  that is missing, stale or not finite, with or without flow. Built, with a
+  project review at high with `fresh` (8 findings, all fixed).
 - **ADR-0102 and ADR-0103** (2026-12-03, evening): `connect()` raises while a
   link is open; a hover is a relative zero `go_to`. Built, with Joe's PR 32
   comment (`bitfield` is now `status_flags`), a project review at high with
@@ -43,8 +46,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 1. #177, the snapshot revision: its options with `/decide`, before any code
    (notes in `docs/decision-backlog/177.md`). Opus, high.
-2. Build ADR-0101 (#171), the take-off request's velocity age check. Opus, max.
-3. #158, one shared cflib fake for the adapter tests, after #177. Opus, high.
+2. #158, one shared cflib fake for the adapter tests, after #177. Opus, high.
 
 ## Explain-backs waiting
 

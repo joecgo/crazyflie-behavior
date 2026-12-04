@@ -1,13 +1,13 @@
 # 0101: The safety layer's answer to a take-off request checks the velocity estimate's age
 
-- **Status:** Accepted. Not built yet: backlog #171.
+- **Status:** Accepted. Amends [ADR-0054](0054-a-fresh-estimate-for-every-take-off.md): the take-off rule also checks the velocity estimate, with or without flow.
 - **Date:** 2026-12-03
-- **Origin:** Mine. Reviewing pull request #31 on 2026-11-27, I asked why the safety pre-check doesn't check the velocity estimate's age, and chose a check there; on 2026-12-03 I moved it to the take-off request's check alone.
+- **Origin:** Mixed. Mine: reviewing pull request #31 on 2026-11-27, I asked why the safety pre-check doesn't check the velocity estimate's age, and chose a check there; on 2026-12-03 I moved it to the take-off request's check alone. Checking it with or without flow was an AI recommendation I accepted while it was built (2026-12-04).
 
 ## Context
 
 The safety pre-check doesn't check the velocity estimate's age. The take-off
-check (`_judge_take_off_estimate`, ADR-0054) reads the velocity estimate to
+rule (`_judge_take_off_estimate`, ADR-0054) reads the velocity estimate to
 refuse a drone still moving on the floor, with no age check either. The state
 block carries the position estimate, the velocity estimate and the drone
 status in one packet, so the velocity normally goes stale with the position.
@@ -23,15 +23,18 @@ isn't true for a velocity dropped alone.
 - **A. The safety pre-check checks the velocity estimate's age** (my first
   choice, 2026-11-27): every tick fails on a velocity dropped alone, even in
   flight, where nothing reads the velocity yet.
-- **B. Only the take-off check does:** the one place that reads the velocity
+- **B. Only the take-off rule does:** the one place that reads the velocity
   estimate.
 - **C. No check:** a stale velocity can approve a take-off.
 
 ## Decision
 
-B. The take-off check refuses a velocity estimate that is missing, older
+B. The take-off rule refuses a velocity estimate that is missing, older
 than `STALE_AFTER` or not finite, as it already refuses a stale velocity
-uncertainty. The safety pre-check stays as it is. The Multi-ranger's readings
+uncertainty. It does so with or without flow: the values the adapter drops
+are the drone's own estimate, so a velocity dropped alone means the drone's
+velocity estimate is broken, which matters on a dark floor too. The safety
+pre-check stays as it is. The Multi-ranger's readings
 get no age check until a behavior steers by them (backlog #49).
 
 ## Failure modes
@@ -51,6 +54,7 @@ get no age check until a behavior steers by them (backlog #49).
 - In flight, a velocity dropped alone still goes unnoticed. A behavior that
   reads the velocity estimate adds the check in its own ADR.
 - Once built, the project tour's sentence that the pre-check doesn't check
-  the velocity estimate's age gains the take-off check at its next pin move
+  the velocity estimate's age gains the take-off rule at its next pin move
   (#180).
-- No glossary change.
+- The glossary gains *Take-off rule*, and *Safety pre-check* names the
+  values it checks (2026-12-04, with the build).

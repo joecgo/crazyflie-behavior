@@ -261,22 +261,39 @@ def _judge_on_the_floor(snapshot: Snapshot) -> Verdict | None:
 
 
 def _judge_take_off_estimate(snapshot: Snapshot) -> Verdict:
-    """On the floor; with flow arriving, the estimate must also be still at the reset point (ADR-0054).
+    """On the floor, with a fresh velocity uncertainty and a fresh, finite velocity estimate (ADR-0101).
 
-    Without flow, the take-off goes ahead: the initial climb checks the flow at the final descent height (ADR-0077).
+    With flow arriving, the position and velocity estimates must also show the drone still, at the reset
+    point (ADR-0054). Without flow, the take-off goes ahead: the initial climb checks the flow at the final
+    descent height (ADR-0077).
     """
     floor_refusal = _judge_on_the_floor(snapshot)
     if floor_refusal is not None:
         return floor_refusal
     uncertainty = snapshot.velocity_uncertainty
-    if uncertainty is None or uncertainty.age(snapshot.time) > STALE_AFTER or math.isnan(uncertainty.value):
-        return Verdict.refused("no fresh velocity uncertainty")
+    if uncertainty is None:
+        return Verdict.refused("no velocity uncertainty yet")
+    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, STALE_AFTER), snapshot.time)
+    if stale is not None:
+        return Verdict.refused(stale)
+    if math.isnan(uncertainty.value):
+        return Verdict.refused("velocity uncertainty isn't a number")
+    # The safety pre-check doesn't check the velocity estimate, which can go stale while the position
+    # estimate stays fresh (ADR-0101).
+    velocity = snapshot.velocity_estimate
+    if velocity is None:
+        return Verdict.refused("no velocity estimate yet")
+    stale = _staleness(_CheckedValue("velocity estimate", velocity, STALE_AFTER), snapshot.time)
+    if stale is not None:
+        return Verdict.refused(stale)
+    if not velocity.value.is_finite():
+        v = velocity.value
+        return Verdict.refused(f"velocity estimate isn't finite: ({v.x:.2f}, {v.y:.2f}, {v.z:.2f}) m/s")
     if uncertainty.value >= FLOW_VELOCITY_UNCERTAINTY:
         return Verdict.approved()  # no flow: nothing to check the estimate against
-    velocity = snapshot.velocity_estimate
     position = snapshot.position_estimate
-    if velocity is None or position is None:
-        return Verdict.refused("no position or velocity estimate yet")
+    if position is None:
+        return Verdict.refused("no position estimate yet")
     speed = math.hypot(velocity.value.x, velocity.value.y)
     # The comparisons are false for NaN too.
     if not speed < FLOOR_MAX_SPEED:
