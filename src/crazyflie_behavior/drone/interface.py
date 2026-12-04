@@ -60,7 +60,9 @@ class DroneInterface(ABC):
         the first snapshot has nothing missing (ADR-0031). Raises for a drone
         that is already flying, unless the adapter was built to take over its
         flight, as only the rescue landing program does (ADR-0038). Raises
-        `ConnectionError` for a link lost while connecting (ADR-0095).
+        `ConnectionError` for a link lost while connecting (ADR-0095). Raises
+        `RuntimeError` while a link is open, also after a lost link:
+        `disconnect()` comes first (ADR-0102).
         """
 
     @abstractmethod

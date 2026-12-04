@@ -159,9 +159,15 @@ class CrazyflieAdapter(DroneInterface):
     # --- Connection ---------------------------------------------------------
 
     def connect(self) -> None:
-        """After a lost link, a step that fails ends it with the lost link's error, raised while handling the step's
+        """Raises while a link is open, also after a lost link: `disconnect()` comes first (ADR-0102).
+
+        After a lost link, a step that fails ends it with the lost link's error, raised while handling the step's
         error so the traceback shows that error first. When the step was a wait that raised the lost link's error,
         that error passes through (ADR-0095)."""
+        if self._link.has_link_to_close:
+            # Before anything changes: new parts would lose track of the open link, and the except branch below
+            # would close it.
+            raise RuntimeError("Already connected: call disconnect() first, also after a lost link.")
         self._is_drone_state_unknown = True
         # A new link learns what the drone is doing from the drone: nothing carries over from an earlier one.
         self._build_parts()

@@ -747,6 +747,19 @@ def test_a_link_lost_on_the_floor_since_the_last_snapshot_makes_disconnect_raise
     assert caplog.messages[-1] == "Closing without landing: the link is lost. The drone wasn't flying."
 
 
+@pytest.mark.parametrize("is_link_lost", [False, True], ids=["link open", "link lost"])
+def test_connecting_while_connected_raises_as_the_crazyflie_adapter_does(is_link_lost: bool) -> None:
+    """So a program's tests on the mock catch a second connect (ADR-0102)."""
+    drone = flying_drone(SimClock())
+    if is_link_lost:
+        drone.lose_link()
+
+    with pytest.raises(RuntimeError, match="disconnect"):
+        drone.connect()
+
+    assert drone.command_log == ["connect", "arm", "take_off"]
+
+
 def test_a_lost_link_drops_buzzer_commands_still_on_their_way() -> None:
     drone = MockAdapter(SimClock())
     drone.connect()

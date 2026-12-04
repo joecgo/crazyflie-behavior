@@ -165,6 +165,8 @@ class MockAdapter(DroneInterface):
     # --- DroneInterface ---------------------------------------------------------
 
     def connect(self) -> None:
+        if self._is_connected:
+            raise RuntimeError("Already connected: call disconnect() first, also after a lost link.")
         self.command_log.append("connect")
         self._is_connected = True
         if self._take_over_flight:

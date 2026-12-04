@@ -368,6 +368,27 @@ def test_connecting_twice_initializes_cflibs_drivers_once(
     init_drivers.assert_called_once_with()
 
 
+@pytest.mark.parametrize("is_link_lost", [False, True], ids=["link open", "link lost"])
+def test_connecting_while_a_link_is_open_raises_and_leaves_that_link_alone(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, is_link_lost: bool
+) -> None:
+    """New parts would lose track of the open link of a drone that may be flying, and closing it could drop the drone
+    (ADR-0102)."""
+    adapter.connect()
+    if is_link_lost:
+        fake_cflib.lose_the_link()
+    fake_cflib.link.reset_mock()
+    fake_cflib.radio_link.reset_mock()
+    link_part = adapter._link
+
+    with pytest.raises(RuntimeError, match="disconnect"):
+        adapter.connect()
+
+    assert adapter._link is link_part
+    assert fake_cflib.link.mock_calls == []
+    assert fake_cflib.radio_link.mock_calls == []
+
+
 def test_connecting_opens_the_link_to_the_uri_with_the_cache_directory(fake_cflib: FakeCflib) -> None:
     clock = StreamingSimClock(fake_cflib, start=10.0)
 
@@ -445,6 +466,7 @@ def test_connecting_again_warns_again_about_a_buzzer_command_on_a_closed_link(
     fake_cflib.link.cf.link = None  # the link is lost
     adapter.chirp()
     fake_cflib.link.cf.link = fake_cflib.radio_link
+    adapter._shut_down_link()  # a link still open refuses a new connect (ADR-0102)
     adapter.connect()
     fake_cflib.link.cf.link = None  # and lost again before any buzzer command
 
