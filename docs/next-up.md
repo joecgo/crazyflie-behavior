@@ -8,10 +8,9 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-03 (Pacific)
-- **Last commit:** the records commit after `b777fb7` (ADR-0102 `4d113df`,
-  ADR-0103 `bef130b`, the status-flags rename `b777fb7`), then `de2b20c` and
-  this page's own commit, all pushed. Uncommitted: nothing.
+- **Date:** 2026-12-04 (Pacific)
+- **Last commit:** the records commit that closes pull request #33, after the
+  `connect()` docstring fix. All pushed. Uncommitted: nothing.
 
 ## Done last
 
@@ -27,13 +26,6 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-- Pull request #32 (https://github.com/joecgo/crazyflie-behavior/pull/32,
-  `acb0903..1c2feab`) is open for Joe to read, with no review packet.
-- Pull request #33 (`review-base/2026-12-03-2..review/2026-12-03-2`, from
-  `1c2feab` to this page's commit) holds what came after pull request #32:
-  ADR-0102, ADR-0103, the fix for Joe's `bitfield` comment and the
-  no-global-data rule. The review queue is posted as its comments; no review
-  packet.
 - The time rule stays broken in `_update_initial_climb`, `_update_landing`,
   the take-off block's stop check and the mock adapter's update until #177 is
   built.
@@ -61,7 +53,7 @@ The next one is E37.
 
 ## Last reviewed
 
-`acb0903`, pull request #31, closed 2026-12-03. The next review, pull request
-#32, covers what's after it.
+`3b81729`, pull request #33, closed 2026-12-04. The next review covers what's
+after it.
 
-Review queue: empty, posted on pull request #33 (`docs/review-queue.md`).
+Review queue: empty (`docs/review-queue.md`).

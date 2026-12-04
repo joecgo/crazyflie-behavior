@@ -73,16 +73,16 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 23 |
 | recommendation | 7 | 10 |
 | environment | 4 | 14 |
-| communication | 23 | 96 |
+| communication | 23 | 97 |
 | testing | 2 | 46 |
 | process | 9 | 58 |
-| **Total** | **58** | **273** |
+| **Total** | **58** | **274** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 75 |
+| said-without-checking | 76 |
 | records-ahead-of-code | 47 |
 | how-I-work | 42 |
 | weak-test | 38 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-332 | 2026-12-04 | A suggested docstring wording that was wrong after a failed `connect()` | communication | said-without-checking | working rule 2 |
 | M-331 | 2026-12-03 | Pushed a commit that fails its tests, because a pipe hid the failure | process | how-I-work | working rule 10; the fix's command checks pytest's own exit status before it commits or pushes |
 | M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
 | M-329 | 2026-12-03 | The drone status's local variables were named `bitfield`, after their type | communication | vocabulary | Q-58 |
@@ -497,6 +498,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-332, 2026-12-04: A suggested docstring wording that was wrong after a failed `connect()`
+
+- **What happened:** asked what the drone interface's `connect()` docstring meant, Claude suggested "Raises `RuntimeError` if called again before `disconnect()`", without reading the adapter. A `connect()` that fails closes its own link, so calling it again needs no `disconnect()`. Joe quoted the suggestion in a comment on pull request #33. The line committed says the link of an earlier `connect()` is still open.
+- **Caught at:** reading both adapters before making Joe's fix, before any commit.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2.
+- **Takeaway:** a suggested rewording is a claim about the code, so read the code before offering it.
 
 ### M-331, 2026-12-03: Pushed a commit that fails its tests, because a pipe hid the failure
 
