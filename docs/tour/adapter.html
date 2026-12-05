@@ -1078,7 +1078,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 <!-- ======================================================= 8 -->
 <section class="stop" id="s8">
   <div class="stop-head"><span class="stop-num">08</span><h2>Failures</h2></div>
-  <p class="lede">While the <span class="term" tabindex="0" data-term="Link">link</span> is up, every flying path ends in a landing or a motor stop, even after an error, and the log says what happened. None of it is tested with a drone or a radio: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s objects are replaced by mocks and fakes, a sim <span class="term" tabindex="0" data-term="Clock">clock</span> moves only when a test says so, and the whole suite runs headless in continuous integration on every push.</p>
+  <p class="lede">While the <span class="term" tabindex="0" data-term="Link">link</span> is up, every flying path ends in a landing, even after an error, and the log says what happened. A landing ends with the motor stop. If our own landing code fails, the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s land is the fallback. None of it is tested with a drone or a radio: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s objects are replaced by mocks and fakes, a sim <span class="term" tabindex="0" data-term="Clock">clock</span> moves only when a test says so, and the whole suite runs headless in continuous integration on every push.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Click a failure to see what the adapter does, what it logs, and what it leaves to the operator.</p>
