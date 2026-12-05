@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap");
 /* The project tour's shared styles: one reading column, figures that break wider,
    and a sticky instrument bar. One dark look, a black surface, no light variant. */
 :root {
@@ -27,9 +27,10 @@
   --own-project: #3fc1a8;
   --own-cflib: #f7e07a;
   --own-firmware: #ff8f84;
-  --font-display: "Outfit", system-ui, sans-serif;
-  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --blueprint: #8fc3ff;
+  --font-display: "Bai Jamjuree", system-ui, sans-serif;
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --measure: 68ch;
   --wide: 1080px;
 }
@@ -59,7 +60,7 @@ a:hover { text-decoration-thickness: 2px; }
 code, kbd, pre { font-family: var(--font-mono); font-size: 0.88em; }
 p code, li code, td code, summary code, h3 code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.3em; }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
-h2 { font-size: clamp(1.55rem, 3.4vw, 2.1rem); letter-spacing: 0.005em; }
+h2 { font-size: clamp(1.55rem, 3.4vw, 2.1rem); letter-spacing: 0.04em; }
 h3 { font-size: 1.15rem; }
 .label, .eyebrow {
   font-family: var(--font-display);
@@ -113,25 +114,35 @@ main, .foot-inner {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-.hero { padding-block: 3.5rem 2rem; border-bottom: 1px solid var(--line); }
-.hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.2rem); letter-spacing: -0.01em; margin-top: 0.4rem; }
-.hero .lede { font-size: 1.22rem; color: var(--ink); max-width: 46ch; margin: 1rem 0 0; }
-.hero .meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 1.4rem; color: var(--ink-3); font-size: 0.92rem; }
-.hero .meta code { background: none; border: 0; padding: 0; color: var(--ink-2); }
-.howto { margin-top: 1.6rem; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.hero { padding-block: clamp(2.2rem, 5vw, 4rem) 2rem; border-bottom: 1px solid var(--line); }
+/* The hero matches joecgo.com's: the title and intro on the left, a framed drawing with a readout on the right. */
+.hero-grid { display: grid; gap: 1.2rem; grid-template-areas: "head" "fig" "lede" "spec"; }
+.hero-head { grid-area: head; }
+.hero-grid > .lede { grid-area: lede; }
+.hero-grid > .spec { grid-area: spec; }
+.hero-grid > .sheet { grid-area: fig; }
+@media (min-width: 900px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "head fig" "lede fig" "spec fig"; gap: 0 3rem; }
+  .hero-grid > .sheet { align-self: center; }
+}
+.hero .eyebrow { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.16em; margin: 0; }
+.hero .eyebrow .term { border-bottom-color: var(--line-2); }
+.hero h1 { font-size: clamp(2.5rem, 5.4vw, 3.9rem); line-height: 0.95; letter-spacing: 0.035em; margin-top: 0.9rem; }
+.hero .lede { font-size: 1.15rem; color: var(--ink); max-width: 34em; margin: 1.2rem 0 0; }
+@media (max-width: 899px) { .hero .lede { margin-top: 0.2rem; } }
+/* The hero's details, as a datasheet: a label column and its values */
+.spec { margin: 1.6rem 0 0; display: grid; border-top: 1px solid var(--line); }
+@media (max-width: 899px) { .spec { margin-top: 0.4rem; } }
+.spec div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.spec dt { font: 500 0.72rem/1.4 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.spec dd { margin: 0; font-size: 0.95rem; color: var(--ink-2); }
+.spec dd code { background: none; border: 0; padding: 0; color: var(--ink); }
+.howto { margin-top: 2.2rem; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .howto div { border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 0.9rem; color: var(--ink-2); font-size: 0.93rem; line-height: 1.5; }
 .howto b { color: var(--ink); font-weight: 600; display: block; font-family: var(--font-display); letter-spacing: 0.02em; }
 
 .stop { padding-block: 3.2rem 1rem; border-bottom: 1px solid var(--line); }
-.stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1rem; align-items: baseline; max-width: var(--measure); }
-.stop-num {
-  font: 600 0.95rem/1 var(--font-mono);
-  color: var(--accent);
-  border: 1px solid var(--accent-dim);
-  border-radius: 6px;
-  padding: 0.35rem 0.45rem;
-  align-self: center;
-}
+.stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1.1rem; align-items: center; max-width: var(--measure); }
 .stop .lede, .prose { max-width: var(--measure); }
 .stop .lede { font-size: 1.12rem; margin: 1rem 0 0.6rem; }
 .prose p, .stop > p { max-width: var(--measure); }
@@ -160,7 +171,9 @@ main, .foot-inner {
 a.src { font-family: var(--font-mono); font-size: 0.86em; white-space: nowrap; }
 a.src::after { content: " ↗"; font-size: 0.85em; }
 .click { cursor: pointer; }
-.click:focus-visible { outline: none; }
+/* A tap focuses a clickable SVG item too: no browser focus ring, which some phones draw white over the selection. */
+.click:focus, .click:focus-visible { outline: none; }
+.click { -webkit-tap-highlight-color: transparent; }
 .fig .click:focus-visible rect { stroke: var(--accent) !important; stroke-width: 2.5; }
 
 /* Shared SVG marks */
@@ -186,7 +199,23 @@ a.src::after { content: " ↗"; font-size: 0.85em; }
 .layer:hover rect.box { stroke: var(--ink-3); }
 .layer.sel rect.box { stroke: var(--accent); stroke-width: 2; }
 .layer.sel text { fill: var(--ink); }
-.layer.adapter rect.box { fill: #3b2f2e; }
+/* Chapter 1's layers match the overview's step lists: an owner side bar, and a selection in the owner's color. */
+.layer rect.bar { stroke: none; fill: var(--line-2); }
+.layer.project rect.bar { fill: var(--own-project); }
+.layer.cflib rect.bar { fill: var(--own-cflib); }
+.layer.firmware rect.bar { fill: var(--own-firmware); }
+.layer.sel.project rect.box { stroke: var(--own-project); }
+.layer.sel.cflib rect.box { stroke: var(--own-cflib); }
+.layer.sel.firmware rect.box { stroke: var(--own-firmware); }
+/* Hover highlights in the owner's color too, on every owner-marked item. */
+.layer.project:hover rect.box { stroke: var(--own-project); }
+.layer.cflib:hover rect.box { stroke: var(--own-cflib); }
+.layer.firmware:hover rect.box { stroke: var(--own-firmware); }
+.mod.reading.project:hover { border-color: var(--own-project); }
+.mod.reading.cflib:hover { border-color: var(--own-cflib); }
+.mod.reading.firmware:hover { border-color: var(--own-firmware); }
+.node.project:hover { border-color: var(--own-project); }
+.node.firmware:hover { border-color: var(--own-firmware); }
 
 /* Module map */
 .modules { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -395,7 +424,6 @@ table.cmds td:first-child { white-space: nowrap; }
 .later-grid { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: 1.2rem; }
 .later-card { border: 1px dashed var(--line-2); border-radius: 10px; padding: 1rem; color: var(--ink-3); }
 .later-card h3 { color: var(--ink-2); margin-top: 0.4rem; }
-.later-card .stop-num { color: var(--ink-3); border-color: var(--line-2); }
 
 /* --- The overview: who owns what, one color per owner, stated in each legend --- */
 .band.project { fill: #1d3a38; }
@@ -414,7 +442,10 @@ table.cmds td:first-child { white-space: nowrap; }
 .trip .td { fill: var(--ink-3); font-size: 12px; }
 #trip .gl { font-size: 11.5px; }
 .trip:hover rect.box { stroke-width: 2; }
-.trip.sel rect.box { stroke: var(--ink); stroke-width: 2.2; fill: #34403f; }
+.trip.sel rect.box { stroke: var(--accent); stroke-width: 2.4; fill: #34403f; }
+.trip.sel.project rect.box { stroke: var(--own-project); }
+.trip.sel.cflib rect.box { stroke: var(--own-cflib); }
+.trip.sel.firmware rect.box { stroke: var(--own-firmware); }
 .lane { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-dasharray: 6 4; }
 .trip.lane-tag rect.box { fill: var(--bg); stroke: var(--ink-3); }
 .trip.lane-tag text { fill: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
@@ -422,6 +453,7 @@ table.cmds td:first-child { white-space: nowrap; }
 .legend i.own-project { background: var(--own-project); }
 .legend i.own-cflib { background: var(--own-cflib); }
 .legend i.own-firmware { background: var(--own-firmware); }
+.legend i.own-radio { background: var(--line-2); }
 .legend i.lane-key { height: 11px; background: none; border: 1.5px dashed var(--ink-3); border-radius: 3px; }
 .label.own::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.06em; }
 .label.own.project::before { background: var(--own-project); }
@@ -434,6 +466,10 @@ pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed
 .mod.reading.project { border-left-color: var(--own-project); }
 .mod.reading.cflib { border-left-color: var(--own-cflib); }
 .mod.reading.firmware { border-left-color: var(--own-firmware); }
+/* A selected button's border takes the color of its owner marker (its side bar or bullet). */
+.mod.reading.project[aria-pressed="true"] { border-color: var(--own-project); box-shadow: inset 0 0 0 1px var(--own-project); }
+.mod.reading.cflib[aria-pressed="true"] { border-color: var(--own-cflib); box-shadow: inset 0 0 0 1px var(--own-cflib); }
+.mod.reading.firmware[aria-pressed="true"] { border-color: var(--own-firmware); box-shadow: inset 0 0 0 1px var(--own-firmware); }
 .mod.reading .name { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; }
 .mod.reading .lines { font-size: 0.74rem; overflow-wrap: anywhere; }
 @media (min-width: 861px) { .split.reading-split { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
@@ -459,6 +495,8 @@ h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .node i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.05em; }
 .node.firmware i { background: var(--own-firmware); }
 .node.project i { background: var(--own-project); }
+.node.firmware[aria-pressed="true"] { border-color: var(--own-firmware); }
+.node.project[aria-pressed="true"] { border-color: var(--own-project); }
 .node .vl { margin-left: auto; color: var(--ink-2); overflow-wrap: anywhere; }
 
 footer { border-top: 1px solid var(--line); margin-top: 2rem; }
@@ -475,11 +513,154 @@ footer { border-top: 1px solid var(--line); margin-top: 2rem; }
   * { transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* --- Blueprint images: the hero's and each section's, thin lines in the owner colors --- */
+/* Chapter 1's hero: an assembly drawing of the adapter's four parts over their housing, which sits on cflib,
+   with a parts list lettered A to D (sections have numbers). The parts drop into their slots in turn and lift
+   out again: still, they sit in their slots. */
+.hero-asm h1 { font-size: clamp(2.5rem, 6.6vw, 5rem); line-height: 0.95; letter-spacing: 0.035em; margin-top: 0.8rem; }
+.hero-asm .lede { max-width: var(--measure); }
+.sheet.asm { margin-top: 2rem; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .sheet.asm { grid-template-columns: minmax(0, 1fr); } }
+.asm-drawing { min-width: 0; }
+.asm-drawing .legend { margin: 0; padding: 0 0.9rem 0.7rem; font: 0.72rem/1.4 var(--font-mono); color: var(--ink-3); }
+.blueprint .asm-balloon { stroke: var(--accent); stroke-width: 1.2; fill: var(--panel); }
+.blueprint .asm-letter { fill: var(--accent); font: 600 13px var(--font-display); }
+/* Still (no script, or reduced motion), every part sits in its slot. tour.js's setupAssembly() marks the drawing
+   live, then drops each part in (.in) and seats it (.seated). A part's own picture plays only while it's seated,
+   and freezes where it is while the part is out. */
+.blueprint .asm-part { transform: translateY(56px); }
+.blueprint.asm-live .asm-part { transform: none; transition: transform 0.9s ease-in-out; }
+.blueprint.asm-live .asm-part.in { transform: translateY(56px); }
+.blueprint.asm-live .asm-part:not(.seated) * { animation-play-state: paused !important; }
+.asm-parts { border-collapse: collapse; width: 100%; align-self: stretch; border-left: 1px solid var(--line); font-size: 0.9rem; }
+@media (max-width: 860px) { .asm-parts { border-left: 0; border-top: 1px solid var(--line); } }
+.asm-parts th { font: 500 0.68rem/1.3 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--line); }
+.asm-parts td { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink); }
+.asm-parts td:first-child { width: 2.8rem; font: 600 0.9rem var(--font-display); color: var(--accent); }
+/* A module's name breaks only at an underscore's <wbr>, never mid-word. */
+.asm-parts td:last-child { font: 0.78rem var(--font-mono); color: var(--ink-2); overflow-wrap: normal; word-break: normal; }
+.asm-parts small { display: block; color: var(--ink-3); font-size: 0.8rem; }
+.asm-parts tr.housing td { border-bottom: 0; }
+/* On a phone each module's name goes under its part, not in a narrow third column. */
+@media (max-width: 600px) {
+  .asm-parts thead { display: none; }
+  .asm-parts tr { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); border-bottom: 1px solid var(--line); padding: 0.45rem 0; }
+  .asm-parts tr.housing { border-bottom: 0; }
+  .asm-parts td { border-bottom: 0; padding: 0.05rem 0.7rem; }
+  .asm-parts td:last-child { grid-column: 2; padding-top: 0.2rem; }
+}
+.spec-row { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; gap: 0 1.5rem; margin-top: 1.4rem; }
+.spec-row div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; border-bottom: 0; border-top: 1px solid var(--line); padding-top: 0.55rem; }
+@media (max-width: 760px) {
+  .spec-row { grid-template-columns: minmax(0, 1fr); }
+  .spec-row div { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; }
+}
+/* The hero's drawing: a framed sheet, telemetry and commands streaming along its lanes, a tick readout under it */
+.sheet { margin: 0; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.hero-sketch.blueprint { overflow: hidden; }
+.hero-sketch * { vector-effect: non-scaling-stroke; }
+.hero-sketch :is(.bp-project, .bp-cflib, .bp-firmware) :is(path, rect, circle) { stroke-width: 1.6; }
+.hero-sketch .bp-thin { stroke-width: 1.1 !important; }
+.hero-sketch .bp-rotor { stroke-width: 1.3 !important; }
+.hero-sketch .bp-construct, .hero-sketch .bp-dim, .hero-sketch .bp-hatch { stroke-width: 1; }
+.blueprint .bp-grid { stroke: var(--blueprint); stroke-opacity: 0.07; stroke-width: 1; }
+.blueprint .bp-corner { stroke: var(--blueprint); stroke-opacity: 0.55; stroke-width: 1.2; }
+.blueprint .bp-rail { stroke: var(--line-2); stroke-width: 1; }
+.blueprint .bp-lane { stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 0.1 14; }
+.blueprint .bp-lane-in { stroke: var(--own-firmware); stroke-dasharray: 0.1 9 0.1 21 0.1 6 0.1 14 0.1 30; } /* uneven gaps, like cflib's thread in chapter 1's Two Threads image; one period is 80.5 */
+.blueprint .bp-lane-out { stroke: var(--own-project); }
+.blueprint .bp-beam { stroke-dasharray: 2 4; }
+.sheet-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.3rem; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line); font: 0.75rem/1.4 var(--font-mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sheet-readout .tick { margin-right: auto; text-transform: uppercase; letter-spacing: 0.1em; }
+.sheet-readout b { color: var(--ink); font-weight: 600; }
+.sheet-readout .keys { display: inline-flex; gap: 1.1rem; }
+.sheet-readout .key { display: inline-flex; align-items: center; gap: 0.45rem; }
+.sheet-readout i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.sheet-readout i.firmware { background: var(--own-firmware); }
+.sheet-readout i.project { background: var(--own-project); }
+.howto div { border-left: 2px solid var(--accent-dim); }
+.blueprint { display: block; width: 100%; height: auto; overflow: visible; }
+.stop-image.blueprint { width: 6.5rem; }
+@media (max-width: 600px) { .stop-image.blueprint { width: 5rem; } }
+.blueprint path, .blueprint rect, .blueprint circle { fill: none; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
+.blueprint .bp-thin { stroke-width: 0.7; }
+.blueprint .bp-project { stroke: var(--own-project); }
+.blueprint .bp-cflib { stroke: var(--own-cflib); }
+.blueprint .bp-firmware { stroke: var(--own-firmware); }
+.blueprint .bp-fill-project { fill: var(--own-project); stroke: none; }
+.blueprint .bp-fill-cflib { fill: var(--own-cflib); stroke: none; }
+.blueprint .bp-fill-firmware { fill: var(--own-firmware); stroke: none; }
+.blueprint .bp-line { stroke: var(--blueprint); stroke-opacity: 0.7; }
+.blueprint .bp-hatch { stroke: var(--blueprint); stroke-opacity: 0.4; stroke-width: 0.6; }
+.blueprint .bp-construct { stroke: var(--blueprint); stroke-opacity: 0.35; stroke-width: 0.5; stroke-dasharray: 6 2 1 2; }
+.blueprint .bp-dim { stroke: var(--blueprint); stroke-opacity: 0.5; stroke-width: 0.5; }
+.blueprint .bp-dashed, .blueprint .bp-dashed * { stroke-dasharray: 2.5 2; }
+.blueprint .bp-packet { stroke-dasharray: 2 2.5; }
+.blueprint .bp-dotted { stroke-dasharray: 1 2; }
+.blueprint .bp-num { fill: var(--accent); font: 600 13px var(--font-display); letter-spacing: 0.04em; }
+.blueprint .bp-num-rule { stroke: var(--accent); }
+/* Each image moves a little, on a loop; none moves for a reader who prefers reduced motion. */
+.blueprint .bp-rotor { stroke-width: 0.8; transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-shutter, .blueprint .bp-hop, .blueprint .bp-climb { transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-fail-drone { transform: translate(14px, 7px); }
+.blueprint .bp-planned { stroke-dasharray: 2 2; stroke-opacity: 0.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint .bp-lane-in { animation: bp-lane-in 4s linear infinite; }
+  .blueprint .bp-lane-out { animation: bp-lane-out 0.7s linear infinite; }
+  .blueprint .bp-beam { animation: bp-march 0.8s linear infinite; }
+  .blueprint .bp-flow { animation: bp-flow 1.2s linear infinite; }
+  .blueprint .bp-rotor { animation: bp-spin 0.5s linear infinite; }
+  .blueprint .bp-cursor { animation: bp-blink 1.1s steps(1) infinite; }
+  .blueprint .bp-wave1 { animation: bp-wave 1.6s ease-in-out infinite; }
+  .blueprint .bp-wave2 { animation: bp-wave 1.6s ease-in-out 0.3s infinite; }
+  .blueprint .bp-seq { animation: bp-seq 2.4s ease-in-out infinite; }
+  .blueprint .bp-seq2 { animation-delay: 0.4s; }
+  .blueprint .bp-seq3 { animation-delay: 0.8s; }
+  .blueprint .bp-shutter { animation: bp-shutter 3s ease-in-out infinite; }
+  .blueprint .bp-hop { animation: bp-hop 3s ease-in-out infinite; }
+  .blueprint .bp-up { animation: bp-up 3s ease-in-out infinite; }
+  .blueprint .bp-down { animation: bp-down 3s ease-in-out infinite; }
+  .blueprint .bp-nudge { animation: bp-nudge 3s ease-in-out infinite; }
+  .blueprint .bp-plugin { animation: bp-plugin 3s ease-in-out infinite; }
+  .blueprint .bp-blink { animation: bp-wave 1.6s ease-in-out infinite; }
+  .blueprint .bp-scroll { animation: bp-scroll 4s linear infinite; }
+  .blueprint .bp-climb { animation: bp-climb 3s ease-in-out infinite; }
+  .blueprint .bp-march, .blueprint .bp-march * { animation: bp-march 1.5s linear infinite; }
+  .blueprint .bp-connect { animation: bp-connect 3s ease-in-out infinite; }
+  .blueprint .bp-draw { stroke-dasharray: 1 2; animation: bp-draw 3s ease-in-out infinite; }
+  .blueprint .bp-check { animation: bp-check 2.25s ease-out infinite; }
+  .blueprint .bp-fail-drone { animation: bp-fail-drone 4s linear infinite; }
+  .blueprint .bp-break { animation: bp-break 4s linear infinite; }
+  .blueprint .bp-land { stroke-dasharray: 1 2; animation: bp-land 4s ease-in-out infinite; }
+}
+@keyframes bp-lane-in { to { stroke-dashoffset: -80.5; } }
+@keyframes bp-lane-out { to { stroke-dashoffset: -14.1; } }
+@keyframes bp-flow { to { stroke-dashoffset: -9; } }
+@keyframes bp-spin { to { transform: rotate(360deg); } }
+@keyframes bp-blink { 50% { stroke-opacity: 0; } }
+@keyframes bp-wave { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes bp-seq { 0%, 60%, 100% { stroke-opacity: 0.35; } 20% { stroke-opacity: 1; } }
+@keyframes bp-shutter { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(0.85); } }
+@keyframes bp-hop { 0%, 10%, 90%, 100% { transform: translateY(4px); } 40%, 60% { transform: translateY(-4px); } }
+@keyframes bp-up { 0%, 50%, 100% { opacity: 0.3; } 25% { opacity: 1; } }
+@keyframes bp-down { 0%, 50%, 100% { opacity: 0.3; } 75% { opacity: 1; } }
+@keyframes bp-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes bp-plugin { 0%, 15%, 100% { transform: translateY(-3px); } 45%, 75% { transform: translateY(0); } }
+@keyframes bp-scroll { from { transform: translateX(0); } to { transform: translateX(-54px); } }
+@keyframes bp-climb { 0%, 10% { transform: translateY(20px); opacity: 0; } 25% { opacity: 1; } 70%, 100% { transform: translateY(0); opacity: 1; } }
+@keyframes bp-march { to { stroke-dashoffset: -9; } }
+@keyframes bp-connect { 0%, 15%, 100% { transform: translateX(0); } 45%, 75% { transform: translateX(6px); } }
+/* The check draws in 0.75 s, with the same 1.5 s of pause as before. */
+@keyframes bp-check { 0%, 13.3% { stroke-dashoffset: 1.01; } 46.7%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-fail-drone { 0.0% { transform: translate(-22.00px, -8.00px); opacity: 0; } 3.5% { transform: translate(-16.04px, -8.00px); opacity: 1; } 7.0% { transform: translate(-11.26px, -8.00px); } 10.5% { transform: translate(-7.55px, -8.00px); } 14.0% { transform: translate(-4.75px, -8.00px); } 17.5% { transform: translate(-2.75px, -8.00px); } 21.0% { transform: translate(-1.41px, -8.00px); } 24.5% { transform: translate(-0.59px, -8.00px); } 28.0% { transform: translate(-0.18px, -8.00px); } 31.5% { transform: translate(-0.02px, -8.00px); } 35.0% { transform: translate(0.00px, -8.00px); } 45.0% { transform: translate(0.00px, -8.00px); } 46.7% { transform: translate(0.13px, -8.00px); } 48.3% { transform: translate(0.52px, -8.00px); } 50.0% { transform: translate(1.13px, -8.00px); } 51.7% { transform: translate(1.96px, -8.00px); } 53.3% { transform: translate(2.96px, -8.00px); } 55.0% { transform: translate(4.13px, -8.00px); } 56.7% { transform: translate(5.43px, -8.00px); } 58.3% { transform: translate(6.85px, -7.98px); } 60.0% { transform: translate(8.35px, -7.85px); } 61.7% { transform: translate(9.89px, -7.52px); } 63.3% { transform: translate(11.39px, -6.90px); } 65.0% { transform: translate(12.68px, -5.89px); } 66.7% { transform: translate(13.55px, -4.50px); } 68.3% { transform: translate(13.95px, -2.93px); } 70.0% { transform: translate(14.00px, -1.36px); } 71.7% { transform: translate(14.00px, 0.15px); } 73.3% { transform: translate(14.00px, 1.57px); } 75.0% { transform: translate(14.00px, 2.87px); } 76.7% { transform: translate(14.00px, 4.04px); } 78.3% { transform: translate(14.00px, 5.04px); } 80.0% { transform: translate(14.00px, 5.87px); } 81.7% { transform: translate(14.00px, 6.48px); } 83.3% { transform: translate(14.00px, 6.87px); } 85.0% { transform: translate(14.00px, 7.00px); } 94% { transform: translate(14px, 7px); opacity: 1; } 100% { transform: translate(14px, 7px); opacity: 0; } }
+@keyframes bp-break { 0%, 34% { opacity: 0; } 36% { opacity: 1; stroke-width: 2; } 42% { opacity: 1; stroke-width: 1; } 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-land { 0%, 37% { stroke-dashoffset: 1.01; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-draw { 0%, 10% { stroke-dashoffset: 1.01; } 60%, 100% { stroke-dashoffset: 0; } }
+
 /* --- Sunset theme: charcoal-teal panels, coral and amber accents, square corners --- */
-h1, h2 { font-weight: 500; }
+h1, h2 { font-weight: 600; }
 .label, .eyebrow { letter-spacing: 0.2em; }
-.panel, .fig-frame, .howto div, details.more { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
-.stop-num { color: var(--accent); border-color: var(--accent-dim); }
+.panel, .fig-frame, .sheet, details.more { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
 .route a:hover, .route a.here { border-color: var(--accent); color: var(--accent); }
 a { color: #4fd1b8; }
 *, *::before, *::after { border-radius: 0 !important; }

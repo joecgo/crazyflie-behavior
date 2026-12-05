@@ -29,15 +29,39 @@
 
 <main>
 
-<section class="hero">
-  <div class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span>, <span class="term" tabindex="0" data-term="Chapter">chapter</span> 1</div>
+<section class="hero hero-asm">
+  <p class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span> · <span class="term" tabindex="0" data-term="Chapter">chapter</span> 1</p>
   <h1>The Crazyflie adapter</h1>
   <p class="lede">The one place where this project's Python code talks to a real drone. It has two jobs: turn the project's own types into calls to Bitcraze's library, and never drop a flying drone.</p>
-  <div class="meta">
-    <span>A nano drone, the Crazyflie 2.1+, flown by a PC over a USB radio</span>
-    <span>Every link opens the code at commit <code>f223408</code></span>
-    <span>First, <a href="index.html">the overview, Data In, Commands Out</a></span>
-  </div>
+  <figure class="sheet asm">
+    <div class="asm-drawing" aria-hidden="true">
+      <svg class="blueprint hero-sketch" viewBox="0 0 560 300">
+          <path class="bp-grid" d="M0,25H560M0,50H560M0,75H560M0,100H560M0,125H560M0,150H560M0,175H560M0,200H560M0,225H560M0,250H560M0,275H560M25,0V300M50,0V300M75,0V300M100,0V300M125,0V300M150,0V300M175,0V300M200,0V300M225,0V300M250,0V300M275,0V300M300,0V300M325,0V300M350,0V300M375,0V300M400,0V300M425,0V300M450,0V300M475,0V300M500,0V300M525,0V300M550,0V300"/>
+          <path class="bp-cflib" d="M44,262 H516 V282 H44 Z"/>
+          <path class="bp-cflib bp-thin" d="M115,262 V252 M225,262 V252 M335,262 V252 M445,262 V252"/>
+          <rect class="bp-project" x="60" y="196" width="440" height="56"/>
+          <path class="bp-project bp-thin" d="M101,196 V206 H129 V196 M211,196 V206 H239 V196 M321,196 V206 H349 V196 M431,196 V206 H459 V196"/>
+          <g class="asm-part"><g transform="translate(115 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><g class="bp-connect"><path class="bp-project" d="M-28,0 H-22"/><rect class="bp-project" x="-22" y="-7" width="13" height="14"/><path class="bp-project" d="M-9,-3.5 H-3 M-9,3.5 H-3"/></g><rect class="bp-cflib" x="4" y="-8" width="15" height="16"/><path class="bp-cflib bp-thin" d="M4,-3.5 H8 M4,3.5 H8"/><path class="bp-cflib" d="M19,0 H28"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">A</text></g></g><g class="asm-part"><g transform="translate(225 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><clipPath id="asm-clip-log"><rect x="-28" y="-14" width="56" height="26"/></clipPath><g clip-path="url(#asm-clip-log)"><g class="bp-scroll"><path class="bp-cflib" d="M-27,3 H-22 V-4 H-19 V3 H-14 V-4 H-12 V3 H1 V-4 H4 V3 H8 V-4 H10 V3 H27 H32 V-4 H35 V3 H40 V-4 H42 V3 H55 V-4 H58 V3 H62 V-4 H64 V3 H81"/></g></g><path class="bp-line bp-dotted" d="M-27,9 H27"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">B</text></g></g><g class="asm-part"><g transform="translate(335 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><path class="bp-project bp-up" d="M-22,10 V-10 M-26,-6 L-22,-11 L-18,-6"/><g class="bp-hop"><g class="bp-firmware"><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g><path class="bp-project bp-down" d="M22,-10 V10 M18,6 L22,11 L26,6"/></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">C</text></g></g><g class="asm-part"><g transform="translate(445 0)"><path class="bp-construct" d="M0,150 V196"/><rect class="bp-project" x="-44" y="68" width="88" height="72"/><path class="bp-project" d="M-14,140 V150 H14 V140"/><g transform="translate(0 104) scale(1.4)"><path class="bp-line" d="M-28,15 H28"/><path class="bp-hatch" d="M-28,15 l9,-9 M-22,15 l9,-9 M-16,15 l9,-9 M-10,15 l9,-9 M-4,15 l9,-9 M2,15 l9,-9 M8,15 l9,-9 M14,15 l9,-9"/><path class="bp-line" d="M-28,6 H28"/><path class="bp-project" d="M0,14 V-4 M-3,-1 L0,-5 L3,-1"/><g transform="translate(0 -11)"><g class="bp-firmware bp-climb"><path d="M-3,-3 L3,3 M3,-3 L-3,3"/><circle cx="-4" cy="-4" r="2.6"/><circle cx="4" cy="-4" r="2.6"/><circle cx="-4" cy="4" r="2.6"/><circle cx="4" cy="4" r="2.6"/></g></g></g><path class="bp-dim" d="M34,68 L46,52"/><circle class="asm-balloon" cx="54" cy="42" r="12"/><text class="asm-letter" x="54" y="46.5" text-anchor="middle">D</text></g></g>
+          <path class="bp-corner" d="M6,18 V6 H18 M542,6 H554 V18 M554,282 V294 H542 M18,294 H6 V282"/>
+        </svg>
+      <div class="legend"><span><i class="own-project"></i>This project</span><span><i class="own-cflib"></i>cflib</span><span><i class="own-firmware"></i>The drone</span></div>
+    </div>
+    <table class="asm-parts">
+      <thead><tr><th>Ref.</th><th>Part</th><th>Module</th></tr></thead>
+      <tbody>
+          <tr><td>A</td><td>Link<small>The radio link</small></td><td>link.py</td></tr>
+          <tr><td>B</td><td>Log blocks<small>Telemetry in, on cflib's thread</small></td><td>log_<wbr>blocks.py</td></tr>
+          <tr><td>C</td><td>Commands<small>Every send to the drone</small></td><td>commands.py</td></tr>
+          <tr><td>D</td><td>Take-off and landing<small>A tick at a time</small></td><td>take_off_<wbr>and_<wbr>landing.py</td></tr>
+          <tr class="housing"><td></td><td>The adapter<small>Builds the parts, runs connect and disconnect</small></td><td>adapter.py</td></tr>
+      </tbody>
+    </table>
+  </figure>
+  <dl class="spec spec-row">
+      <div><dt>Drone</dt><dd>Crazyflie 2.1+, flown by a PC over a USB radio</dd></div>
+      <div><dt>Code</dt><dd>Every link opens commit <code>f223408</code></dd></div>
+      <div><dt>First</dt><dd><a href="index.html">The overview, Data In, Commands Out</a></dd></div>
+    </dl>
   <div class="howto">
     <div><b>Go deeper</b>Open any drop-down.</div>
     <div><b><span class="term" tabindex="0" data-term="Interactive diagram">Interactive diagrams</span></b>Each one says how to use it, in a "How to interact" line just above it.</div>
@@ -47,7 +71,7 @@
 
 <!-- ======================================================= 1 -->
 <section class="stop" id="s1">
-  <div class="stop-head"><span class="stop-num">01</span><h2>The Adapter</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">01</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><rect class="bp-project" x="-26" y="-16" width="52" height="5"/><g class="bp-plugin"><rect class="bp-project" x="-18" y="-8" width="36" height="5"/><path class="bp-project" d="M-8,-3 V0 M8,-3 V0"/></g><rect class="bp-cflib" x="-26" y="0" width="52" height="5"/><rect class="bp-firmware" x="-26" y="8" width="52" height="5"/></g></svg><h2>The Adapter</h2></div>
   <p class="lede">Above the <span class="term" tabindex="0" data-term="Crazyflie adapter">Crazyflie adapter</span>, the code uses the project's own types and generic words: range readings, a position estimate, take off, land. Below it is Bitcraze's world: <span class="term" tabindex="0" data-term="cflib">cflib</span>, the <span class="term" tabindex="0" data-term="Crazyradio">Crazyradio</span> and the drone's <span class="term" tabindex="0" data-term="Firmware">firmware</span>. The adapter is the only code in <code>src/</code> that imports cflib, and a <span class="term" tabindex="0" data-term="Fitness function">fitness function</span> fails continuous integration if anything else does.</p>
 
   <figure class="fig">
@@ -62,13 +86,13 @@
             <line x1="176" y1="284" x2="176" y2="464"/><line x1="176" y1="284" x2="184" y2="284"/><line x1="176" y1="464" x2="184" y2="464"/>
             <text x="166" y="362" text-anchor="end" class="bl">Bitcraze's</text><text x="166" y="378" text-anchor="end" class="bl">library, radio</text><text x="166" y="394" text-anchor="end" class="bl">and firmware</text>
           </g>
-          <g class="layer click" data-layer="behaviors" tabindex="0" role="button" aria-label="Behaviors"><rect class="box" x="190" y="12" width="360" height="44" rx="6"/><text x="206" y="40" class="ln">Behaviors</text><text x="534" y="40" text-anchor="end" class="lr">decide</text></g>
-          <g class="layer click" data-layer="safety" tabindex="0" role="button" aria-label="Safety layer"><rect class="box" x="190" y="80" width="360" height="44" rx="6"/><text x="206" y="108" class="ln">Safety layer</text><text x="534" y="108" text-anchor="end" class="lr">judges and sends</text></g>
-          <g class="layer click" data-layer="interface" tabindex="0" role="button" aria-label="Drone interface"><rect class="box" x="190" y="148" width="360" height="44" rx="6"/><text x="206" y="176" class="ln">Drone interface</text><text x="534" y="176" text-anchor="end" class="lr">the contract</text></g>
-          <g class="layer click adapter sel" data-layer="adapter" tabindex="0" role="button" aria-label="Crazyflie adapter"><rect class="box" x="190" y="216" width="360" height="44" rx="6"/><text x="206" y="244" class="ln">Crazyflie adapter</text><text x="534" y="244" text-anchor="end" class="lr">this chapter</text></g>
-          <g class="layer click" data-layer="cflib" tabindex="0" role="button" aria-label="cflib"><rect class="box" x="190" y="284" width="360" height="44" rx="6"/><text x="206" y="312" class="ln">cflib</text><text x="534" y="312" text-anchor="end" class="lr">Bitcraze's Python library</text></g>
-          <g class="layer click" data-layer="radio" tabindex="0" role="button" aria-label="Crazyradio"><rect class="box" x="190" y="352" width="360" height="44" rx="6"/><text x="206" y="380" class="ln">Crazyradio</text><text x="534" y="380" text-anchor="end" class="lr">USB radio dongle</text></g>
-          <g class="layer click" data-layer="firmware" tabindex="0" role="button" aria-label="Firmware"><rect class="box" x="190" y="420" width="360" height="44" rx="6"/><text x="206" y="448" class="ln">Firmware</text><text x="534" y="448" text-anchor="end" class="lr">on the drone</text></g>
+          <g class="layer click project" data-layer="behaviors" tabindex="0" role="button" aria-label="Behaviors"><rect class="box" x="190" y="12" width="360" height="44" rx="6"/><rect class="bar" x="190" y="12" width="3" height="44"/><text x="206" y="40" class="ln">Behaviors</text><text x="534" y="40" text-anchor="end" class="lr">decide</text></g>
+          <g class="layer click project" data-layer="safety" tabindex="0" role="button" aria-label="Safety layer"><rect class="box" x="190" y="80" width="360" height="44" rx="6"/><rect class="bar" x="190" y="80" width="3" height="44"/><text x="206" y="108" class="ln">Safety layer</text><text x="534" y="108" text-anchor="end" class="lr">judges and sends</text></g>
+          <g class="layer click project" data-layer="interface" tabindex="0" role="button" aria-label="Drone interface"><rect class="box" x="190" y="148" width="360" height="44" rx="6"/><rect class="bar" x="190" y="148" width="3" height="44"/><text x="206" y="176" class="ln">Drone interface</text><text x="534" y="176" text-anchor="end" class="lr">the contract</text></g>
+          <g class="layer click project sel" data-layer="adapter" tabindex="0" role="button" aria-label="Crazyflie adapter"><rect class="box" x="190" y="216" width="360" height="44" rx="6"/><rect class="bar" x="190" y="216" width="3" height="44"/><text x="206" y="244" class="ln">Crazyflie adapter</text><text x="534" y="244" text-anchor="end" class="lr">this chapter</text></g>
+          <g class="layer click cflib" data-layer="cflib" tabindex="0" role="button" aria-label="cflib"><rect class="box" x="190" y="284" width="360" height="44" rx="6"/><rect class="bar" x="190" y="284" width="3" height="44"/><text x="206" y="312" class="ln">cflib</text><text x="534" y="312" text-anchor="end" class="lr">Bitcraze's Python library</text></g>
+          <g class="layer click radio" data-layer="radio" tabindex="0" role="button" aria-label="Crazyradio"><rect class="box" x="190" y="352" width="360" height="44" rx="6"/><rect class="bar" x="190" y="352" width="3" height="44"/><text x="206" y="380" class="ln">Crazyradio</text><text x="534" y="380" text-anchor="end" class="lr">USB radio dongle</text></g>
+          <g class="layer click firmware" data-layer="firmware" tabindex="0" role="button" aria-label="Firmware"><rect class="box" x="190" y="420" width="360" height="44" rx="6"/><rect class="bar" x="190" y="420" width="3" height="44"/><text x="206" y="448" class="ln">Firmware</text><text x="534" y="448" text-anchor="end" class="lr">on the drone</text></g>
           <g class="flows">
             <line class="flow" x1="330" y1="57" x2="330" y2="78" marker-end="url(#ah1)"/><text x="322" y="72" text-anchor="end" class="gl">command requests</text>
             <line class="flow" x1="410" y1="79" x2="410" y2="58" marker-end="url(#ah1)"/><text x="418" y="72" class="gl">snapshot</text>
@@ -89,40 +113,46 @@
           <text x="560" y="200" class="gl">Crazyflie-only words</text><text x="560" y="214" class="gl">stay below this line</text>
           <line x1="190" y1="204" x2="550" y2="204" class="edge-line"/>
         </svg>
+        <div class="legend">
+          <span><i class="own-project"></i>This project, <code>src/</code></span>
+          <span><i class="own-cflib"></i>cflib, Bitcraze's library</span>
+          <span><i class="own-radio"></i>The Crazyradio, Bitcraze's USB radio</span>
+          <span><i class="own-firmware"></i>The firmware, on the drone</span>
+        </div>
       </div>
       <div class="panel" id="layer-info" aria-live="polite">
         <div class="layer-card" data-for="behaviors" hidden>
-          <span class="label">Layer</span><h3>Behaviors</h3>
+          <span class="label own project">This project · layer</span><h3>Behaviors</h3>
           <p><span class="term" tabindex="0" data-term="Behavior">Behaviors</span> decide. Each <span class="term" tabindex="0" data-term="Tick">tick</span>, a behavior reads the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and asks the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> for <span class="term" tabindex="0" data-term="Command">commands</span>. It holds no drone and no <span class="term" tabindex="0" data-term="Clock">clock</span>, so a behavior's test builds a snapshot by hand, with no drone, mock or thread.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, the boundary</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0007-snapshot-blackboard-telemetry-buffer.md">ADR-0007</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L266-L270">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="safety" hidden>
-          <span class="label">Layer</span><h3>Safety layer</h3>
+          <span class="label own project">This project · layer</span><h3>Safety layer</h3>
           <p>Apart from two narrow exceptions, a test wrapper and the operator's kill switch (not built yet), the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> is the only code that sends <span class="term" tabindex="0" data-term="Command">commands</span> to the drone. It runs the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> on every <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and answers each command request at once.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#4-dependency-rules">ARCHITECTURE.md, the exceptions</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L288-L304">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="interface" hidden>
-          <span class="label">Layer</span><h3>Drone interface</h3>
+          <span class="label own project">This project · layer</span><h3>Drone interface</h3>
           <p>The <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> is the contract every adapter implements. Its <span class="term" tabindex="0" data-term="Command">commands</span> start an action and return; what happened shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. Only <code>connect()</code> and <code>disconnect()</code> may block.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/interface.py#L1-L16">interface.py 1-16</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#3-boundaries-and-contracts">ARCHITECTURE.md, the contracts</a></div>
         </div>
         <div class="layer-card" data-for="adapter">
-          <span class="label">Layer · this chapter</span><h3>Crazyflie adapter</h3>
+          <span class="label own project">This project · layer, this chapter</span><h3>Crazyflie adapter</h3>
           <p>Implements the <span class="term" tabindex="0" data-term="Drone interface">drone interface</span> on a real Crazyflie. It converts between the project's SI units and <span class="term" tabindex="0" data-term="cflib">cflib</span>'s millimeters, degrees and millisecond timestamps, in one place. Crazyflie-only ideas, such as <span class="term" tabindex="0" data-term="Deck">decks</span>, <span class="term" tabindex="0" data-term="Log block">log blocks</span> and radio addresses, stop here.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L4-L19">adapter.py 4-19</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/conversions.py#L1-L7">conversions.py 1-7</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/tests/architecture/test_import_rules.py#L209-L217">fitness function</a></div>
         </div>
         <div class="layer-card" data-for="cflib" hidden>
-          <span class="label">Layer</span><h3>cflib</h3>
+          <span class="label own cflib">cflib · layer</span><h3>cflib</h3>
           <p>Bitcraze's official Python library for the Crazyflie. It runs threads of its own: its receive thread calls the adapter's log <span class="term" tabindex="0" data-term="Callback">callbacks</span>. It has no type hints, so the four adapter modules that use it run the type checker in its basic mode.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/ARCHITECTURE.md#5-timing-and-threads">ARCHITECTURE.md, threads</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L1-L3">adapter.py 1-3</a></div>
         </div>
         <div class="layer-card" data-for="radio" hidden>
-          <span class="label">Layer</span><h3>Crazyradio</h3>
+          <span class="label ">Bitcraze's USB radio · layer</span><h3>Crazyradio</h3>
           <p>The USB radio dongle the PC uses to talk to the drone. Everything crosses it as <span class="term" tabindex="0" data-term="CRTP">CRTP</span> packets. The adapter's default address is <code>radio://0/80/2M/E7E7E7E7E7</code>.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/src/crazyflie_behavior/drone/crazyflie/adapter.py#L82">adapter.py 82</a></div>
         </div>
         <div class="layer-card" data-for="firmware" hidden>
-          <span class="label">Layer</span><h3>Firmware</h3>
+          <span class="label own firmware">Firmware · layer, on the drone</span><h3>Firmware</h3>
           <p>Code running on the drone itself: stabilization, estimation and motor control. Its <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span> plans and flies smooth moves on the drone. If streamed <span class="term" tabindex="0" data-term="Setpoint">setpoints</span> stop, its supervisor warns after 0.5 s and times out after 2 s, which levels the drone and then cuts its motors.</p>
           <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">facts register: the watchdog</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">the timeout</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/verified-facts.md">the level-out</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decisions/0048-level-through-the-bad-flow-zone.md">ADR-0048, backups</a></div>
         </div>
@@ -179,7 +209,7 @@
 
 <!-- ======================================================= 2 -->
 <section class="stop" id="s2">
-  <div class="stop-head"><span class="stop-num">02</span><h2>The Parts</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">02</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><rect class="bp-project" x="-15" y="-14" width="8" height="8"/><rect class="bp-project" x="-4" y="-14" width="8" height="8"/><rect class="bp-project" x="7" y="-14" width="8" height="8"/><rect class="bp-project" x="-15" y="-3" width="8" height="8"/><rect class="bp-project" x="-4" y="-3" width="8" height="8"/><rect class="bp-project" x="7" y="-3" width="8" height="8"/><rect class="bp-project" x="-15" y="8" width="8" height="8"/><rect class="bp-project" x="-4" y="8" width="8" height="8"/><rect class="bp-project" x="7" y="8" width="8" height="8"/><circle class="bp-fill-cflib bp-blink" style="animation-delay:0s" cx="-11" cy="-10" r="1.5"/><circle class="bp-fill-cflib bp-blink" style="animation-delay:0.4s" cx="0" cy="-10" r="1.5"/><circle class="bp-fill-cflib bp-blink" style="animation-delay:0.8s" cx="11" cy="-10" r="1.5"/><circle class="bp-fill-cflib bp-blink" style="animation-delay:1.2s" cx="-11" cy="1" r="1.5"/></g></svg><h2>The Parts</h2></div>
   <p class="lede">The adapter is a package of nine modules: in Python, each file is a module, and a folder of them is a package. <code>adapter.py</code> is the main one. Four import <span class="term" tabindex="0" data-term="cflib">cflib</span> and run <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/pyproject.toml">pyright</a>, Python's type checker, in its basic mode. The other five don't import cflib, and all five are type-checked strictly. Four of those are tested without cflib. Take-off and landing is still tested through the adapter, with cflib's objects mocked, until <a href="https://github.com/joecgo/crazyflie-behavior/blob/f2234082242f6fa5e0eeb423b51b225982c95e93/docs/decision-backlog.md">backlog #158</a>.</p>
 
   <figure class="fig">
@@ -362,7 +392,7 @@
 
 <!-- ======================================================= 3 -->
 <section class="stop" id="s3">
-  <div class="stop-head"><span class="stop-num">03</span><h2>Two Threads</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">03</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><clipPath id="bp-clip-threads"><rect x="-27" y="-16" width="54" height="32"/></clipPath><g clip-path="url(#bp-clip-threads)"><g class="bp-scroll"><path class="bp-cflib" d="M-27,-5 H-22 V-12 H-19 V-5 H-14 V-12 H-12 V-5 H1 V-12 H4 V-5 H8 V-12 H10 V-5 H27 H32 V-12 H35 V-5 H40 V-12 H42 V-5 H55 V-12 H58 V-5 H62 V-12 H64 V-5 H81"/><path class="bp-project" d="M-27,13 V6 H-22.5 V13 H-18 V6 H-13.5 V13 H-9 V6 H-4.5 V13 H0 V6 H4.5 V13 H9 V6 H13.5 V13 H18 V6 H22.5 V13 H27 V6 H31.5 V13 H36 V6 H40.5 V13 H45 V6 H49.5 V13 H54 V6 H58.5 V13 H63 V6 H67.5 V13 H72 V6 H76.5 V13 H81"/></g></g><path class="bp-line bp-dotted" d="M-27,0.5 H27"/></g></svg><h2>Two Threads</h2></div>
   <p class="lede"><span class="term" tabindex="0" data-term="Telemetry">Telemetry</span> arrives on <span class="term" tabindex="0" data-term="cflib">cflib</span>'s receive thread, whenever the radio delivers it. Decisions run on the <span class="term" tabindex="0" data-term="Tick">tick</span>'s thread, <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second. The two meet in one place: the <span class="term" tabindex="0" data-term="Telemetry buffer">telemetry buffer</span>, guarded by the only lock in the data path. Each <span class="term" tabindex="0" data-term="Tick">tick</span> copies it into a <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, and every value carries the time it arrived, so any reader can tell how old it is.</p>
 
   <figure class="fig">
@@ -475,7 +505,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 
 <!-- ======================================================= 4 -->
 <section class="stop" id="s4">
-  <div class="stop-head"><span class="stop-num">04</span><h2>Commands</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">04</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><path class="bp-project bp-up" d="M-22,10 V-10 M-26,-6 L-22,-11 L-18,-6"/><g class="bp-hop"><g class="bp-firmware"><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g><path class="bp-project bp-down" d="M22,-10 V10 M18,6 L22,11 L26,6"/></g></svg><h2>Commands</h2></div>
   <p class="lede">Every <span class="term" tabindex="0" data-term="Command">command</span> starts an action and returns at once. None of them sleeps or waits for the drone, so the <span class="term" tabindex="0" data-term="Tick">tick</span>, <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> times a second, is never held up, and what a command did shows in later <span class="term" tabindex="0" data-term="Snapshot">snapshots</span>. The drone can be flown two ways: a <span class="term" tabindex="0" data-term="Setpoint stream">setpoint stream</span>, one low-level <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> every tick, or the <span class="term" tabindex="0" data-term="High-level commander">high-level commander</span>, one move that the drone flies by itself. The drone follows one of them at a time, and the adapter hands it from one to the other: the <span class="term" tabindex="0" data-term="Setpoint priority">setpoint priority</span>.</p>
   <p>The firmware's rules make the order of those sends matter, but the code has one path for each order. Every high-level move goes through one <span class="term" tabindex="0" data-term="Hand-over">hand-over</span>, and every motor stop through one function, so no caller can send them in the wrong order. <a href="#s5">Section 5</a> shows both orders.</p>
 
@@ -548,7 +578,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 
 <!-- ======================================================= 5 -->
 <section class="stop" id="s5">
-  <div class="stop-head"><span class="stop-num">05</span><h2>The Bad-Flow Zone</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">05</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><path class="bp-line" d="M-28,15 H28"/><path class="bp-hatch" d="M-28,15 l9,-9"/><path class="bp-hatch" d="M-22,15 l9,-9"/><path class="bp-hatch" d="M-16,15 l9,-9"/><path class="bp-hatch" d="M-10,15 l9,-9"/><path class="bp-hatch" d="M-4,15 l9,-9"/><path class="bp-hatch" d="M2,15 l9,-9"/><path class="bp-hatch" d="M8,15 l9,-9"/><path class="bp-hatch" d="M14,15 l9,-9"/><path class="bp-line" d="M-28,6 H28"/><path class="bp-project" d="M0,14 V-4 M-3,-1 L0,-5 L3,-1"/><g transform="translate(0 -11)"><g class="bp-firmware bp-climb"><path d="M-3,-3 L3,3 M3,-3 L-3,3"/><circle cx="-4" cy="-4" r="2.6"/><circle cx="4" cy="-4" r="2.6"/><circle cx="-4" cy="4" r="2.6"/><circle cx="4" cy="4" r="2.6"/></g></g></g></svg><h2>The Bad-Flow Zone</h2></div>
   <p class="lede">Near the floor, the <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span>'s flow can't be trusted, so the estimated horizontal speed and position go wrong: the <span class="term" tabindex="0" data-term="Bad-flow zone">bad-flow zone</span>. So take-off and landing cross it level. The adapter streams <span class="term" tabindex="0" data-term="Level setpoint">level setpoints</span>, which hold roll and pitch at zero and set only a vertical speed, and hands over to the drone's own planner only once it's <span class="from-code" tabindex="0" data-const="FINAL_DESCENT_HEIGHT">0.15&nbsp;m</span> up, with flow. In a landing, the motors stop only when the down range confirms <span class="term" tabindex="0" data-term="Touchdown">touchdown</span>, or when the <span class="term" tabindex="0" data-term="Final descent">final descent</span>'s deadline says the drone must be on the floor.</p>
 
   <figure class="fig">
@@ -793,7 +823,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 
 <!-- ======================================================= 6 -->
 <section class="stop" id="s6">
-  <div class="stop-head"><span class="stop-num">06</span><h2>May Be Flying</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">06</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><path class="bp-line" d="M-28,15 H28"/><path class="bp-dim" d="M22,15 V-8 M19,-8 H25 M19,15 H25"/><g transform="translate(-3 -1)"><g class="bp-firmware bp-dashed bp-march"><path d="M-6,-6 L6,6 M6,-6 L-6,6"/><circle cx="-7" cy="-7" r="5.5"/><circle cx="7" cy="-7" r="5.5"/><circle cx="-7" cy="7" r="5.5"/><circle cx="7" cy="7" r="5.5"/></g></g></g></svg><h2>May Be Flying</h2></div>
   <p class="lede">Stopping a flying drone takes a landing, but a landing sent to an armed drone on the floor would spin its motors up. So some <span class="term" tabindex="0" data-term="Command">commands</span> must know whether the drone could be in the air, and the drone's own <span class="term" tabindex="0" data-term="Drone status">drone status</span> can't settle it alone: it shows a take-off late, and keeps saying flying for 2&nbsp;s after the motors stop. The adapter judges <span class="term" tabindex="0" data-term="May be flying">may be flying</span> from what it sent and what the drone says, and when unsure, it says flying.</p>
 
   <details class="more">
@@ -881,7 +911,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 
 <!-- ======================================================= 7 -->
 <section class="stop" id="s7">
-  <div class="stop-head"><span class="stop-num">07</span><h2>Connect and Disconnect</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">07</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><g class="bp-connect"><path class="bp-project" d="M-28,0 H-22"/><rect class="bp-project" x="-22" y="-7" width="13" height="14"/><path class="bp-project" d="M-9,-3.5 H-3 M-9,3.5 H-3"/></g><rect class="bp-cflib" x="4" y="-8" width="15" height="16"/><path class="bp-cflib bp-thin" d="M4,-3.5 H8 M4,3.5 H8"/><path class="bp-cflib" d="M19,0 H28"/></g></svg><h2>Connect and Disconnect</h2></div>
   <p class="lede"><code>connect()</code> and <code>disconnect()</code> are the only calls that may block while waiting for the drone. A program calls them, never a <span class="term" tabindex="0" data-term="Tick">tick</span>. Each wait for the drone has a time limit, so a drone that never answers ends in an error that says what to check, not a hang. Both end with the same careful <span class="term" tabindex="0" data-term="Link">link</span> close: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s own close sends a zero-thrust <span class="term" tabindex="0" data-term="Setpoint">setpoint</span> first, which would drop a flying drone.</p>
 
   <figure class="fig">
@@ -1077,7 +1107,7 @@ self._telemetry.write_drone_status(status, drone_time)</code></pre>
 
 <!-- ======================================================= 8 -->
 <section class="stop" id="s8">
-  <div class="stop-head"><span class="stop-num">08</span><h2>Failures</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">08</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><path class="bp-project bp-thin" d="M-27,-8 H6"/><path class="bp-project bp-thin bp-planned" d="M16,-8 H27"/><path class="bp-line bp-break" d="M7,-8 l2,-4 l2,8 l2,-4"/><path class="bp-project bp-thin bp-land" pathLength="1" d="M6,-8 Q14,-8 14,-2 V6"/><path class="bp-line" d="M2,14 H26"/><g class="bp-fail-drone"><g class="bp-firmware"><path d="M-3,-3 L3,3 M3,-3 L-3,3"/><circle cx="-4" cy="-4" r="2.6"/><circle cx="4" cy="-4" r="2.6"/><circle cx="-4" cy="4" r="2.6"/><circle cx="4" cy="4" r="2.6"/></g></g></g></svg><h2>Failures</h2></div>
   <p class="lede">While the <span class="term" tabindex="0" data-term="Link">link</span> is up, every flying path ends in a landing, even after an error, and the log says what happened. A landing ends with the motor stop. If our own landing code fails, the <span class="term" tabindex="0" data-term="Firmware">firmware</span>'s land is the fallback. None of it is tested with a drone or a radio: <span class="term" tabindex="0" data-term="cflib">cflib</span>'s objects are replaced by mocks and fakes, a sim <span class="term" tabindex="0" data-term="Clock">clock</span> moves only when a test says so, and the whole suite runs headless in continuous integration on every push.</p>
 
   <figure class="fig">

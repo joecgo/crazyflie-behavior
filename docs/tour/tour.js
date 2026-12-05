@@ -980,6 +980,46 @@
     setupWatchdog();
     setupMayBeFlying();
     setupStepBars();
+    setupHeroTick();
+    setupAssembly();
     setupLinkLoss();
   });
+
+  // Chapter 1's assembly drawing: the parts drop into their slots in turn, play their own pictures while seated,
+  // then lift out in turn. Without this, or for a reader who prefers reduced motion, they sit in their slots.
+  function setupAssembly() {
+    const drawing = document.querySelector(".asm-drawing svg");
+    if (!drawing || reduceMotion) return;
+    const parts = Array.from(drawing.querySelectorAll(".asm-part"));
+    const STAGGER_MS = 250;  // between one part and the next
+    const MOVE_MS = 900;     // a drop or a lift, as tour.css's transition
+    const HOLD_MS = 6500;    // seated after the last part lands, so each picture plays through at least twice
+    const REST_MS = 1200;    // all out, before the next drop
+    const everyPart = (step) => parts.forEach((part, i) => setTimeout(() => step(part), i * STAGGER_MS));
+    const allMoved = (parts.length - 1) * STAGGER_MS + MOVE_MS;
+    drawing.classList.add("asm-live");
+    function drop() {
+      everyPart((part) => {
+        part.classList.add("in");
+        setTimeout(() => part.classList.add("seated"), MOVE_MS);
+      });
+      setTimeout(lift, allMoved + HOLD_MS);
+    }
+    function lift() {
+      everyPart((part) => part.classList.remove("seated", "in"));
+      setTimeout(drop, allMoved + REST_MS);
+    }
+    setTimeout(drop, REST_MS);
+  }
+
+  // The hero's readout counts ticks at the tick rate. It stays still for a reader who prefers reduced motion.
+  function setupHeroTick() {
+    const counter = document.querySelector(".hero-tick");
+    if (!counter || reduceMotion) return;
+    let tick = 0;
+    setInterval(() => {
+      tick = (tick + 1) % 100000;
+      counter.textContent = String(tick).padStart(5, "0");
+    }, 1000 / value("TICK_RATE"));
+  }
 })();
