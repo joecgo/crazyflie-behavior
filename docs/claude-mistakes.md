@@ -69,29 +69,29 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 27 |
+| design | 8 | 28 |
 | safety design | 5 | 25 |
-| recommendation | 7 | 10 |
-| environment | 4 | 19 |
-| communication | 25 | 102 |
+| recommendation | 7 | 11 |
+| environment | 4 | 20 |
+| communication | 26 | 106 |
 | testing | 2 | 48 |
 | process | 9 | 63 |
-| **Total** | **60** | **294** |
+| **Total** | **61** | **301** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 79 |
-| how-I-work | 49 |
-| records-ahead-of-code | 47 |
+| said-without-checking | 81 |
+| how-I-work | 50 |
+| records-ahead-of-code | 48 |
 | weak-test | 40 |
-| vocabulary | 33 |
-| environment | 19 |
+| vocabulary | 35 |
+| environment | 20 |
 | safety-judgment | 19 |
 | window-between-steps | 18 |
 | message-misstates-outcome | 16 |
-| recommendation | 15 |
+| recommendation | 16 |
 | reading-field-data | 15 |
 | leftover-state | 4 |
 <!-- end generated -->
@@ -112,8 +112,16 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-362 | 2026-12-06 | ADR-0105's new names and comments said more than their code | communication | vocabulary | the fresh-context read, and Q-38, Q-41 and Q-58 |
+| M-361 | 2026-12-06 | "Wait for touchdown" and "(proposed)" left after the rename and the glossary row | communication | vocabulary | Q-35 caught it in the project review |
+| M-360 | 2026-12-06 | ADR-0105 said the landing at disconnect passes once a tick without reading its sleep | communication | said-without-checking | `test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes` fails on the old sleep (2026-12-06) |
+| M-359 | 2026-12-06 | `drone/first_snapshot.py` added without reading ARCHITECTURE.md's dependency rules | design | how-I-work | none yet |
+| M-358 | 2026-12-06 | Agreed to a test keeping `TOUCHDOWN_POLL_PERIOD` equal to a tick, against "One source for every value" | recommendation | recommendation | none yet |
+| M-357 | 2026-12-06 | ADR-0105 counted nine `raise_if_no_snapshot()` calls in the mock | communication | said-without-checking | none yet |
+| M-356 | 2026-12-06 | Python edits wrote Windows line endings again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
+| M-355 | 2026-12-06 | The landing at disconnect's docstring said it finishes a take-off | communication | records-ahead-of-code | none cheap; Q-34 asks whether each function does only what its name and its ADR say |
 | M-354 | 2026-12-05 | ADR-0104's project review ran without its fresh-context read | process | how-I-work | none yet: the skill's argument list says it, but nothing checks it |
-| M-353 | 2026-12-05 | Python edits wrote Windows line endings again, and a grep check called them unchanged | environment | environment | none yet: M-330, M-333, M-341 and now this; a test that fails on CRLF in the working tree would catch it |
+| M-353 | 2026-12-05 | Python edits wrote Windows line endings again, and a grep check called them unchanged | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-352 | 2026-12-05 | The clock fitness function didn't say it sees only direct reads | testing | weak-test | REVIEW.md Q-32 |
 | M-351 | 2026-12-05 | A docstring quoted `TAKE_OFF_BLOCK_DURATION`'s 2 s | communication | how-I-work | REVIEW.md Q-46 |
 | M-350 | 2026-12-05 | Three terms not in the glossary, and "readers" with two meanings | communication | vocabulary | working rule 6; REVIEW.md Q-38 |
@@ -125,7 +133,7 @@ times so far).
 | M-344 | 2026-12-05 | Six times moved to the snapshot had tests that couldn't tell them from the clock | testing | weak-test | `test_the_drone_package_reads_the_clock_only_where_listed` in `tests/architecture/test_snapshot_rules.py` (ADR-0104), and the work-time tests (`WORK_TIME`) |
 | M-343 | 2026-12-05 | The next-up brief named removed backlog rows, and a docs test failed | process | how-I-work | `tests/docs/test_work_dependencies.py`; run `tests/docs` after editing the records |
 | M-342 | 2026-12-05 | The tour said a flight ends "in a landing or a motor stop" | communication | message-misstates-outcome | none yet |
-| M-341 | 2026-12-05 | Python edit scripts wrote Windows line endings into twelve files again | environment | environment | M-330's `.gitattributes` keeps it out of commits; edit scripts write with `newline="\n"` or bytes |
+| M-341 | 2026-12-05 | Python edit scripts wrote Windows line endings into twelve files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-340 | 2026-12-05 | ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early | communication | said-without-checking | working rule 1 |
 | M-339 | 2026-12-04 | "For example" put on a sentence that described the mechanism | communication | how-I-work | working rule 7 |
 | M-338 | 2026-12-04 | A lost-link key swatch took the page's `.stop` section style | design | environment | the project-tour skill's screenshot step |
@@ -133,10 +141,10 @@ times so far).
 | M-336 | 2026-12-04 | The tour's "bring back" wording implied failures that had happened | communication | said-without-checking | none yet |
 | M-335 | 2026-12-04 | Shared records written while another work session held them, again | process | how-I-work | none yet |
 | M-334 | 2026-12-04 | ADR-0102 gave a wrong reason for `connect()`'s check coming before the `try` | communication | said-without-checking | working rule 2 |
-| M-333 | 2026-12-04 | A bug-planting script wrote Windows line endings again, against M-330's takeaway | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
+| M-333 | 2026-12-04 | A bug-planting script wrote Windows line endings again, against M-330's takeaway | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-332 | 2026-12-04 | A suggested docstring wording that was wrong after a failed `connect()` | communication | said-without-checking | working rule 2 |
 | M-331 | 2026-12-03 | Pushed a commit that fails its tests, because a pipe hid the failure | process | how-I-work | working rule 10; the fix's command checks pytest's own exit status before it commits or pushes |
-| M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
+| M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-329 | 2026-12-03 | The drone status's local variables were named `bitfield`, after their type | communication | vocabulary | Q-58 |
 | M-328 | 2026-12-03 | A drafted review reply put a wait in `connect()` that is in `disconnect()` | communication | said-without-checking | working rule 2: read the code, and its caller, before saying where it runs |
 | M-327 | 2026-12-03 | `_init_drivers_once` set its once-only flag on the calling class | design | said-without-checking | the flag is read and set on `CrazyflieLink` by name, in a static method |
@@ -147,7 +155,7 @@ times so far).
 | M-322 | 2026-12-03 | Changes not followed to every record and comment that states them | process | records-ahead-of-code | Q-35 and Q-49, which caught them |
 | M-321 | 2026-12-03 | ADR-0099 gave the 2.0 m case's times as bounds | safety design | said-without-checking | the ADR now states the 2.0 m case and what lengthens it |
 | M-320 | 2026-12-03 | The own-speed tests missed a branch and a use | testing | weak-test | `test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed` and `test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed`, each the only test its planted bug fails |
-| M-319 | 2026-12-03 | A script wrote Windows line endings into eight files the repository keeps in LF | environment | environment | `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree |
+| M-319 | 2026-12-03 | A script wrote Windows line endings into eight files the repository keeps in LF | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-318 | 2026-12-03 | Backlog #158 waited on the transcript cut, built five days before | process | said-without-checking | `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it |
 | M-317 | 2026-12-03 | Equal speed constants left the final descent's speed test unable to tell them apart | testing | weak-test | the four tests that set one speed constant to a value unlike the others, in `tests/drone/crazyflie/test_adapter_landing.py` and `tests/drone/crazyflie/test_adapter_take_off.py`; each is the only test a swap of its constant fails |
 | M-316 | 2026-12-03 | Backlog #30 asked to rename a function removed a month before | process | records-ahead-of-code | none yet |
@@ -472,6 +480,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-355, 2026-12-06: The landing at disconnect's docstring said it finishes a take-off
+
+- **What happened:** `_land_and_wait_for_touchdown`'s docstring, rewritten for ADR-0104, began "Land, or finish a take-off or landing under way". It never finishes a take-off: `land()` during the initial climb starts the final descent, and after the hand-over it starts the landing approach. The name didn't say it's the backup for a tick loop that ended with the drone airborne either. Sonnet, asked to explain it, got it wrong at least once. Renamed `_land_at_disconnect`, with a docstring that says it cuts a take-off short, and a glossary row, *Landing at disconnect*.
+- **Caught at:** Joe's review of pull request #35, 2026-12-06.
+- **Kind:** communication.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** none cheap; Q-34 asks whether each function does only what its name and its ADR say.
+- **Takeaway:** each verb in a docstring ("finish", "update") is checked against every branch the code takes.
+
 ### M-342, 2026-12-05: The tour said a flight ends "in a landing or a motor stop"
 
 - **What happened:** chapter 1's section 8 (`67b24e5`) said every flying path ends "in a landing or a motor stop", as if stopping the motors were a second way to end a flight, which would drop the drone. The motor stop is the last step of a landing. Fixed in `1410a59`.
@@ -539,6 +556,76 @@ times so far).
 
 ## Mistakes Claude caught itself
 
+### M-362, 2026-12-06: ADR-0105's new names and comments said more than their code
+
+- **What happened:** building ADR-0105, Claude wrote:
+  - a Commands comment saying every command but the emergency stop decides from the snapshot, though the buzzer commands and `disarm()` don't read it;
+  - `NOT_COMMANDS` for a set that holds the emergency stop, which the glossary counts as a command;
+  - `_time_since_the_latest_snapshot` for the time since the snapshot the latest update was given;
+  - "a few milliseconds", which was never measured;
+  - "handed over", the word of the glossary's Hand-over, for something else;
+  - a seven-sentence docstring for `_land_at_disconnect`, against `CLAUDE.local.md`'s "a sentence or two".
+- **Caught at:** the project review of ADR-0105 (`/project-review` high, `fresh`), most of them by its fresh-context read, before any commit. Fixed: reworded or renamed, and the climb setpoint's edge case moved to a comment on its line.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** the fresh-context read, and Q-38, Q-41 and Q-58.
+- **Takeaway:** before the review, read each new name and docstring as someone who has only the code and the glossary.
+
+### M-361, 2026-12-06: "Wait for touchdown" and "(proposed)" left after the rename and the glossary row
+
+- **What happened:** after `_land_and_wait_for_touchdown` became `_land_at_disconnect`, the old name "wait for touchdown" stayed in ADR-0105's Decision, its index row and two test docstrings. ADR-0105 also still called the glossary row *Landing at disconnect* proposed after Joe approved it and it was added.
+- **Caught at:** the project review of ADR-0105 (`/project-review` high, `fresh`), before any commit. Fixed: all five places.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-35 caught it in the project review.
+- **Takeaway:** after a rename, search the old name across `src/`, `tests/` and `docs/` before the review, not only the code.
+
+### M-360, 2026-12-06: ADR-0105 said the landing at disconnect passes once a tick without reading its sleep
+
+- **What happened:** ADR-0105, `timing/tick_rate.py` and ARCHITECTURE.md said the landing at disconnect passes at the tick rate, and its docstring said "every TOUCHDOWN_POLL_PERIOD". Its loop slept a full period after each pass's work (`sleep_until(now() + period)`). The tick loop sleeps to a fixed due time, so the passes came slower than ticks: 70 ms apart, not 50 ms, in a test whose passes take 20 ms of work.
+- **Caught at:** the project review of ADR-0105 (`/project-review` high, `fresh`), before any commit. Joe chose to change the code: each pass now starts a tick's length after the previous one began.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** `test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes` fails on the old sleep (2026-12-06).
+- **Takeaway:** before a record says one loop does what another does, read both loops' sleeps side by side (working rule 2).
+
+### M-359, 2026-12-06: `drone/first_snapshot.py` added without reading ARCHITECTURE.md's dependency rules
+
+- **What happened:** building ADR-0105, Claude added `drone/first_snapshot.py` and imported it from the mock adapter, whose row in ARCHITECTURE.md's dependency table allows only "the same four rows, and `drone/crazyflie/bad_flow_zone.py`". `CLAUDE.md` says to read ARCHITECTURE.md before changing an import between packages. No fitness function checks that table, so the tests passed.
+- **Caught at:** reading the table to move `TICK_RATE` into `timing/`, the same work session, before any commit. The new rows were proposed to Joe.
+- **Kind:** design.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** a new module, or a new import between modules, starts with ARCHITECTURE.md's tables in sections 2 and 4.
+
+### M-358, 2026-12-06: Agreed to a test keeping `TOUCHDOWN_POLL_PERIOD` equal to a tick, against "One source for every value"
+
+- **What happened:** recommending answers to Joe's review of pull request #35, Claude agreed to a test asserting `TOUCHDOWN_POLL_PERIOD` equals `1.0 / TICK_RATE`, and built it. `docs/coding-style.md` says a value that follows from another is never copied, "even with a test keeping the copy equal", and an import that would cross a module boundary is raised as a design decision instead.
+- **Caught at:** reading `docs/coding-style.md` to add its "Patterns to avoid" section, the same work session, before any commit. Joe chose to move `TICK_RATE` to `timing/tick_rate.py`, so the adapter computes the period, and the test went (ADR-0105).
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** none yet.
+- **Takeaway:** before agreeing to a review comment's fix, look in `docs/coding-style.md` and the ADRs for a rule about that kind of fix (working rule 5).
+
+### M-357, 2026-12-06: ADR-0105 counted nine `raise_if_no_snapshot()` calls in the mock
+
+- **What happened:** the count took in the method's own definition: the mock had eight calls. Claude said nine to Joe and wrote it in ADR-0105's Context.
+- **Caught at:** writing up the build, against grep's line list, the same work session. ADR-0105 fixed.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** none yet.
+- **Takeaway:** count calls with a search that leaves out the definition.
+
+### M-356, 2026-12-06: Python edits wrote Windows line endings again
+
+- **What happened:** recording ADR-0105, Claude edited four docs with `Path.read_text` and `write_text`, which write CRLF on Windows (M-353's pattern).
+- **Caught at:** git's warning "CRLF will be replaced by LF" on the same command, before any commit. Turned back to LF and checked with `git ls-files --eol`.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
+- **Takeaway:** write bytes, or `newline="
+"`.
+
 ### M-354, 2026-12-05: ADR-0104's project review ran without its fresh-context read
 
 - **What happened:** Claude ran `/project-review high` on ADR-0104's build, which touches tier-1 paths (`safety/`, `drone/crazyflie/`, `snapshot.py`), without step 7's fresh-context read, which the skill turns on for tier 1.
@@ -554,7 +641,7 @@ times so far).
 - **Caught at:** `git ls-files --eol`, the same work session, before any commit. Turned back to LF.
 - **Kind:** environment.
 - **Pattern:** environment.
-- **Guard:** none yet: M-330, M-333, M-341 and now this; a test that fails on CRLF in the working tree would catch it.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
 - **Takeaway:** write bytes or `newline="
 "`, and check endings with `git ls-files --eol`.
 
@@ -654,7 +741,7 @@ times so far).
 - **Caught at:** git's CRLF warnings, before any commit. Turned back to LF.
 - **Kind:** environment.
 - **Pattern:** environment.
-- **Guard:** M-330's `.gitattributes` keeps it out of commits; edit scripts write with `newline="\n"` or bytes.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
 - **Takeaway:** on Windows, write text with `newline="\n"`.
 
 ### M-340, 2026-12-05: ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early
@@ -717,7 +804,7 @@ times so far).
 - **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`, before the project review. Converted back to LF; `git ls-files --eol` shows `w/lf`.
 - **Kind:** environment.
 - **Pattern:** environment.
-- **Guard:** `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
 - **Takeaway:** the third time for a planting script (M-169, M-265, M-330), so the ladder's third step: a machine check. A test that fails when a tracked text file's working copy has CRLF would catch it at the planting run's own test pass. Proposed to Joe, who chose no mechanism (2026-12-04): it stays a rule, and a planting script reads and writes bytes.
 
 ### M-332, 2026-12-04: A suggested docstring wording that was wrong after a failed `connect()`
@@ -744,7 +831,7 @@ times so far).
 - **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`. Converted back to LF and checked for no `\r`.
 - **Kind:** environment.
 - **Pattern:** environment.
-- **Guard:** `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
 - **Takeaway:** the second time, so the step is a helper: a bug-planting script reads and writes bytes (`read_bytes`, `write_bytes`), never text.
 
 ### M-328, 2026-12-03: A drafted review reply put a wait in `connect()` that is in `disconnect()`
@@ -833,7 +920,7 @@ times so far).
 - **Caught at:** the project review's scope step the same day, from git's warning "CRLF will be replaced by LF the next time Git touches it". Converted back to LF.
 - **Kind:** environment.
 - **Pattern:** environment.
-- **Guard:** `.gitattributes`, which keeps CRLF out of every commit; nothing checks the working tree.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
 - **Takeaway:** a script that rewrites files writes back the line endings it read (open with `newline=""`), and `.gitattributes` is read before saying what Windows does to a file.
 
 ### M-318, 2026-12-03: Backlog #158 waited on the transcript cut, built five days before

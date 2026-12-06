@@ -150,12 +150,12 @@ work log entries). A second work session's edits to the shared records go to
   radio link; for 13 to 69 it uses cflib's own `close_link()`. What has
   happened by call 13, and why would cflib's close be wrong before it?
 
-- **E41** (ADR-0104): every command but the emergency stop now starts with a
+- **E41** (ADR-0104): every command but the emergency stop now carries a
   check:
 
   ```python
+  @after_first_snapshot  # RuntimeError until the first update
   def chirp(self) -> None:
-      self._take_off_and_landing.raise_if_no_snapshot()  # RuntimeError until the first update
       self._commands.chirp()
 
   def emergency_stop(self) -> None:
@@ -165,7 +165,26 @@ work log entries). A second work session's edits to the shared records go to
   Why does the emergency stop skip the check? Name one moment when a check
   there would keep it from stopping the motors.
 
-The next one is E42.
+- **E42** (ADR-0105): every command will check for a snapshot through a
+  decorator: a function that wraps a method, so its check runs before the
+  method's body.
+
+  ```python
+  @after_first_snapshot  # raises RuntimeError until the first update
+  def hover(self) -> None:
+      snapshot = self._take_off_and_landing.snapshot_for_commands()
+      ...
+
+  def snapshot_for_commands(self) -> Snapshot:
+      if self._snapshot is None:  # self._snapshot is typed Snapshot | None
+          raise RuntimeError("No snapshot yet: ...")
+      return self._snapshot
+  ```
+
+  The decorator has already raised before the first snapshot, so the `if` in
+  `snapshot_for_commands()` never fires in `hover()`. Why keep it?
+
+The next one is E43.
 
 ## Last reviewed
 
