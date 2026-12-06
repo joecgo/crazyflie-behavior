@@ -26,6 +26,7 @@ from crazyflie_behavior.drone.crazyflie.touchdown import (
     final_descent_deadline,
     fresh_down_distance,
 )
+from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
@@ -140,13 +141,8 @@ class TakeOffAndLanding:
         Raises before the first, so no command goes out of order.
         """
         if self._snapshot is None:
-            raise RuntimeError("No snapshot yet: a command comes after update_take_off_and_landing().")
+            raise RuntimeError(NO_SNAPSHOT_MESSAGE)
         return self._snapshot
-
-    def raise_if_no_snapshot(self) -> None:
-        """For a command that doesn't read the snapshot: it still raises before the first, as every command but the
-        emergency stop does (ADR-0104)."""
-        self.snapshot_for_commands()
 
     def may_be_flying(self, snapshot: Snapshot | None) -> bool:
         """Whether the drone may be in the air, so stopping it needs a landing (ADR-0032), judged on `snapshot`'s

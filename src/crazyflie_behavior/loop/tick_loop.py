@@ -14,11 +14,9 @@ from collections.abc import Callable
 from typing import TextIO
 
 from crazyflie_behavior.timing.clock import Clock
+from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
 logger = logging.getLogger(__name__)
-
-TICK_RATE = 20.0
-"""Ticks per second (ADR-0023)."""
 
 HANG_TIMEOUT = 1.0
 """Seconds a tick may run before the hang watchdog reports it (ADR-0026). Well

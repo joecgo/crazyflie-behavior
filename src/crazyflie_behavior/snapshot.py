@@ -131,7 +131,8 @@ class Snapshot:
     """When the snapshot was taken, in seconds, read after its values are copied (ADR-0046).
     Behaviors read time here, never from a clock (ADR-0009)."""
     dt: float
-    """Seconds since the previous tick."""
+    """Seconds since the previous tick, start to start: 0.0 on the first. `disconnect()`'s waits measure it the same
+    way, their first pass from the latest update's snapshot; `connect()`'s snapshot has 0.0 (ADR-0105)."""
     position_estimate: Stamped[Vector3] | None
     """The drone's estimated position: world frame, meters. It drifts. Its height comes
     mostly from the down range sensor, so it isn't an independent check on that reading."""

@@ -1,5 +1,5 @@
 """Fitness functions: the telemetry is read through snapshots, taken only where listed, and the drone package reads the
-clock only where listed (ADR-0104).
+clock only where listed (ADR-0104). Every command but the emergency stop carries `@after_first_snapshot` (ADR-0105).
 
 Reads `src/` without running it. Uses match by attribute name, so `x.snapshot()` counts as a call to every `snapshot()`:
 a new method of that name elsewhere goes on a list or gets another name. A lambda's or a nested function's use counts
@@ -13,6 +13,11 @@ from typing import NamedTuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
 TELEMETRY_BUFFER = PACKAGE_ROOT / "drone" / "telemetry_buffer.py"
+DRONE_INTERFACE = PACKAGE_ROOT / "drone" / "interface.py"
+ADAPTERS = {
+    "CrazyflieAdapter": PACKAGE_ROOT / "drone" / "crazyflie" / "adapter.py",
+    "MockAdapter": PACKAGE_ROOT / "drone" / "mock_adapter.py",
+}
 
 ADAPTER = "drone/crazyflie/adapter.py::CrazyflieAdapter"
 
@@ -20,7 +25,7 @@ TAKE_SNAPSHOT_USERS = {
     "loop/tick_step.py::BehaviorTickStep.run": "the start of each tick",
     "programs/bench.py::BenchTickStep.run": "the start of each bench tick",
     "programs/failsafe_fault.py::ForgedLowBatteryDrone.take_snapshot": "the tick's call, passed on to the real drone",
-    f"{ADAPTER}._land_and_wait_for_touchdown": "each pass of disconnect()'s wait for touchdown",
+    f"{ADAPTER}._land_at_disconnect": "each pass of the landing at disconnect",
     f"{ADAPTER}._wait_for_not_flying": "each pass of disconnect()'s wait for not flying",
     f"{ADAPTER}._reset_the_estimate_and_the_telemetry_buffer": "once, just before connect()'s estimate reset",
 }
@@ -54,7 +59,8 @@ READ_OUTSIDE_SNAPSHOTS = {
 """The adapter's values that aren't in the snapshot, and every function that reads each (ADR-0104)."""
 
 CLOCK_READERS = {
-    f"{ADAPTER}._land_and_wait_for_touchdown": "the pause between passes of disconnect()'s wait for touchdown",
+    f"{ADAPTER}._land_at_disconnect": "each pass's start, for its dt, and the pause between passes (ADR-0105)",
+    f"{ADAPTER}._wait_for_not_flying": "each pass's start, for its dt (ADR-0105)",
     f"{ADAPTER}._silence_and_keep_the_link_open": "disconnect()'s wait after the silence (ADR-0085)",
     f"{ADAPTER}._wait_until": "the deadlines of connect()'s and disconnect()'s waits",
     "drone/crazyflie/commands.py::land_as_a_last_resort": "the last-resort landing's fixed time, at disconnect()",
@@ -115,6 +121,29 @@ def public_methods(path: Path, class_name: str) -> set[str]:
     return {node.name for node in cls.body if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")}
 
 
+WITHOUT_THE_FIRST_SNAPSHOT_RULE = {
+    "connect",
+    "disconnect",
+    "take_snapshot",
+    "update_take_off_and_landing",
+    "emergency_stop",
+}
+"""The drone interface's methods that don't carry `@after_first_snapshot`: those that aren't commands, and the
+emergency stop, which goes out at any time (ADR-0013)."""
+
+
+def methods_with_decorator(path: Path, class_name: str, decorator: str) -> set[str]:
+    """The methods of `class_name` that carry `@decorator`, imported by name."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == class_name)
+    return {
+        node.name
+        for node in cls.body
+        if isinstance(node, ast.FunctionDef)
+        and any(isinstance(found, ast.Name) and found.id == decorator for found in node.decorator_list)
+    }
+
+
 def test_snapshots_are_taken_only_where_listed() -> None:
     """A new place that takes a snapshot changes the list, so the change shows in review."""
     assert users_of("take_snapshot") == set(TAKE_SNAPSHOT_USERS)
@@ -151,3 +180,15 @@ def test_the_drone_package_reads_the_clock_only_where_listed() -> None:
     readers = {function for function in users_of("now") if function.startswith("drone/")}
 
     assert readers - buffer_writes == set(CLOCK_READERS)
+
+
+def test_every_command_but_the_emergency_stop_carries_the_first_snapshot_check_in_both_adapters() -> None:
+    """A new command fails here until it raises before the first snapshot, and the emergency stop never may
+    (ADR-0105)."""
+    with_the_rule = public_methods(DRONE_INTERFACE, "DroneInterface") - WITHOUT_THE_FIRST_SNAPSHOT_RULE
+    decorated = {
+        class_name: methods_with_decorator(path, class_name, "after_first_snapshot")
+        for class_name, path in ADAPTERS.items()
+    }
+
+    assert decorated == {class_name: with_the_rule for class_name in ADAPTERS}

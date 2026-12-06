@@ -22,8 +22,8 @@ from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
-from crazyflie_behavior.loop.tick_loop import TICK_RATE
 from crazyflie_behavior.timing.clock import SimClock
+from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
 TRANSCRIPTS = Path(__file__).parent / "transcripts"
 TICK = 1.0 / TICK_RATE

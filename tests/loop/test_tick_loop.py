@@ -20,12 +20,12 @@ import pytest
 from crazyflie_behavior.drone.mock_adapter import SETPOINT_CUT_MOTORS_AFTER
 from crazyflie_behavior.loop.tick_loop import (
     HANG_TIMEOUT,
-    TICK_RATE,
     HangWatchdog,
     TickLoop,
     TickStep,
 )
 from crazyflie_behavior.timing.clock import Clock, SimClock
+from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
 TEST_TICK_RATE = 4.0
 LOGGER_NAME = "crazyflie_behavior.loop.tick_loop"

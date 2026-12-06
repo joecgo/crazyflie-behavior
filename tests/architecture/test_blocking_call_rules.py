@@ -39,7 +39,7 @@ BLOCKING_FUNCTIONS = {
     "adapter.py::CrazyflieAdapter.connect",
     "adapter.py::CrazyflieAdapter.disconnect",
     "adapter.py::CrazyflieAdapter._close_link",
-    "adapter.py::CrazyflieAdapter._land_and_wait_for_touchdown",
+    "adapter.py::CrazyflieAdapter._land_at_disconnect",
     "adapter.py::CrazyflieAdapter._land_silence_and_wait",
     "adapter.py::CrazyflieAdapter._shut_down_link",
     "adapter.py::CrazyflieAdapter._silence_and_keep_the_link_open",

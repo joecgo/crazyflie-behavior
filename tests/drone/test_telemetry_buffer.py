@@ -117,6 +117,7 @@ EVERY_OPERATION: dict[str, BufferOperation] = {
     "missing_values": lambda buffer: buffer.missing_values(),
     "write_position_estimate": lambda buffer: buffer.write_position_estimate(ORIGIN, None),
     "write_velocity_estimate": lambda buffer: buffer.write_velocity_estimate(ORIGIN, None),
+    "write_velocity_uncertainty": lambda buffer: buffer.write_velocity_uncertainty(0.01, None),
     "write_range_readings": lambda buffer: buffer.write_range_readings(
         {RangeDirection.FRONT: RangeReading.out_of_range()}, None
     ),
@@ -124,6 +125,13 @@ EVERY_OPERATION: dict[str, BufferOperation] = {
     "write_drone_status": lambda buffer: buffer.write_drone_status(LANDED, None),
     "write_estimates_and_status": lambda buffer: buffer.write_estimates_and_status(ORIGIN, ORIGIN, LANDED, None),
 }
+
+
+def test_the_lock_test_lists_every_public_method_of_the_buffer() -> None:
+    """A new read or write fails here until it's on the list, so the lock test checks it too."""
+    public_methods = {name for name in vars(TelemetryBuffer) if not name.startswith("_")}
+
+    assert set(EVERY_OPERATION) == public_methods
 
 
 @pytest.mark.parametrize("operation", EVERY_OPERATION.values(), ids=EVERY_OPERATION.keys())

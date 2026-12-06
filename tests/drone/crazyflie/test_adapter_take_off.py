@@ -491,8 +491,8 @@ def test_shutdown_after_a_take_off_that_never_flew_stops_the_motors_without_land
     adapter.disconnect()
 
     fake_link.cf.high_level_commander.go_to.assert_not_called()
-    # The take-off's, and the update's on the first pass of disconnect()'s wait for touchdown, which lands after it as
-    # a tick would.
+    # The take-off's, and the update's on the first pass of the landing at disconnect, which lands after it as a tick
+    # would.
     assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
     fake_link.cf.high_level_commander.stop.assert_called_once()
     fake_link.close_link.assert_called_once()

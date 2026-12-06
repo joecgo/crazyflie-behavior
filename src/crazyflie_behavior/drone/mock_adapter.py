@@ -55,6 +55,7 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
+from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE, after_first_snapshot
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
@@ -204,18 +205,24 @@ class MockAdapter(DroneInterface):
         self._playing_tone = None
         self._is_connected = False
 
+    @property
+    def has_snapshot(self) -> bool:
+        """Whether an update has been given a snapshot since `connect()`, as in the Crazyflie adapter (ADR-0105)."""
+        return self._snapshot_time is not None
+
+    @after_first_snapshot
     def arm(self) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("arm")
         if self._is_connected:
             self._is_armed = True
 
+    @after_first_snapshot
     def disarm(self) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("disarm")
         self._is_armed = False
         self._drop_to_ground()
 
+    @after_first_snapshot
     def take_off(self, height: float) -> None:
         sent_at = self._time_for_commands()
         self.command_log.append("take_off")
@@ -228,6 +235,7 @@ class MockAdapter(DroneInterface):
             self._climb_height = height
             self._start_level_part(INITIAL_CLIMB_SPEED, sent_at)
 
+    @after_first_snapshot
     def land(self) -> None:
         sent_at = self._time_for_commands()
         self.command_log.append("land")
@@ -236,6 +244,7 @@ class MockAdapter(DroneInterface):
         elif not self._is_in_final_descent:
             self._start_final_descent(sent_at)
 
+    @after_first_snapshot
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
         sent_at = self._time_for_commands()
         self.command_log.append("set_velocity")
@@ -244,8 +253,8 @@ class MockAdapter(DroneInterface):
             self._velocity = velocity
             self._last_setpoint_time = sent_at
 
+    @after_first_snapshot
     def move_to(self, position: Vector3, duration: float) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("move_to")
         if duration <= 0.0:
             raise ValueError(f"Move duration must be positive: {duration}")
@@ -254,8 +263,8 @@ class MockAdapter(DroneInterface):
             self._velocity = Vector3.ZERO
             self._last_setpoint_time = None
 
+    @after_first_snapshot
     def hover(self) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("hover")
         if not self._is_in_level_part():
             self._velocity = Vector3.ZERO
@@ -267,30 +276,30 @@ class MockAdapter(DroneInterface):
         self._is_armed = False
         self._drop_to_ground()
 
+    @after_first_snapshot
     def reset_estimate(self) -> None:
         """Ignored while flying, as the Crazyflie adapter ignores it while the drone may be flying."""
-        self._raise_if_no_snapshot()
         self.command_log.append("reset_estimate")
         if not self._is_flying:
             self._position = Vector3(0.0, 0.0, self._position.z)
             self._velocity = Vector3.ZERO
             self._publish_state()
 
+    @after_first_snapshot
     def chirp(self) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("chirp")
         self._buzzer_writes.append(None)  # a chirp stops by itself
 
+    @after_first_snapshot
     def play_tone(self, pitch: float) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("play_tone")
         if not (math.isfinite(pitch) and pitch > 0.0):
             raise ValueError(f"Tone pitch must be positive: {pitch}")
         self.tone_pitches.append(pitch)
         self._buzzer_writes.append(pitch)
 
+    @after_first_snapshot
     def silence(self) -> None:
-        self._raise_if_no_snapshot()
         self.command_log.append("silence")
         self._buzzer_writes.append(None)
 
@@ -332,12 +341,8 @@ class MockAdapter(DroneInterface):
         """The time of the snapshot the latest update handed over, which every command takes its times from. Raises
         before the first, with the Crazyflie adapter's message (ADR-0104)."""
         if self._snapshot_time is None:
-            raise RuntimeError("No snapshot yet: a command comes after update_take_off_and_landing().")
+            raise RuntimeError(NO_SNAPSHOT_MESSAGE)
         return self._snapshot_time
-
-    def _raise_if_no_snapshot(self) -> None:
-        """For a command that takes no time: it still raises before the first snapshot (ADR-0104)."""
-        self._time_for_commands()
 
     def _raise_if_the_link_is_lost(self) -> None:
         if self._is_link_lost:

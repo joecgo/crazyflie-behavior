@@ -8,6 +8,7 @@ adapter would send to a real drone, without one.
 # fields directly.
 # pyright: reportPrivateUsage=false
 
+import itertools
 import logging
 import math
 import struct
@@ -25,6 +26,7 @@ from crazyflie_behavior.drone.crazyflie.adapter import (
     MIN_MOVE_DURATION,
     NOT_FLYING_TIME_LIMIT,
     TAKE_OFF_STATUS_GRACE,
+    TOUCHDOWN_POLL_PERIOD,
     WAIT_AFTER_SILENCE,
     CrazyflieAdapter,
 )
@@ -42,10 +44,12 @@ from crazyflie_behavior.drone.crazyflie.touchdown import (
 )
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading
+from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot
 from crazyflie_behavior.timing.clock import SimClock
 
 TICK = 0.05
+WORK_TIME = 0.02
+"""Seconds a pass of disconnect()'s waits takes for its work, after its snapshot."""
 START = 10.0
 TIME_LIMIT = 100.0
 """Simulated seconds after which a test fails instead of waiting forever."""
@@ -793,6 +797,80 @@ def test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_onc
     adapter.disconnect()
 
     fake_link.cf.high_level_commander.stop.assert_called_once()
+
+
+def test_disconnects_waits_measure_each_snapshots_dt_start_to_start_as_the_tick_loop_does(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both the landing at disconnect and the wait for not flying; the first pass counts from the latest tick's
+    snapshot (ADR-0105). Each pass's work takes a little time, so a nominal period would be off."""
+    land_and_wait_for_the_landing_approach(adapter, clock)
+    latest = adapter._take_off_and_landing.snapshot
+    assert latest is not None
+    clock.advance(0.3)  # a pause between the last tick and disconnect()
+    passes: list[tuple[float, float]] = []  # (when, dt)
+    take_snapshot = adapter.take_snapshot
+
+    def take_snapshot_and_work(dt: float) -> Snapshot:
+        passes.append((clock.now(), dt))
+        snapshot = take_snapshot(dt)
+        clock.advance(WORK_TIME)
+        return snapshot
+
+    monkeypatch.setattr(adapter, "take_snapshot", take_snapshot_and_work)
+
+    adapter.disconnect()
+
+    assert motors_stopped(fake_link)
+    starts = [latest.time, *(when for when, _ in passes)]
+    assert [dt for _, dt in passes] == pytest.approx([later - earlier for earlier, later in itertools.pairwise(starts)])
+
+
+def test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As ticks do, so each pass's work doesn't stretch the gaps in the setpoint stream (ADR-0105)."""
+    land_and_wait_for_the_landing_approach(adapter, clock)
+    starts: list[float] = []
+    update = adapter._take_off_and_landing.update
+
+    def update_and_work(snapshot: Snapshot) -> None:
+        starts.append(snapshot.time)
+        update(snapshot)
+        clock.advance(WORK_TIME)
+
+    monkeypatch.setattr(adapter._take_off_and_landing, "update", update_and_work)
+
+    adapter.disconnect()
+
+    assert motors_stopped(fake_link)
+    assert len(starts) > 2
+    gaps = [later - earlier for earlier, later in itertools.pairwise(starts)]
+    assert gaps == pytest.approx([TOUCHDOWN_POLL_PERIOD] * len(gaps))
+
+
+def test_the_landing_at_disconnect_of_a_flight_taken_over_before_any_tick_gives_its_first_pass_a_dt_of_0(
+    clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No update was given a snapshot, so there's no earlier pass to count from: 0.0, as on the first tick
+    (ADR-0105)."""
+    adapter = CrazyflieAdapter(clock)
+    adapter._sync_crazyflie = fake_link
+    adapter._take_over_the_flight()
+    adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 0.0), Vector3.ZERO, ON_THE_FLOOR, None)
+    dts: list[float] = []
+    take_snapshot = adapter.take_snapshot
+
+    def take_snapshot_noting_its_dt(dt: float) -> Snapshot:
+        dts.append(dt)
+        return take_snapshot(dt)
+
+    monkeypatch.setattr(adapter, "take_snapshot", take_snapshot_noting_its_dt)
+    clock.advance(0.3)  # time since connect(), which the first dt mustn't count
+
+    adapter.disconnect()
+
+    assert dts[0] == 0.0
 
 
 def test_shutdown_after_our_own_stop_does_not_land_again(

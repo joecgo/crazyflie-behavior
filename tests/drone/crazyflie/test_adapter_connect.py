@@ -1569,7 +1569,7 @@ def test_a_take_off_after_the_run_starts_the_take_off_block_again_after_its_own_
 
 @pytest.mark.parametrize("is_confirmed", [True, False], ids=["start confirmed", "start not confirmed"])
 def test_disconnecting_stops_the_take_off_block_before_its_landing(fake_cflib: FakeCflib, is_confirmed: bool) -> None:
-    """disconnect()'s wait for touchdown updates only take-off and landing, so nothing else would stop the block while
+    """The landing at disconnect updates only take-off and landing, so nothing else would stop the block while
     it lands (ADR-0065, ADR-0104)."""
     fake_cflib.samples["state"]["stateEstimate.z"] = 0.4
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
