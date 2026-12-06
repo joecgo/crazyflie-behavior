@@ -8,50 +8,38 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-05 (Pacific)
-- **Last commit:** `1523ba4`, ADR-0104 built, its project review's fixes,
-  its records and M-340 to M-354, pushed. Pull request #35 is open for its
-  review. Uncommitted: the review queue emptied, `REVIEW.md`'s log row and
-  this brief. Today's work-log row isn't written yet.
+- **Date:** 2026-12-06 (Pacific)
+- **Last commit:** `bc3faf0`, ADR-0105's project review records, pushed.
+  Pull request #36 is open for its review. Uncommitted: the review queue
+  emptied and this brief. Today's work-log row isn't written yet.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **ADR-0104** (2026-12-05): the snapshot revision decided (#177) and built,
-  uncommitted. Take-off and landing decides from the tick's snapshot and
-  never blocks; the buffer has three readers; `Stamped.is_stale` folded in.
-  Decided while building: every command but the emergency stop raises before
-  the first snapshot; the take-off block's run at connect counts from the
-  first tick (amends ADR-0065); the mock's commands take the snapshot's time;
-  a fifth fitness function lists where the drone package reads the clock,
-  after bug planting found clock reads no test caught (M-344), and an import
-  rule keeps `time` and `datetime` out of the drone package. Backlog #58
-  also covers a stale or non-finite position estimate. M-340, M-341.
-- **The tour** (2026-12-05): section 8 now says every flying path ends in a
-  landing (`1410a59`, live; M-342), and the live hero, blueprint images and
-  animations are on `main` (`91fe89e`), so copying `main`'s tour to the
-  portfolio is safe again.
-- **ADR-0101, ADR-0102, ADR-0103 and pull request #31's review** (2026-12-03
-  and 04): built, pushed and closed. Tour chapter 1 got one "Failures"
-  section; its lost-link strip isn't checked at phone width in the live design.
+- **ADR-0105** (2026-12-06), from Joe's comments on pull request #35:
+  `@after_first_snapshot` on every command but the emergency stop, with a
+  fitness function; the landing at disconnect and the wait for not flying
+  measure `dt` start to start, passes a tick apart; `TICK_RATE` in
+  `timing/`; a test for CRLF line endings; Q-59 and a coding-style pattern.
+  Its project review (high, fresh) found ten, all fixed. M-355 to M-362.
+- **Pull request #36** opened (`1523ba4..bc3faf0`): packet
+  `drafts/review-packets/2026-12-06.md`, 17 comments at their lines.
+- **ADR-0104** (2026-12-05): take-off and landing decides from the tick's
+  snapshot; pull request #35.
 
 ## In progress
 
-- Pull request #35, Joe's review of ADR-0104 (`bee4865..1523ba4`): the packet
-  is `drafts/review-packets/2026-12-05.md`, and the queue is posted at its
-  lines. Waiting for Joe's comments. A backlog row for a check that fails on
-  Windows line endings in the working tree (M-353) waits for Joe.
+- Pull request #36 (ADR-0105): waiting for Joe's comments.
 - `drafts/tour-fixes/`, `drafts/tour-overview-handoff.md`,
   `drafts/tour-failures-merge-handoff.md`,
   `drafts/tour-failures-merge-records.md`,
   `drafts/pr31-fixes-handoff.md` and `drafts/pr31-replies.md` are done and can
   go.
 - The tour: the lambda note's title still names only the drone's lambda, which
-  Joe left out (M-304). Chapter 1's old private preview
-  (https://claude.ai/artifact/XWPWS3fCf52696zXq6ZkJp) is behind; republish it
-  only if Joe asks.
+  Joe left out (M-304). Chapter 1's old private preview is behind; republish
+  it only if Joe asks.
 
 ## Next three
 
@@ -188,8 +176,7 @@ The next one is E43.
 
 ## Last reviewed
 
-`bee4865`, pull request #34 (ADR-0101 alone), closed 2026-12-04. Pull
-request #35 (`bee4865..1523ba4`, ADR-0104) is open; it quotes `ad69e54` in
-its summary.
+`1523ba4`, pull request #35 (ADR-0104), closed 2026-12-06. Open: pull
+request #36 (`1523ba4..bc3faf0`, ADR-0105).
 
-Review queue: empty, posted to pull request #35.
+Review queue: empty, posted to pull request #36.
