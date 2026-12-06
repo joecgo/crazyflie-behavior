@@ -9,12 +9,10 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-05 (Pacific)
-- **Last commit:** `91fe89e`, the live tour's redesign files, pushed.
-  Uncommitted: ADR-0104, built, with its tests and fitness functions, and its
-  records (the ADR, its index row, five amended ADRs, the glossary,
-  `ARCHITECTURE.md`, the backlog, the review queue), M-340 to M-354,
-  `/review-packet` posting each decision at its line, and this brief. Today's
-  work-log row isn't written yet.
+- **Last commit:** `1523ba4`, ADR-0104 built, its project review's fixes,
+  its records and M-340 to M-354, pushed. Pull request #35 is open for its
+  review. Uncommitted: the review queue emptied, `REVIEW.md`'s log row and
+  this brief. Today's work-log row isn't written yet.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
@@ -41,8 +39,10 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-- ADR-0104's `/project-review` (high) is done: 7 nits, all fixed (M-347 to
-  M-353). Next: commit it.
+- Pull request #35, Joe's review of ADR-0104 (`bee4865..1523ba4`): the packet
+  is `drafts/review-packets/2026-12-05.md`, and the queue is posted at its
+  lines. Waiting for Joe's comments. A backlog row for a check that fails on
+  Windows line endings in the working tree (M-353) waits for Joe.
 - `drafts/tour-fixes/`, `drafts/tour-overview-handoff.md`,
   `drafts/tour-failures-merge-handoff.md`,
   `drafts/tour-failures-merge-records.md`,
@@ -169,8 +169,8 @@ The next one is E42.
 
 ## Last reviewed
 
-`bee4865`, pull request #34 (ADR-0101 alone), closed 2026-12-04. The next
-review still covers `ad69e54` and the records after `3b81729` too.
+`bee4865`, pull request #34 (ADR-0101 alone), closed 2026-12-04. Pull
+request #35 (`bee4865..1523ba4`, ADR-0104) is open; it quotes `ad69e54` in
+its summary.
 
-Review queue: 20 decisions (ADR-0104, and 19 from its build at their lines),
-1 finding waiting (`docs/review-queue.md`).
+Review queue: empty, posted to pull request #35.
