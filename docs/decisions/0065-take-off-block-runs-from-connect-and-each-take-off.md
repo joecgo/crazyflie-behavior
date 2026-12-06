@@ -1,6 +1,6 @@
 # 0065: ADR-0063 as built: the take-off block runs 2 s from the end of connect and 2 s from each take-off
 
-- **Status:** Accepted. Amends [ADR-0063](0063-take-off-and-controller-log-blocks.md): with `--take-off-log`, the take-off block also runs at connect in the hover and failsafe programs, not only in the Bench, and it's created last in connect, not with the other blocks. Closes backlog #85.
+- **Status:** Accepted. Amends [ADR-0063](0063-take-off-and-controller-log-blocks.md): with `--take-off-log`, the take-off block also runs at connect in the hover and failsafe programs, not only in the Bench, and it's created last in connect, not with the other blocks. Closes backlog #85. Amended by [ADR-0104](0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md) (2026-12-05): its run at connect counts from the first tick, not from the create request, so its stop check takes every time from the tick's snapshot.
 - **Date:** 2026-11-12
 - **Origin:** AI recommendations accepted: option C, the tick thread for the stop, creating the block last in connect, and stopping it before the landing at disconnect.
 

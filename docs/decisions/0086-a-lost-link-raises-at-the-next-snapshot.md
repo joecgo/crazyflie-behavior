@@ -1,6 +1,6 @@
 # 0086: A lost link raises at the tick's next snapshot, not at every call
 
-- **Status:** Accepted. Amends [ADR-0084](0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md) ("The adapter raises on the tick's next call to it": now at its next snapshot).
+- **Status:** Accepted. Amends [ADR-0084](0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md) ("The adapter raises on the tick's next call to it": now at its next snapshot). Amended by [ADR-0104](0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md) (2026-12-05): `land()` no longer takes its own snapshot, so after a lost link it raises at the next tick's snapshot.
 - **Date:** 2026-11-22
 - **Origin:** Mixed. That a check at the top of every call is easy to forget in a new command, and bloats the adapter: mine, from my review of pull request #29. Checking once, in `take_snapshot()`: AI recommendation accepted.
 

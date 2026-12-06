@@ -1,6 +1,6 @@
 # 0093: The Crazyflie adapter splits into parts, with take-off and landing free of cflib
 
-- **Status:** Accepted. Narrows two older rules inside `drone/crazyflie/`: [ADR-0002](0002-behavior-depends-only-on-drone-interface.md)'s on importing cflib, and [ADR-0004](0004-strict-typing-ruff-and-units-in-names.md)'s that no cflib object crosses a boundary. Judges `commands.py` as [ADR-0074](0074-split-a-module-by-five-tests-never-by-size.md) asked.
+- **Status:** Accepted. Narrows two older rules inside `drone/crazyflie/`: [ADR-0002](0002-behavior-depends-only-on-drone-interface.md)'s on importing cflib, and [ADR-0004](0004-strict-typing-ruff-and-units-in-names.md)'s that no cflib object crosses a boundary. Judges `commands.py` as [ADR-0074](0074-split-a-module-by-five-tests-never-by-size.md) asked. Amended by [ADR-0104](0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md) (2026-12-05): take-off and landing gets no clock, telemetry buffer or `take_snapshot`; the wait for touchdown moves into the adapter.
 - **Date:** 2026-11-24
 - **Origin:** AI recommendation accepted: the split (from the 2026-11-13 codebase review), how it's moved (D13 to D15), the names, where the newer members go and the stage order. Taking it up first was Joe's priority. The cflib objects' scope and the blocking-call fitness function came from the project review of stage 3 (2026-11-24), also AI recommendations accepted.
 

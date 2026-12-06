@@ -48,8 +48,8 @@ request through the safety layer to the drone. Nothing skips a step.
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `log_helpers.py` | Helpers that put values into words for log messages, such as `yes_or_no` (ADR-0100). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and the limits the safety layer and the adapters share. |
-| `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, copied out once per tick. The only lock in the data path (ADR-0007). |
-| `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). Crazyflie-only concepts stop here (ADR-0006). |
+| `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |
+| `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). Crazyflie-only concepts stop here (ADR-0006). |
 | `drone/mock_adapter.py` | A fake drone with no physics, behind the same interface and the same buffer (ADR-0010, ADR-0011, ADR-0052). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
 | `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
@@ -95,7 +95,7 @@ mostly create wide interfaces. By review: no fitness function.
 |---|---|---|
 | Behavior to safety layer | `Behavior.tick(snapshot, ask) -> bool` (done). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a reason, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. **[target]** `tick` reports an outcome (ADR-0036, accepted, not built). |
 | Safety layer to drone | `DroneInterface`: `arm`, `disarm`, `take_off`, `land`, `set_velocity`, `move_to`, `hover`, `emergency_stop`, `reset_estimate`, `chirp`, `play_tone`, `silence`. | A command starts an action and returns; what happened shows in later snapshots (ADR-0003, ADR-0008). Exceptions are for bugs and broken connections, never for a refusal: a lost link raises at the tick's next snapshot (ADR-0084, ADR-0086). |
-| Tick step to drone | `take_snapshot(dt) -> Snapshot`. `update_take_off_and_landing(snapshot)`. | The first only copies. The second moves a take-off or landing on by one tick (ADR-0055). |
+| Tick step to drone | `take_snapshot(dt) -> Snapshot`. `update_take_off_and_landing(snapshot)`. | The first only copies. The second moves a take-off or landing on by one tick (ADR-0055), and keeps the snapshot the tick's commands decide from: every command but the emergency stop raises before the first update after `connect()` (ADR-0104). |
 | Program to drone | `connect()`, `disconnect()`. | The only calls that may block. `connect()` has time limits and returns with every telemetry value present (ADR-0029, ADR-0031). `disconnect()` lands a drone that may be flying (ADR-0038), except after a lost link; when its own landing raises with the link up, it sends the last-resort landing (ADR-0084). |
 | Drone to every layer | `Snapshot`. | Read-only. Each telemetry value is `Stamped` with its arrival time and the drone's, and is `None` until it first arrives. It also carries the adapter's `is_in_initial_climb` and `may_be_flying` (ADR-0054, ADR-0060) and the previous battery reading (ADR-0069). Its `time` is read after the copy (ADR-0046). |
 | cflib's thread to the tick's | `TelemetryBuffer`: its writers and `snapshot()`. | Values that arrive together are written together, so no snapshot mixes two samples (ADR-0007, ADR-0021). |
@@ -155,6 +155,8 @@ Forbidden:
    line or fitness function of its own. **[target]** give it both.
 10. `recording/` imported by anything but the tick steps and the programs, or
     importing more than its row above (ADR-0088). **[fitness]**, both.
+11. In the drone package: `time` or `datetime`, so the clock is its only way
+    to read time (ADR-0009, ADR-0104). **[fitness]**
 
 ## 5. Timing and threads
 
@@ -183,8 +185,12 @@ Forbidden:
   into the loop from another thread.
 - **Time:** behaviors and the safety layer take time from the snapshot
   (ADR-0009, ADR-0030, ADR-0046). Only programs, the tick loop and the drone
-  package hold a clock. A value is stale when its age is over the reader's
-  limit, counted from its arrival.
+  package hold a clock. In the drone package, commands and the take-off and
+  landing update take time from the tick's snapshot too, and the clock is
+  read only where listed: the arrival stamps, the snapshot's own time, the
+  mock's fake drone, and the waits of `connect()` and `disconnect()`
+  (ADR-0104). **[fitness]** A value is stale when its age is over the
+  reader's limit, counted from its arrival.
 - **Logging:** log-file writes run on the caller's thread (ADR-0028). Console
   output moves to a background thread (ADR-0035, accepted, not built).
 - **Recording:** one write and a flush per tick, on the tick's thread, after

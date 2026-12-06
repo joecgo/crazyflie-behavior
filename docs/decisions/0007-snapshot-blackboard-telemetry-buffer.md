@@ -1,6 +1,6 @@
 # 0007: Telemetry buffer, per-tick snapshot, and a separate blackboard
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0104](0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md) (2026-12-05): the buffer is read only by taking a snapshot, apart from `connect()`'s first-telemetry check.
 - **Date:** 2026-10-19
 - **Origin:** AI recommendation accepted.
 
