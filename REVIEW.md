@@ -195,6 +195,10 @@ A review walks only the sections for the paths it touches:
   missed bump it exists to catch (ADR-0089). (M-222)
 - **Q-58.** Does each new name, local variables included, say what the value
   holds, not its type or storage (`bitfield`, `result`, `data`)? (M-329)
+- **Q-59.** Is the same guard call repeated at the top of several methods? See
+  "Patterns to avoid" in `docs/coding-style.md`: check once where every call
+  already passes, or declare the rule with a decorator and a fitness function.
+  (My review of pull request #35, ADR-0105)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.

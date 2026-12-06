@@ -46,8 +46,10 @@ request through the safety layer to the drone. Nothing skips a step.
 |---|---|
 | `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`. All frozen (ADR-0018). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
+| `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
 | `log_helpers.py` | Helpers that put values into words for log messages, such as `yes_or_no` (ADR-0100). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and the limits the safety layer and the adapters share. |
+| `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |
 | `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). Crazyflie-only concepts stop here (ADR-0006). |
 | `drone/mock_adapter.py` | A fake drone with no physics, behind the same interface and the same buffer (ADR-0010, ADR-0011, ADR-0052). |
@@ -116,7 +118,7 @@ layer, then the drone, then the shared values.
 
 | Module | May import, from the project |
 |---|---|
-| `geometry.py`, `log_helpers.py` (ADR-0100), `timing/clock.py` | nothing |
+| `geometry.py`, `log_helpers.py` (ADR-0100), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105) | nothing |
 | `snapshot.py`, `safety/requests.py` | `geometry` |
 | `drone/interface.py` | `geometry`, `snapshot` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
@@ -125,7 +127,7 @@ layer, then the drone, then the shared values.
 | `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface` |
 | `behaviors/` | `safety.requests`, `snapshot`, `geometry`, other behaviors |
 | `recording/` | `snapshot`, `geometry`, `safety` |
-| `loop/tick_loop.py` | `timing.clock` |
+| `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
 | `loop/tick_step.py` | `loop.tick_loop`, `behaviors.behavior`, `safety.safety_layer`, `drone.interface`, `recording` |
 | `programs/` | anything in `src/` |
 

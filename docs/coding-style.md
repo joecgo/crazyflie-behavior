@@ -203,3 +203,17 @@ each.
   (0.1, 0.3) aren't exact in binary, so `0.1 + 0.2 == 0.3` is false. `==` is
   fine for a value passed through unchanged, or for exact values (whole
   numbers, halves, quarters).
+
+## Patterns to avoid
+
+Shapes this project has moved away from, each with the better one and where
+it was found.
+
+- **The same guard call at the top of many methods.** A call made only to
+  raise, repeated at the start of each method, reads like a line that does
+  nothing, and a new method can leave it out. Check once where every call
+  already passes, as a lost link raises at the tick's snapshot and not in
+  every command ([ADR-0086](decisions/0086-a-lost-link-raises-at-the-next-snapshot.md)),
+  or declare the rule on each method with a decorator and a fitness function
+  that checks it's there, as `@after_first_snapshot` does
+  ([ADR-0105](decisions/0105-commands-declare-the-first-snapshot-rule-with-a-decorator-and-disconnects-waits-measure-dt.md)).
