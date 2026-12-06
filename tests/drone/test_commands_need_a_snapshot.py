@@ -1,0 +1,109 @@
+"""Every drone command but the emergency stop needs a snapshot, in both adapters (ADR-0104).
+
+A command decides from the snapshot `update_take_off_and_landing()` last handed over, so with none since `connect()`
+it raises first thing and sends nothing. The emergency stop goes out at any time: the kill switch calls it on its own
+thread (ADR-0013).
+"""
+
+# The Crazyflie adapter has no seam for a fake connection, so the tests set its private field directly.
+# pyright: reportPrivateUsage=false
+
+from collections.abc import Callable
+from typing import NamedTuple
+from unittest.mock import MagicMock
+
+import pytest
+
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.timing.clock import SimClock
+
+NOT_COMMANDS = {"connect", "disconnect", "take_snapshot", "update_take_off_and_landing"}
+"""The drone interface's methods that aren't commands: a program's and the tick step's."""
+
+COMMANDS: dict[str, Callable[[DroneInterface], None]] = {
+    "arm": lambda drone: drone.arm(),
+    "disarm": lambda drone: drone.disarm(),
+    "take_off": lambda drone: drone.take_off(0.5),
+    "land": lambda drone: drone.land(),
+    "set_velocity": lambda drone: drone.set_velocity(Vector3(0.1, 0.0, 0.0)),
+    "move_to": lambda drone: drone.move_to(Vector3(1.0, 0.0, 0.5), duration=2.0),
+    "hover": lambda drone: drone.hover(),
+    "reset_estimate": lambda drone: drone.reset_estimate(),
+    "chirp": lambda drone: drone.chirp(),
+    "play_tone": lambda drone: drone.play_tone(440.0),
+    "silence": lambda drone: drone.silence(),
+}
+"""Each command that needs a snapshot, called with arguments it accepts."""
+
+
+class Connected(NamedTuple):
+    """A connected adapter whose take-off and landing hasn't been updated yet."""
+
+    drone: DroneInterface
+    sent: Callable[[], list[str]]
+    """What the drone has been sent since connecting: cflib calls, or the mock adapter's command log."""
+    emergency_stop: str
+    """What an emergency stop sends, as `sent` names it."""
+
+
+def connected_crazyflie_adapter() -> Connected:
+    """On a fake cflib link, which records every call."""
+    fake_link = MagicMock()
+    adapter = CrazyflieAdapter(SimClock(start=10.0))
+    adapter._sync_crazyflie = fake_link
+    return Connected(
+        adapter, lambda: [name for name, _, _ in fake_link.mock_calls], "cf.supervisor.send_emergency_stop"
+    )
+
+
+def connected_mock_adapter() -> Connected:
+    drone = MockAdapter(SimClock(start=10.0))
+    drone.connect()
+    drone.command_log.clear()
+    return Connected(drone, lambda: list(drone.command_log), "emergency_stop")
+
+
+ADAPTERS = {"Crazyflie adapter": connected_crazyflie_adapter, "mock adapter": connected_mock_adapter}
+
+
+def test_every_command_of_the_drone_interface_but_the_emergency_stop_is_checked_here() -> None:
+    """A new command fails this test until it's in `COMMANDS`, so it can't skip the rule."""
+    commands = set(DroneInterface.__abstractmethods__) - NOT_COMMANDS
+
+    assert set(COMMANDS) == commands - {"emergency_stop"}
+
+
+@pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
+@pytest.mark.parametrize("command", COMMANDS.values(), ids=COMMANDS.keys())
+def test_a_command_before_the_first_snapshot_raises_and_sends_nothing(
+    connected: Callable[[], Connected], command: Callable[[DroneInterface], None]
+) -> None:
+    drone, sent, _ = connected()
+
+    with pytest.raises(RuntimeError, match="No snapshot yet"):
+        command(drone)
+
+    assert sent() == []
+
+
+@pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
+@pytest.mark.parametrize("command", COMMANDS.values(), ids=COMMANDS.keys())
+def test_after_the_first_update_no_command_raises(
+    connected: Callable[[], Connected], command: Callable[[DroneInterface], None]
+) -> None:
+    drone, _, _ = connected()
+    drone.update_take_off_and_landing(drone.take_snapshot(0.0))
+
+    command(drone)
+
+
+@pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
+def test_the_emergency_stop_goes_out_with_no_snapshot(connected: Callable[[], Connected]) -> None:
+    drone, sent, emergency_stop = connected()
+
+    drone.emergency_stop()
+
+    assert sent() == [emergency_stop]

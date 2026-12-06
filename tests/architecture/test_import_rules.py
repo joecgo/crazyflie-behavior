@@ -23,6 +23,12 @@ CRAZYFLIE_ADAPTER_ROOT = PACKAGE_ROOT / "drone" / "crazyflie"
 CFLIB_IMPORTERS = [CRAZYFLIE_ADAPTER_ROOT / name for name in ["adapter.py", "commands.py", "link.py", "log_blocks.py"]]
 """The Crazyflie adapter's modules that import cflib, the only ones that pass cflib objects to each other (ADR-0093)."""
 TAKE_OFF_AND_LANDING = CRAZYFLIE_ADAPTER_ROOT / "take_off_and_landing.py"
+DECIDE_FROM_SNAPSHOTS_ONLY = [
+    TAKE_OFF_AND_LANDING,
+    CRAZYFLIE_ADAPTER_ROOT / "touchdown.py",
+    CRAZYFLIE_ADAPTER_ROOT / "bad_flow_zone.py",
+]
+"""The Crazyflie adapter's modules that decide only from the snapshots they're given (ADR-0104)."""
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""
 PYPROJECT = REPO_ROOT / "pyproject.toml"
@@ -51,7 +57,8 @@ RESCUE_LANDING_PROGRAM = PROGRAMS_ROOT / "rescue_landing.py"
 START_UP = PROGRAMS_ROOT / "start_up.py"
 TAKE_OVER_SETTING = "take_over_flight"
 
-CLOCK_MODULES = ["time", "datetime", "crazyflie_behavior.timing"]
+PYTHON_TIME_MODULES = ["time", "datetime"]
+CLOCK_MODULES = [*PYTHON_TIME_MODULES, "crazyflie_behavior.timing"]
 
 DRONE_COMMANDS = {
     "arm",
@@ -233,6 +240,21 @@ def test_take_off_and_landing_reaches_no_cflib() -> None:
     assert relative_paths(offenders) == []
 
 
+@pytest.mark.parametrize("module", DECIDE_FROM_SNAPSHOTS_ONLY, ids=lambda path: path.name)
+def test_take_off_and_landing_touchdown_and_the_flow_check_reach_no_clock_and_no_telemetry_buffer(module: Path) -> None:
+    """ADR-0104: they decide from the snapshots they're given, so they never read the time or the telemetry another
+    way, not even through another module in `src/`."""
+    offenders = [
+        path
+        for path in sorted(files_loaded_with(module))
+        if path == DRONE_ROOT / "telemetry_buffer.py"
+        or path.is_relative_to(PACKAGE_ROOT / "timing")
+        or imports_any(path, CLOCK_MODULES)
+    ]
+
+    assert relative_paths(offenders) == []
+
+
 def test_take_off_and_landing_keeps_pyright_strict() -> None:
     """ADR-0093: with no cflib values to type, nothing turns pyright's strict mode down for take-off and landing: no
     `# pyright:` setting, rule turned off or line ignored in the file, and `pyproject.toml`'s settings as pinned."""
@@ -307,6 +329,14 @@ def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
 def test_behaviors_never_read_a_clock() -> None:
     """ADR-0009: behaviors receive the tick's time in the snapshot."""
     offenders = [path for path in python_files(BEHAVIORS_ROOT) if imports_any(path, CLOCK_MODULES)]
+
+    assert relative_paths(offenders) == []
+
+
+def test_the_drone_package_reads_the_time_only_from_the_clock() -> None:
+    """ADR-0009, ADR-0104: the clock is its only source of time, so the clock rule in `test_snapshot_rules.py`, which
+    looks for the clock's `now`, sees every read."""
+    offenders = [path for path in python_files(DRONE_ROOT) if imports_any(path, PYTHON_TIME_MODULES)]
 
     assert relative_paths(offenders) == []
 
@@ -412,7 +442,7 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert files_loaded_with(TAKE_OFF_AND_LANDING) >= {
         PACKAGE_ROOT / "__init__.py",
         CRAZYFLIE_ADAPTER_ROOT / "touchdown.py",
-        DRONE_ROOT / "telemetry_buffer.py",
+        DRONE_ROOT / "interface.py",
         PACKAGE_ROOT / "geometry.py",
     }
     assert CRAZYFLIE_ADAPTER_ROOT / "link.py" in files_loaded_with(CRAZYFLIE_ADAPTER_ROOT / "adapter.py")

@@ -16,7 +16,13 @@ command but land and the motor stops, as the Crazyflie adapter does (ADR-0056).
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, for
 every command, and streams every value again. So a snapshot shows the drone as
-it was at the end of the previous tick (ADR-0055).
+it was at the end of the previous tick (ADR-0055). The update takes its time
+from the snapshot, and the commands after it take theirs from the same
+snapshot, as the Crazyflie adapter's do (ADR-0104).
+
+Every command but `emergency_stop` raises `RuntimeError` until the first
+`update_take_off_and_landing()` after `connect()`, as the Crazyflie adapter's
+do (ADR-0104).
 
 Like real hardware, it ignores commands it can't carry out (e.g. taking off
 while disarmed) instead of raising; the outcome shows up in the snapshot.
@@ -95,6 +101,9 @@ class MockAdapter(DroneInterface):
         self.tone_pitches: list[float] = []
         """Hertz: the pitch of each tone received, in order, for tests to check. The buzzer makes no sound."""
         self._is_connected = False
+        self._snapshot_time: float | None = None
+        """The time of the snapshot `update_take_off_and_landing()` last handed over, which commands take their times
+        from. None until the first after `connect()`: commands raise until then (ADR-0104)."""
         self._is_armed = False
         self._is_flying = False
         self._position = Vector3.ZERO
@@ -169,6 +178,7 @@ class MockAdapter(DroneInterface):
             raise RuntimeError("Already connected: call disconnect() first, also after a lost link.")
         self.command_log.append("connect")
         self._is_connected = True
+        self._snapshot_time = None
         if self._take_over_flight:
             self._is_armed = True
             self._is_flying = True
@@ -185,8 +195,9 @@ class MockAdapter(DroneInterface):
                 self._raise_if_the_link_is_lost()
             return
         if self._is_flying:
-            self.land()
-            self._drop_to_ground()  # the Crazyflie adapter waits for touchdown; the mock lands at once
+            # The Crazyflie adapter lands from snapshots of its own and waits for touchdown; the mock lands at once.
+            self.command_log.append("land")
+            self._drop_to_ground()
             self._publish_state()  # the last telemetry, so a test can see where the drone ended up
         # The Crazyflie adapter's silence and its wait: the writes before it reach the drone first (ADR-0085).
         self._deliver_buzzer_writes()
@@ -194,16 +205,19 @@ class MockAdapter(DroneInterface):
         self._is_connected = False
 
     def arm(self) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("arm")
         if self._is_connected:
             self._is_armed = True
 
     def disarm(self) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("disarm")
         self._is_armed = False
         self._drop_to_ground()
 
     def take_off(self, height: float) -> None:
+        sent_at = self._time_for_commands()
         self.command_log.append("take_off")
         if height <= FINAL_DESCENT_HEIGHT:
             raise ValueError(
@@ -212,23 +226,26 @@ class MockAdapter(DroneInterface):
         if self._is_armed and not self._is_flying:
             self._is_flying = True
             self._climb_height = height
-            self._start_level_part(INITIAL_CLIMB_SPEED)
+            self._start_level_part(INITIAL_CLIMB_SPEED, sent_at)
 
     def land(self) -> None:
+        sent_at = self._time_for_commands()
         self.command_log.append("land")
         if not self._is_flying:
             self._drop_to_ground()
         elif not self._is_in_final_descent:
-            self._start_final_descent()
+            self._start_final_descent(sent_at)
 
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
+        sent_at = self._time_for_commands()
         self.command_log.append("set_velocity")
         # Yaw is held fixed (ADR-0008), so the mock ignores the yaw rate.
         if self._is_flying and not self._is_in_level_part():
             self._velocity = velocity
-            self._last_setpoint_time = self._clock.now()
+            self._last_setpoint_time = sent_at
 
     def move_to(self, position: Vector3, duration: float) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("move_to")
         if duration <= 0.0:
             raise ValueError(f"Move duration must be positive: {duration}")
@@ -238,18 +255,21 @@ class MockAdapter(DroneInterface):
             self._last_setpoint_time = None
 
     def hover(self) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("hover")
         if not self._is_in_level_part():
             self._velocity = Vector3.ZERO
             self._last_setpoint_time = None
 
     def emergency_stop(self) -> None:
+        """Needs no snapshot, as the Crazyflie adapter's (ADR-0013, ADR-0104)."""
         self.command_log.append("emergency_stop")
         self._is_armed = False
         self._drop_to_ground()
 
     def reset_estimate(self) -> None:
         """Ignored while flying, as the Crazyflie adapter ignores it while the drone may be flying."""
+        self._raise_if_no_snapshot()
         self.command_log.append("reset_estimate")
         if not self._is_flying:
             self._position = Vector3(0.0, 0.0, self._position.z)
@@ -257,10 +277,12 @@ class MockAdapter(DroneInterface):
             self._publish_state()
 
     def chirp(self) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("chirp")
         self._buzzer_writes.append(None)  # a chirp stops by itself
 
     def play_tone(self, pitch: float) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("play_tone")
         if not (math.isfinite(pitch) and pitch > 0.0):
             raise ValueError(f"Tone pitch must be positive: {pitch}")
@@ -268,6 +290,7 @@ class MockAdapter(DroneInterface):
         self._buzzer_writes.append(pitch)
 
     def silence(self) -> None:
+        self._raise_if_no_snapshot()
         self.command_log.append("silence")
         self._buzzer_writes.append(None)
 
@@ -280,9 +303,11 @@ class MockAdapter(DroneInterface):
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         """Also moves the fake drone by the snapshot's `dt`, for every command, and streams every value (ADR-0055).
-        The buzzer commands sent since the last call reach the fake buzzer."""
+        The buzzer commands sent since the last call reach the fake buzzer. Commands may run from now on
+        (ADR-0104)."""
+        self._snapshot_time = snapshot.time
         self._deliver_buzzer_writes()
-        self._apply_setpoint_timeout()
+        self._apply_setpoint_timeout(snapshot.time)
         if self._is_flying:
             self._position = self._position + self._velocity * snapshot.dt
         if self._climb_height is not None and self._position.z >= FINAL_DESCENT_HEIGHT:
@@ -293,14 +318,26 @@ class MockAdapter(DroneInterface):
                 self._climb_height = None
                 self._last_level_setpoint_time = None
             else:
-                self._start_final_descent()  # no flow at the final descent height: the drone lands (ADR-0077)
+                # No flow at the final descent height: the drone lands (ADR-0077).
+                self._start_final_descent(snapshot.time)
         elif self._is_in_final_descent and self._position.z <= 0.0:
             self._drop_to_ground()  # touchdown: the motors stop
         elif self._is_in_level_part():
-            self._last_level_setpoint_time = self._clock.now()  # this tick's level setpoint
+            self._last_level_setpoint_time = snapshot.time  # this tick's level setpoint
         self._publish_state()
 
     # --- Internals --------------------------------------------------------------
+
+    def _time_for_commands(self) -> float:
+        """The time of the snapshot the latest update handed over, which every command takes its times from. Raises
+        before the first, with the Crazyflie adapter's message (ADR-0104)."""
+        if self._snapshot_time is None:
+            raise RuntimeError("No snapshot yet: a command comes after update_take_off_and_landing().")
+        return self._snapshot_time
+
+    def _raise_if_no_snapshot(self) -> None:
+        """For a command that takes no time: it still raises before the first snapshot (ADR-0104)."""
+        self._time_for_commands()
 
     def _raise_if_the_link_is_lost(self) -> None:
         if self._is_link_lost:
@@ -324,13 +361,14 @@ class MockAdapter(DroneInterface):
             self._playing_tone = self._buzzer_writes[-1]
         self._buzzer_writes.clear()
 
-    def _start_final_descent(self) -> None:
+    def _start_final_descent(self, sent_at: float) -> None:
+        """`sent_at`: when its first level setpoint goes out."""
         # The landing approach, teleported. During the initial climb the final descent starts from
         # where the drone is, at most the final descent height (ADR-0049).
         self._position = Vector3(self._position.x, self._position.y, min(self._position.z, FINAL_DESCENT_HEIGHT))
         self._climb_height = None
         self._is_in_final_descent = True
-        self._start_level_part(-FINAL_DESCENT_SPEED)
+        self._start_level_part(-FINAL_DESCENT_SPEED, sent_at)
 
     def _has_flow(self) -> bool:
         return not self._is_flow_cut and self._position.z >= self._dark_floor_height
@@ -338,13 +376,13 @@ class MockAdapter(DroneInterface):
     def _is_in_level_part(self) -> bool:
         return self._climb_height is not None or self._is_in_final_descent
 
-    def _start_level_part(self, vertical_speed: float) -> None:
+    def _start_level_part(self, vertical_speed: float, sent_at: float) -> None:
+        """`sent_at`: when its first level setpoint goes out."""
         self._velocity = Vector3(0.0, 0.0, vertical_speed)
         self._last_setpoint_time = None
-        self._last_level_setpoint_time = self._clock.now()
+        self._last_level_setpoint_time = sent_at
 
-    def _apply_setpoint_timeout(self) -> None:
-        now = self._clock.now()
+    def _apply_setpoint_timeout(self, now: float) -> None:
         if self._last_level_setpoint_time is not None:
             # A level part's setpoint keeps its vertical speed when the drone levels out after 0.5 s.
             if now - self._last_level_setpoint_time > SETPOINT_CUT_MOTORS_AFTER:

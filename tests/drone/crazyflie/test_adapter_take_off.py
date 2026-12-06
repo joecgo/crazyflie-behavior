@@ -42,6 +42,8 @@ from crazyflie_behavior.timing.clock import SimClock
 TICK = 0.05
 CLIMB_STEP = INITIAL_CLIMB_SPEED * TICK
 """Meters climbed per tick."""
+WORK_TIME = 0.02
+"""Seconds of a tick's work time before its commands: an age taken from the clock then would be this much older."""
 FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
 ON_THE_FLOOR = DroneStatus(
     is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False
@@ -71,11 +73,18 @@ def fake_link() -> MagicMock:
     return MagicMock()
 
 
+def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
+    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it
+    (ADR-0104). TODO: one copy for every adapter test file, with the shared cflib fake (#158)."""
+    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
+
+
 @pytest.fixture
 def adapter(clock: SimClock, fake_link: MagicMock) -> CrazyflieAdapter:
-    """A connected adapter whose drone sits on the floor."""
+    """A connected adapter whose drone sits on the floor, after its first tick's update, with no telemetry yet."""
     adapter = CrazyflieAdapter(clock)
     adapter._sync_crazyflie = fake_link
+    update_from_a_new_snapshot(adapter)
     return adapter
 
 
@@ -124,10 +133,12 @@ def climb_tick(
 
 
 def adapter_with_a_clock_from_0(fake_link: MagicMock) -> tuple[CrazyflieAdapter, SimClock]:
-    """A connected adapter on the floor whose clock starts at 0.0, so a time limit counted from it is exact."""
+    """A connected adapter on the floor whose clock starts at 0.0, so a time limit counted from it is exact, after its
+    first tick's update at 0.0."""
     clock = BoundedSimClock(start=0.0)
     adapter = CrazyflieAdapter(clock)
     adapter._sync_crazyflie = fake_link
+    update_from_a_new_snapshot(adapter)
     return adapter, clock
 
 
@@ -383,6 +394,7 @@ def test_land_right_after_a_take_off_lands_before_the_status_shows_flying(
     adapter.take_off(1.0)
     adapter._telemetry.write_range_readings({RangeDirection.DOWN: RangeReading.at_distance(0.02)}, None)
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)  # the status lags a few ticks behind
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -396,10 +408,12 @@ def test_land_during_a_climb_that_never_left_the_floor_just_stops_the_motors(
     adapter.take_off(1.0)
     clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)  # fresh, and says on the floor
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)]  # only the climb's first
+    # The take-off's and the update's: no final descent.
+    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
     fake_link.cf.high_level_commander.stop.assert_called_once()
 
 
@@ -410,10 +424,12 @@ def test_land_at_exactly_the_end_of_the_take_off_grace_on_a_status_that_says_on_
     adapter.take_off(1.0)  # sent at 0.0
     clock.sleep_until(TAKE_OFF_STATUS_GRACE)
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)]  # only the climb's first
+    # The take-off's and the update's: no final descent.
+    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
     fake_link.cf.high_level_commander.stop.assert_called_once()
 
 
@@ -424,6 +440,7 @@ def test_land_one_tick_before_the_end_of_the_take_off_grace_lands(fake_link: Mag
     # Under the final descent height, so the landing skips the landing approach.
     adapter._telemetry.write_range_readings({RangeDirection.DOWN: RangeReading.at_distance(0.02)}, None)
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -474,7 +491,9 @@ def test_shutdown_after_a_take_off_that_never_flew_stops_the_motors_without_land
     adapter.disconnect()
 
     fake_link.cf.high_level_commander.go_to.assert_not_called()
-    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)]
+    # The take-off's, and the update's on the first pass of disconnect()'s wait for touchdown, which lands after it as
+    # a tick would.
+    assert level_setpoints(fake_link) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
     fake_link.cf.high_level_commander.stop.assert_called_once()
     fake_link.close_link.assert_called_once()
 
@@ -507,6 +526,7 @@ def test_a_take_off_while_flying_above_the_bad_flow_zone_is_a_high_level_climb(
     adapter.take_off(1.0)
     climb_until_handed_over(adapter, clock)
     adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 1.0), Vector3.ZERO, FLYING, None)
+    update_from_a_new_snapshot(adapter)
     fake_link.reset_mock()
 
     adapter.take_off(1.5)
@@ -526,6 +546,7 @@ def test_a_take_off_while_flying_moves_at_its_own_speed(
     adapter.take_off(1.0)
     climb_until_handed_over(adapter, clock)
     adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 1.0), Vector3.ZERO, FLYING, None)
+    update_from_a_new_snapshot(adapter)
     fake_link.reset_mock()
 
     adapter.take_off(1.5)
@@ -657,6 +678,8 @@ def test_a_take_off_with_an_image_quality_at_its_age_limit_gives_no_warning(
     skip_to_a_whole_second(clock)
     adapter._latest_image_quality = Stamped(LOW_LIGHT_IMAGE_QUALITY, clock.now(), None)
     clock.advance(STALE_AFTER)
+    update_from_a_new_snapshot(adapter)
+    clock.advance(WORK_TIME)  # the tick's work time: the age is still taken at the snapshot's time (ADR-0104)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.take_off(1.0)
@@ -721,6 +744,7 @@ def test_an_estimate_reset_while_the_drone_may_be_flying_is_ignored_and_warned_o
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)  # the status still says not flying
+    update_from_a_new_snapshot(adapter)  # its snapshot says not flying: the reset re-judges it (ADR-0104)
     adapter.take_off(1.0)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):

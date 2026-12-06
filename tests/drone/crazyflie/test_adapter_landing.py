@@ -83,6 +83,12 @@ ON_THE_FLOOR = DroneStatus(
 )
 
 
+def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
+    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it
+    (ADR-0104). TODO: one copy for every adapter test file, with the shared cflib fake (#158)."""
+    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
+
+
 def fly_above_the_bad_flow_zone(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, *, with_position: bool = True
 ) -> None:
@@ -90,6 +96,7 @@ def fly_above_the_bad_flow_zone(
 
     Then forget the calls it made. `with_position`: whether the position estimate streams too.
     """
+    update_from_a_new_snapshot(adapter)  # the take-off's tick
     adapter.take_off(1.0)
     height = 0.0
     while adapter._is_in_initial_climb:
@@ -110,12 +117,14 @@ def fly_above_the_bad_flow_zone(
 
 @pytest.fixture
 def adapter(clock: SimClock, fake_link: MagicMock) -> CrazyflieAdapter:
-    """A connected adapter whose drone took off, crossed the bad-flow zone and is flying at 1.0 m."""
+    """A connected adapter whose drone took off, crossed the bad-flow zone and is flying at 1.0 m, after a tick's
+    update that saw it there."""
     adapter = CrazyflieAdapter(clock)
     adapter._sync_crazyflie = fake_link
     fly_above_the_bad_flow_zone(adapter, clock, fake_link)
     adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 1.0), Vector3.ZERO, FLYING, None)
     read_down(adapter, RangeReading.at_distance(1.0))
+    update_from_a_new_snapshot(adapter)
     return adapter
 
 
@@ -218,6 +227,7 @@ def test_after_an_estimate_that_isnt_finite_the_landing_approach_goes_to_the_las
         "supervisor.info": float(1 << 4),  # flying
     }
     adapter._on_state(1500, nan_state, MagicMock())
+    update_from_a_new_snapshot(adapter)
     height = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
 
     adapter.land()
@@ -234,6 +244,7 @@ def test_without_a_position_estimate_the_landing_approach_goes_straight_down(
     adapter._sync_crazyflie = fake_link
     fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
     read_down(adapter, RangeReading.at_distance(1.0))
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -258,6 +269,7 @@ def test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_
     adapter._sync_crazyflie = fake_link
     fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
     read_down(adapter, RangeReading.at_distance(1.0))
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -297,6 +309,7 @@ def test_the_landing_approach_waits_a_backup_past_the_end_of_its_go_to_for_the_d
     if with_position:
         adapter._telemetry.write_position_estimate(Vector3(0.5, -0.25, 1.0), None)
     read_down(adapter, RangeReading.at_distance(1.0))
+    update_from_a_new_snapshot(adapter)
     still_above = RangeReading.at_distance(FINAL_DESCENT_HEIGHT + 0.05)
     landing_starts = clock.now()
     adapter.land()
@@ -331,6 +344,7 @@ def test_the_landing_approach_does_not_climb_to_its_aim(adapter: CrazyflieAdapte
     # The estimate already reads below the aim, but the down range says above the final descent height.
     below_the_aim = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW - 0.02
     adapter._telemetry.write_position_estimate(Vector3(0.5, -0.25, below_the_aim), None)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -343,6 +357,7 @@ def test_a_landing_already_at_the_final_descent_height_skips_the_landing_approac
     adapter: CrazyflieAdapter, fake_link: MagicMock
 ) -> None:
     read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT - 0.02))
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -354,6 +369,7 @@ def test_a_landing_at_exactly_the_final_descent_height_skips_the_landing_approac
     adapter: CrazyflieAdapter, fake_link: MagicMock
 ) -> None:
     read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT))
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -365,6 +381,7 @@ def test_a_landing_1_cm_above_the_final_descent_height_starts_the_landing_approa
     adapter: CrazyflieAdapter, fake_link: MagicMock
 ) -> None:
     read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT + 0.01))
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -764,6 +781,20 @@ def test_shutdown_during_a_landing_does_not_restart_it_and_keeps_the_level_strea
     assert motors_stopped(fake_link)
 
 
+def test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once(
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+) -> None:
+    land_and_wait_for_the_landing_approach(adapter, clock)
+    tick_for(adapter, clock, TOUCHDOWN_HOLD - TICK, RangeReading.at_distance(0.02))
+    assert not motors_stopped(fake_link)
+    clock.advance(3 * TICK)  # the touchdown hold is over by the first pass's snapshot
+    read_down(adapter, RangeReading.at_distance(0.02))
+
+    adapter.disconnect()
+
+    fake_link.cf.high_level_commander.stop.assert_called_once()
+
+
 def test_shutdown_after_our_own_stop_does_not_land_again(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
@@ -934,6 +965,7 @@ def test_land_on_the_floor_just_stops_the_motors(
     # Armed, but the status says on the floor, and the take-off grace is long over.
     clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
     report_status(adapter, ON_THE_FLOOR)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -950,6 +982,7 @@ def test_land_after_our_own_stop_does_not_land_again(
     # The supervisor keeps saying flying for 2 s after the motors stop, but a
     # move down now would spin the motors up on the floor.
     report_status(adapter, FLYING)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -968,6 +1001,20 @@ def test_after_our_own_stop_the_snapshot_says_not_flying_while_the_status_still_
     assert not adapter.take_snapshot(TICK).may_be_flying  # so the safety pre-check skips the flow (ADR-0060)
 
 
+def test_each_snapshot_judges_whether_the_drone_may_be_flying_on_its_own_status_and_time(
+    adapter: CrazyflieAdapter, clock: SimClock
+) -> None:
+    # Not on the snapshot take-off and landing keeps from the last update (ADR-0104).
+    clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
+    report_status(adapter, ON_THE_FLOOR)  # fresh, after the take-off grace
+    on_the_floor = adapter.take_snapshot(TICK)
+    adapter.update_take_off_and_landing(on_the_floor)
+    clock.advance(STALE_AFTER + TICK)  # then the status stream stalls
+
+    assert not on_the_floor.may_be_flying
+    assert adapter.take_snapshot(TICK).may_be_flying  # unsure, so flying (ADR-0039)
+
+
 def test_an_old_on_the_floor_status_counts_as_unknown_so_it_lands(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
@@ -976,6 +1023,7 @@ def test_an_old_on_the_floor_status_counts_as_unknown_so_it_lands(
     clock.advance(TAKE_OFF_STATUS_GRACE)
     report_status(adapter, ON_THE_FLOOR)
     clock.advance(STALE_AFTER + TICK)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -991,6 +1039,7 @@ def test_an_on_the_floor_status_at_its_age_limit_still_counts_so_land_just_stops
     skip_to_a_whole_second(clock)
     report_status(adapter, ON_THE_FLOOR)
     clock.advance(STALE_AFTER)
+    update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
@@ -1065,16 +1114,17 @@ def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_
     )
 
 
-def test_a_landing_in_flight_after_a_lost_link_raises_at_once_and_sends_nothing(
+def test_a_landing_in_flight_after_a_lost_link_raises_at_the_next_snapshot_not_at_once(
     adapter: CrazyflieAdapter, fake_link: MagicMock
 ) -> None:
-    # ADR-0086: `land()` in flight reads a snapshot of its own for the down range, and that snapshot checks the link.
+    # ADR-0104: `land()` decides from the tick's snapshot and takes none of its own, so like every other command it
+    # doesn't check the link (ADR-0086).
     lose_the_link(adapter, fake_link)
 
-    with pytest.raises(ConnectionError, match="The radio link to the drone was lost: Too many packets lost"):
-        adapter.land()
+    adapter.land()  # sent to cflib, which drops it with no link
 
-    assert handed_to_cflib(fake_link) == 0
+    with pytest.raises(ConnectionError, match="The radio link to the drone was lost: Too many packets lost"):
+        adapter.take_snapshot(TICK)
 
 
 def test_a_link_lost_since_the_last_snapshot_makes_disconnect_raise_so_the_run_ends_with_an_error(

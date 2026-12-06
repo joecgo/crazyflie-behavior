@@ -18,8 +18,9 @@ INITIAL_CLIMB_TIME_LIMIT = 1.5
 """Seconds from the take-off to the end of the initial climb, or the drone lands."""
 
 
-def has_fresh_flow(snapshot: Snapshot, now: float) -> bool:
-    """A fresh velocity uncertainty from 0 to under FLOW_VELOCITY_UNCERTAINTY (ADR-0060, ADR-0077).
+def has_fresh_flow(snapshot: Snapshot) -> bool:
+    """A velocity uncertainty fresh at the snapshot's time, from 0 to under FLOW_VELOCITY_UNCERTAINTY (ADR-0060,
+    ADR-0077).
 
     Missing, stale, negative or not finite is no flow.
     """
@@ -27,6 +28,6 @@ def has_fresh_flow(snapshot: Snapshot, now: float) -> bool:
     # False for NaN and for either infinity, so only a finite value can pass.
     return (
         uncertainty is not None
-        and uncertainty.age(now) <= STALE_AFTER
+        and not uncertainty.is_stale(snapshot.time, STALE_AFTER)
         and 0.0 <= uncertainty.value < FLOW_VELOCITY_UNCERTAINTY
     )

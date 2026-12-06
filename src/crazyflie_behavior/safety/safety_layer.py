@@ -184,8 +184,8 @@ def _known_height(snapshot: Snapshot) -> float | None:
 def _staleness(checked: _CheckedValue, now: float) -> str | None:
     if checked.stamped is None:
         return f"no {checked.name} yet"
-    age = checked.stamped.age(now)
-    if age > checked.stale_after:
+    if checked.stamped.is_stale(now, checked.stale_after):
+        age = checked.stamped.age(now)
         return f"{checked.name} is {age:.2f} s old (stale after {checked.stale_after:g} s)"
     return None
 

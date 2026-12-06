@@ -112,10 +112,12 @@ def snapshot(
 
 
 class CallNotingDrone(MockAdapter):
-    """The mock adapter, also noting each take-off height it's sent."""
+    """The mock adapter, also noting each take-off height it's sent. Updated once, so it takes commands
+    (ADR-0104)."""
 
     def __init__(self) -> None:
         super().__init__(SimClock())
+        self.update_take_off_and_landing(self.take_snapshot(0.0))
         self.take_off_heights: list[float] = []
 
     def take_off(self, height: float) -> None:
@@ -937,6 +939,7 @@ def test_an_estimate_reset_is_approved_only_on_the_floor() -> None:
 def test_an_approved_estimate_reset_is_sent_after_the_slots_commands_and_takes_no_slot() -> None:
     drone = CallNotingDrone()
     drone.connect()
+    drone.update_take_off_and_landing(drone.take_snapshot(0.0))  # connect() dropped the snapshot (ADR-0104)
     safety_layer = SafetyLayer(drone)
     safety_layer.pre_check(snapshot(ON_THE_FLOOR))
 

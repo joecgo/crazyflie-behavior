@@ -32,9 +32,15 @@ class Stamped[T]:
     def age(self, now: float) -> float:
         """Seconds since this value arrived on the PC, never negative in a snapshot (ADR-0046).
 
-        It can be exactly 0, so never divide by an age. Test staleness as `age > limit`.
+        It can be exactly 0, so never divide by an age. Test staleness with `is_stale`.
         """
         return now - self.arrival_time
+
+    def is_stale(self, time: float, stale_after: float) -> bool:
+        """Whether this value is older than `stale_after` seconds at `time`: still fresh at exactly its age limit
+        (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. Whether the value is missing or finite is
+        the caller's check."""
+        return not self.age(time) <= stale_after
 
 
 class RangeStatus(Enum):

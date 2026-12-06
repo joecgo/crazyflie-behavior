@@ -253,7 +253,8 @@ def take_off(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
 
 
 def take_off_and_hover(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
-    """Take off once a take-off block's run from connect is over, climb to the take-off height, then hover."""
+    """Take off once the take-off block's run that starts at connect is over, climb to the take-off height, then
+    hover."""
     tick(adapter, flight)
     fly_until(adapter, flight, lambda: not flight.cflib.is_running("take_off"))
     take_off(adapter, flight)

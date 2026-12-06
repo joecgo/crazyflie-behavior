@@ -29,7 +29,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
 )
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Stamped
+from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ CONTROLLER_PERIOD_MS = 100
 TAKE_OFF_PERIOD_MS = 10
 """The take-off block, for the debug log only (ADR-0063)."""
 TAKE_OFF_BLOCK_DURATION = 2.0
-"""Seconds the take-off block runs from the end of connect and from each take-off (ADR-0065)."""
+"""Seconds the take-off block runs from the first tick and from each take-off (ADR-0065, ADR-0104)."""
 
 _BATTERY_VARIABLE = "pm.vbat"
 """The battery voltage, which streams in a log block of its own."""
@@ -154,8 +154,9 @@ class LogBlocks:
         """None until `create_take_off_block()`, which runs only with `--take-off-log` (ADR-0065)."""
         self._is_take_off_block_running = False
         """A start or create was sent for the take-off block, and no stop since."""
-        self._take_off_block_stops_at = 0.0
-        """When the take-off block's run is over. Meaningful while it runs."""
+        self._take_off_block_stops_at: float | None = None
+        """When the take-off block's run is over. Meaningful while it runs. None for the run that starts at connect,
+        until the first tick, which it counts from (ADR-0104)."""
 
     @property
     def telemetry(self) -> TelemetryBuffer:
@@ -213,31 +214,35 @@ class LogBlocks:
     # or stop, and sets `started` on its receive thread once the drone confirms a start.
 
     def create_take_off_block(self) -> None:
-        """Its run counts from the create request: cflib starts it once the drone confirms the create."""
+        """At the end of connect. cflib starts it once the drone confirms the create, and its run counts from the first
+        tick (ADR-0065, ADR-0104)."""
         self._take_off_block = self._add_log_block(
             "take_off", TAKE_OFF_PERIOD_MS, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
         )
         self._is_take_off_block_running = True
-        self._take_off_block_stops_at = self._clock.now() + TAKE_OFF_BLOCK_DURATION
+        self._take_off_block_stops_at = None
 
-    def run_take_off_block(self) -> None:
-        """Run it from now: a start, or just a later stop for a run under way."""
+    def run_take_off_block(self, snapshot: Snapshot) -> None:
+        """Run it from the snapshot's time: a start, or just a later stop for a run under way."""
         if self._take_off_block is None:
             return
         if not self._is_take_off_block_running:
             self._take_off_block.start()  # the drone kept the block from connect, so no create
             self._is_take_off_block_running = True
-        self._take_off_block_stops_at = self._clock.now() + TAKE_OFF_BLOCK_DURATION
+        self._take_off_block_stops_at = snapshot.time + TAKE_OFF_BLOCK_DURATION
 
-    def stop_take_off_block_once_its_run_is_over(self) -> None:
-        """Only once the drone has confirmed its start, so the stop can't overtake cflib's start."""
+    def update_take_off_block(self, snapshot: Snapshot) -> None:
+        """The take-off block's part of each tick (ADR-0065): the run that starts at connect counts from the first tick,
+        and a run that's over stops. Only once the drone has confirmed its start, so the stop can't overtake cflib's
+        start."""
         block = self._take_off_block
-        if (
-            block is not None
-            and self._is_take_off_block_running
-            and self._clock.now() >= self._take_off_block_stops_at
-            and block.started
-        ):
+        if block is None or not self._is_take_off_block_running:
+            return
+        stops_at = self._take_off_block_stops_at
+        if stops_at is None:
+            stops_at = snapshot.time + TAKE_OFF_BLOCK_DURATION
+            self._take_off_block_stops_at = stops_at
+        if snapshot.time >= stops_at and block.started:
             self.stop_take_off_block()
 
     def stop_take_off_block(self) -> None:

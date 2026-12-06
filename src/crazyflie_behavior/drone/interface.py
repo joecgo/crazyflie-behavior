@@ -13,6 +13,10 @@ Rules every adapter follows:
   After a lost link, `take_snapshot()` raises `ConnectionError` (ADR-0084).
   Every tick starts with a snapshot, so nothing else a tick calls needs its
   own check (ADR-0086).
+- Commands decide from the snapshot `update_take_off_and_landing()` was
+  last given. Every command but `emergency_stop` raises `RuntimeError`, first
+  thing, until the first one after `connect()` (ADR-0104). The emergency stop
+  goes out at any time (ADR-0013).
 """
 
 from abc import ABC, abstractmethod

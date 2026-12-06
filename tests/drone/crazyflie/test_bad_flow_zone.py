@@ -31,20 +31,20 @@ def snapshot_with(velocity_uncertainty: float | None, arrived: float = NOW) -> S
 
 
 def test_a_fresh_low_velocity_uncertainty_is_flow() -> None:
-    assert has_fresh_flow(snapshot_with(WITH_FLOW), NOW)
+    assert has_fresh_flow(snapshot_with(WITH_FLOW))
 
 
 def test_a_velocity_uncertainty_of_zero_is_flow() -> None:
-    assert has_fresh_flow(snapshot_with(0.0), NOW)
+    assert has_fresh_flow(snapshot_with(0.0))
 
 
 def test_a_velocity_uncertainty_just_under_the_threshold_is_flow() -> None:
     # The largest float below the threshold, so any lower threshold fails this.
-    assert has_fresh_flow(snapshot_with(math.nextafter(FLOW_VELOCITY_UNCERTAINTY, 0.0)), NOW)
+    assert has_fresh_flow(snapshot_with(math.nextafter(FLOW_VELOCITY_UNCERTAINTY, 0.0)))
 
 
 def test_a_velocity_uncertainty_at_its_age_limit_is_still_fresh() -> None:
-    assert has_fresh_flow(snapshot_with(WITH_FLOW, arrived=NOW - STALE_AFTER), NOW)
+    assert has_fresh_flow(snapshot_with(WITH_FLOW, arrived=NOW - STALE_AFTER))
 
 
 @pytest.mark.parametrize(
@@ -64,4 +64,4 @@ def test_a_velocity_uncertainty_at_its_age_limit_is_still_fresh() -> None:
 def test_a_velocity_uncertainty_that_is_missing_stale_negative_not_finite_or_high_is_no_flow(
     velocity_uncertainty: float | None, arrived: float
 ) -> None:
-    assert not has_fresh_flow(snapshot_with(velocity_uncertainty, arrived), NOW)
+    assert not has_fresh_flow(snapshot_with(velocity_uncertainty, arrived))

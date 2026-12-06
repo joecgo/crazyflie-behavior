@@ -1,4 +1,5 @@
 import dataclasses
+import math
 
 import pytest
 
@@ -15,6 +16,18 @@ def test_a_stamped_value_knows_its_age() -> None:
     stamped = Stamped(value=1.25, arrival_time=10.0, drone_time=3.0)
 
     assert stamped.age(now=10.5) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    ("time", "is_stale"),
+    [(10.1, False), (10.25, False), (math.nextafter(10.25, math.inf), True), (math.nan, True)],
+    ids=["under its limit", "at its limit", "just past its limit", "a NaN age"],
+)
+def test_a_stamped_value_is_stale_past_its_age_limit_or_with_a_nan_age(time: float, is_stale: bool) -> None:
+    # Still fresh at exactly its age limit (ADR-0081). 10.25 - 10.0 is exact in binary, so the limit is too.
+    stamped = Stamped(value=1.25, arrival_time=10.0, drone_time=3.0)
+
+    assert stamped.is_stale(time, stale_after=0.25) is is_stale
 
 
 def test_a_range_reading_has_one_of_three_statuses() -> None:

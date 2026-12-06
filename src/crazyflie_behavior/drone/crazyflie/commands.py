@@ -22,9 +22,8 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
     yaw_rate_deg_per_s,
 )
 from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
-from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.snapshot import Stamped
+from crazyflie_behavior.snapshot import Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -49,15 +48,11 @@ _SOUND_EFFECT_TONE = 12
 class CrazyflieCommands:
     """The commands sent to the drone, and the setpoint stream's state (ADR-0093).
 
-    Looks up the drone and the telemetry buffer on every call: `connect()` replaces both after building this, and
-    the buffer a second time after the estimate reset.
+    Looks up the drone on every call: `connect()` replaces it after building this.
     """
 
-    def __init__(
-        self, current_crazyflie: Callable[[], Crazyflie], current_telemetry: Callable[[], TelemetryBuffer]
-    ) -> None:
+    def __init__(self, current_crazyflie: Callable[[], Crazyflie]) -> None:
         self._current_crazyflie = current_crazyflie
-        self._current_telemetry = current_telemetry
         self._is_streaming = False
         """Low-level setpoints are being sent, velocity or level: a high-level command needs a hand-over."""
         self._level_vertical_speed: float | None = None
@@ -203,17 +198,17 @@ class CrazyflieCommands:
 
     # --- Estimate -------------------------------------------------------------
 
-    def send_estimate_reset(self) -> None:
-        """Write the reset without waiting (ADR-0054), then log the estimate it erases (ADR-0020)."""
+    def send_estimate_reset(self, snapshot: Snapshot) -> None:
+        """Write the reset without waiting (ADR-0054), then log the estimate it erases, as `snapshot` shows it
+        (ADR-0020, ADR-0104).
+
+        `snapshot`: taken before the write, since telemetry that arrives after it may already show the reset.
+        """
         crazyflie = self._current_crazyflie()
         # Once the link is lost, cflib forgets the parameter list and a write raises.
         if crazyflie.link is None:
             logger.warning("Estimate reset not sent: the link is closed.")
             return
-        # Read before the write: telemetry that arrives after it may already show the reset.
-        telemetry = self._current_telemetry()
-        position = telemetry.latest_position_estimate()
-        velocity = telemetry.latest_velocity_estimate()
         try:
             crazyflie.param.set_value(_RESET_ESTIMATE_PARAMETER, 1)
         except (KeyError, AttributeError):
@@ -221,7 +216,7 @@ class CrazyflieCommands:
             cause = "the link is closed" if crazyflie.link is None else "the firmware can't write it"
             logger.warning("Estimate reset not sent: %s.", cause)
             return
-        self._log_estimate_before_reset(position, velocity)
+        self._log_estimate_before_reset(snapshot.position_estimate, snapshot.velocity_estimate)
 
     def _log_estimate_before_reset(self, position: Stamped[Vector3] | None, velocity: Stamped[Vector3] | None) -> None:
         if position is None or velocity is None:

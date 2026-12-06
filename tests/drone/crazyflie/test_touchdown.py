@@ -24,9 +24,10 @@ def snapshot_with(
     down_arrived: float = FRESH,
     height: float | None = None,
     height_arrived: float = FRESH,
+    time: float = NOW,
 ) -> Snapshot:
     return Snapshot(
-        time=NOW,
+        time=time,
         dt=0.05,
         position_estimate=(None if height is None else Stamped(Vector3(0.0, 0.0, height), height_arrived, None)),
         velocity_estimate=None,
@@ -47,16 +48,23 @@ def snapshot_with(
     )
 
 
+def snapshot_at(time: float) -> Snapshot:
+    """A snapshot taken at `time`, with no readings."""
+    return snapshot_with(time=time)
+
+
 def low_reading_at(time: float) -> Snapshot:
-    return snapshot_with(down=RangeReading.at_distance(0.02), down_arrived=time)
+    """A snapshot taken at `time`, with a low down range that arrived then."""
+    return snapshot_with(down=RangeReading.at_distance(0.02), down_arrived=time, time=time)
 
 
 def down_reading_at(distance: float, time: float) -> Snapshot:
-    return snapshot_with(down=RangeReading.at_distance(distance), down_arrived=time)
+    """A snapshot taken at `time`, with a down range that arrived then."""
+    return snapshot_with(down=RangeReading.at_distance(distance), down_arrived=time, time=time)
 
 
 def test_a_fresh_distance_is_read() -> None:
-    reading = fresh_down_distance(snapshot_with(down=RangeReading.at_distance(0.6)), NOW)
+    reading = fresh_down_distance(snapshot_with(down=RangeReading.at_distance(0.6)))
 
     assert reading is not None
     assert reading.value == 0.6
@@ -66,7 +74,7 @@ def test_a_distance_at_its_age_limit_is_still_fresh() -> None:
     # Touchdown's age limit is STALE_AFTER, like every other reading's (ADR-0081).
     snapshot = snapshot_with(down=RangeReading.at_distance(0.6), down_arrived=NOW - STALE_AFTER)
 
-    assert fresh_down_distance(snapshot, NOW) is not None
+    assert fresh_down_distance(snapshot) is not None
 
 
 @pytest.mark.parametrize(
@@ -80,25 +88,25 @@ def test_a_distance_at_its_age_limit_is_still_fresh() -> None:
     ids=["missing", "invalid", "out of range", "stale"],
 )
 def test_anything_but_a_fresh_distance_is_no_reading(snapshot: Snapshot) -> None:
-    assert fresh_down_distance(snapshot, NOW) is None
+    assert fresh_down_distance(snapshot) is None
 
 
 def test_one_low_reading_does_not_confirm_touchdown() -> None:
     detector = TouchdownDetector()
 
-    detector.observe(low_reading_at(FRESH), NOW)
+    detector.observe(snapshot_with(down=RangeReading.at_distance(0.02)))
 
-    assert not detector.touchdown_confirmed(NOW)
+    assert not detector.touchdown_confirmed(snapshot_at(NOW))
 
 
 def test_a_down_range_that_stays_low_confirms_touchdown() -> None:
     detector = TouchdownDetector()
-    detector.observe(low_reading_at(NOW), NOW)
+    detector.observe(low_reading_at(NOW))
     later = NOW + TOUCHDOWN_HOLD + 0.01
 
-    detector.observe(low_reading_at(later), later)
+    detector.observe(low_reading_at(later))
 
-    assert detector.touchdown_confirmed(later)
+    assert detector.touchdown_confirmed(snapshot_at(later))
 
 
 # The limit tests below are timed from 0.0, so each subtraction comes out exact.
@@ -106,39 +114,39 @@ def test_a_down_range_that_stays_low_confirms_touchdown() -> None:
 
 def test_touchdown_is_confirmed_at_exactly_the_hold() -> None:
     detector = TouchdownDetector()
-    detector.observe(low_reading_at(0.0), 0.0)
+    detector.observe(low_reading_at(0.0))
 
-    detector.observe(low_reading_at(TOUCHDOWN_HOLD), TOUCHDOWN_HOLD)
+    detector.observe(low_reading_at(TOUCHDOWN_HOLD))
 
-    assert detector.touchdown_confirmed(TOUCHDOWN_HOLD)
+    assert detector.touchdown_confirmed(snapshot_at(TOUCHDOWN_HOLD))
 
 
 def test_touchdown_is_not_confirmed_just_before_the_hold() -> None:
     detector = TouchdownDetector()
-    detector.observe(low_reading_at(0.0), 0.0)
+    detector.observe(low_reading_at(0.0))
     just_before = TOUCHDOWN_HOLD - 0.01
 
-    detector.observe(low_reading_at(just_before), just_before)
+    detector.observe(low_reading_at(just_before))
 
-    assert not detector.touchdown_confirmed(just_before)
+    assert not detector.touchdown_confirmed(snapshot_at(just_before))
 
 
 def test_a_down_range_of_exactly_the_touchdown_down_range_is_low() -> None:
     detector = TouchdownDetector()
-    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE, 0.0), 0.0)
+    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE, 0.0))
 
-    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE, TOUCHDOWN_HOLD), TOUCHDOWN_HOLD)
+    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE, TOUCHDOWN_HOLD))
 
-    assert detector.touchdown_confirmed(TOUCHDOWN_HOLD)
+    assert detector.touchdown_confirmed(snapshot_at(TOUCHDOWN_HOLD))
 
 
 def test_a_down_range_1_mm_over_the_touchdown_down_range_is_high() -> None:
     detector = TouchdownDetector()
-    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE + 0.001, 0.0), 0.0)
+    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE + 0.001, 0.0))
 
-    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE + 0.001, TOUCHDOWN_HOLD), TOUCHDOWN_HOLD)
+    detector.observe(down_reading_at(TOUCHDOWN_DOWN_RANGE + 0.001, TOUCHDOWN_HOLD))
 
-    assert not detector.touchdown_confirmed(TOUCHDOWN_HOLD)
+    assert not detector.touchdown_confirmed(snapshot_at(TOUCHDOWN_HOLD))
 
 
 @pytest.mark.parametrize(
@@ -148,14 +156,14 @@ def test_a_down_range_1_mm_over_the_touchdown_down_range_is_high() -> None:
 )
 def test_any_other_reading_restarts_the_hold(interruption: RangeReading) -> None:
     detector = TouchdownDetector()
-    detector.observe(low_reading_at(NOW), NOW)
+    detector.observe(low_reading_at(NOW))
     middle = NOW + TOUCHDOWN_HOLD / 2
-    detector.observe(snapshot_with(down=interruption, down_arrived=middle), middle)
+    detector.observe(snapshot_with(down=interruption, down_arrived=middle, time=middle))
     later = NOW + TOUCHDOWN_HOLD + 0.01
 
-    detector.observe(low_reading_at(later), later)
+    detector.observe(low_reading_at(later))
 
-    assert not detector.touchdown_confirmed(later)
+    assert not detector.touchdown_confirmed(snapshot_at(later))
 
 
 def test_a_height_estimate_alone_never_confirms() -> None:
@@ -164,44 +172,44 @@ def test_a_height_estimate_alone_never_confirms() -> None:
     detector = TouchdownDetector()
     for step in range(20):
         time = NOW + step * 0.05
-        detector.observe(snapshot_with(down=RangeReading.invalid(), height=0.0, height_arrived=time), time)
+        detector.observe(snapshot_with(down=RangeReading.invalid(), height=0.0, height_arrived=time, time=time))
 
-    assert not detector.touchdown_confirmed(NOW + 1.0)
+    assert not detector.touchdown_confirmed(snapshot_at(NOW + 1.0))
 
 
 def test_the_highest_recent_distance_ignores_short_outliers() -> None:
     detector = TouchdownDetector()
     for time, distance in [(NOW, 0.9), (NOW + 0.05, 0.1), (NOW + 0.1, 0.85)]:
-        detector.observe(snapshot_with(down=RangeReading.at_distance(distance), down_arrived=time), time)
+        detector.observe(down_reading_at(distance, time))
 
     assert detector.highest_recent_distance() == 0.9
 
 
 def test_old_readings_leave_the_recent_window() -> None:
     detector = TouchdownDetector()
-    detector.observe(snapshot_with(down=RangeReading.at_distance(0.9), down_arrived=NOW), NOW)
+    detector.observe(down_reading_at(0.9, NOW))
     later = NOW + RECENT_WINDOW + 0.1
 
-    detector.observe(snapshot_with(down=RangeReading.at_distance(0.3), down_arrived=later), later)
+    detector.observe(down_reading_at(0.3, later))
 
     assert detector.highest_recent_distance() == 0.3
 
 
 def test_a_reading_exactly_the_recent_window_old_is_kept() -> None:
     detector = TouchdownDetector()
-    detector.observe(down_reading_at(0.9, 0.0), 0.0)
+    detector.observe(down_reading_at(0.9, 0.0))
 
-    detector.observe(down_reading_at(0.3, RECENT_WINDOW), RECENT_WINDOW)
+    detector.observe(down_reading_at(0.3, RECENT_WINDOW))
 
     assert detector.highest_recent_distance() == 0.9
 
 
 def test_a_reading_just_older_than_the_recent_window_is_dropped() -> None:
     detector = TouchdownDetector()
-    detector.observe(down_reading_at(0.9, 0.0), 0.0)
+    detector.observe(down_reading_at(0.9, 0.0))
     just_after = RECENT_WINDOW + 0.01
 
-    detector.observe(down_reading_at(0.3, just_after), just_after)
+    detector.observe(down_reading_at(0.3, just_after))
 
     assert detector.highest_recent_distance() == 0.3
 

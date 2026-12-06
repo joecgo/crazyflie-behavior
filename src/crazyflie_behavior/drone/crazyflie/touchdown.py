@@ -22,12 +22,12 @@ HEIGHT_IF_UNKNOWN = 2.0
 assumed when its height is unknown."""
 
 
-def fresh_down_distance(snapshot: Snapshot, now: float) -> Stamped[float] | None:
-    """The down range's distance, if it's a fresh distance reading."""
+def fresh_down_distance(snapshot: Snapshot) -> Stamped[float] | None:
+    """The down range's distance, if it's a distance reading fresh at the snapshot's time."""
     down = snapshot.range_readings.down
     if (
         down is None
-        or down.age(now) > STALE_AFTER
+        or down.is_stale(snapshot.time, STALE_AFTER)
         or down.value.status is not RangeStatus.DISTANCE
         or down.value.distance is None
     ):
@@ -51,14 +51,15 @@ class TouchdownDetector:
 
     It remembers readings across ticks, so it's an ordinary class, not a
     dataclass (ADR-0018). Give it every snapshot from the start of the landing.
+    It takes its time from each snapshot, never from a clock (ADR-0104).
     """
 
     def __init__(self) -> None:
         self._recent_down_readings: list[Stamped[float]] = []
         self._low_since: float | None = None
 
-    def observe(self, snapshot: Snapshot, now: float) -> None:
-        reading = fresh_down_distance(snapshot, now)
+    def observe(self, snapshot: Snapshot) -> None:
+        reading = fresh_down_distance(snapshot)
         if reading is None:
             self._low_since = None  # a missing, stale or invalid reading breaks the hold
         else:
@@ -68,11 +69,11 @@ class TouchdownDetector:
                 self._low_since = None
             elif self._low_since is None:
                 self._low_since = reading.arrival_time
-        self._recent_down_readings = [r for r in self._recent_down_readings if now - r.arrival_time <= RECENT_WINDOW]
+        self._recent_down_readings = [r for r in self._recent_down_readings if r.age(snapshot.time) <= RECENT_WINDOW]
 
-    def touchdown_confirmed(self, now: float) -> bool:
-        """True once the down range has stayed low for TOUCHDOWN_HOLD."""
-        return self._low_since is not None and now - self._low_since >= TOUCHDOWN_HOLD
+    def touchdown_confirmed(self, snapshot: Snapshot) -> bool:
+        """True once the down range has stayed low for TOUCHDOWN_HOLD by the snapshot's time."""
+        return self._low_since is not None and snapshot.time - self._low_since >= TOUCHDOWN_HOLD
 
     def highest_recent_distance(self) -> float | None:
         """The highest down range in the last RECENT_WINDOW, if any."""

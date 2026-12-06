@@ -1,8 +1,10 @@
 """The telemetry buffer: latest telemetry, written in the background (ADR-0007).
 
 Adapters write here from whatever thread their data arrives on, and
-`snapshot()` copies it out for each tick. A single lock guards both sides.
-It's the only lock in the data path, so behaviors never need one.
+`snapshot()` copies it out for each tick. It's read no other way, apart from
+`connect()`'s check that every value has arrived (ADR-0104). A single lock
+guards both sides. It's the only lock in the data path, so behaviors never
+need one.
 
 Every adapter uses this same class (ADR-0008), so the locking is written and
 tested once.
@@ -100,22 +102,7 @@ class TelemetryBuffer:
             self._velocity_estimate = Stamped(velocity, arrival_time, drone_time)
             self._drone_status = Stamped(status, arrival_time, drone_time)
 
-    # --- Readers --------------------------------------------------------------
-
-    def latest_position_estimate(self) -> Stamped[Vector3] | None:
-        """For adapters that need the drone's position to carry out a command."""
-        with self._lock:
-            return self._position_estimate
-
-    def latest_velocity_estimate(self) -> Stamped[Vector3] | None:
-        """For adapters that need the drone's velocity to carry out a command."""
-        with self._lock:
-            return self._velocity_estimate
-
-    def latest_drone_status(self) -> Stamped[DroneStatus] | None:
-        """For adapters that need the drone status to carry out a command."""
-        with self._lock:
-            return self._drone_status
+    # --- Readers: the adapters' take_snapshot() and connect() (ADR-0104) --------
 
     def missing_values(self) -> list[str]:
         """The telemetry values that haven't arrived yet, by name (ADR-0031).

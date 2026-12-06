@@ -35,10 +35,18 @@ def fake_link() -> MagicMock:
     return MagicMock()
 
 
+def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
+    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it
+    (ADR-0104). TODO: one copy for every adapter test file, with the shared cflib fake (#158)."""
+    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
+
+
 @pytest.fixture
 def adapter(clock: SimClock, fake_link: MagicMock) -> CrazyflieAdapter:
+    """A connected adapter after its first tick's update, with no telemetry yet."""
     adapter = CrazyflieAdapter(clock)
     adapter._sync_crazyflie = fake_link
+    update_from_a_new_snapshot(adapter)
     return adapter
 
 
@@ -52,6 +60,8 @@ ON_THE_FLOOR = DroneStatus(
 )
 FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
 TICK = 0.05
+WORK_TIME = 0.02
+"""Seconds of a tick's work time before its commands: an age taken from the clock then would be this much older."""
 
 
 def fly_above_the_bad_flow_zone(
@@ -138,6 +148,7 @@ def test_hover_after_our_own_motor_stop_does_nothing_though_the_status_still_say
     adapter.emergency_stop()
     fake_link.reset_mock()
     adapter._telemetry.write_drone_status(FLYING, None)  # the supervisor says flying for 2 s after the stop
+    update_from_a_new_snapshot(adapter)
 
     adapter.hover()
 
@@ -148,8 +159,9 @@ def test_hover_after_a_take_off_that_never_flew_does_nothing(
     adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
 ) -> None:
     adapter.take_off(1.0)
-    clock.advance(TAKE_OFF_STATUS_GRACE + 0.5)
+    clock.advance(TAKE_OFF_STATUS_GRACE + 0.2)  # inside the initial climb's time limit, so the update doesn't land
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)  # fresh, and says on the floor
+    update_from_a_new_snapshot(adapter)
     fake_link.reset_mock()
 
     adapter.hover()
@@ -163,6 +175,7 @@ def test_hover_right_after_the_initial_climb_still_flies_before_the_status_shows
     fly_above_the_bad_flow_zone(adapter, clock, fake_link)
     adapter._take_off_sent_at = clock.now()  # a climb quicker than the status: still in the take-off grace
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+    update_from_a_new_snapshot(adapter)
 
     adapter.hover()
 
@@ -194,10 +207,13 @@ def test_a_hover_that_goes_through_ends_the_streak_of_ignored_ones(
     clock.advance(TAKE_OFF_STATUS_GRACE + 0.5)
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+        update_from_a_new_snapshot(adapter)
         adapter.hover()  # ignored: the first streak
         adapter._telemetry.write_drone_status(FLYING, None)
+        update_from_a_new_snapshot(adapter)
         adapter.hover()  # goes through
         adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+        update_from_a_new_snapshot(adapter)
         adapter.hover()  # ignored: a new streak
 
     fake_link.cf.high_level_commander.go_to.assert_called_once()
@@ -277,9 +293,11 @@ def test_a_motor_stop_without_a_stream_still_releases_the_setpoint_priority(
 
 
 def test_an_arm_request_logs_what_the_drone_reports(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     adapter._telemetry.write_drone_status(ON_THE_FLOOR, None)
+    update_from_a_new_snapshot(adapter)
+    clock.advance(WORK_TIME)  # the tick's work time: the status's age is still taken at the snapshot's time (ADR-0104)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.arm()
@@ -297,6 +315,7 @@ def test_an_arm_request_to_a_locked_drone_warns_and_is_still_sent(
         is_armed=False, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=True
     )
     adapter._telemetry.write_drone_status(locked, None)
+    update_from_a_new_snapshot(adapter)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.arm()
@@ -323,6 +342,7 @@ def test_emergency_stop_cuts_the_motors_and_cancels_a_landing(
 
 def test_commands_before_connect_say_so(clock: SimClock) -> None:
     adapter = CrazyflieAdapter(clock)
+    update_from_a_new_snapshot(adapter)  # so the command gets as far as the link
 
     with pytest.raises(RuntimeError, match="Not connected"):
         adapter.arm()

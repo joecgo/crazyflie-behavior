@@ -18,8 +18,10 @@ How the interface maps onto cflib:
   commander, which plans and flies trajectories on the drone.
 """
 
+import dataclasses
 import logging
 from collections.abc import Callable
+from typing import cast
 
 from cflib.crazyflie.log import LogConfig
 
@@ -67,7 +69,6 @@ from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
 )
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_BACKUP as LANDING_APPROACH_BACKUP
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TAKE_OFF_STATUS_GRACE as TAKE_OFF_STATUS_GRACE
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TOUCHDOWN_POLL_PERIOD as TOUCHDOWN_POLL_PERIOD
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import HEIGHT_IF_UNKNOWN
 from crazyflie_behavior.drone.interface import STALE_AFTER, DroneInterface
@@ -92,6 +93,8 @@ NOT_FLYING_TIME_LIMIT = 3.0
 WAIT_AFTER_SILENCE = 1.0
 """Seconds the link stays open after the silence at disconnect: closing it throws away writes not yet sent
 (ADR-0085)."""
+TOUCHDOWN_POLL_PERIOD = 0.05
+"""Seconds between the passes of `disconnect()`'s wait for touchdown: a tick's length (ADR-0104)."""
 
 LOW_LIGHT_IMAGE_QUALITY = 60
 """The Flow deck's image quality (`motion.squal`) under which a take-off logs a low-light warning
@@ -118,8 +121,8 @@ class CrazyflieAdapter(DroneInterface):
         drone as airborne, as if this adapter had sent the take-off. It also skips the
         diagnostic and controller blocks (ADR-0067).
 
-        `is_take_off_log_enabled`: run the take-off block, from the end of connect and from each take-off
-        (ADR-0063, ADR-0065)."""
+        `is_take_off_log_enabled`: run the take-off block, from the end of connect until `TAKE_OFF_BLOCK_DURATION`
+        after the first tick, and from each take-off (ADR-0063, ADR-0065, ADR-0104)."""
         self._clock = clock
         self._uri = uri
         self._cache_directory = cache_directory
@@ -134,13 +137,12 @@ class CrazyflieAdapter(DroneInterface):
     def _build_parts(self) -> None:
         """Build fresh parts and clear the adapter's once-per-streak flags (ADR-0093). `_is_drone_state_unknown`
         isn't here: `connect()` sets it True, and `__init__` False."""
-        self._commands = CrazyflieCommands(lambda: self._link.crazyflie, lambda: self._log_blocks.telemetry)
+        self._commands = CrazyflieCommands(lambda: self._link.crazyflie)
         """The commands sent to the drone (ADR-0093), with no setpoint stream."""
-        self._take_off_and_landing = TakeOffAndLanding(
-            self._clock, self._commands, lambda: self._log_blocks.telemetry, self.take_snapshot
-        )
-        """Take-off and landing (ADR-0093), with no flight under way. It keeps the commands it's built with, so it's
-        built right after them."""
+        self._take_off_and_landing = TakeOffAndLanding(self._commands)
+        """Take-off and landing (ADR-0093), with no flight under way and no snapshot, so every command but the
+        emergency stop raises until the first tick (ADR-0104). It keeps the commands it's built with, so it's built
+        right after them."""
         self._log_blocks = LogBlocks(self._clock, lambda: self._link.crazyflie, take_over_flight=self._take_over_flight)
         """The log blocks, which own the telemetry buffer (ADR-0093), with no values: the wait for the first telemetry
         can't pass on values from an earlier link (ADR-0031), and there's no earlier drone timestamp, since the drone
@@ -191,7 +193,8 @@ class CrazyflieAdapter(DroneInterface):
             self._log_whether_the_drone_arms_itself()
             self._log_whether_the_buzzer_deck_is_attached()
             if self._is_take_off_log_enabled:
-                # Last, so its run falls in the first ticks: cflib starts a block once it's created (ADR-0065).
+                # Last, so it starts just before the first tick: cflib starts a block once it's created, and its run
+                # counts from the first tick (ADR-0065, ADR-0104).
                 self._log_blocks.create_take_off_block()
         except Exception:
             self._close_link()
@@ -225,10 +228,11 @@ class CrazyflieAdapter(DroneInterface):
         # blocking is fine at shutdown.
         was_airborne = self._take_off_and_landing.is_airborne
         try:
-            # The landing below doesn't tick, so nothing else would stop the take-off block (ADR-0065).
+            # The landing below updates only take-off and landing, so nothing else would stop the take-off block
+            # (ADR-0065).
             self._log_blocks.stop_take_off_block()
             if self._take_off_and_landing.is_airborne:
-                self._take_off_and_landing.land_and_wait_for_touchdown()
+                self._land_and_wait_for_touchdown()
         except Exception:
             if was_airborne and not self._link.is_lost:
                 land_as_a_last_resort(
@@ -243,17 +247,36 @@ class CrazyflieAdapter(DroneInterface):
             # That setpoint also locks a drone that still reports flying (ADR-0058).
             self._wait_for_not_flying()
 
+    def _land_and_wait_for_touchdown(self) -> None:
+        """Land, or finish a take-off or landing under way, and block until the motors are stopped. It blocks, so
+        only `disconnect()` may run it.
+
+        It stands in for the tick loop: each pass takes a snapshot and updates take-off and landing from it, every
+        TOUCHDOWN_POLL_PERIOD, so a level setpoint stream keeps going. The first pass lands after its update, as a
+        behavior would, unless that update already stopped the motors. During a take-off, that update may send one
+        more of its setpoints, which the landing replaces at once (ADR-0104).
+        """
+        self._take_off_and_landing.update(self.take_snapshot(0.0))
+        if self._take_off_and_landing.is_airborne:
+            self._take_off_and_landing.land()
+        while self._take_off_and_landing.is_landing:
+            self._clock.sleep_until(self._clock.now() + TOUCHDOWN_POLL_PERIOD)
+            self._take_off_and_landing.update(self.take_snapshot(0.0))
+
     # --- Commands -----------------------------------------------------------
+    # Every command but the emergency stop decides from the tick's snapshot, which take-off and landing keeps from
+    # its update, and raises before the first one (ADR-0104).
 
     def arm(self) -> None:
-        status = self._log_blocks.telemetry.latest_drone_status()
+        snapshot = self._take_off_and_landing.snapshot_for_commands()
+        status = snapshot.drone_status
         if status is not None:
             # The drone answers an arm request with only "refused", never why (ADR-0058).
             level = logging.WARNING if status.value.is_locked else logging.INFO
             logger.log(
                 level,
                 "Arm requested. The drone status, %.2f s old: armed %s, can arm %s, locked %s.",
-                status.age(self._clock.now()),
+                status.age(snapshot.time),
                 yes_or_no(status.value.is_armed),
                 yes_or_no(status.value.can_arm),
                 yes_or_no(status.value.is_locked),
@@ -261,11 +284,13 @@ class CrazyflieAdapter(DroneInterface):
         self._commands.arm()
 
     def disarm(self) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         self._take_off_and_landing.stop_motors()
         self._commands.disarm()
 
     def take_off(self, height: float) -> None:
         """Raises for a height at or below the final descent height: no hover there can fly (ADR-0056, ADR-0077)."""
+        self._take_off_and_landing.raise_if_no_snapshot()
         if height <= FINAL_DESCENT_HEIGHT:
             raise ValueError(
                 f"Take-off height must be above the final descent height, {FINAL_DESCENT_HEIGHT:g} m: {height}"
@@ -273,18 +298,21 @@ class CrazyflieAdapter(DroneInterface):
         if not self._take_off_and_landing.take_off(height, self._log_take_off_warnings):
             return
         self._is_ignoring_hover = False  # flying from now on: a hover on the floor later is a new streak
-        self._log_blocks.run_take_off_block()  # after the take-off's own commands (ADR-0065)
+        # After the take-off's own commands (ADR-0065). The take-off just used the snapshot, so it's there.
+        self._log_blocks.run_take_off_block(self._take_off_and_landing.snapshot_for_commands())
 
     def land(self) -> None:
         self._take_off_and_landing.land()
 
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
         self._take_off_and_landing.cancel_landing()
         self._commands.send_velocity_setpoint(velocity, yaw_rate_rad_per_s)
 
     def move_to(self, position: Vector3, duration: float) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         if duration <= 0.0:
             raise ValueError(f"Move duration must be positive: {duration}")
         if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Move-to"):
@@ -293,9 +321,10 @@ class CrazyflieAdapter(DroneInterface):
         self._commands.go_to(position, max(duration, MIN_MOVE_DURATION))
 
     def hover(self) -> None:
+        snapshot = self._take_off_and_landing.snapshot_for_commands()
         if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
-        if not self._take_off_and_landing.may_be_flying():
+        if not self._take_off_and_landing.may_be_flying(snapshot):
             # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
             # an armed drone's motors (ADR-0039).
             if not self._is_ignoring_hover:
@@ -309,10 +338,13 @@ class CrazyflieAdapter(DroneInterface):
         self._commands.go_to_relative(Vector3.ZERO, HOVER_SETTLE_DURATION)
 
     def emergency_stop(self) -> None:
+        """Needs no snapshot: the kill switch calls it on its own thread, at any time (ADR-0013, ADR-0104)."""
         self._take_off_and_landing.emergency_stop()
 
     def reset_estimate(self) -> None:
-        if self._take_off_and_landing.may_be_flying():
+        snapshot = self._take_off_and_landing.snapshot_for_commands()
+        # Re-judged from the tick's snapshot, so a take-off sent earlier in the tick still counts (ADR-0104).
+        if self._take_off_and_landing.may_be_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
             # range still reads the floor, so the safety layer can't tell (ADR-0039).
             if not self._is_ignoring_estimate_reset:
@@ -320,31 +352,36 @@ class CrazyflieAdapter(DroneInterface):
                 self._is_ignoring_estimate_reset = True
             return
         self._is_ignoring_estimate_reset = False  # this reset goes through: the streak is over
-        self._commands.send_estimate_reset()
+        self._commands.send_estimate_reset(snapshot)
 
     def chirp(self) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         self._commands.chirp()
 
     def play_tone(self, pitch: float) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         self._commands.play_tone(pitch)
 
     def silence(self) -> None:
+        self._take_off_and_landing.raise_if_no_snapshot()
         self._commands.silence()
 
     def take_snapshot(self, dt: float) -> Snapshot:
         """Raises after a lost link (ADR-0084). Every tick starts with a snapshot, so nothing else a tick calls
         needs its own check (ADR-0086)."""
         self._link.raise_if_lost()
-        return self._log_blocks.telemetry.snapshot(
-            dt,
-            is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb,
-            may_be_flying=self._take_off_and_landing.may_be_flying(),
+        # "May be flying" is judged on the new copy's drone status and time (ADR-0104). Until then it says flying,
+        # the safe side when unsure (ADR-0039).
+        copy = self._log_blocks.telemetry.snapshot(
+            dt, is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb, may_be_flying=True
         )
+        return dataclasses.replace(copy, may_be_flying=self._take_off_and_landing.may_be_flying(copy))
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        """Also stops the take-off block once its run is over (ADR-0065)."""
+        """Take-off and landing keeps `snapshot` for the tick's commands (ADR-0104). Also runs the take-off block's
+        part of the tick (ADR-0065)."""
         self._take_off_and_landing.update(snapshot)
-        self._log_blocks.stop_take_off_block_once_its_run_is_over()
+        self._log_blocks.update_take_off_block(snapshot)
 
     # --- Internals ----------------------------------------------------------
 
@@ -360,7 +397,9 @@ class CrazyflieAdapter(DroneInterface):
             self._link.raise_if_lost()
 
     def _log_closing_after_the_lost_link(self) -> None:
-        if self._take_off_and_landing.may_be_flying():
+        """Judged on the latest snapshot taken before the loss: a snapshot after it raises (ADR-0104). With none
+        yet, a drone that's airborne may be flying."""
+        if self._take_off_and_landing.may_be_flying(self._take_off_and_landing.snapshot):
             logger.error(
                 "Closing without landing: the link is lost and the drone may still be flying. "
                 "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
@@ -374,10 +413,12 @@ class CrazyflieAdapter(DroneInterface):
         if self._commands.silence_at_disconnect():
             self._clock.sleep_until(self._clock.now() + WAIT_AFTER_SILENCE)
 
-    def _log_low_light_warning(self) -> None:
-        """At take-off, warn of sideways drift when the Flow deck sees little (ADR-0054). Never refuses."""
+    def _log_low_light_warning(self, snapshot: Snapshot) -> None:
+        """At take-off, warn of sideways drift when the Flow deck sees little (ADR-0054). Never refuses.
+
+        Image quality isn't in the snapshot (ADR-0050): its age is taken at the snapshot's time (ADR-0104)."""
         quality = self._log_blocks.latest_image_quality
-        if quality is None or quality.age(self._clock.now()) > STALE_AFTER:
+        if quality is None or quality.is_stale(snapshot.time, STALE_AFTER):
             logger.warning("Taking off with the Flow deck's image quality unknown: it may be low light.")
         elif quality.value < LOW_LIGHT_IMAGE_QUALITY:
             logger.warning(
@@ -392,9 +433,9 @@ class CrazyflieAdapter(DroneInterface):
         if not self._link.is_thrust_base_confirmed:
             logger.warning("Taking off without a confirmed thrust base: the climb may be slow.")
 
-    def _log_take_off_warnings(self) -> None:
+    def _log_take_off_warnings(self, snapshot: Snapshot) -> None:
         """Just before an initial climb: the low-light and thrust base warnings."""
-        self._log_low_light_warning()
+        self._log_low_light_warning(snapshot)
         self._log_thrust_base_warning()
 
     def _shut_down_link(self) -> None:
@@ -558,7 +599,8 @@ class CrazyflieAdapter(DroneInterface):
         """Send the estimate reset, then replace the telemetry buffer, dropping every value from before it
         (ADR-0038, ADR-0054)."""
         # No wait for the estimate to settle: the safety layer judges it at each take-off request (ADR-0054).
-        self._commands.send_estimate_reset()
+        # The snapshot, taken just before, is only for the reset's log line (ADR-0104).
+        self._commands.send_estimate_reset(self.take_snapshot(0.0))
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
         # reaches the drone, and a take-off judged on them may be refused (ADR-0054).
@@ -600,12 +642,17 @@ class CrazyflieAdapter(DroneInterface):
     def _wait_for_not_flying(self) -> None:
         """Wait until a fresh drone status says not flying, so the link close can't lock the drone (ADR-0058).
 
-        At the time limit, warns and returns: the link closes anyway.
+        At the time limit, warns and returns: the link closes anyway. Each pass takes a snapshot (ADR-0104).
         """
+        # The last pass's drone status. A cast, not an annotation: pyright can't see is_not_flying() set it, so after
+        # a plain `= None` it would take the lines below the None check as unreachable and not check them.
+        status = cast(Stamped[DroneStatus] | None, None)
 
         def is_not_flying() -> bool:
-            status = self._log_blocks.telemetry.latest_drone_status()
-            if status is None or status.age(self._clock.now()) > STALE_AFTER:
+            nonlocal status
+            snapshot = self.take_snapshot(0.0)
+            status = snapshot.drone_status
+            if status is None or status.is_stale(snapshot.time, STALE_AFTER):
                 return False
             return not status.value.is_flying
 
@@ -621,9 +668,8 @@ class CrazyflieAdapter(DroneInterface):
         except TimeoutError as error:
             logger.warning("%s", error)
             return
-        status = self._log_blocks.telemetry.latest_drone_status()
         if status is None:
-            return  # can't happen: the wait just saw it, and the buffer never clears a value
+            return  # can't happen: the wait just saw it in the last pass's snapshot
         if status.value.is_locked:
             logger.warning("The drone reports it's locked: it refuses to arm until it's power cycled.")
         else:

@@ -15,7 +15,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from crazyflie_behavior.drone.crazyflie.adapter import TAKE_OFF_STATUS_GRACE, CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
+from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
+    FINAL_DESCENT_HEIGHT,
+    FINAL_DESCENT_SPEED,
+    INITIAL_CLIMB_SPEED,
+)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE, SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading
@@ -26,19 +30,26 @@ ON_THE_FLOOR = DroneStatus(
 )
 FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
 TICK = 0.05
+CLIMBING_HEIGHT = FINAL_DESCENT_HEIGHT - 0.05
+"""Meters: below the final descent height, so the tick's update keeps the initial climb going."""
+PAST_THE_GRACE = TAKE_OFF_STATUS_GRACE + 0.2
+"""Seconds from the take-off: past its grace, with the failing tick still inside the initial climb's time limit, so the
+update doesn't land before the failsafe does (`fail_the_pre_check_and_send` checks)."""
 
 
 def adapter_after_a_take_off(clock: SimClock, fake_link: MagicMock) -> CrazyflieAdapter:
     adapter = CrazyflieAdapter(clock)
     adapter._sync_crazyflie = fake_link
+    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))  # a command needs a snapshot (ADR-0104)
     adapter.take_off(0.5)
     return adapter
 
 
 def report_everything(adapter: CrazyflieAdapter, status: DroneStatus, battery_voltage: float) -> None:
+    """Every value the pre-check needs, from a drone at CLIMBING_HEIGHT."""
     telemetry = adapter._telemetry
-    telemetry.write_estimates_and_status(Vector3(0.0, 0.0, 0.3), Vector3.ZERO, status, None)
-    telemetry.write_range_readings({RangeDirection.DOWN: RangeReading.at_distance(0.3)}, None)
+    telemetry.write_estimates_and_status(Vector3(0.0, 0.0, CLIMBING_HEIGHT), Vector3.ZERO, status, None)
+    telemetry.write_range_readings({RangeDirection.DOWN: RangeReading.at_distance(CLIMBING_HEIGHT)}, None)
     telemetry.write_battery_voltage(battery_voltage, None)
     telemetry.write_velocity_uncertainty(0.01, None)
 
@@ -49,9 +60,14 @@ def level_setpoints(fake_link: MagicMock) -> list[float]:
 
 
 def fail_the_pre_check_and_send(adapter: CrazyflieAdapter, clock: SimClock) -> SafetyLayer:
+    """One tick, in the tick's order, with no behaviors: the snapshot, the pre-check, the update, the send. Checks that
+    the update kept the initial climb going: had it landed on its own, a test would pass without the failsafe."""
     safety_layer = SafetyLayer(adapter)
     clock.advance(TICK)
-    safety_layer.pre_check(adapter.take_snapshot(TICK))
+    snapshot = adapter.take_snapshot(TICK)
+    safety_layer.pre_check(snapshot)
+    adapter.update_take_off_and_landing(snapshot)
+    assert adapter._is_in_initial_climb, "the update ended the initial climb before the failsafe could"
     safety_layer.send()
     return safety_layer
 
@@ -65,8 +81,9 @@ def test_the_failsafe_lands_during_the_take_off_grace_period_though_the_status_s
     safety_layer = fail_the_pre_check_and_send(adapter, clock)
 
     assert safety_layer.pre_check_has_failed
-    # The climb's setpoint, then the final descent's.
+    # The climb's setpoints, from the take-off and the update, then the final descent's.
     assert level_setpoints(fake_link) == [
+        pytest.approx(INITIAL_CLIMB_SPEED),
         pytest.approx(INITIAL_CLIMB_SPEED),
         pytest.approx(-FINAL_DESCENT_SPEED),
     ]
@@ -77,7 +94,7 @@ def test_the_failsafe_on_a_drone_that_never_flew_just_stops_the_motors() -> None
     clock = SimClock(start=10.0)
     fake_link = MagicMock()
     adapter = adapter_after_a_take_off(clock, fake_link)
-    clock.advance(TAKE_OFF_STATUS_GRACE + 1.0)  # the take-off never took effect
+    clock.advance(PAST_THE_GRACE)  # the take-off never took effect
     report_everything(adapter, ON_THE_FLOOR, battery_voltage=LOW_BATTERY_VOLTAGE - 0.1)
 
     fail_the_pre_check_and_send(adapter, clock)
@@ -90,7 +107,7 @@ def test_the_failsafe_lands_a_flying_drone() -> None:
     clock = SimClock(start=10.0)
     fake_link = MagicMock()
     adapter = adapter_after_a_take_off(clock, fake_link)
-    clock.advance(TAKE_OFF_STATUS_GRACE + 1.0)
+    clock.advance(PAST_THE_GRACE)
     report_everything(adapter, FLYING, battery_voltage=LOW_BATTERY_VOLTAGE - 0.1)
 
     fail_the_pre_check_and_send(adapter, clock)
