@@ -8,43 +8,41 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-04 (Pacific)
-- **Last commit:** `1d0c018`, the day's records, pushed. Uncommitted:
-  nothing.
-- **The tour's redesign is live but not on `main`** (#189): don't copy
-  `main`'s tour to the portfolio until it's merged.
+- **Date:** 2026-12-05 (Pacific)
+- **Last commit:** `91fe89e`, the live tour's redesign files, pushed.
+  Uncommitted: ADR-0104, built, with its tests and fitness functions, and its
+  records (the ADR, its index row, five amended ADRs, the glossary,
+  `ARCHITECTURE.md`, the backlog, the review queue), M-340 to M-354,
+  `/review-packet` posting each decision at its line, and this brief. Today's
+  work-log row isn't written yet.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **Tour chapter 1** (2026-12-04): one "Failures" section with a lost-link
-  strip, written by `tools/tour_link_loss.py` (ADR-0098 amended), `c6281e6`
-  and `b82ef92`; added on top of the live copy (`joecgo/portfolio` `a5c4653`).
-  The strip isn't checked at phone width in the live design. M-336 to M-339.
-- **ADR-0101** (2026-12-04): the take-off rule refuses a velocity estimate
-  that is missing, stale or not finite, with or without flow (Joe's choice
-  while building; ADR-0054 amended). Two tests, proven by bug planting; the
-  `log_blocks.py` comment reworded; backlog #171 removed. A project review at
-  high with `fresh`: 8 findings, all fixed; the glossary gains *Take-off rule*
-  and a more specific *Safety pre-check*.
-  M-333.
-- **ADR-0102 and ADR-0103** (2026-12-03, evening): `connect()` raises while a
-  link is open; a hover is a relative zero `go_to`. Built, with Joe's PR 32
-  comment (`bitfield` is now `status_flags`), a project review at high with
-  `fresh` (5 findings: 4 fixed, 1 left), M-329, M-330 and Q-58.
-- **PR 31's review** (2026-12-03): its fixes built and pushed (`162dfd3` to
-  `1c2feab`; ADR-0099, ADR-0100, ADR-0101), every comment answered, the pull
-  request closed unmerged.
-- A coding-style rule: no global data.
-- Mistakes M-311 to M-328.
+- **ADR-0104** (2026-12-05): the snapshot revision decided (#177) and built,
+  uncommitted. Take-off and landing decides from the tick's snapshot and
+  never blocks; the buffer has three readers; `Stamped.is_stale` folded in.
+  Decided while building: every command but the emergency stop raises before
+  the first snapshot; the take-off block's run at connect counts from the
+  first tick (amends ADR-0065); the mock's commands take the snapshot's time;
+  a fifth fitness function lists where the drone package reads the clock,
+  after bug planting found clock reads no test caught (M-344), and an import
+  rule keeps `time` and `datetime` out of the drone package. Backlog #58
+  also covers a stale or non-finite position estimate. M-340, M-341.
+- **The tour** (2026-12-05): section 8 now says every flying path ends in a
+  landing (`1410a59`, live; M-342), and the live hero, blueprint images and
+  animations are on `main` (`91fe89e`), so copying `main`'s tour to the
+  portfolio is safe again.
+- **ADR-0101, ADR-0102, ADR-0103 and pull request #31's review** (2026-12-03
+  and 04): built, pushed and closed. Tour chapter 1 got one "Failures"
+  section; its lost-link strip isn't checked at phone width in the live design.
 
 ## In progress
 
-- The time rule stays broken in `_update_initial_climb`, `_update_landing`,
-  the take-off block's stop check and the mock adapter's update until #177 is
-  built.
+- ADR-0104's `/project-review` (high) is done: 7 nits, all fixed (M-347 to
+  M-353). Next: commit it.
 - `drafts/tour-fixes/`, `drafts/tour-overview-handoff.md`,
   `drafts/tour-failures-merge-handoff.md`,
   `drafts/tour-failures-merge-records.md`,
@@ -57,10 +55,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Next three
 
-1. #177, the snapshot revision: its options with `/decide`, before any code
-   (notes in `docs/decision-backlog/177.md`). Opus, high.
-2. #158, one shared cflib fake for the adapter tests, after #177. Opus, high.
-3. C9, every small mechanism Joe kept, the missing-value table first (#182):
+1. #158, one shared cflib fake for the adapter tests. Opus, high.
+2. C9, every small mechanism Joe kept, the missing-value table first (#182):
    - the missing-value table for the pre-check and the take-off rule
    - the `Streak` helper
    - the `DroneWrapper` base class for fault drones (with #44)
@@ -68,12 +64,12 @@ move the item, renumber "Next three", and update "Last commit" and
    - the time limit on closing the link (#163)
 
 **Alongside, now:** tour chapter 2, the safety layer (`/project-tour`; #170
-and #180 come with it). It's a second work session, so its edits to the
-shared records go to `drafts/` (the one-writer rule).
+and #180 come with it). First bring the rest of the redesign's branch to
+`main` (#189: the tour skill's rules, ADR-0096's amendment, its mistakes and
+work log entries). A second work session's edits to the shared records go to
+`drafts/` (the one-writer rule).
 
-## After those
-
-4. C7, both phases (#147, needs a decision and an ADR):
+3. C7, both phases (#147, needs a decision and an ADR):
    - phase 1: log the tuning values, commit and versions at start-up
    - phase 2: group the values and pass them in (touches flight-critical code)
    - phase 3, per-run overrides, only when something needs it
@@ -134,16 +130,47 @@ shared records go to `drafts/` (the one-writer rule).
   commander copies on the drone. Which of the two targets is closer to
   where the drone really is when the command arrives, and why?
 - **E37** (ADR-0101): the position and velocity estimates arrive in the same packet, so how can the velocity estimate go stale while the position stays fresh? And why does the take-off rule check its age, and not the safety pre-check?
+- **E40** (ADR-0104): in one tick, the safety layer sends a take-off, then
+  an estimate reset:
+
+  ```python
+  if movement is not None:
+      self._send_movement(movement)  # drone.take_off(height): now airborne, sent at snapshot.time
+  ...
+  if is_estimate_reset_requested:
+      self._drone.reset_estimate()  # ignored while may_be_flying() is True
+  ```
+
+  At the tick's start the drone status said not flying, so
+  `snapshot.may_be_flying` is False. Under ADR-0104, what does
+  `may_be_flying()` answer inside `reset_estimate()`, and what would go
+  wrong if it used `snapshot.may_be_flying` as is?
 - **E39** (the tour's lost-link strip): the test loses the link before each of
   `connect()`'s 71 cflib calls. For calls 1 to 12 the adapter closes only the
   radio link; for 13 to 69 it uses cflib's own `close_link()`. What has
   happened by call 13, and why would cflib's close be wrong before it?
 
-The next one is E40.
+- **E41** (ADR-0104): every command but the emergency stop now starts with a
+  check:
+
+  ```python
+  def chirp(self) -> None:
+      self._take_off_and_landing.raise_if_no_snapshot()  # RuntimeError until the first update
+      self._commands.chirp()
+
+  def emergency_stop(self) -> None:
+      self._take_off_and_landing.emergency_stop()  # cuts the motors, with no check
+  ```
+
+  Why does the emergency stop skip the check? Name one moment when a check
+  there would keep it from stopping the motors.
+
+The next one is E42.
 
 ## Last reviewed
 
 `bee4865`, pull request #34 (ADR-0101 alone), closed 2026-12-04. The next
 review still covers `ad69e54` and the records after `3b81729` too.
 
-Review queue: empty (`docs/review-queue.md`).
+Review queue: 20 decisions (ADR-0104, and 19 from its build at their lines),
+1 finding waiting (`docs/review-queue.md`).

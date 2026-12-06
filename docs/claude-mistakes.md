@@ -70,28 +70,28 @@ entries go at the top of their section without an ID.
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
 | design | 8 | 27 |
-| safety design | 5 | 23 |
+| safety design | 5 | 25 |
 | recommendation | 7 | 10 |
-| environment | 4 | 15 |
-| communication | 24 | 99 |
-| testing | 2 | 46 |
-| process | 9 | 60 |
-| **Total** | **59** | **280** |
+| environment | 4 | 19 |
+| communication | 25 | 102 |
+| testing | 2 | 48 |
+| process | 9 | 63 |
+| **Total** | **60** | **294** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 78 |
+| said-without-checking | 79 |
+| how-I-work | 49 |
 | records-ahead-of-code | 47 |
-| how-I-work | 45 |
-| weak-test | 38 |
-| vocabulary | 32 |
-| safety-judgment | 18 |
-| window-between-steps | 17 |
-| environment | 15 |
+| weak-test | 40 |
+| vocabulary | 33 |
+| environment | 19 |
+| safety-judgment | 19 |
+| window-between-steps | 18 |
+| message-misstates-outcome | 16 |
 | recommendation | 15 |
-| message-misstates-outcome | 15 |
 | reading-field-data | 15 |
 | leftover-state | 4 |
 <!-- end generated -->
@@ -112,6 +112,21 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-354 | 2026-12-05 | ADR-0104's project review ran without its fresh-context read | process | how-I-work | none yet: the skill's argument list says it, but nothing checks it |
+| M-353 | 2026-12-05 | Python edits wrote Windows line endings again, and a grep check called them unchanged | environment | environment | none yet: M-330, M-333, M-341 and now this; a test that fails on CRLF in the working tree would catch it |
+| M-352 | 2026-12-05 | The clock fitness function didn't say it sees only direct reads | testing | weak-test | REVIEW.md Q-32 |
+| M-351 | 2026-12-05 | A docstring quoted `TAKE_OFF_BLOCK_DURATION`'s 2 s | communication | how-I-work | REVIEW.md Q-46 |
+| M-350 | 2026-12-05 | Three terms not in the glossary, and "readers" with two meanings | communication | vocabulary | working rule 6; REVIEW.md Q-38 |
+| M-349 | 2026-12-05 | ADR-0104's new command rule left ARCHITECTURE.md's tick-step row and ADR-0008's status line behind | process | how-I-work | REVIEW.md Q-33 |
+| M-348 | 2026-12-05 | `Stamped.is_stale` counted a NaN age as fresh | safety design | safety-judgment | `test_a_stamped_value_is_stale_past_its_age_limit_or_with_a_nan_age` |
+| M-347 | 2026-12-05 | disconnect()'s wait for touchdown landed after its first update had already stopped the motors | safety design | window-between-steps | `test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once` |
+| M-346 | 2026-12-05 | Claude said four edited files had Windows line endings, from a check that counts every line | environment | environment | `git ls-files --eol` (its `w/` column) or a byte count for line endings, not grep in Git Bash; M-330's `.gitattributes` keeps CRLF out of commits anyway |
+| M-345 | 2026-12-05 | M-341's guard and takeaway had a line break inside their code | environment | environment | none yet: how the escape became a line break wasn't found |
+| M-344 | 2026-12-05 | Six times moved to the snapshot had tests that couldn't tell them from the clock | testing | weak-test | `test_the_drone_package_reads_the_clock_only_where_listed` in `tests/architecture/test_snapshot_rules.py` (ADR-0104), and the work-time tests (`WORK_TIME`) |
+| M-343 | 2026-12-05 | The next-up brief named removed backlog rows, and a docs test failed | process | how-I-work | `tests/docs/test_work_dependencies.py`; run `tests/docs` after editing the records |
+| M-342 | 2026-12-05 | The tour said a flight ends "in a landing or a motor stop" | communication | message-misstates-outcome | none yet |
+| M-341 | 2026-12-05 | Python edit scripts wrote Windows line endings into twelve files again | environment | environment | M-330's `.gitattributes` keeps it out of commits; edit scripts write with `newline="\n"` or bytes |
+| M-340 | 2026-12-05 | ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early | communication | said-without-checking | working rule 1 |
 | M-339 | 2026-12-04 | "For example" put on a sentence that described the mechanism | communication | how-I-work | working rule 7 |
 | M-338 | 2026-12-04 | A lost-link key swatch took the page's `.stop` section style | design | environment | the project-tour skill's screenshot step |
 | M-337 | 2026-12-04 | A shell command that waited for input | process | how-I-work | none yet |
@@ -457,6 +472,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-342, 2026-12-05: The tour said a flight ends "in a landing or a motor stop"
+
+- **What happened:** chapter 1's section 8 (`67b24e5`) said every flying path ends "in a landing or a motor stop", as if stopping the motors were a second way to end a flight, which would drop the drone. The motor stop is the last step of a landing. Fixed in `1410a59`.
+- **Caught at:** Joe's question about the published sentence: when do we stop the motors of a flying drone?
+- **Kind:** communication.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** none yet.
+- **Takeaway:** a list joined by "or" reads as alternatives, so a step of one outcome isn't listed beside it.
+
 ### M-336, 2026-12-04: The tour's "bring back" wording implied failures that had happened
 
 - **What happened:** drafting why chapter 1's lost-link test matters, Claude wrote that without it a change to `connect()` "could bring back any of three failures", one of them a drone dropped from the air. None had happened.
@@ -514,6 +538,133 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-354, 2026-12-05: ADR-0104's project review ran without its fresh-context read
+
+- **What happened:** Claude ran `/project-review high` on ADR-0104's build, which touches tier-1 paths (`safety/`, `drone/crazyflie/`, `snapshot.py`), without step 7's fresh-context read, which the skill turns on for tier 1.
+- **Caught at:** reading `REVIEW.md`'s tiers before the review's pull request. Joe chose to skip the read for this review; the packet says so.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none yet: the skill's argument list says it, but nothing checks it.
+- **Takeaway:** before a project review, check the touched paths' review tier for `fresh`.
+
+### M-353, 2026-12-05: Python edits wrote Windows line endings again, and a grep check called them unchanged
+
+- **What happened:** fixing the project review's findings, Claude edited fourteen files with `Path.write_text` (M-341's pattern), then counted carriage returns with grep in Git Bash (M-346's pattern) and said the files had been CRLF before.
+- **Caught at:** `git ls-files --eol`, the same work session, before any commit. Turned back to LF.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** none yet: M-330, M-333, M-341 and now this; a test that fails on CRLF in the working tree would catch it.
+- **Takeaway:** write bytes or `newline="
+"`, and check endings with `git ls-files --eol`.
+
+### M-352, 2026-12-05: The clock fitness function didn't say it sees only direct reads
+
+- **What happened:** building ADR-0104, Claude wrote the drone package's clock rule per function: a command that calls a listed helper (`_wait_until`) reads the clock and passes. Its docstring didn't say so.
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: the docstring says it sees only direct reads. None slips past today.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** REVIEW.md Q-32.
+- **Takeaway:** say what a fitness function can't see.
+
+### M-351, 2026-12-05: A docstring quoted `TAKE_OFF_BLOCK_DURATION`'s 2 s
+
+- **What happened:** building ADR-0104, Claude wrote "until 2 s after the first tick" in the adapter's `is_take_off_log_enabled` docstring, copying a constant's value.
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: it names the constant.
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** REVIEW.md Q-46.
+- **Takeaway:** name the constant, not its value.
+
+### M-350, 2026-12-05: Three terms not in the glossary, and "readers" with two meanings
+
+- **What happened:** building ADR-0104, Claude wrote "landing loop", "the run from connect" and "kept snapshot" in docstrings, tests and the ADR without proposing them, and named a test "two readers" (methods) beside a list and an ADR that say "three readers" (callers).
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: reworded into existing terms, and the test renamed "two reading methods".
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** working rule 6; REVIEW.md Q-38.
+- **Takeaway:** a phrase used as a name in more than one file is a term: check the glossary.
+
+### M-349, 2026-12-05: ADR-0104's new command rule left ARCHITECTURE.md's tick-step row and ADR-0008's status line behind
+
+- **What happened:** recording ADR-0104, Claude added to `interface.py` that every command but the emergency stop raises before the first update, but not to `ARCHITECTURE.md`'s "Tick step to drone" row, and didn't mark ADR-0008, the interface's ADR, as amended.
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** REVIEW.md Q-33.
+- **Takeaway:** a rule added to an interface's docstring also goes to that interface's ADR and its `ARCHITECTURE.md` row.
+
+### M-348, 2026-12-05: `Stamped.is_stale` counted a NaN age as fresh
+
+- **What happened:** building ADR-0104, Claude wrote `is_stale` as `age > limit`, which is False for a NaN age, against CLAUDE.md's rule to treat a non-finite value as unsafe. The safety layer uses it.
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: `not age <= limit`, with a NaN test, and a line in ADR-0104.
+- **Kind:** safety design.
+- **Pattern:** safety-judgment.
+- **Guard:** `test_a_stamped_value_is_stale_past_its_age_limit_or_with_a_nan_age`.
+- **Takeaway:** write a safety comparison so NaN lands on the unsafe side.
+
+### M-347, 2026-12-05: disconnect()'s wait for touchdown landed after its first update had already stopped the motors
+
+- **What happened:** building ADR-0104, Claude moved the wait for touchdown into the adapter as update, then `land()`. When that first update confirmed touchdown and stopped the motors, `land()` saw a drone not flying and stopped them a second time; during a take-off the update also sent one more of its setpoints just before the landing.
+- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: `land()` runs only while still airborne after the first update, with a test that touchdown on the first pass stops the motors once.
+- **Kind:** safety design.
+- **Pattern:** window-between-steps.
+- **Guard:** `test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once`.
+- **Takeaway:** when a step runs before a command, check what it may already have done.
+
+### M-346, 2026-12-05: Claude said four edited files had Windows line endings, from a check that counts every line
+
+- **What happened:** after editing four records, Claude counted carriage returns with `grep -c $'\r'` in Git Bash and told me every line in them now ended in CRLF. The carriage return never reaches grep there, so the check counts every line of any file: read as bytes, none of the 41 changed files had one, and `git ls-files --eol` said LF.
+- **Caught at:** the next step, before anything was changed.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `git ls-files --eol` (its `w/` column) or a byte count for line endings, not grep in Git Bash; M-330's `.gitattributes` keeps CRLF out of commits anyway.
+- **Takeaway:** a check that flags every file is more likely broken than right, so try it on a file whose answer is known.
+
+### M-345, 2026-12-05: M-341's guard and takeaway had a line break inside their code
+
+- **What happened:** M-341, logged earlier the same day, had a real line break where `\n` belonged in `newline="\n"`, in its guard and its takeaway, so the index row's guard stopped at `newline="`.
+- **Caught at:** logging the entry above, before any commit. Fixed.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** none yet: how the escape became a line break wasn't found.
+- **Takeaway:** after a script writes a backslash into a doc, read that line back.
+
+### M-344, 2026-12-05: Six times moved to the snapshot had tests that couldn't tell them from the clock
+
+- **What happened:** building ADR-0104, Claude moved six times to the snapshot's (the take-off's run of the take-off block, the low-light check's age, `arm()`'s logged age, and the mock update's setpoint timeout, final descent start and level setpoint stamp), but every test took its snapshot at the clock's own time, so a clock read planted back in failed no test. The lost-link log's "may be flying" with no snapshot yet had no test either.
+- **Caught at:** bug planting, before any commit. Tests now move the clock on by a tick's work time between the snapshot and the commands, and a new test loses the link before the first tick of a taken-over flight.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** `test_the_drone_package_reads_the_clock_only_where_listed` in `tests/architecture/test_snapshot_rules.py` (ADR-0104), and the work-time tests (`WORK_TIME`).
+- **Takeaway:** a test that takes its snapshot at the clock's own time can't tell the two times apart, so move the clock on between them.
+
+### M-343, 2026-12-05: The next-up brief named removed backlog rows, and a docs test failed
+
+- **What happened:** recording ADR-0104, Claude wrote "backlog #66 and #177 out" in the brief's header, where `#N` must name a row that exists, then called the brief current without running the docs tests. `test_every_work_dependency_names_a_backlog_row` failed.
+- **Caught at:** a test run in another work session, and the wrap-up, before any commit. Reworded.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** `tests/docs/test_work_dependencies.py`; run `tests/docs` after editing the records.
+- **Takeaway:** records have tests too, so "the brief is current" needs them run.
+
+### M-341, 2026-12-05: Python edit scripts wrote Windows line endings into twelve files again
+
+- **What happened:** recording ADR-0104, Claude edited docs with `Path.write_text`, which on Windows turns every newline into CRLF, the pattern of M-330.
+- **Caught at:** git's CRLF warnings, before any commit. Turned back to LF.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** M-330's `.gitattributes` keeps it out of commits; edit scripts write with `newline="\n"` or bytes.
+- **Takeaway:** on Windows, write text with `newline="\n"`.
+
+### M-340, 2026-12-05: ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early
+
+- **What happened:** the #177 options and ADR-0104's first draft said a take-off's grace and the initial climb's time limit would end up to one tick, about 50 ms, early once they count from the snapshot's time. The gap is the time from the tick's snapshot to the send in the same tick: a few milliseconds of work, not a tick period.
+- **Caught at:** explaining the choices made while writing, before Joe accepted it. The ADR now says a few milliseconds, more on an overrun.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1.
+- **Takeaway:** work a timing claim through from the code's two timestamps before stating its size.
 
 ### M-339, 2026-12-04: "For example" put on a sentence that described the mechanism
 
