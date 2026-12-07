@@ -9,19 +9,16 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-07 (Pacific)
-- **Last commit:** `fca64f9`, the failsafe tests on the shared fake, not
-  pushed; `a55c8b4` and before are pushed. Uncommitted: the shared cflib fake's last step
-  (`adapter.py` and the tests in `tests/drone/crazyflie/`,
-  `test_snapshot_rules.py`, `test_hover_test.py`) and records (backlog row 158 removed,
-  ADR-0106 and ADR-0107 built, #190's hand plants, the review queue, M-368 to
-  M-370, this brief). Pull request #36 is open for its review.
+- **Last commit:** `2bea5d0`, #158's records, after `88d366a` (the
+  shared cflib fake's last step); `a55c8b4` and before are pushed, the rest
+  not. Uncommitted: nothing. Pull request #36 is open for its review.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **#158 done** (2026-12-07, uncommitted): `adapter.py`'s test-only forwards
+- **#158 done** (2026-12-07, `88d366a`): `adapter.py`'s test-only forwards
   and re-exports are gone; the tests reach `_take_off_and_landing`,
   `_log_blocks` and `_link`, take cflib's bits and each constant from its own
   module. Project review at low without `fresh` (Joe's call, to save usage):
@@ -54,8 +51,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-- The shared cflib fake's last step waits to be committed (one commit, `Implements ADR-0106,
-  ADR-0107`). `drafts/158-shared-cflib-fake-handoff.md` can go after it.
+- `drafts/158-shared-cflib-fake-handoff.md` is done and can go.
 - Pull request #36 (ADR-0105): waiting for Joe's comments.
 - `drafts/tour-fixes/`, `drafts/tour-overview-handoff.md`,
   `drafts/tour-failures-merge-handoff.md`,
