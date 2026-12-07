@@ -19,6 +19,7 @@ SOURCE_ROOT = REPO_ROOT / "src"
 PACKAGE_ROOT = SOURCE_ROOT / "crazyflie_behavior"
 TOOLS_ROOT = REPO_ROOT / "tools"
 ANALYSIS_ROOT = REPO_ROOT / "analysis"
+TESTS_ROOT = REPO_ROOT / "tests"
 CRAZYFLIE_ADAPTER_ROOT = PACKAGE_ROOT / "drone" / "crazyflie"
 CFLIB_IMPORTERS = [CRAZYFLIE_ADAPTER_ROOT / name for name in ["adapter.py", "commands.py", "link.py", "log_blocks.py"]]
 """The Crazyflie adapter's modules that import cflib, the only ones that pass cflib objects to each other (ADR-0093)."""
@@ -209,6 +210,20 @@ def type_check_comments(path: Path) -> list[str]:
         ]
 
 
+def imports_a_test_file(path: Path) -> bool:
+    """Whether a file imports a `test_*` module in any form, `from tests.x import test_y` too: every part of every
+    module and name a statement imports is checked."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or "", *(alias.name for alias in node.names)]
+        if any(part.startswith("test_") for name in names for part in name.split(".")):
+            return True
+    return False
+
+
 def relative_paths(paths: list[Path]) -> list[str]:
     return [path.relative_to(REPO_ROOT).as_posix() for path in paths]
 
@@ -267,6 +282,21 @@ def test_take_off_and_landing_keeps_pyright_strict() -> None:
 def test_project_code_never_imports_tools() -> None:
     """ADR-0002: diagnostic tools may use cflib, so project code never imports them."""
     offenders = [path for path in python_files(PACKAGE_ROOT) if imports_any(path, ["tools"])]
+
+    assert relative_paths(offenders) == []
+
+
+def test_project_code_never_imports_tests() -> None:
+    """ADR-0106: test code is importable by its path, for the tests only."""
+    offenders = [path for path in python_files(PACKAGE_ROOT) if imports_any(path, ["tests"])]
+
+    assert relative_paths(offenders) == []
+
+
+def test_no_file_imports_a_test_file() -> None:
+    """ADR-0106: test code two test files share goes in a plain module, so test files never depend on each other."""
+    roots = [SOURCE_ROOT, TESTS_ROOT, TOOLS_ROOT, ANALYSIS_ROOT]
+    offenders = [path for root in roots for path in python_files(root) if imports_a_test_file(path)]
 
     assert relative_paths(offenders) == []
 
@@ -447,6 +477,7 @@ def test_the_import_scanner_sees_real_imports() -> None:
     }
     assert CRAZYFLIE_ADAPTER_ROOT / "link.py" in files_loaded_with(CRAZYFLIE_ADAPTER_ROOT / "adapter.py")
     assert "line 1: # pyright: basic" in type_check_comments(CRAZYFLIE_ADAPTER_ROOT / "adapter.py")
+    assert imports_any(TESTS_ROOT / "conftest.py", ["tests"])
 
 
 @pytest.mark.parametrize(
@@ -495,6 +526,35 @@ def test_the_import_scanner_does_not_see_a_near_miss(
     program.write_text(import_line + "\n", encoding="utf-8")
 
     assert not imports_module_in_any_form(program, FORGED_BATTERY_WRAPPER)
+
+
+@pytest.mark.parametrize(
+    "import_line",
+    [
+        "import tests.drone.test_mock_adapter",
+        "import tests.drone.test_mock_adapter as mock_adapter_tests",
+        "from tests.drone import test_mock_adapter",
+        "from tests.drone.test_mock_adapter import connected",
+        "from . import test_mock_adapter",
+        "import test_mock_adapter",
+    ],
+)
+def test_the_test_file_scanner_sees_every_form_of_an_import(import_line: str, tmp_path: Path) -> None:
+    made_up_file = tmp_path / "made_up.py"
+    made_up_file.write_text(import_line + "\n", encoding="utf-8")
+
+    assert imports_a_test_file(made_up_file)
+
+
+@pytest.mark.parametrize(
+    "import_line",
+    ["import tests.fake_cflib", "from tests import fake_cflib", "from tests.testing import x", "import pytest"],
+)
+def test_the_test_file_scanner_does_not_see_a_near_miss(import_line: str, tmp_path: Path) -> None:
+    made_up_file = tmp_path / "made_up.py"
+    made_up_file.write_text(import_line + "\n", encoding="utf-8")
+
+    assert not imports_a_test_file(made_up_file)
 
 
 def made_up_take_off_and_landing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> Path:

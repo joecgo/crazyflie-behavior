@@ -1,12 +1,7 @@
-"""The Crazyflie adapter's connect(), against a fake cflib.
-
-pytest's monkeypatch swaps the adapter's cflib classes for fakes for one test,
-then puts the real ones back.
-"""
+"""The Crazyflie adapter's connect(), against the shared fake cflib (`tests/fake_cflib.py`)."""
 
 # pyright: reportPrivateUsage=false
 
-import copy
 import logging
 import math
 import signal
@@ -17,10 +12,16 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
+from tests.fake_cflib import (
+    FIRST_SAMPLES,
+    LOST_LINK_ERROR,
+    FakeCflib,
+    StreamingSimClock,
+    install_fake_cflib,
+)
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import link as link_module
-from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.drone.crazyflie.adapter import TAKE_OFF_BLOCK_DURATION, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED
@@ -29,306 +30,6 @@ from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import RangeStatus
 from crazyflie_behavior.timing.clock import RealClock, SimClock
-
-FIRST_SAMPLES: dict[str, dict[str, float]] = {
-    "state": {
-        "stateEstimate.x": 0.0,
-        "stateEstimate.y": 0.0,
-        "stateEstimate.z": 0.0,
-        "stateEstimate.vx": 0.0,
-        "stateEstimate.vy": 0.0,
-        "stateEstimate.vz": 0.0,
-        "supervisor.info": 0.0,
-    },
-    "battery": {"pm.vbat": 4.0},
-    "down": {"range.zrange": 20.0, "kalman.varPX": 1e-4, "kalman.varPY": 1e-4},
-    "diagnostic": {
-        "stateEstimate.roll": 0.0,
-        "stateEstimate.pitch": 0.0,
-        "stateEstimate.yaw": 0.0,
-        "motor.m1": 0.0,
-        "motor.m2": 0.0,
-        "motor.m3": 0.0,
-        "motor.m4": 0.0,
-        "motion.squal": 80.0,
-        "motion.shutter": 3000.0,
-        "pm.vbatMV": 4000.0,
-    },
-    "multiranger": {
-        "range.front": 8000.0,
-        "range.back": 8000.0,
-        "range.left": 8000.0,
-        "range.right": 8000.0,
-        "range.up": 8000.0,
-    },
-    "controller": {
-        "pid_attitude.roll_outI": 0.0,
-        "pid_attitude.pitch_outI": 0.0,
-        "pid_rate.roll_outI": 0.0,
-        "pid_rate.pitch_outI": 0.0,
-        "controller.cmd_roll": 0.0,
-        "controller.cmd_pitch": 0.0,
-        "controller.roll": 0.0,
-        "controller.pitch": 0.0,
-        "gyro.x": 0.0,
-        "gyro.y": 0.0,
-    },
-    "take_off": {
-        "stateEstimate.roll": 0.0,
-        "stateEstimate.pitch": 0.0,
-        "stateEstimate.yaw": 0.0,
-        "motor.m1": 0.0,
-        "motor.m2": 0.0,
-        "motor.m3": 0.0,
-        "motor.m4": 0.0,
-    },
-}
-"""Each log block's first sample, as cflib delivers it."""
-PAST_EVERY_TIME_LIMIT = 3600.0
-"""Seconds: longer than any time limit of connect()."""
-LOST_LINK_ERROR = "The radio link to the drone was lost: Too many packets lost"
-"""The adapter's error for the fake's lost link."""
-
-
-def cflib_mock_class(before_each_call: Callable[[], None]) -> type[MagicMock]:
-    """A MagicMock class whose mocks, their attributes and return values included, run `before_each_call` first on
-    every call, magic methods such as `bool()` too."""
-
-    class CflibMock(MagicMock):
-        def __call__(self, *args: object, **kwargs: object) -> object:
-            before_each_call()
-            return super().__call__(*args, **kwargs)
-
-    return CflibMock
-
-
-class FakeCflib:
-    """Stands in for cflib during connect(): records what the adapter asked for.
-
-    Each log block sends one sample when it starts, like a drone's first
-    packet: at once, after `first_sample_delay` seconds, or never for blocks
-    in `silent_blocks`. A real drone keeps streaming, and connect() relies on
-    that after it swaps the telemetry buffer (ADR-0038): `stream_samples()`
-    sends every started block's sample again, and with a delay the blocks keep
-    streaming on a thread. A block's `started` is True from its start, as if the
-    drone confirmed it at once, until its stop; silent blocks never confirm.
-
-    `lose_the_link()` loses the link the way cflib does, at any moment or just
-    before a given call (ADR-0095).
-    """
-
-    def __init__(self) -> None:
-        self.is_link_lost = False
-        self._calls_made = 0
-        self._lose_the_link_before: int | None = None
-        """The index in `link.mock_calls` of the call the link is lost just before, when set."""
-        self.lost_at: int | None = None
-        """The index in `link.mock_calls` of the call the link was lost just before, once lost that way."""
-        self._clock: SimClock | None = None
-        """The sim clock a cflib wait that never ends lets time pass on, after a lost link."""
-        self._added_block_ids: set[int] = set()
-        """The `id()` of each log block cflib added. A block passed to `add_config` after a lost link isn't here:
-        cflib leaves it without a Crazyflie."""
-        self._mock_class = cflib_mock_class(self._before_each_call)
-        self.link = self._mock_class()
-        """The SyncCrazyflie: open_link, close_link, and the Crazyflie as .cf. Its `mock_calls` holds every cflib call,
-        the log blocks' included, in order."""
-        self.radio_link = self.link.cf.link
-        """The Crazyflie's radio link: closing it is what a safe link close does (ADR-0038)."""
-        self.sync_crazyflie_class = MagicMock(return_value=self.link)
-        """cflib's SyncCrazyflie class: called with the URI and the Crazyflie, it returns `link`."""
-        self.crazyflie_class = MagicMock()
-        """cflib's Crazyflie class: called with the cache directory."""
-        self.parameters = {"deck.bcFlow2": "1", "deck.bcMultiranger": "0"}
-        """Parameter values as cflib returns them (strings). Missing means the
-        firmware doesn't know the parameter, so cflib raises KeyError."""
-        self.link.cf.param.get_value.side_effect = self.get_parameter
-        self.link.wait_for_params.side_effect = self._wait_for_params
-        self.link.cf.log.add_config.side_effect = self._add_config
-        self.events: list[str] = []
-        """What happened, in order: "start <block>", "stop <block>", "reset estimate" and "write thrust base"."""
-        self.link.cf.param.set_value.side_effect = self._record_a_parameter_write
-        self.reset_estimate_error: BaseException | None = None
-        """Raised by the estimate reset's parameter write, when set."""
-        self.on_reset_estimate: Callable[[], None] | None = None
-        """Called by the estimate reset's parameter write, when set: what the drone does then."""
-        self.thrust_base_error: BaseException | None = None
-        """Raised by the thrust base's parameter write, when set."""
-        self.reports_written_values = True
-        """Whether the drone reports each written value back, as it does when a write arrives."""
-        self.parameter_callbacks: dict[str, list[Callable[[str, str], None]]] = {}
-        """Update callbacks by parameter name, called with each value the drone reports, as text."""
-        self.link.cf.param.add_update_callback.side_effect = self._add_parameter_callback
-        self.samples = copy.deepcopy(FIRST_SAMPLES)
-        """Each block's sample. A test can change one before it's sent."""
-        self.log_block_names: list[str] = []
-        self.log_block_periods_ms: dict[str, int] = {}
-        self.silent_blocks: set[str] = set()
-        self.first_sample_delay = 0.0
-        """Seconds; above zero, the blocks stream from a thread after this delay."""
-        self._started_blocks: dict[str, tuple[MagicMock, list[Callable[[int, dict[str, float], object], None]]]] = {}
-        self._stopped = threading.Event()
-
-    def get_parameter(self, name: str) -> str:
-        if self.is_link_lost:
-            raise KeyError(name)  # cflib empties the values once the link is lost (facts register)
-        return self.parameters[name]
-
-    def lose_the_link(self) -> None:
-        """Lose the link the way cflib does (facts register): the link goes to None, the parameters and log blocks
-        stop working, then the disconnected callbacks run, and the connection_lost ones last."""
-        uri = "radio://0/80/2M/E7E7E7E7E7"
-        self.link.cf.link = None
-        self.is_link_lost = True
-        for call in self.link.cf.disconnected.add_callback.call_args_list:
-            call.args[0](uri)
-        for call in self.link.cf.connection_lost.add_callback.call_args_list:
-            call.args[0](uri, "Too many packets lost")
-
-    def lose_the_link_before_call(self, index: int, clock: SimClock) -> None:
-        """Lose the link just before the call at `index` in `link.mock_calls`. A cflib wait that never ends after it
-        lets time pass on `clock`, past every time limit."""
-        self._lose_the_link_before = index
-        self._clock = clock
-
-    def _before_each_call(self) -> None:
-        if self._calls_made == self._lose_the_link_before:
-            self.lost_at = len(self.link.mock_calls)  # the index of the call about to be made
-            self.lose_the_link()
-        self._calls_made += 1
-
-    def _wait_for_params(self) -> None:
-        if self.is_link_lost:
-            # cflib's wait never ends once the link is lost (facts register).
-            if self._clock is None:
-                # pytest.fail gets through connect()'s cleanup, which reports an AssertionError as the lost link.
-                pytest.fail("lose_the_link_before_call() sets the clock")
-            self._clock.advance(PAST_EVERY_TIME_LIMIT)
-            self._stopped.wait(timeout=10.0)
-
-    def _add_config(self, block: MagicMock) -> None:
-        if not self.is_link_lost:  # cflib adds no block once the link is lost (facts register)
-            self._added_block_ids.add(id(block))
-
-    @property
-    def reset_count(self) -> int:
-        return self.events.count("reset estimate")
-
-    def report_parameter(self, name: str, value: str) -> None:
-        """The drone reports a parameter's value."""
-        for callback in self.parameter_callbacks.get(name, []):
-            callback(name, value)
-
-    def _add_parameter_callback(self, group: str, name: str, cb: Callable[[str, str], None]) -> None:
-        self.parameter_callbacks.setdefault(f"{group}.{name}", []).append(cb)
-
-    def _record_a_parameter_write(self, name: str, value: object) -> None:
-        if self.is_link_lost:
-            raise KeyError(name)  # cflib empties the parameter list once the link is lost (facts register)
-        if name == "kalman.resetEstimation":
-            if self.reset_estimate_error is not None:
-                raise self.reset_estimate_error
-            assert value == 1
-            self.events.append("reset estimate")
-            if self.on_reset_estimate is not None:
-                self.on_reset_estimate()
-        elif name == "posCtlPid.thrustBase":
-            if self.thrust_base_error is not None:
-                raise self.thrust_base_error
-            self.events.append(f"write thrust base {value}")
-        if self.reports_written_values:
-            self.report_parameter(name, str(value))
-
-    def make_log_block(self, name: str, period_in_ms: int) -> MagicMock:
-        self.log_block_names.append(name)
-        self.log_block_periods_ms[name] = period_in_ms
-        block = self._mock_class()
-        self.link.attach_mock(block, f"log_block_{name}")  # its calls land in link.mock_calls, in order with the rest
-        block.started = False
-        callbacks: list[Callable[[int, dict[str, float], object], None]] = []
-        block.data_received_cb.add_callback.side_effect = callbacks.append
-        block.start.side_effect = lambda: self._start_block(name, block, callbacks)
-        block.stop.side_effect = lambda: self._stop_block(name, block)
-        return block
-
-    def stream_samples(self) -> None:
-        """Send every started block's sample again, as a streaming drone does."""
-        for name in list(self._started_blocks):
-            self._send(name)
-
-    def stop(self) -> None:
-        self._stopped.set()
-
-    def _stop_block(self, name: str, block: MagicMock) -> None:
-        if self.is_link_lost:
-            return  # cflib's stop does nothing once the link is lost (facts register)
-        self.events.append(f"stop {name}")
-        block.started = False
-        self._started_blocks.pop(name, None)
-
-    def _send(self, name: str) -> None:
-        if self.is_link_lost:
-            return  # no packet arrives once the link is lost
-        block, callbacks = self._started_blocks[name]
-        for callback in callbacks:
-            callback(1000, self.samples[name], block)
-
-    def _start_block(
-        self,
-        name: str,
-        block: MagicMock,
-        callbacks: list[Callable[[int, dict[str, float], object], None]],
-    ) -> None:
-        if id(block) not in self._added_block_ids:
-            # cflib's block has no Crazyflie until it's added (facts register).
-            raise AttributeError("'NoneType' object has no attribute 'link'")
-        if self.is_link_lost:
-            return  # cflib's start does nothing once the link is lost (facts register)
-        self.events.append(f"start {name}")
-        if name in self.silent_blocks:
-            return
-        block.started = True
-        self._started_blocks[name] = (block, callbacks)
-        if self.first_sample_delay > 0.0:
-
-            def stream_after_the_delay() -> None:
-                self._stopped.wait(self.first_sample_delay)
-                while not self._stopped.is_set():
-                    self._send(name)
-                    self._stopped.wait(0.02)
-
-            threading.Thread(target=stream_after_the_delay, daemon=True).start()
-        else:
-            self._send(name)
-
-
-class StreamingSimClock(SimClock):
-    """A sim clock that has the fake drone stream whenever the adapter waits, as a real drone would."""
-
-    def __init__(self, fake_cflib: FakeCflib, start: float) -> None:
-        super().__init__(start)
-        self._fake_cflib = fake_cflib
-
-    def sleep_until(self, deadline: float) -> None:
-        self._fake_cflib.stream_samples()
-        super().sleep_until(deadline)
-
-
-def install_fake_cflib(monkeypatch: pytest.MonkeyPatch) -> FakeCflib:
-    """A fake cflib in place of the adapter's cflib classes, until `monkeypatch` puts them back."""
-    fake = FakeCflib()
-    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", True)
-    monkeypatch.setattr(link_module, "SyncCrazyflie", fake.sync_crazyflie_class)
-    monkeypatch.setattr(link_module, "Crazyflie", fake.crazyflie_class)
-    monkeypatch.setattr(log_blocks_module, "LogConfig", fake.make_log_block)
-    return fake
-
-
-@pytest.fixture
-def fake_cflib(monkeypatch: pytest.MonkeyPatch) -> Generator[FakeCflib]:
-    fake = install_fake_cflib(monkeypatch)
-    yield fake
-    fake.stop()  # ends the streaming threads and the waits that never end
 
 
 def assert_only_the_radio_link_closed(fake_cflib: FakeCflib) -> None:
@@ -1166,7 +867,10 @@ def test_a_take_over_that_misses_other_telemetry_says_to_check_the_crazyflie_is_
 
 class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
     """A missing value arrives the moment the first-telemetry wait reads the clock at its deadline: after the
-    wait's last check, before its error message is written. `arrive` writes the value."""
+    wait's last check, before its error message is written. `arrive` writes the value.
+
+    A reading during a sleep doesn't count: the packets streamed after the last sleep read the clock at the deadline,
+    before the last check."""
 
     def __init__(self, fake_cflib: FakeCflib, start: float, arrive: Callable[[CrazyflieAdapter], None]) -> None:
         super().__init__(fake_cflib, start)
@@ -1174,10 +878,23 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
         self._arrive = arrive
         self._wait_started_at: float | None = None
         self._has_arrived = False
+        self._is_sleeping = False
+
+    def sleep_until(self, deadline: float) -> None:
+        self._is_sleeping = True
+        try:
+            super().sleep_until(deadline)
+        finally:
+            self._is_sleeping = False
 
     def now(self) -> float:
         now = super().now()
-        if self.adapter is None or self._has_arrived or "start battery" not in self._fake_cflib.events:
+        if (
+            self.adapter is None
+            or self._has_arrived
+            or self._is_sleeping
+            or "start battery" not in self._fake_cflib.events
+        ):
             return now
         if self._wait_started_at is None:
             # The first clock reading after the battery block starts. Simulated time doesn't move between

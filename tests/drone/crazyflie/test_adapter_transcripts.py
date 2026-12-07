@@ -1,6 +1,6 @@
 """Transcript tests: every cflib call the Crazyflie adapter makes, in order, for two scripted flights (ADR-0093).
 
-Each flight runs the adapter against a fake cflib on a sim clock and compares its calls with a stored
+Each flight runs the adapter against the shared fake cflib on a sim clock and compares its calls with a stored
 transcript in `transcripts/`, one call per line, so a move that reorders or changes a send fails. A missing
 transcript is written and its test fails: read it, then commit it. A stored one is never rewritten: delete
 it to write it again, so the diff shows the change.
@@ -10,16 +10,16 @@ it to write it again, so the diff shows the change.
 
 import difflib
 import inspect
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, cast
-from unittest.mock import MagicMock, NonCallableMock
+from unittest.mock import NonCallableMock
 
 import pytest
+from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie import link as link_module
-from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.timing.clock import SimClock
@@ -36,37 +36,21 @@ FLIGHT_TIME_LIMIT = 60.0
 """Seconds a scripted flight may tick while waiting for something, before its test fails."""
 FLYING = float(1 << adapter_module.BIT_IS_FLYING)
 """The status flags of a drone that reports flying."""
-PARAMETERS = {"deck.bcFlow2": "1", "deck.bcMultiranger": "0", "deck.bcBuzzer": "1"}
-"""Parameter values as cflib returns them, as text. A missing one raises KeyError, as in cflib."""
-SAMPLE_DEFAULTS = {
-    "pm.vbat": 4.0,
-    "pm.vbatMV": 4000.0,
-    "motion.squal": 80.0,
-    "motion.shutter": 3000.0,
-    "kalman.varPX": 1e-4,
-    "kalman.varPY": 1e-4,
-}
-"""Log variables that aren't zero and don't follow the flight: a charged battery and good flow."""
-
-type _LogCallback = Callable[[int, dict[str, float], object], None]
-
-
-class StreamingSimClock(SimClock):
-    """A sim clock after whose every wait the fake drone has streamed, as a real drone does meanwhile."""
-
-    def __init__(self, start: float) -> None:
-        super().__init__(start)
-        self.after_each_wait: Callable[[], None] = lambda: None
-
-    def sleep_until(self, deadline: float) -> None:
-        super().sleep_until(deadline)
-        self.after_each_wait()
+TRANSCRIPT_NAMES = [
+    (re.compile(r"^SyncCrazyflie\(\)\.cf(?=\.|$)"), "Crazyflie()"),
+    (re.compile(r"^SyncCrazyflie\(\)\.(?=log_block_)"), ""),
+]
+"""How the transcripts name the fake's mocks. cflib's SyncCrazyflie keeps the Crazyflie it's given as `.cf`, so
+`Crazyflie()` and `SyncCrazyflie().cf` are two names of one object; the fake keeps its log blocks on the
+SyncCrazyflie, and the transcripts name them on their own."""
 
 
 class FakeDrone:
-    """The fake drone's flight as the script sets it: its height moves at a set speed toward a set height."""
+    """The fake drone's flight as the script sets it: its height moves at a set speed toward a set height. It writes
+    the fake cflib's samples, and their timestamp on its clock, just before each packet."""
 
-    def __init__(self, clock: SimClock) -> None:
+    def __init__(self, cflib: FakeCflib, clock: SimClock) -> None:
+        self._cflib = cflib
         self._clock = clock
         self._start_height = 0.0
         self._target_height = 0.0
@@ -74,6 +58,8 @@ class FakeDrone:
         self._moving_since = clock.now()
         self.is_flying = False
         """What its status reports. The motor stop clears it."""
+        cflib.before_each_packet = self.write_samples
+        cflib.link.cf.high_level_commander.stop.side_effect = self.stop_motors
 
     def height(self) -> float:
         travelled = self._speed * (self._clock.now() - self._moving_since)
@@ -97,99 +83,33 @@ class FakeDrone:
     def stop_motors(self, *_: object) -> None:
         self.is_flying = False
 
-    def sample(self, variables: list[str]) -> dict[str, float]:
-        """One log sample of `variables`, now."""
+    def write_samples(self) -> None:
+        """The values that follow the flight, now, in every block's sample that has them."""
         height = self.height()
         flight_values = {
             "stateEstimate.z": height,
             "supervisor.info": FLYING if self.is_flying else 0.0,
             "range.zrange": height * 1000.0,
         }
-        return {variable: flight_values.get(variable, SAMPLE_DEFAULTS.get(variable, 0.0)) for variable in variables}
-
-
-class FakeCflib:
-    """Stands in for cflib: every call on it lands, in order, in `root.mock_calls`.
-
-    Each log block sends the fake drone's sample when it starts and after every wait on the clock. A
-    block's `started` is True from its start, as if the drone confirmed it at once, until its stop.
-    """
-
-    def __init__(self, drone: FakeDrone, clock: SimClock) -> None:
-        self._drone = drone
-        self._clock = clock
-        self.root = MagicMock(name="cflib")
-        self.crazyflie = self.root.Crazyflie.return_value
-        # cflib's SyncCrazyflie keeps the Crazyflie it's given as `.cf`.
-        self.root.SyncCrazyflie.return_value.cf = self.crazyflie
-        self.crazyflie.param.get_value.side_effect = PARAMETERS.__getitem__
-        self.crazyflie.high_level_commander.stop.side_effect = drone.stop_motors
-        self.root.LogConfig.side_effect = self._make_log_block
-        self._blocks: dict[str, MagicMock] = {}
-        self._variables: dict[str, list[str]] = {}
-        self._callbacks: dict[str, list[_LogCallback]] = {}
-
-    def is_running(self, block_name: str) -> bool:
-        block = self._blocks.get(block_name)
-        return block is not None and block.started is True
-
-    def stream(self) -> None:
-        """Send every started block's sample, as a streaming drone does."""
-        for name, block in self._blocks.items():
-            if block.started is True:
-                self._send(name, block)
-
-    def _send(self, name: str, block: MagicMock) -> None:
-        timestamp_ms = round(self._clock.now() * 1000.0)
-        sample = self._drone.sample(self._variables[name])
-        for callback in self._callbacks[name]:
-            callback(timestamp_ms, sample, block)
-
-    def _make_log_block(self, name: str, **_: object) -> MagicMock:
-        block = MagicMock()
-        self.root.attach_mock(block, f"log_block_{name}")
-        block.started = False
-        variables: list[str] = []
-        self._blocks[name] = block
-        self._variables[name] = variables
-        self._callbacks[name] = []
-
-        def add_variable(variable: str, fetch_as: str | None = None) -> None:
-            variables.append(variable)
-
-        def start() -> None:
-            block.started = True
-            self._send(name, block)
-
-        def stop() -> None:
-            block.started = False
-
-        block.add_variable.side_effect = add_variable
-        block.data_received_cb.add_callback.side_effect = self._callbacks[name].append
-        block.start.side_effect = start
-        block.stop.side_effect = stop
-        return block
+        for sample in self._cflib.samples.values():
+            for variable in sample.keys() & flight_values.keys():
+                sample[variable] = flight_values[variable]
+        self._cflib.timestamp_ms = round(self._clock.now() * 1000.0)
 
 
 class ScriptedFlight:
     """A sim clock, the fake drone and the fake cflib, wired together."""
 
-    def __init__(self) -> None:
-        self.clock = StreamingSimClock(start=10.0)
-        self.drone = FakeDrone(self.clock)
-        self.cflib = FakeCflib(self.drone, self.clock)
-        self.clock.after_each_wait = self.cflib.stream
+    def __init__(self, cflib: FakeCflib) -> None:
+        self.cflib = cflib
+        self.cflib.parameters["deck.bcBuzzer"] = "1"
+        self.clock = StreamingSimClock(cflib, start=10.0)
+        self.drone = FakeDrone(cflib, self.clock)
 
 
 @pytest.fixture
-def flight(monkeypatch: pytest.MonkeyPatch) -> ScriptedFlight:
-    scripted_flight = ScriptedFlight()
-    cflib = scripted_flight.cflib.root
-    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", True)
-    monkeypatch.setattr(link_module, "SyncCrazyflie", cflib.SyncCrazyflie)
-    monkeypatch.setattr(link_module, "Crazyflie", cflib.Crazyflie)
-    monkeypatch.setattr(log_blocks_module, "LogConfig", cflib.LogConfig)
-    return scripted_flight
+def flight(fake_cflib: FakeCflib) -> ScriptedFlight:
+    return ScriptedFlight(fake_cflib)
 
 
 class _Packet(Protocol):
@@ -198,11 +118,17 @@ class _Packet(Protocol):
     data: bytes
 
 
+def transcript_name(name: str) -> str:
+    for pattern, replacement in TRANSCRIPT_NAMES:
+        name = pattern.sub(replacement, name)
+    return name
+
+
 def describe(value: object) -> str:
     """An argument as transcript text, with nothing in it that changes from run to run."""
     if isinstance(value, NonCallableMock):
         # Its name, never its id. str() on a mock would itself be recorded as a call.
-        return value._extract_mock_name().removeprefix("cflib.")
+        return transcript_name(value._extract_mock_name().removeprefix("cflib."))
     if inspect.ismethod(value):
         return value.__name__  # a callback the adapter hands cflib
     if type(value).__name__ == "CRTPPacket":
@@ -215,7 +141,7 @@ def describe(value: object) -> str:
 
 def describe_call(name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> str:
     arguments = [describe(value) for value in args] + [f"{key}={describe(value)}" for key, value in kwargs.items()]
-    return f"{name}({', '.join(arguments)})"
+    return f"{transcript_name(name)}({', '.join(arguments)})"
 
 
 def check_transcript(flight: ScriptedFlight, transcript_name: str) -> None:
