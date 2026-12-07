@@ -6,7 +6,7 @@ pytest's monkeypatch swaps the adapter's cflib classes for the fake's for one te
 import copy
 import threading
 from collections.abc import Callable
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 import pytest
 
@@ -163,6 +163,21 @@ class FakeCflib:
         """Seconds; above zero, the blocks stream from a thread after this delay."""
         self._started_blocks: dict[str, tuple[MagicMock, list[Callable[[int, dict[str, float], object], None]]]] = {}
         self._stopped = threading.Event()
+        self._calls_mark = 0
+        """The length of `link.mock_calls` when `mark_calls()` last ran."""
+
+    def mark_calls(self) -> None:
+        """Mark where the calls a test checks start, such as the end of connect(). In place of `reset_mock()`, which
+        would stop the fake losing the link before a call (ADR-0107)."""
+        self._calls_mark = len(self.link.mock_calls)
+
+    def call_names_since_mark(self) -> list[str]:
+        """Every cflib call's name since the mark, in order, such as "cf.supervisor.send_arming_request"."""
+        return [name for name, _, _ in self.link.mock_calls[self._calls_mark :]]
+
+    def calls_since_mark(self, name: str) -> list[object]:
+        """The calls to `name` since the mark, in order, each as a `unittest.mock.call` of its arguments."""
+        return [call(*args, **kwargs) for n, args, kwargs in self.link.mock_calls[self._calls_mark :] if n == name]
 
     def get_parameter(self, name: str) -> str:
         if self.is_link_lost:
@@ -175,10 +190,10 @@ class FakeCflib:
         uri = "radio://0/80/2M/E7E7E7E7E7"
         self.link.cf.link = None
         self.is_link_lost = True
-        for call in self.link.cf.disconnected.add_callback.call_args_list:
-            call.args[0](uri)
-        for call in self.link.cf.connection_lost.add_callback.call_args_list:
-            call.args[0](uri, "Too many packets lost")
+        for added in self.link.cf.disconnected.add_callback.call_args_list:
+            added.args[0](uri)
+        for added in self.link.cf.connection_lost.add_callback.call_args_list:
+            added.args[0](uri, "Too many packets lost")
 
     def lose_the_link_before_call(self, index: int, clock: SimClock) -> None:
         """Lose the link just before the call at `index` in `link.mock_calls`. A cflib wait that never ends after it
