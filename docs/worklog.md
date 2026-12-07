@@ -31,11 +31,13 @@ Milestones so far:
      tick) belongs to the next milestone, on an interaction loop with a
      human.
   7. Joe reviews all the code line by line, aside from tests. Done when
-     REVIEW.md's review log covers every file that isn't a test.
+     REVIEW.md's review log covers every file that isn't a test. Done
+     (Joe, 2026-12-07: finished during the pull request reviews).
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
-| 2026-12-06 | ~2 | Airworthy | **ADR-0105 and pull request #36.** Built ADR-0105 (commands declare the first-snapshot rule; `disconnect()`'s waits measure dt) with its records: index, architecture, glossary and backlog Q-59. Ran its project review (mistakes M-355 to M-362), closed pull request #35, opened #36 and posted the review queue. |
+| 2026-12-07 | ~2 | Airworthy | **#158 finished; the test rules.** The rest of the adapter tests moved to the shared cflib fake and `adapter.py`'s test-only forwards went (ADR-0106, ADR-0107 built). Decided ADR-0108 (new tests come from an approved list) and ADR-0109 (boundary checks for safety code only; no bug-planting tool). Closed pull request #36 and opened #37. |
+| 2026-12-06 | ~4 | Airworthy | **ADR-0105, pull request #36 and the shared cflib fake.** Built ADR-0105 (commands declare the first-snapshot rule; `disconnect()`'s waits measure dt) with its records: index, architecture, glossary and backlog Q-59. Ran its project review (mistakes M-355 to M-362), closed pull request #35, opened #36 and posted the review queue. At night, decided ADR-0106 and ADR-0107 and began #158: the connect tests and both transcripts on the shared cflib fake. |
 | 2026-12-04 | ~4.5 | Airworthy | **Closing out #33, and the tour's scope.** Closed pull request #33 after rewording `connect()`'s already-connected error (M-332). Looked at which files remain to be reviewed and planned the tour's chapters. Joe set Airworthy's tour at the overview and chapters 1 and 2 (the safety layer), with chapter 3 (the tick) in the next milestone; the goal and the glossary's *Airworthy* say so. Then ordered the rest of the work (#171, #177, #158, then C9 and C7, with tour chapter 2 alongside and C8 last in the next milestone), added backlog #181 to #186 for untracked work, and stopped logging mistakes made entirely by Sonnet. Then built ADR-0101 (the take-off rule checks the velocity estimate's age and finiteness), with a project review at high with `fresh` (8 findings, all fixed or decided), and opened pull request #34, closed after its explain-back. Explain-back questions are now short, with their code quoted. The tour: chapter 1's two test sections merged into "Failures", with a simpler lost-link strip written by `tools/tour_link_loss.py` (ADR-0098 amended), pushed and added to the live copy. Found that the tour's redesign is live but not on `main`. Mistakes M-332 to M-339. |
 | 2026-12-03 | ~7.25 | Airworthy | **Pull request #31's review and its fixes.** Joe finished reading the code, and Claude built the fixes: ADR-0099 (both final descents at one speed, a speed constant per part), `log_helpers.py` (ADR-0100), `is_take_off_log_enabled`, `connect()`'s steps split and the placeholder headers removed. Decided ADR-0101 (#171's take-off velocity check, not built). `/project-review` at max: 19 findings, all fixed or decided. Committed, pull request #32 opened, #31 answered and closed, and a coding-style rule against global data. In the evening, ADR-0102 (`connect()` raises while a link is open) and ADR-0103 (a hover is a relative zero `go_to`) decided and built, and Joe's PR 32 comment fixed (`status_flags`). Counted from late on 12-02. Mistakes M-311 to M-331. |
 | 2026-12-02 | ~1.75 | Airworthy | **Pull request #31's review.** Joe read the code and asked about the link part, drone time and the snapshot, the take-off block, `commands.py` and take-off and landing. |
@@ -191,5 +193,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~57.75 |
-| **Total** | **~137.5** |
+| Airworthy | ~61.75 |
+| **Total** | **~141.5** |
