@@ -14,7 +14,14 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import FlightCommands, TakeOffAndLanding
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
+    LANDING_APPROACH_BACKUP,
+    LANDING_APPROACH_SPEED,
+    TAKE_OFF_HEIGHT_SPEED,
+    FlightCommands,
+    TakeOffAndLanding,
+)
+from crazyflie_behavior.drone.crazyflie.touchdown import HEIGHT_IF_UNKNOWN
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -35,12 +42,14 @@ def snapshot_at(
     down: float,
     velocity_uncertainty: Stamped[float] | None,
     status: DroneStatus = FLYING,
+    has_position: bool = True,
 ) -> Snapshot:
-    """A snapshot at `time` whose down range (`down`, meters), position and status arrived then."""
+    """A snapshot at `time` whose down range (`down`, meters), position and status arrived then. `has_position`:
+    whether there's a position estimate at all."""
     return Snapshot(
         time=time,
         dt=TICK,
-        position_estimate=Stamped(Vector3(0.5, -0.25, down), time, None),
+        position_estimate=Stamped(Vector3(0.5, -0.25, down), time, None) if has_position else None,
         velocity_estimate=Stamped(Vector3(0.0, 0.0, INITIAL_CLIMB_SPEED), time, None),
         velocity_uncertainty=velocity_uncertainty,
         range_readings=RangeReadings(
@@ -118,3 +127,64 @@ def test_a_climb_with_no_velocity_uncertainty_at_the_final_descent_height_lands_
     commands.go_to.assert_not_called()
     assert "No flow at the end of the initial climb" in caplog.text
     assert "velocity uncertainty missing" in caplog.text
+
+
+# --- The landing approach without a position estimate ---------------------------------
+# After connect() the adapter always has a position estimate (ADR-0107).
+
+
+@pytest.fixture
+def flying_without_an_estimate(commands: Mock) -> TakeOffAndLanding:
+    """Flying at 1.0 m by the down range, with no position estimate, after an update at START."""
+    part = TakeOffAndLanding(commands)
+    part.take_over_flight()  # airborne, past the initial climb
+    part.update(snapshot_at(START, down=1.0, velocity_uncertainty=Stamped(FLOW, START, None), has_position=False))
+    return part
+
+
+def test_without_a_position_estimate_the_landing_approach_goes_straight_down(
+    flying_without_an_estimate: TakeOffAndLanding, commands: Mock
+) -> None:
+    flying_without_an_estimate.land()
+
+    commands.go_to_relative.assert_called_once_with(
+        Vector3(0.0, 0.0, -HEIGHT_IF_UNKNOWN), pytest.approx(HEIGHT_IF_UNKNOWN / LANDING_APPROACH_SPEED)
+    )
+    commands.go_to.assert_not_called()
+
+
+def test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed(
+    flying_without_an_estimate: TakeOffAndLanding, commands: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A speed unlike every other shows this move reads the landing approach's constant too (ADR-0099).
+    speed = min(TAKE_OFF_HEIGHT_SPEED, FINAL_DESCENT_SPEED) / 2
+    monkeypatch.setattr(take_off_and_landing_module, "LANDING_APPROACH_SPEED", speed)
+
+    flying_without_an_estimate.land()
+
+    commands.go_to_relative.assert_called_once_with(
+        Vector3(0.0, 0.0, -HEIGHT_IF_UNKNOWN), pytest.approx(HEIGHT_IF_UNKNOWN / speed)
+    )
+
+
+def test_without_a_position_estimate_the_landing_approach_waits_a_backup_past_the_end_of_its_go_to_for_the_down_range(
+    flying_without_an_estimate: TakeOffAndLanding, commands: Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The drone trails the move, so it is still above the final descent height when the move ends (ADR-0068).
+    flying_without_an_estimate.land()
+    duration = commands.go_to_relative.call_args.args[1]
+    backup_ends = START + duration + LANDING_APPROACH_BACKUP
+    still_above = FINAL_DESCENT_HEIGHT + 0.05
+
+    def update_at(time: float) -> None:
+        flying_without_an_estimate.update(
+            snapshot_at(time, down=still_above, velocity_uncertainty=Stamped(FLOW, time, None), has_position=False)
+        )
+
+    update_at(backup_ends - TICK / 2)
+    commands.send_level_setpoint.assert_not_called()
+    assert "hasn't reached the final descent height" not in caplog.text
+
+    update_at(backup_ends + TICK / 2)
+    assert last_level_setpoint(commands) == pytest.approx(-FINAL_DESCENT_SPEED)
+    assert "hasn't reached the final descent height" in caplog.text

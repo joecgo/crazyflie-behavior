@@ -159,6 +159,9 @@ class FakeCflib:
         self.log_block_names: list[str] = []
         self.log_block_periods_ms: dict[str, int] = {}
         self.silent_blocks: set[str] = set()
+        self.muted_blocks: set[str] = set()
+        """Blocks the drone stops streaming, so their latest values age: `stream_samples()` and the streaming thread
+        skip them. `send()` still sends one packet."""
         self.first_sample_delay = 0.0
         """Seconds; above zero, the blocks stream from a thread after this delay."""
         self._started_blocks: dict[str, tuple[MagicMock, list[Callable[[int, dict[str, float], object], None]]]] = {}
@@ -266,9 +269,10 @@ class FakeCflib:
         return block_name in self._started_blocks
 
     def stream_samples(self) -> None:
-        """Send every started block's sample again, as a streaming drone does."""
+        """Send every started block's sample again, as a streaming drone does, except the muted ones."""
         for name in list(self._started_blocks):
-            self._send(name)
+            if name not in self.muted_blocks:
+                self._send(name)
 
     def send(self, block_name: str, sample: dict[str, float] | None = None, *, timestamp_ms: int | None = None) -> None:
         """Send one packet of a started block now. `sample` and `timestamp_ms`, when given, replace the block's sample
@@ -319,7 +323,8 @@ class FakeCflib:
             def stream_after_the_delay() -> None:
                 self._stopped.wait(self.first_sample_delay)
                 while not self._stopped.is_set():
-                    self._send(name)
+                    if name not in self.muted_blocks:
+                        self._send(name)
                     self._stopped.wait(0.02)
 
             threading.Thread(target=stream_after_the_delay, daemon=True).start()

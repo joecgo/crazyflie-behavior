@@ -1,20 +1,29 @@
-"""The Crazyflie adapter's landing (ADR-0012, ADR-0019, ADR-0032, ADR-0048), against a fake cflib.
+"""The Crazyflie adapter's landing (ADR-0012, ADR-0019, ADR-0032, ADR-0048), against the shared fake cflib
+(`tests/fake_cflib.py`).
 
-The fake records every call the adapter makes, so these tests check what the
-adapter would send to a real drone, without one.
+The landing without a position estimate, which no adapter has after `connect()`, is tested on take-off and landing
+itself, in `test_take_off_and_landing.py`.
+
+Each test checks what the adapter would send to a real drone.
 """
 
-# The adapter has no seam for a fake connection, so the tests set its private
-# fields directly.
 # pyright: reportPrivateUsage=false
 
 import itertools
 import logging
 import math
 import struct
-from unittest.mock import MagicMock
+from typing import Any
+from unittest.mock import call
 
 import pytest
+from tests.drone.crazyflie.adapter_helpers import (
+    send_down_range,
+    send_state,
+    status_flags,
+    update_from_a_new_snapshot,
+)
+from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
@@ -35,6 +44,7 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
+from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import (
@@ -44,10 +54,11 @@ from crazyflie_behavior.drone.crazyflie.touchdown import (
 )
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot
-from crazyflie_behavior.timing.clock import SimClock
+from crazyflie_behavior.snapshot import DroneStatus, Snapshot
 
 TICK = 0.05
+CLIMB_STEP = INITIAL_CLIMB_SPEED * TICK
+"""Meters climbed per tick."""
 WORK_TIME = 0.02
 """Seconds a pass of disconnect()'s waits takes for its work, after its snapshot."""
 START = 10.0
@@ -55,10 +66,16 @@ TIME_LIMIT = 100.0
 """Simulated seconds after which a test fails instead of waiting forever."""
 LAST_RESORT_LANDING_DURATION = HEIGHT_IF_UNKNOWN / LAST_RESORT_LANDING_SPEED
 """Seconds: the last-resort landing's fixed time (ADR-0084)."""
+OUT_OF_RANGE = OUT_OF_RANGE_THRESHOLD_MM / 1000.0
+"""Meters: a down range the Flow deck reports as out of range, so no distance."""
+FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
+ON_THE_FLOOR = DroneStatus(
+    is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False
+)
 
 
-class BoundedSimClock(SimClock):
-    """A sim clock that fails the test if a loop keeps waiting or ticking past TIME_LIMIT."""
+class BoundedSimClock(StreamingSimClock):
+    """A streaming sim clock that fails the test if a loop keeps waiting or ticking past TIME_LIMIT."""
 
     def sleep_until(self, deadline: float) -> None:
         if deadline > START + TIME_LIMIT:
@@ -72,34 +89,22 @@ class BoundedSimClock(SimClock):
 
 
 @pytest.fixture
-def clock() -> SimClock:
-    return BoundedSimClock(start=START)
+def clock(fake_cflib: FakeCflib) -> BoundedSimClock:
+    return BoundedSimClock(fake_cflib, start=START)
 
 
-@pytest.fixture
-def fake_link() -> MagicMock:
-    return MagicMock()
+def adapter_on_the_floor(
+    clock: BoundedSimClock, fake_cflib: FakeCflib, *, take_over_flight: bool = False
+) -> CrazyflieAdapter:
+    """A connected adapter that never took off. The calls a test checks start here."""
+    adapter = CrazyflieAdapter(clock, take_over_flight=take_over_flight)
+    adapter.connect()
+    fake_cflib.mark_calls()
+    return adapter
 
 
-FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
-ON_THE_FLOOR = DroneStatus(
-    is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False
-)
-
-
-def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
-    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it
-    (ADR-0104). TODO: one copy for every adapter test file, with the shared cflib fake (#158)."""
-    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
-
-
-def fly_above_the_bad_flow_zone(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, *, with_position: bool = True
-) -> None:
-    """Take off to 1.0 m and tick the initial climb with good flow until it hands over (ADR-0048).
-
-    Then forget the calls it made. `with_position`: whether the position estimate streams too.
-    """
+def fly_above_the_bad_flow_zone(adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib) -> None:
+    """Take off to 1.0 m and tick the initial climb with good flow until it hands over (ADR-0048)."""
     update_from_a_new_snapshot(adapter)  # the take-off's tick
     adapter.take_off(1.0)
     height = 0.0
@@ -107,81 +112,88 @@ def fly_above_the_bad_flow_zone(
         if height > 1.0:
             pytest.fail("the initial climb never handed over")
         clock.advance(TICK)
-        height += INITIAL_CLIMB_SPEED * TICK
-        telemetry = adapter._telemetry
-        if with_position:
-            telemetry.write_position_estimate(Vector3(0.5, -0.25, height), None)
-        telemetry.write_velocity_estimate(Vector3(0.0, 0.0, INITIAL_CLIMB_SPEED), None)
-        telemetry.write_velocity_uncertainty(0.01, None)
-        telemetry.write_drone_status(FLYING, None)
-        telemetry.write_range_readings({RangeDirection.DOWN: RangeReading.at_distance(height)}, None)
+        height += CLIMB_STEP
+        send_state(
+            fake_cflib,
+            status=FLYING,
+            position=Vector3(0.5, -0.25, height),
+            velocity=Vector3(0.0, 0.0, INITIAL_CLIMB_SPEED),
+        )
+        send_down_range(fake_cflib, height, velocity_uncertainty=0.01)
         adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
-    fake_link.reset_mock()
 
 
 @pytest.fixture
-def adapter(clock: SimClock, fake_link: MagicMock) -> CrazyflieAdapter:
+def adapter(clock: BoundedSimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
     """A connected adapter whose drone took off, crossed the bad-flow zone and is flying at 1.0 m, after a tick's
-    update that saw it there."""
+    update that saw it there. The calls a test checks start here."""
     adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link)
-    adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 1.0), Vector3.ZERO, FLYING, None)
-    read_down(adapter, RangeReading.at_distance(1.0))
+    adapter.connect()
+    fly_above_the_bad_flow_zone(adapter, clock, fake_cflib)
+    send_state(fake_cflib, status=FLYING, position=Vector3(0.5, -0.25, 1.0), velocity=Vector3.ZERO)
+    send_down_range(fake_cflib, 1.0)
     update_from_a_new_snapshot(adapter)
+    fake_cflib.mark_calls()
     return adapter
 
 
-def report_status(adapter: CrazyflieAdapter, status: DroneStatus) -> None:
-    adapter._telemetry.write_drone_status(status, None)
-
-
-def skip_to_a_whole_second(clock: SimClock) -> None:
+def skip_to_a_whole_second(clock: BoundedSimClock) -> None:
     """Move the clock to the next whole second, so a time limit counted from there adds up exactly."""
     clock.sleep_until(math.floor(clock.now()) + 1.0)
 
 
-def motors_stopped(fake_link: MagicMock) -> bool:
-    return fake_link.cf.high_level_commander.stop.called
+def sent_since_mark(fake_cflib: FakeCflib, name: str) -> list[Any]:
+    """The calls to `name` since the mark, with their `args` and `kwargs`."""
+    return fake_cflib.calls_since_mark(name)
 
 
-def read_down(adapter: CrazyflieAdapter, reading: RangeReading) -> None:
-    adapter._telemetry.write_range_readings({RangeDirection.DOWN: reading}, None)
+def motors_stopped(fake_cflib: FakeCflib) -> bool:
+    return bool(fake_cflib.calls_since_mark("cf.high_level_commander.stop"))
 
 
-def tick(adapter: CrazyflieAdapter, clock: SimClock, down: RangeReading | None = None) -> None:
-    """One tick: optionally a new down reading arrives, then a snapshot is taken and the landing updated."""
+def tick(adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, down: float | None = None) -> None:
+    """One tick: optionally a down-range packet arrives (`down`, meters), then a snapshot is taken and the landing
+    updated."""
     clock.advance(TICK)
     if down is not None:
-        read_down(adapter, down)
+        send_down_range(fake_cflib, down)
     adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
 
 
-def tick_for(adapter: CrazyflieAdapter, clock: SimClock, seconds: float, down: RangeReading) -> None:
+def tick_for(
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, seconds: float, down: float
+) -> None:
     for _ in range(round(seconds / TICK)):
-        tick(adapter, clock, down)
+        tick(adapter, clock, fake_cflib, down)
 
 
-def level_setpoints(fake_link: MagicMock) -> list[float]:
-    """The vertical speed of each level setpoint sent, in order (meters per second, up)."""
-    return [struct.unpack("<Bffff", call.args[0].data)[4] for call in fake_link.cf.send_packet.call_args_list]
+def level_setpoints(fake_cflib: FakeCflib) -> list[float]:
+    """The vertical speed of each level setpoint sent since the mark, in order (meters per second, up)."""
+    return [struct.unpack("<Bffff", sent.args[0].data)[4] for sent in sent_since_mark(fake_cflib, "cf.send_packet")]
 
 
-def high_level_descent_moves(fake_link: MagicMock) -> list[object]:
+def high_level_descent_moves(fake_cflib: FakeCflib) -> list[Any]:
     """The final descent without a fresh down range distance: a relative, constant-speed go_to."""
     return [
-        call
-        for call in fake_link.cf.high_level_commander.go_to.call_args_list
-        if call.kwargs.get("relative") and call.kwargs.get("linear")
+        sent
+        for sent in sent_since_mark(fake_cflib, "cf.high_level_commander.go_to")
+        if sent.kwargs.get("relative") and sent.kwargs.get("linear")
     ]
 
 
-def landing_approach_moves(fake_link: MagicMock) -> list[object]:
+def landing_approach_moves(fake_cflib: FakeCflib) -> list[Any]:
     """The landing approach: a smooth go_to down (not constant speed)."""
-    return [call for call in fake_link.cf.high_level_commander.go_to.call_args_list if not call.kwargs.get("linear")]
+    return [
+        sent for sent in sent_since_mark(fake_cflib, "cf.high_level_commander.go_to") if not sent.kwargs.get("linear")
+    ]
 
 
-def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: SimClock) -> None:
+def go_to_duration(fake_cflib: FakeCflib) -> float:
+    """The latest go_to's duration, in seconds."""
+    return fake_cflib.link.cf.high_level_commander.go_to.call_args.args[4]
+
+
+def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: BoundedSimClock) -> None:
     adapter.land()
     clock.sleep_until(adapter._landing_approach_ends_at)
 
@@ -190,21 +202,21 @@ def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: Sim
 
 
 def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_not_the_firmware_landing(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
     # The firmware's landing switches the motors off when it ends (ADR-0032).
     height = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.land.assert_not_called()
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED)
-    )
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == []
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
+        call(0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED))
+    ]
 
 
 def test_the_landing_approach_goes_at_its_own_speed(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A speed unlike every other shows the landing approach reads its own constant (ADR-0099).
     speed = min(TAKE_OFF_HEIGHT_SPEED, FINAL_DESCENT_SPEED) / 2
@@ -213,367 +225,296 @@ def test_the_landing_approach_goes_at_its_own_speed(
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / speed)
-    )
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
+        call(0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / speed))
+    ]
 
 
 def test_after_an_estimate_that_isnt_finite_the_landing_approach_goes_to_the_last_finite_one(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    nan_state = {
-        "stateEstimate.x": math.nan,
-        "stateEstimate.y": 0.0,
-        "stateEstimate.z": 1.0,
-        "stateEstimate.vx": 0.0,
-        "stateEstimate.vy": 0.0,
-        "stateEstimate.vz": 0.0,
-        "supervisor.info": float(1 << 4),  # flying
-    }
-    adapter._on_state(1500, nan_state, MagicMock())
+    send_state(fake_cflib, position=Vector3(math.nan, 0.0, 1.0))
     update_from_a_new_snapshot(adapter)
     height = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED)
-    )
-
-
-def test_without_a_position_estimate_the_landing_approach_goes_straight_down(
-    clock: SimClock, fake_link: MagicMock
-) -> None:
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
-    read_down(adapter, RangeReading.at_distance(1.0))
-    update_from_a_new_snapshot(adapter)
-
-    adapter.land()
-
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.0,
-        0.0,
-        -HEIGHT_IF_UNKNOWN,
-        DEFAULT_YAW_RAD,
-        pytest.approx(HEIGHT_IF_UNKNOWN / LANDING_APPROACH_SPEED),
-        relative=True,
-        linear=False,
-    )
-
-
-def test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed(
-    clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # A speed unlike every other shows this move reads the landing approach's constant too (ADR-0099).
-    speed = min(TAKE_OFF_HEIGHT_SPEED, FINAL_DESCENT_SPEED) / 2
-    monkeypatch.setattr(take_off_and_landing_module, "LANDING_APPROACH_SPEED", speed)
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=False)
-    read_down(adapter, RangeReading.at_distance(1.0))
-    update_from_a_new_snapshot(adapter)
-
-    adapter.land()
-
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.0,
-        0.0,
-        -HEIGHT_IF_UNKNOWN,
-        DEFAULT_YAW_RAD,
-        pytest.approx(HEIGHT_IF_UNKNOWN / speed),
-        relative=True,
-        linear=False,
-    )
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
+        call(0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / LANDING_APPROACH_SPEED))
+    ]
 
 
 def test_the_landing_approach_ends_early_when_the_down_range_reaches_the_final_descent_height(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     landing_starts = clock.now()
     adapter.land()
-    go_to_duration = fake_link.cf.high_level_commander.go_to.call_args.args[4]
+    duration = go_to_duration(fake_cflib)
 
-    tick(adapter, clock, RangeReading.at_distance(FINAL_DESCENT_HEIGHT))
+    tick(adapter, clock, fake_cflib, FINAL_DESCENT_HEIGHT)
 
-    assert clock.now() < landing_starts + go_to_duration
+    assert clock.now() < landing_starts + duration
     assert "hasn't reached the final descent height" not in caplog.text
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
 
 
-@pytest.mark.parametrize("with_position", [True, False], ids=["estimate", "no estimate"])
 def test_the_landing_approach_waits_a_backup_past_the_end_of_its_go_to_for_the_down_range(
-    clock: SimClock, fake_link: MagicMock, with_position: bool, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     # The drone trails the `go_to`, so it is still above the final descent height when the `go_to` ends (ADR-0068).
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    fly_above_the_bad_flow_zone(adapter, clock, fake_link, with_position=with_position)
-    if with_position:
-        adapter._telemetry.write_position_estimate(Vector3(0.5, -0.25, 1.0), None)
-    read_down(adapter, RangeReading.at_distance(1.0))
-    update_from_a_new_snapshot(adapter)
-    still_above = RangeReading.at_distance(FINAL_DESCENT_HEIGHT + 0.05)
+    still_above = FINAL_DESCENT_HEIGHT + 0.05
     landing_starts = clock.now()
     adapter.land()
-    go_to_duration = fake_link.cf.high_level_commander.go_to.call_args.args[4]
-    backup_ends = landing_starts + go_to_duration + LANDING_APPROACH_BACKUP
+    backup_ends = landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP
 
     clock.sleep_until(backup_ends - 1.5 * TICK)
-    tick(adapter, clock, still_above)
-    assert level_setpoints(fake_link) == []
+    tick(adapter, clock, fake_cflib, still_above)
+    assert level_setpoints(fake_cflib) == []
     assert "hasn't reached the final descent height" not in caplog.text
 
-    tick(adapter, clock, still_above)
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    tick(adapter, clock, fake_cflib, still_above)
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
     assert "hasn't reached the final descent height" in caplog.text
 
 
 def test_the_down_range_reaching_the_final_descent_height_at_the_backup_time_ends_the_landing_approach_with_no_warning(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     landing_starts = clock.now()
     adapter.land()
-    go_to_duration = fake_link.cf.high_level_commander.go_to.call_args.args[4]
 
-    clock.sleep_until(landing_starts + go_to_duration + LANDING_APPROACH_BACKUP)
-    tick(adapter, clock, RangeReading.at_distance(FINAL_DESCENT_HEIGHT))
+    clock.sleep_until(landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP)
+    tick(adapter, clock, fake_cflib, FINAL_DESCENT_HEIGHT)
 
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
     assert "hasn't reached the final descent height" not in caplog.text
 
 
-def test_the_landing_approach_does_not_climb_to_its_aim(adapter: CrazyflieAdapter, fake_link: MagicMock) -> None:
+def test_the_landing_approach_does_not_climb_to_its_aim(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     # The estimate already reads below the aim, but the down range says above the final descent height.
     below_the_aim = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW - 0.02
-    adapter._telemetry.write_position_estimate(Vector3(0.5, -0.25, below_the_aim), None)
+    send_state(fake_cflib, position=Vector3(0.5, -0.25, below_the_aim))
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_called_once_with(
-        0.5, -0.25, below_the_aim, DEFAULT_YAW_RAD, MIN_MOVE_DURATION
-    )
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
+        call(0.5, -0.25, below_the_aim, DEFAULT_YAW_RAD, MIN_MOVE_DURATION)
+    ]
 
 
 def test_a_landing_already_at_the_final_descent_height_skips_the_landing_approach(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT - 0.02))
+    send_down_range(fake_cflib, FINAL_DESCENT_HEIGHT - 0.02)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_not_called()
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == []
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
 
 
 def test_a_landing_at_exactly_the_final_descent_height_skips_the_landing_approach(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT))
+    send_down_range(fake_cflib, FINAL_DESCENT_HEIGHT)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_not_called()
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == []
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
 
 
 def test_a_landing_1_cm_above_the_final_descent_height_starts_the_landing_approach(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    read_down(adapter, RangeReading.at_distance(FINAL_DESCENT_HEIGHT + 0.01))
+    send_down_range(fake_cflib, FINAL_DESCENT_HEIGHT + 0.01)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert len(landing_approach_moves(fake_link)) == 1
-    assert level_setpoints(fake_link) == []
+    assert len(landing_approach_moves(fake_cflib)) == 1
+    assert level_setpoints(fake_cflib) == []
 
 
 def test_the_motors_keep_running_when_the_landing_approach_ends_without_touchdown(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick(adapter, clock, RangeReading.at_distance(0.6))  # the height estimate was stale: still well up
+    tick(adapter, clock, fake_cflib, 0.6)  # the height estimate was stale: still well up
 
-    assert not motors_stopped(fake_link)
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)]
+    assert not motors_stopped(fake_cflib)
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
 
 
 def test_a_new_command_cancels_the_landing_approach(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
     adapter.hover()
 
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
 
-    assert not motors_stopped(fake_link)
-    assert level_setpoints(fake_link) == []
+    assert not motors_stopped(fake_cflib)
+    assert level_setpoints(fake_cflib) == []
 
 
 # --- The final descent ----------------------------------------------------------------
 
 
 def test_the_final_descent_is_level_one_setpoint_each_tick(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.6))
+    tick_for(adapter, clock, fake_cflib, 1.0, 0.6)
 
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)] * round(1.0 / TICK)
-    assert high_level_descent_moves(fake_link) == []
-    fake_link.cf.commander.send_notify_setpoint_stop.assert_not_called()
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)] * round(1.0 / TICK)
+    assert high_level_descent_moves(fake_cflib) == []
+    assert fake_cflib.calls_since_mark("cf.commander.send_notify_setpoint_stop") == []
 
 
 def test_a_down_range_that_stays_low_stops_the_motors(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
 
-    assert motors_stopped(fake_link)
+    assert motors_stopped(fake_cflib)
 
 
 def test_one_low_reading_does_not_stop_the_motors(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick(adapter, clock, RangeReading.at_distance(0.02))
-    tick_for(adapter, clock, TOUCHDOWN_HOLD, RangeReading.at_distance(0.6))
+    tick(adapter, clock, fake_cflib, 0.02)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD, 0.6)
 
-    assert not motors_stopped(fake_link)
+    assert not motors_stopped(fake_cflib)
 
 
 def test_the_final_descent_ends_when_the_floor_is_reached(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.3))
-    assert not motors_stopped(fake_link)
+    tick_for(adapter, clock, fake_cflib, 1.0, 0.3)
+    assert not motors_stopped(fake_cflib)
 
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.03))
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.03)
 
-    assert motors_stopped(fake_link)
+    assert motors_stopped(fake_cflib)
 
 
 def test_a_down_range_lost_mid_descent_keeps_it_level_until_its_time_limit(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick(adapter, clock, RangeReading.at_distance(0.6))
+    tick(adapter, clock, fake_cflib, 0.6)
     final_descent_starts = clock.now()
 
-    while not motors_stopped(fake_link):
-        tick(adapter, clock, RangeReading.invalid())
+    while not motors_stopped(fake_cflib):
+        tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
     assert clock.now() == pytest.approx(final_descent_starts + 0.6 / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN)
-    assert all(speed == pytest.approx(-FINAL_DESCENT_SPEED) for speed in level_setpoints(fake_link))
-    assert high_level_descent_moves(fake_link) == []
+    assert all(speed == pytest.approx(-FINAL_DESCENT_SPEED) for speed in level_setpoints(fake_cflib))
+    assert high_level_descent_moves(fake_cflib) == []
 
 
 def test_a_short_outlier_does_not_shorten_the_time_limit(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.land()
-    tick_for(
-        adapter,
-        clock,
-        adapter._landing_approach_ends_at - clock.now() - TICK,
-        RangeReading.at_distance(0.9),
-    )
-    tick(adapter, clock, RangeReading.at_distance(0.1))  # an outlier, as the final descent starts
+    tick_for(adapter, clock, fake_cflib, adapter._landing_approach_ends_at - clock.now() - TICK, 0.9)
+    tick(adapter, clock, fake_cflib, 0.1)  # an outlier, as the final descent starts
     final_descent_starts = clock.now()
 
-    while not motors_stopped(fake_link):
-        tick(adapter, clock, RangeReading.invalid())
+    while not motors_stopped(fake_cflib):
+        tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
     assert clock.now() >= final_descent_starts + 0.9 / FINAL_DESCENT_SPEED
 
 
 def test_without_a_fresh_down_range_distance_the_final_descent_is_one_high_level_descent_at_the_final_descent_speed(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick_for(adapter, clock, 1.0, RangeReading.invalid())
+    tick_for(adapter, clock, fake_cflib, 1.0, OUT_OF_RANGE)
 
-    assert not motors_stopped(fake_link)
-    moves = high_level_descent_moves(fake_link)
+    assert not motors_stopped(fake_cflib)
+    moves = high_level_descent_moves(fake_cflib)
     assert len(moves) == 1
-    _, _, z, _, duration = moves[0].args  # type: ignore[attr-defined]
+    _, _, z, _, duration = moves[0].args
     assert z == pytest.approx(-FINAL_DESCENT_SPEED * duration)
-    assert level_setpoints(fake_link) == []
+    assert level_setpoints(fake_cflib) == []
 
 
 def test_the_level_final_descent_goes_at_its_own_speed(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A speed unlike every other shows the final descent reads its own constant (ADR-0099).
     speed = min(LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED) / 2
     monkeypatch.setattr(take_off_and_landing_module, "FINAL_DESCENT_SPEED", speed)
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.6))
+    tick_for(adapter, clock, fake_cflib, 1.0, 0.6)
 
-    assert level_setpoints(fake_link) == [pytest.approx(-speed)] * round(1.0 / TICK)
+    assert level_setpoints(fake_cflib) == [pytest.approx(-speed)] * round(1.0 / TICK)
 
 
 def test_the_high_level_final_descent_and_its_time_limit_use_the_final_descent_speed(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A speed unlike every other shows the move and its time limit read the final descent's constant (ADR-0099).
     speed = min(LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED) / 2
     monkeypatch.setattr(take_off_and_landing_module, "FINAL_DESCENT_SPEED", speed)
     land_and_wait_for_the_landing_approach(adapter, clock)
 
-    tick(adapter, clock, RangeReading.invalid())  # the landing approach's backup starts the final descent
+    tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
 
-    _, _, z, _, duration = high_level_descent_moves(fake_link)[0].args  # type: ignore[attr-defined]
+    _, _, z, _, duration = high_level_descent_moves(fake_cflib)[0].args
     assert duration == pytest.approx(HEIGHT_IF_UNKNOWN / speed + FINAL_DESCENT_MARGIN)
     assert z == pytest.approx(-speed * duration)
 
 
 def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick(adapter, clock, RangeReading.invalid())  # the landing approach's backup starts the final descent
+    tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
     final_descent_starts = clock.now()
     limit = HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
 
-    while not motors_stopped(fake_link):
-        tick(adapter, clock, RangeReading.invalid())
+    while not motors_stopped(fake_cflib):
+        tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
     assert final_descent_starts + limit <= clock.now() < final_descent_starts + limit + TICK
 
 
 def test_a_land_during_the_final_descent_does_not_restart_the_landing(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick(adapter, clock, RangeReading.at_distance(0.2))
+    tick(adapter, clock, fake_cflib, 0.2)
 
     adapter.land()
-    tick(adapter, clock, RangeReading.at_distance(0.19))
+    tick(adapter, clock, fake_cflib, 0.19)
 
-    assert len(landing_approach_moves(fake_link)) == 1  # no new approach back up to the final descent height
-    assert level_setpoints(fake_link) == [pytest.approx(-FINAL_DESCENT_SPEED)] * 2
+    assert len(landing_approach_moves(fake_cflib)) == 1  # no new approach back up to the final descent height
+    assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)] * 2
 
 
 def test_commands_during_the_final_descent_are_ignored_and_logged_once(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick(adapter, clock, RangeReading.at_distance(0.2))
-    fake_link.reset_mock()
+    tick(adapter, clock, fake_cflib, 0.2)
+    fake_cflib.mark_calls()
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.hover()
@@ -581,11 +522,11 @@ def test_commands_during_the_final_descent_are_ignored_and_logged_once(
         adapter.set_velocity(Vector3(0.2, 0.0, 0.0))
         adapter.take_off(1.5)
 
-    assert fake_link.mock_calls == []
+    assert fake_cflib.call_names_since_mark() == []
     ignored = [record for record in caplog.records if "ignored during the final descent" in record.getMessage()]
     assert [record.levelno for record in ignored] == [logging.INFO]
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
-    assert motors_stopped(fake_link)  # the landing carried on
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
+    assert motors_stopped(fake_cflib)  # the landing carried on
 
 
 # --- Logging touchdown ----------------------------------------------------------------
@@ -596,38 +537,38 @@ def touchdown_logs(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 
 
 def test_touchdown_confirmed_right_after_the_landing_approach_is_logged(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.land()
-        while not motors_stopped(fake_link):
-            tick(adapter, clock, RangeReading.at_distance(0.02))
+        while not motors_stopped(fake_cflib):
+            tick(adapter, clock, fake_cflib, 0.02)
 
-    assert not high_level_descent_moves(fake_link)
+    assert not high_level_descent_moves(fake_cflib)
     assert [record.levelno for record in touchdown_logs(caplog)] == [logging.INFO]
 
 
 def test_touchdown_confirmed_during_the_final_descent_is_logged(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, 1.0, RangeReading.at_distance(0.3))
+    tick_for(adapter, clock, fake_cflib, 1.0, 0.3)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
-        tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.03))
+        tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.03)
 
-    assert motors_stopped(fake_link)
+    assert motors_stopped(fake_cflib)
     assert [record.levelno for record in touchdown_logs(caplog)] == [logging.INFO]
 
 
 def test_a_time_limit_stop_is_not_logged_as_a_confirmed_touchdown(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
-        while not motors_stopped(fake_link):
-            tick(adapter, clock, RangeReading.invalid())
+        while not motors_stopped(fake_cflib):
+            tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
     assert not touchdown_logs(caplog)
 
@@ -636,71 +577,72 @@ def test_a_time_limit_stop_is_not_logged_as_a_confirmed_touchdown(
 
 
 def test_shutdown_with_a_failed_down_sensor_lands_and_closes_the_link(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    read_down(adapter, RangeReading.invalid())
+    send_down_range(fake_cflib, OUT_OF_RANGE)
 
     adapter.disconnect()
 
-    assert motors_stopped(fake_link)
-    fake_link.close_link.assert_called_once()
+    assert motors_stopped(fake_cflib)
+    assert len(fake_cflib.calls_since_mark("close_link")) == 1
 
 
 def test_a_landing_that_raises_sends_the_firmwares_land_then_the_release_then_closes_only_the_radio_link(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # The last-resort landing (ADR-0084): the drone may still be flying (ADR-0038).
-    radio_link = fake_link.cf.link
-    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
+    commander = fake_cflib.link.cf.high_level_commander
+    commander.go_to.side_effect = OSError("made-up landing error")
     land_times: list[float] = []
     close_times: list[float] = []
 
     def record_the_land_time(absolute_height_m: float, duration_s: float) -> None:
         land_times.append(clock.now())
 
-    fake_link.cf.high_level_commander.land.side_effect = record_the_land_time
-    radio_link.close.side_effect = lambda: close_times.append(clock.now())
+    commander.land.side_effect = record_the_land_time
+    fake_cflib.radio_link.close.side_effect = lambda: close_times.append(clock.now())
 
     with pytest.raises(OSError, match="made-up landing error"):  # the first error reaches the program
         adapter.disconnect()
 
-    fake_link.cf.high_level_commander.land.assert_called_once_with(0.0, LAST_RESORT_LANDING_DURATION)
-    calls = [name for name, _, _ in fake_link.mock_calls]
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == [call(0.0, LAST_RESORT_LANDING_DURATION)]
+    calls = fake_cflib.call_names_since_mark()
     land = calls.index("cf.high_level_commander.land")
     assert land < calls.index("cf.commander.send_notify_setpoint_stop", land) < calls.index("cf.link.close")
     assert close_times == [pytest.approx(land_times[0] + LAST_RESORT_LANDING_DURATION)]  # the link stays open
-    radio_link.close.assert_called_once()
-    fake_link.close_link.assert_not_called()  # cflib's close sends a zero-thrust setpoint
-    fake_link.cf.commander.send_setpoint.assert_not_called()
-    fake_link.cf.param.set_value.assert_not_called()  # no silence after a failed landing
+    assert len(fake_cflib.calls_since_mark("cf.link.close")) == 1
+    assert fake_cflib.calls_since_mark("close_link") == []  # cflib's close sends a zero-thrust setpoint
+    assert fake_cflib.calls_since_mark("cf.commander.send_setpoint") == []
+    assert fake_cflib.calls_since_mark("cf.param.set_value") == []  # no silence after a failed landing
 
 
 def test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A speed unlike every other shows the last-resort landing reads its own constant (ADR-0099).
     speed = min(TAKE_OFF_HEIGHT_SPEED, LANDING_APPROACH_SPEED, FINAL_DESCENT_SPEED) / 2
     monkeypatch.setattr(adapter_module, "LAST_RESORT_LANDING_SPEED", speed)
-    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
+    fake_cflib.link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
 
     with pytest.raises(OSError, match="made-up landing error"):
         adapter.disconnect()
 
-    fake_link.cf.high_level_commander.land.assert_called_once_with(0.0, pytest.approx(HEIGHT_IF_UNKNOWN / speed))
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == [
+        call(0.0, pytest.approx(HEIGHT_IF_UNKNOWN / speed))
+    ]
 
 
 def test_the_last_resort_landing_itself_closes_the_radio_link_before_disconnect_cleans_up(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # disconnect()'s cleanup closes only the radio link too: this checks that the last resort closed it first
     # (ADR-0084).
-    radio_link = fake_link.cf.link
-    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
+    fake_cflib.link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
     radio_link_closes_at_the_cleanup: list[int] = []
     close_link = adapter._close_link
 
     def record_then_close_the_link() -> None:
-        radio_link_closes_at_the_cleanup.append(radio_link.close.call_count)
+        radio_link_closes_at_the_cleanup.append(len(fake_cflib.calls_since_mark("cf.link.close")))
         close_link()
 
     monkeypatch.setattr(adapter, "_close_link", record_then_close_the_link)
@@ -712,27 +654,27 @@ def test_the_last_resort_landing_itself_closes_the_radio_link_before_disconnect_
 
 
 def test_an_error_in_the_last_resort_is_logged_not_raised_and_the_radio_link_still_closes(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    radio_link = fake_link.cf.link
-    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
-    fake_link.cf.high_level_commander.land.side_effect = OSError("made-up error in the last resort")
+    commander = fake_cflib.link.cf.high_level_commander
+    commander.go_to.side_effect = OSError("made-up landing error")
+    commander.land.side_effect = OSError("made-up error in the last resort")
 
     with pytest.raises(OSError, match="made-up landing error"):
         adapter.disconnect()
 
     assert "The last-resort landing wasn't sent" in caplog.text
     # Released alone, the firmware's motors-off setpoint would get through (ADR-0084).
-    fake_link.cf.commander.send_notify_setpoint_stop.assert_not_called()
-    radio_link.close.assert_called_once()
-    fake_link.close_link.assert_not_called()
+    assert fake_cflib.calls_since_mark("cf.commander.send_notify_setpoint_stop") == []
+    assert len(fake_cflib.calls_since_mark("cf.link.close")) == 1
+    assert fake_cflib.calls_since_mark("close_link") == []
 
 
 def test_a_release_that_raises_in_the_last_resort_is_logged_and_the_link_stays_open_for_the_land(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    radio_link = fake_link.cf.link
-    fake_link.cf.high_level_commander.go_to.side_effect = OSError("made-up landing error")
+    crazyflie = fake_cflib.link.cf
+    crazyflie.high_level_commander.go_to.side_effect = OSError("made-up landing error")
     land_times: list[float] = []
     close_times: list[float] = []
 
@@ -743,9 +685,9 @@ def test_a_release_that_raises_in_the_last_resort_is_logged_and_the_link_stays_o
         if land_times:  # our own landing may release before it
             raise OSError("made-up error in the release")
 
-    fake_link.cf.high_level_commander.land.side_effect = record_the_land_time
-    fake_link.cf.commander.send_notify_setpoint_stop.side_effect = fail_the_release_after_the_land
-    radio_link.close.side_effect = lambda: close_times.append(clock.now())
+    crazyflie.high_level_commander.land.side_effect = record_the_land_time
+    crazyflie.commander.send_notify_setpoint_stop.side_effect = fail_the_release_after_the_land
+    fake_cflib.radio_link.close.side_effect = lambda: close_times.append(clock.now())
 
     with pytest.raises(OSError, match="made-up landing error"):
         adapter.disconnect()
@@ -753,54 +695,62 @@ def test_a_release_that_raises_in_the_last_resort_is_logged_and_the_link_stays_o
     assert "The last-resort landing was sent, but the setpoint priority wasn't released" in caplog.text
     assert "The last-resort landing wasn't sent" not in caplog.text
     assert close_times == [pytest.approx(land_times[0] + LAST_RESORT_LANDING_DURATION)]  # the land isn't cut off
-    radio_link.close.assert_called_once()
-    fake_link.close_link.assert_not_called()
+    assert len(fake_cflib.calls_since_mark("cf.link.close")) == 1
+    assert fake_cflib.calls_since_mark("close_link") == []
 
 
 def test_an_error_while_disconnecting_a_drone_on_the_floor_gets_no_last_resort(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
-    land_until_the_motors_stop(adapter, clock, fake_link)
-    take_off_block = MagicMock()
-    take_off_block.stop.side_effect = OSError("made-up error stopping the take-off block")
-    adapter._take_off_block = take_off_block
-    adapter._is_take_off_block_running = True
+    # A take-off that never left the floor, then a land that just stopped the motors: the take-off block still runs.
+    adapter = CrazyflieAdapter(clock, is_take_off_log_enabled=True)
+    adapter.connect()
+    update_from_a_new_snapshot(adapter)
+    adapter.take_off(1.0)
+    clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
+    update_from_a_new_snapshot(adapter)
+    fake_cflib.mark_calls()
+    adapter.land()
+    assert motors_stopped(fake_cflib)
+    assert fake_cflib.is_running("take_off")
+    fake_cflib.link.log_block_take_off.stop.side_effect = OSError("made-up error stopping the take-off block")
 
     with pytest.raises(OSError, match="made-up error stopping the take-off block"):
         adapter.disconnect()
 
-    fake_link.cf.high_level_commander.land.assert_not_called()
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == []
 
 
 def test_shutdown_during_a_landing_does_not_restart_it_and_keeps_the_level_stream_going(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick(adapter, clock, RangeReading.at_distance(0.6))
+    tick(adapter, clock, fake_cflib, 0.6)
 
     adapter.disconnect()
 
-    assert len(landing_approach_moves(fake_link)) == 1
-    assert len(level_setpoints(fake_link)) > 1
-    assert motors_stopped(fake_link)
+    assert len(landing_approach_moves(fake_cflib)) == 1
+    assert len(level_setpoints(fake_cflib)) > 1
+    assert motors_stopped(fake_cflib)
 
 
 def test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, TOUCHDOWN_HOLD - TICK, RangeReading.at_distance(0.02))
-    assert not motors_stopped(fake_link)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD - TICK, 0.02)
+    assert not motors_stopped(fake_cflib)
     clock.advance(3 * TICK)  # the touchdown hold is over by the first pass's snapshot
-    read_down(adapter, RangeReading.at_distance(0.02))
+    send_down_range(fake_cflib, 0.02)
 
     adapter.disconnect()
 
-    fake_link.cf.high_level_commander.stop.assert_called_once()
+    assert len(fake_cflib.calls_since_mark("cf.high_level_commander.stop")) == 1
 
 
 def test_disconnects_waits_measure_each_snapshots_dt_start_to_start_as_the_tick_loop_does(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Both the landing at disconnect and the wait for not flying; the first pass counts from the latest tick's
     snapshot (ADR-0105). Each pass's work takes a little time, so a nominal period would be off."""
@@ -821,13 +771,13 @@ def test_disconnects_waits_measure_each_snapshots_dt_start_to_start_as_the_tick_
 
     adapter.disconnect()
 
-    assert motors_stopped(fake_link)
+    assert motors_stopped(fake_cflib)
     starts = [latest.time, *(when for when, _ in passes)]
     assert [dt for _, dt in passes] == pytest.approx([later - earlier for earlier, later in itertools.pairwise(starts)])
 
 
 def test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """As ticks do, so each pass's work doesn't stretch the gaps in the setpoint stream (ADR-0105)."""
     land_and_wait_for_the_landing_approach(adapter, clock)
@@ -843,21 +793,19 @@ def test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_
 
     adapter.disconnect()
 
-    assert motors_stopped(fake_link)
+    assert motors_stopped(fake_cflib)
     assert len(starts) > 2
     gaps = [later - earlier for earlier, later in itertools.pairwise(starts)]
     assert gaps == pytest.approx([TOUCHDOWN_POLL_PERIOD] * len(gaps))
 
 
 def test_the_landing_at_disconnect_of_a_flight_taken_over_before_any_tick_gives_its_first_pass_a_dt_of_0(
-    clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No update was given a snapshot, so there's no earlier pass to count from: 0.0, as on the first tick
     (ADR-0105)."""
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    adapter._take_over_the_flight()
-    adapter._telemetry.write_estimates_and_status(Vector3(0.5, -0.25, 0.0), Vector3.ZERO, ON_THE_FLOOR, None)
+    adapter = adapter_on_the_floor(clock, fake_cflib, take_over_flight=True)
+    send_state(fake_cflib, status=ON_THE_FLOOR, position=Vector3(0.5, -0.25, 0.0), velocity=Vector3.ZERO)
     dts: list[float] = []
     take_snapshot = adapter.take_snapshot
 
@@ -874,18 +822,18 @@ def test_the_landing_at_disconnect_of_a_flight_taken_over_before_any_tick_gives_
 
 
 def test_shutdown_after_our_own_stop_does_not_land_again(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
-    assert motors_stopped(fake_link)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
+    assert motors_stopped(fake_cflib)
     # The supervisor keeps saying flying for 2 s after the motors stop.
-    report_status(adapter, FLYING)
+    send_state(fake_cflib, status=FLYING)
 
     adapter.disconnect()
 
-    assert len(landing_approach_moves(fake_link)) == 1  # only the first landing
-    fake_link.close_link.assert_called_once()
+    assert len(landing_approach_moves(fake_cflib)) == 1  # only the first landing
+    assert len(fake_cflib.calls_since_mark("close_link")) == 1
 
 
 # --- Closing the link after a motor stop (ADR-0058) -------------------------------------
@@ -893,31 +841,30 @@ def test_shutdown_after_our_own_stop_does_not_land_again(
 LOCKED = DroneStatus(is_armed=False, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=True)
 
 
-def land_until_the_motors_stop(adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock) -> float:
+def land_until_the_motors_stop(adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib) -> float:
     """Land and tick until touchdown stops the motors. Returns when they stopped."""
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
-    assert motors_stopped(fake_link)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
+    assert motors_stopped(fake_cflib)
     return clock.now()
 
 
 def stream_status_while_waiting(
-    adapter: CrazyflieAdapter, clock: SimClock, monkeypatch: pytest.MonkeyPatch, *, after: float, status: DroneStatus
+    fake_cflib: FakeCflib, clock: BoundedSimClock, *, after: float, status: DroneStatus
 ) -> None:
-    """From now on, every wait ends with a fresh status: flying, then `status` from `after` seconds on."""
+    """From now on, every packet carries a status: flying, then `status` from `after` seconds on. The drone streams
+    after every wait."""
     changes_at = clock.now() + after
-    sleep_until = clock.sleep_until
 
-    def sleep_and_report(deadline: float) -> None:
-        sleep_until(deadline)
-        report_status(adapter, FLYING if clock.now() < changes_at else status)
+    def write_the_status() -> None:
+        fake_cflib.samples["state"]["supervisor.info"] = status_flags(FLYING if clock.now() < changes_at else status)
 
-    monkeypatch.setattr(clock, "sleep_until", sleep_and_report)
+    fake_cflib.before_each_packet = write_the_status
 
 
-def record_link_close_time(clock: SimClock, fake_link: MagicMock) -> list[float]:
+def record_link_close_time(clock: BoundedSimClock, fake_cflib: FakeCflib) -> list[float]:
     closed_at: list[float] = []
-    fake_link.close_link.side_effect = lambda: closed_at.append(clock.now())
+    fake_cflib.link.close_link.side_effect = lambda: closed_at.append(clock.now())
     return closed_at
 
 
@@ -928,24 +875,24 @@ def no_wait_after_the_silence(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_the_motor_stop_at_touchdown_releases_the_setpoint_priority_last(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # First flight 2's lock: the level final descent's stop setpoint, never released.
-    land_until_the_motors_stop(adapter, clock, fake_link)
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
 
-    calls = [name for name, _, _ in fake_link.mock_calls]
+    calls = fake_cflib.call_names_since_mark()
     release = calls.index("cf.commander.send_notify_setpoint_stop")
     assert calls.index("cf.commander.send_stop_setpoint") < release
     assert calls.index("cf.high_level_commander.stop") < release
 
 
 def test_shutdown_after_a_motor_stop_waits_until_the_drone_reports_not_flying(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # cflib's close sends a zero-thrust setpoint, which locks a drone that still counts as flying.
-    stopped_at = land_until_the_motors_stop(adapter, clock, fake_link)
-    stream_status_while_waiting(adapter, clock, monkeypatch, after=2.0, status=ON_THE_FLOOR)
-    closed_at = record_link_close_time(clock, fake_link)
+    stopped_at = land_until_the_motors_stop(adapter, clock, fake_cflib)
+    stream_status_while_waiting(fake_cflib, clock, after=2.0, status=ON_THE_FLOOR)
+    closed_at = record_link_close_time(clock, fake_cflib)
 
     adapter.disconnect()
 
@@ -954,15 +901,11 @@ def test_shutdown_after_a_motor_stop_waits_until_the_drone_reports_not_flying(
 
 @pytest.mark.usefixtures("no_wait_after_the_silence")
 def test_shutdown_waits_no_longer_than_its_time_limit_and_warns(
-    adapter: CrazyflieAdapter,
-    clock: SimClock,
-    fake_link: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    stopped_at = land_until_the_motors_stop(adapter, clock, fake_link)
-    stream_status_while_waiting(adapter, clock, monkeypatch, after=math.inf, status=ON_THE_FLOOR)
-    closed_at = record_link_close_time(clock, fake_link)
+    stopped_at = land_until_the_motors_stop(adapter, clock, fake_cflib)
+    stream_status_while_waiting(fake_cflib, clock, after=math.inf, status=ON_THE_FLOOR)
+    closed_at = record_link_close_time(clock, fake_cflib)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.disconnect()
@@ -973,13 +916,14 @@ def test_shutdown_waits_no_longer_than_its_time_limit_and_warns(
 
 @pytest.mark.usefixtures("no_wait_after_the_silence")
 def test_an_old_not_flying_status_does_not_end_the_wait(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Sent once, never refreshed: the link may have gone quiet. One tick past its age limit (ADR-0081).
-    land_until_the_motors_stop(adapter, clock, fake_link)
-    report_status(adapter, ON_THE_FLOOR)
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
+    fake_cflib.muted_blocks.add("state")
     clock.advance(STALE_AFTER + TICK)
-    closed_at = record_link_close_time(clock, fake_link)
+    closed_at = record_link_close_time(clock, fake_cflib)
     started_at = clock.now()
 
     adapter.disconnect()
@@ -989,14 +933,15 @@ def test_an_old_not_flying_status_does_not_end_the_wait(
 
 @pytest.mark.usefixtures("no_wait_after_the_silence")
 def test_a_not_flying_status_at_its_age_limit_ends_the_wait(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Still fresh at exactly its age limit (ADR-0081).
-    land_until_the_motors_stop(adapter, clock, fake_link)
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
     skip_to_a_whole_second(clock)
-    report_status(adapter, ON_THE_FLOOR)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
+    fake_cflib.muted_blocks.add("state")
     clock.advance(STALE_AFTER)
-    closed_at = record_link_close_time(clock, fake_link)
+    closed_at = record_link_close_time(clock, fake_cflib)
     started_at = clock.now()
 
     adapter.disconnect()
@@ -1005,28 +950,27 @@ def test_a_not_flying_status_at_its_age_limit_ends_the_wait(
 
 
 def test_shutdown_reports_a_locked_drone(
-    adapter: CrazyflieAdapter,
-    clock: SimClock,
-    fake_link: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    land_until_the_motors_stop(adapter, clock, fake_link)
-    stream_status_while_waiting(adapter, clock, monkeypatch, after=2.0, status=LOCKED)
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
+    stream_status_while_waiting(fake_cflib, clock, after=2.0, status=LOCKED)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.disconnect()
 
     assert "locked" in caplog.text
-    fake_link.close_link.assert_called_once()
+    assert len(fake_cflib.calls_since_mark("close_link")) == 1
 
 
 @pytest.mark.usefixtures("no_wait_after_the_silence")
-def test_shutdown_without_a_motor_stop_does_not_wait_for_not_flying(clock: SimClock, fake_link: MagicMock) -> None:
-    # Never flown, and no status at all: a wait for not flying would run out its whole time limit.
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    closed_at = record_link_close_time(clock, fake_link)
+def test_shutdown_without_a_motor_stop_does_not_wait_for_not_flying(
+    clock: BoundedSimClock, fake_cflib: FakeCflib
+) -> None:
+    # Never flown, and no fresh status: a wait for not flying would run out its whole time limit.
+    adapter = adapter_on_the_floor(clock, fake_cflib)
+    fake_cflib.muted_blocks.add("state")
+    clock.advance(STALE_AFTER + TICK)
+    closed_at = record_link_close_time(clock, fake_cflib)
     started_at = clock.now()
 
     adapter.disconnect()
@@ -1038,53 +982,53 @@ def test_shutdown_without_a_motor_stop_does_not_wait_for_not_flying(clock: SimCl
 
 
 def test_land_on_the_floor_just_stops_the_motors(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Armed, but the status says on the floor, and the take-off grace is long over.
     clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
-    report_status(adapter, ON_THE_FLOOR)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_not_called()
-    assert motors_stopped(fake_link)
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == []
+    assert motors_stopped(fake_cflib)
 
 
 def test_land_after_our_own_stop_does_not_land_again(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
-    assert motors_stopped(fake_link)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
+    assert motors_stopped(fake_cflib)
     # The supervisor keeps saying flying for 2 s after the motors stop, but a
     # move down now would spin the motors up on the floor.
-    report_status(adapter, FLYING)
+    send_state(fake_cflib, status=FLYING)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert len(landing_approach_moves(fake_link)) == 1  # only the first landing
+    assert len(landing_approach_moves(fake_cflib)) == 1  # only the first landing
 
 
 def test_after_our_own_stop_the_snapshot_says_not_flying_while_the_status_still_says_flying(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
     assert adapter.take_snapshot(TICK).may_be_flying
-    tick_for(adapter, clock, TOUCHDOWN_HOLD + TICK, RangeReading.at_distance(0.02))
-    assert motors_stopped(fake_link)
-    report_status(adapter, FLYING)
+    tick_for(adapter, clock, fake_cflib, TOUCHDOWN_HOLD + TICK, 0.02)
+    assert motors_stopped(fake_cflib)
+    send_state(fake_cflib, status=FLYING)
 
     assert not adapter.take_snapshot(TICK).may_be_flying  # so the safety pre-check skips the flow (ADR-0060)
 
 
 def test_each_snapshot_judges_whether_the_drone_may_be_flying_on_its_own_status_and_time(
-    adapter: CrazyflieAdapter, clock: SimClock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Not on the snapshot take-off and landing keeps from the last update (ADR-0104).
     clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
-    report_status(adapter, ON_THE_FLOOR)  # fresh, after the take-off grace
+    send_state(fake_cflib, status=ON_THE_FLOOR)  # fresh, after the take-off grace
     on_the_floor = adapter.take_snapshot(TICK)
     adapter.update_take_off_and_landing(on_the_floor)
     clock.advance(STALE_AFTER + TICK)  # then the status stream stalls
@@ -1094,98 +1038,84 @@ def test_each_snapshot_judges_whether_the_drone_may_be_flying_on_its_own_status_
 
 
 def test_an_old_on_the_floor_status_counts_as_unknown_so_it_lands(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # The status stream stalled one tick past its age limit (ADR-0081), after the take-off grace.
     # The drone may be flying: landing is safe, stopping the motors could drop it.
     clock.advance(TAKE_OFF_STATUS_GRACE)
-    report_status(adapter, ON_THE_FLOOR)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
     clock.advance(STALE_AFTER + TICK)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert len(landing_approach_moves(fake_link)) == 1
-    assert not motors_stopped(fake_link)
+    assert len(landing_approach_moves(fake_cflib)) == 1
+    assert not motors_stopped(fake_cflib)
 
 
 def test_an_on_the_floor_status_at_its_age_limit_still_counts_so_land_just_stops_the_motors(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Still fresh at exactly its age limit (ADR-0081), after the take-off grace.
     clock.advance(TAKE_OFF_STATUS_GRACE)
     skip_to_a_whole_second(clock)
-    report_status(adapter, ON_THE_FLOOR)
+    send_state(fake_cflib, status=ON_THE_FLOOR)
     clock.advance(STALE_AFTER)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    fake_link.cf.high_level_commander.go_to.assert_not_called()
-    assert motors_stopped(fake_link)
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == []
+    assert motors_stopped(fake_cflib)
 
 
 # --- A lost link (ADR-0084, ADR-0086) -------------------------------------------------
 
-
-def adapter_on_the_floor(clock: SimClock, link: MagicMock) -> CrazyflieAdapter:
-    """A connected adapter that never took off."""
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = link
-    return adapter
-
-
-def lose_the_link(adapter: CrazyflieAdapter, fake_link: MagicMock) -> None:
-    """As cflib does on a link error: the link goes, then the connection_lost callback (facts register)."""
-    fake_link.cf.link = None
-    adapter._on_connection_lost("radio://0/80/2M/E7E7E7E7E7", "Too many packets lost")
+HANDED_TO_CFLIB = (
+    "cf.high_level_commander.",
+    "cf.commander.",
+    "cf.supervisor.",
+    "cf.param.set_value",
+    "cf.send_packet",
+)
+"""The calls that hand cflib a command, a packet or a parameter write."""
 
 
-def handed_to_cflib(fake_link: MagicMock) -> int:
-    """How many commands, packets and parameter writes the adapter has handed to cflib."""
-    crazyflie = fake_link.cf
-    return sum(
-        len(calls)
-        for calls in [
-            crazyflie.high_level_commander.mock_calls,
-            crazyflie.commander.mock_calls,
-            crazyflie.supervisor.mock_calls,
-            crazyflie.param.set_value.mock_calls,
-            crazyflie.send_packet.mock_calls,
-        ]
-    )
+def handed_to_cflib(fake_cflib: FakeCflib) -> int:
+    """How many commands, packets and parameter writes the adapter has handed to cflib since the mark."""
+    return sum(name.startswith(HANDED_TO_CFLIB) for name in fake_cflib.call_names_since_mark())
 
 
 def test_a_link_lost_after_the_ticks_snapshot_raises_at_the_next_snapshot_not_in_the_rest_of_the_tick(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     # ADR-0086: every tick starts with a snapshot, so only `take_snapshot()` checks.
     snapshot = adapter.take_snapshot(TICK)
-    lose_the_link(adapter, fake_link)
+    fake_cflib.lose_the_link()
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.update_take_off_and_landing(snapshot)
         adapter.hover()  # sent to cflib, which drops it with no link
         adapter.chirp()
 
-    fake_link.cf.param.set_value.assert_not_called()  # cflib would raise: it forgets the parameter list
+    assert fake_cflib.calls_since_mark("cf.param.set_value") == []  # cflib would raise: it forgets the parameter list
     assert "Buzzer command not sent: the link is closed. Warned once per streak." in caplog.messages
     with pytest.raises(ConnectionError, match="The radio link to the drone was lost: Too many packets lost"):
         adapter.take_snapshot(TICK)
 
 
 def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_the_drone_may_still_be_flying(
-    adapter: CrazyflieAdapter, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    lose_the_link(adapter, fake_link)
+    fake_cflib.lose_the_link()
     with pytest.raises(ConnectionError):
         adapter.take_snapshot(TICK)  # the tick's call
 
     with caplog.at_level(logging.ERROR, logger=adapter_module.__package__):
         adapter.disconnect()  # the tick's error is on its way: no second one
 
-    assert handed_to_cflib(fake_link) == 0  # no landing, no silence
-    fake_link.close_link.assert_not_called()
+    assert handed_to_cflib(fake_cflib) == 0  # no landing, no silence
+    assert fake_cflib.calls_since_mark("close_link") == []
     assert caplog.messages[-1] == (
         "Closing without landing: the link is lost and the drone may still be flying. "
         "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
@@ -1193,11 +1123,11 @@ def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_
 
 
 def test_a_landing_in_flight_after_a_lost_link_raises_at_the_next_snapshot_not_at_once(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
     # ADR-0104: `land()` decides from the tick's snapshot and takes none of its own, so like every other command it
     # doesn't check the link (ADR-0086).
-    lose_the_link(adapter, fake_link)
+    fake_cflib.lose_the_link()
 
     adapter.land()  # sent to cflib, which drops it with no link
 
@@ -1206,22 +1136,21 @@ def test_a_landing_in_flight_after_a_lost_link_raises_at_the_next_snapshot_not_a
 
 
 def test_a_link_lost_since_the_last_snapshot_makes_disconnect_raise_so_the_run_ends_with_an_error(
-    adapter: CrazyflieAdapter, fake_link: MagicMock
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    lose_the_link(adapter, fake_link)
+    fake_cflib.lose_the_link()
 
     with pytest.raises(ConnectionError, match="Too many packets lost"):
         adapter.disconnect()
 
-    assert handed_to_cflib(fake_link) == 0
+    assert handed_to_cflib(fake_cflib) == 0
 
 
 def test_a_link_lost_on_the_floor_says_the_drone_wasnt_flying(
-    clock: SimClock, fake_link: MagicMock, caplog: pytest.LogCaptureFixture
+    clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    adapter = CrazyflieAdapter(clock)
-    adapter._sync_crazyflie = fake_link
-    lose_the_link(adapter, fake_link)
+    adapter = adapter_on_the_floor(clock, fake_cflib)
+    fake_cflib.lose_the_link()
 
     with caplog.at_level(logging.ERROR, logger=adapter_module.__package__), pytest.raises(ConnectionError):
         adapter.disconnect()
@@ -1230,12 +1159,7 @@ def test_a_link_lost_on_the_floor_says_the_drone_wasnt_flying(
 
 
 def lose_the_link_while_waiting(
-    adapter: CrazyflieAdapter,
-    clock: SimClock,
-    fake_link: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    after: float = -math.inf,
+    clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch, *, after: float = -math.inf
 ) -> None:
     """From now on, every wait that ends after `after` loses the link as it ends: by default, every wait."""
     sleep_until = clock.sleep_until
@@ -1243,36 +1167,36 @@ def lose_the_link_while_waiting(
     def sleep_and_lose_the_link(deadline: float) -> None:
         sleep_until(deadline)
         if clock.now() > after:
-            lose_the_link(adapter, fake_link)
+            fake_cflib.lose_the_link()
 
     monkeypatch.setattr(clock, "sleep_until", sleep_and_lose_the_link)
 
 
 def test_a_link_lost_while_disconnect_lands_stops_its_wait_with_no_last_resort(
     adapter: CrazyflieAdapter,
-    clock: SimClock,
-    fake_link: MagicMock,
+    clock: BoundedSimClock,
+    fake_cflib: FakeCflib,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    lose_the_link_while_waiting(adapter, clock, fake_link, monkeypatch)
+    lose_the_link_while_waiting(clock, fake_cflib, monkeypatch)
 
     with caplog.at_level(logging.ERROR, logger=adapter_module.__package__), pytest.raises(ConnectionError):
         adapter.disconnect()
 
-    assert len(landing_approach_moves(fake_link)) == 1  # the landing had started
-    fake_link.cf.high_level_commander.land.assert_not_called()
+    assert len(landing_approach_moves(fake_cflib)) == 1  # the landing had started
+    assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == []
     assert "may still be flying" in caplog.messages[-1]
 
 
 def test_a_link_lost_while_waiting_for_not_flying_stops_the_wait_at_once(
-    adapter: CrazyflieAdapter, clock: SimClock, fake_link: MagicMock, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    land_until_the_motors_stop(adapter, clock, fake_link)
-    report_status(adapter, FLYING)  # the status still says flying for 2 s after the motors stop
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
+    send_state(fake_cflib, status=FLYING)  # the status still says flying for 2 s after the motors stop
     started_at = clock.now()
     wait_after_the_silence_ends_at = started_at + WAIT_AFTER_SILENCE
-    lose_the_link_while_waiting(adapter, clock, fake_link, monkeypatch, after=wait_after_the_silence_ends_at)
+    lose_the_link_while_waiting(clock, fake_cflib, monkeypatch, after=wait_after_the_silence_ends_at)
 
     with pytest.raises(ConnectionError):
         adapter.disconnect()
@@ -1284,26 +1208,29 @@ def test_a_link_lost_while_waiting_for_not_flying_stops_the_wait_at_once(
 # --- The buzzer's silence at shutdown (ADR-0083, ADR-0085) ------------------------------
 
 
-def test_shutdown_silences_the_buzzer_after_the_landing(adapter: CrazyflieAdapter, fake_link: MagicMock) -> None:
+def test_shutdown_silences_the_buzzer_after_the_landing(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     adapter.disconnect()
 
-    fake_link.cf.param.set_value.assert_called_once_with("sound.effect", 0)
-    calls = [name for name, _, _ in fake_link.mock_calls]
+    assert fake_cflib.calls_since_mark("cf.param.set_value") == [call("sound.effect", 0)]
+    calls = fake_cflib.call_names_since_mark()
     assert calls.index("cf.high_level_commander.stop") < calls.index("cf.param.set_value")
 
 
 def test_shutdown_keeps_the_link_open_for_the_wait_after_the_silence_with_no_warning(
-    clock: SimClock, caplog: pytest.LogCaptureFixture
+    clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    link = MagicMock()  # its drone never answers a parameter write, and nothing waits for an answer
-    adapter = adapter_on_the_floor(clock, link)
+    adapter = adapter_on_the_floor(clock, fake_cflib)
+    fake_cflib.reports_written_values = False  # the drone never answers a write, and nothing waits for an answer
     written_at: list[float] = []
+    write = fake_cflib.link.cf.param.set_value.side_effect
 
     def record_the_write(complete_name: str, value: object) -> None:
         written_at.append(clock.now())
+        write(complete_name, value)
 
-    link.cf.param.set_value.side_effect = record_the_write
-    closed_at = record_link_close_time(clock, link)
+    fake_cflib.link.cf.param.set_value.side_effect = record_the_write
+    closed_at = record_link_close_time(clock, fake_cflib)
+    caplog.clear()  # connect()'s own log lines
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.disconnect()
@@ -1314,13 +1241,17 @@ def test_shutdown_keeps_the_link_open_for_the_wait_after_the_silence_with_no_war
 
 
 def test_a_drone_without_the_buzzers_parameter_gets_a_warning_and_no_wait(
-    clock: SimClock, caplog: pytest.LogCaptureFixture
+    clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    link = MagicMock()
-    link.cf.param.set_value.side_effect = KeyError("sound.effect not in param TOC")  # cflib's error (facts register)
-    adapter = adapter_on_the_floor(clock, link)
-    closed_at = record_link_close_time(clock, link)
+    adapter = adapter_on_the_floor(clock, fake_cflib)
+
+    def fail_the_write(complete_name: str, value: object) -> None:
+        raise KeyError(f"{complete_name} not in param TOC")  # cflib's error (facts register)
+
+    fake_cflib.link.cf.param.set_value.side_effect = fail_the_write
+    closed_at = record_link_close_time(clock, fake_cflib)
     started_at = clock.now()
+    caplog.clear()  # connect()'s own log lines
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.disconnect()
@@ -1331,19 +1262,21 @@ def test_a_drone_without_the_buzzers_parameter_gets_a_warning_and_no_wait(
 
 @pytest.mark.parametrize("has_stopped_motors", [False, True], ids=["no motor stop", "after a motor stop"])
 def test_a_link_lost_at_the_silence_still_ends_the_run_with_an_error(
-    has_stopped_motors: bool, clock: SimClock, caplog: pytest.LogCaptureFixture
+    has_stopped_motors: bool, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    link = MagicMock()
-    adapter = adapter_on_the_floor(clock, link)
-    adapter._has_stopped_motors = has_stopped_motors
-    # A fresh status, so the wait for not flying ends at once.
-    adapter._telemetry.write_drone_status(ON_THE_FLOOR, clock.now())
+    # The status on the floor stays fresh, so a wait for not flying would end at once.
+    adapter = adapter_on_the_floor(clock, fake_cflib)
+    if has_stopped_motors:
+        update_from_a_new_snapshot(adapter)
+        adapter.land()  # on the floor: just stops the motors
+        assert motors_stopped(fake_cflib)
+    write = fake_cflib.link.cf.param.set_value.side_effect
 
     def lose_the_link_at_the_write(complete_name: str, value: object) -> None:
-        lose_the_link(adapter, link)
-        raise KeyError(f"{complete_name} not in param TOC")  # cflib forgets the parameter list too
+        fake_cflib.lose_the_link()
+        write(complete_name, value)  # raises KeyError: cflib forgets the parameter list too
 
-    link.cf.param.set_value.side_effect = lose_the_link_at_the_write
+    fake_cflib.link.cf.param.set_value.side_effect = lose_the_link_at_the_write
 
     with (
         caplog.at_level(logging.WARNING, logger=adapter_module.__package__),
