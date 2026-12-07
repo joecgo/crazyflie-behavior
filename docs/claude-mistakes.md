@@ -71,27 +71,27 @@ entries go at the top of their section without an ID.
 |---|---|---|
 | design | 8 | 28 |
 | safety design | 5 | 25 |
-| recommendation | 7 | 11 |
-| environment | 4 | 20 |
+| recommendation | 7 | 13 |
+| environment | 4 | 21 |
 | communication | 26 | 106 |
 | testing | 2 | 48 |
-| process | 9 | 63 |
-| **Total** | **61** | **301** |
+| process | 9 | 65 |
+| **Total** | **61** | **306** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 81 |
-| how-I-work | 50 |
+| said-without-checking | 83 |
+| how-I-work | 51 |
 | records-ahead-of-code | 48 |
 | weak-test | 40 |
 | vocabulary | 35 |
-| environment | 20 |
+| environment | 21 |
 | safety-judgment | 19 |
 | window-between-steps | 18 |
+| recommendation | 17 |
 | message-misstates-outcome | 16 |
-| recommendation | 16 |
 | reading-field-data | 15 |
 | leftover-state | 4 |
 <!-- end generated -->
@@ -112,6 +112,11 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-367 | 2026-12-06 | A second work session wrote the next-up brief directly | process | how-I-work | none yet |
+| M-366 | 2026-12-06 | A review-queue line pointed at the wrong class's `sleep_until` | process | said-without-checking | none yet |
+| M-365 | 2026-12-06 | Test code with a `\n` escape sent through a Bash heredoc again, against M-256's guard | environment | environment | M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc |
+| M-364 | 2026-12-06 | ADR-0106 put the fake beside "its only users" without searching the rest of `tests/` | recommendation | said-without-checking | none yet |
+| M-363 | 2026-12-06 | Backlog #158's option B argued against with a cost it could fix, and the rewrite sized by file length | recommendation | recommendation | none yet |
 | M-362 | 2026-12-06 | ADR-0105's new names and comments said more than their code | communication | vocabulary | the fresh-context read, and Q-38, Q-41 and Q-58 |
 | M-361 | 2026-12-06 | "Wait for touchdown" and "(proposed)" left after the rename and the glossary row | communication | vocabulary | Q-35 caught it in the project review |
 | M-360 | 2026-12-06 | ADR-0105 said the landing at disconnect passes once a tick without reading its sleep | communication | said-without-checking | `test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes` fails on the old sleep (2026-12-06) |
@@ -555,6 +560,51 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-367, 2026-12-06: A second work session wrote the next-up brief directly
+
+- **What happened:** grading explain-backs while another work session was building #158, Claude edited `docs/next-up.md` itself instead of leaving the edit in `drafts/`, without checking for a second session. The two sets of edits met as `None. - **E44**`.
+- **Caught at:** reading the diff before a commit, the same work session.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** before writing a shared record, check for another live work session; uncommitted work this one didn't make is the sign.
+
+### M-366, 2026-12-06: A review-queue line pointed at the wrong class's `sleep_until`
+
+- **What happened:** recording #158's choices in `docs/review-queue.md`, Claude pointed the `ValueArrivesAtTheDeadlineClock` line at `test_adapter_connect.py:532`, the file's first `def sleep_until`, which is `BoundedSimClock`'s.
+- **Caught at:** printing those lines in the next command, the same work session; corrected to the class's line before anything read it.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** none yet.
+- **Takeaway:** a `file:line` in a record is checked by reading that line, not taken from the first search match.
+
+### M-365, 2026-12-06: Test code with a `\n` escape sent through a Bash heredoc again, against M-256's guard
+
+- **What happened:** adding ADR-0106's scanner tests to `tests/architecture/test_import_rules.py`, Claude sent them through a Python script in a Bash heredoc. The `"\n"` in two lines came out as a real line break, so the file didn't parse; a second try through `python -c` failed the same way. The Edit tool fixed both lines.
+- **Caught at:** ruff, in the same step, before any test ran.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc.
+- **Takeaway:** the third slip past this guard (M-256, M-278), and the first that broke a file. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-364, 2026-12-06: ADR-0106 put the fake beside "its only users" without searching the rest of `tests/`
+
+- **What happened:** recommending ADR-0106's location, Claude said only the tests in `tests/drone/crazyflie/` use the fake, and counted the forwarding properties' users as 83 lines in 4 files. It had searched that folder alone, and not every file in it. `tests/drone/test_commands_need_a_snapshot.py` and `tests/safety/test_failsafe_with_the_crazyflie_adapter.py` use them with bare mocks too, and the connect tests on 22 lines: 104 lines in 7 files. Joe chose the folder on that claim, and a fixture in that folder's `conftest.py` can't reach the other two.
+- **Caught at:** the fresh Opus pass on #158's options, the same work session, before any commit. Joe chose `tests/fake_cflib.py`, and ADR-0106 was corrected in place.
+- **Kind:** recommendation.
+- **Pattern:** said-without-checking.
+- **Guard:** none yet.
+- **Takeaway:** before saying where a name's users are, search the whole repository for it, not the folder the work starts in.
+
+### M-363, 2026-12-06: Backlog #158's option B argued against with a cost it could fix, and the rewrite sized by file length
+
+- **What happened:** giving the options for what #158's shared fake is built from, Claude recommended A and said B would change every stored transcript's text, leaving the sends unguarded during the rewrite. That holds only for connect's fake as it is: giving it the transcripts' parent mock is a small change inside B, which Claude didn't consider. Claude also called the rewrite "about 4,000 lines of tests", the length of the files it touches. A fresh pass counted 104 changed lines in 7 files under any option, and about 165 more in the connect tests under A.
+- **Caught at:** explaining the transcript point again after Joe said he didn't follow it and that B looked easier, the same work session. Before any record or code, Claude withdrew both claims and asked a fresh Opus pass to check the options.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** none yet.
+- **Takeaway:** before writing an option's cost, ask whether a small change inside that option removes it, and size a change by the lines that change, not the files it touches.
 
 ### M-362, 2026-12-06: ADR-0105's new names and comments said more than their code
 
