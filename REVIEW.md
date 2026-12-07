@@ -75,7 +75,7 @@ A review walks only the sections for the paths it touches:
 - **Q-13.** For each failure or refusal the code handles: does it stop, retry or carry
   on, and does that follow ADR-0020 (or ADR-0033, for a field test)? (M-033)
 - **Q-14.** A decision made from telemetry: what does it do when the value is missing,
-  old or not a number? Is that the safe choice for that decision? (M-030, M-032)
+  old or not a number? Is that the safe choice for that decision? (M-030, M-032, M-376)
 - **Q-15.** A verdict read from the drone status (landed, armed): can the run end
   during the status's lag, such as its 2 s of flying after a motor stop,
   before the verdict is recorded? (M-146)
@@ -103,7 +103,7 @@ A review walks only the sections for the paths it touches:
 - **Q-24.** A new safety pre-check condition: what does it do on a landed drone? A
   failed pre-check ends the flight for good (ADR-0030), so a condition that
   can fail on the floor (a drone landed in the dark) belongs in the take-off
-  rule. (M-107)
+  rule. (M-107, M-377)
 
 ## Time
 
@@ -143,7 +143,7 @@ A review walks only the sections for the paths it touches:
 - **Q-37.** Does each test an ADR lists say what the code does at that value
   (approves, refuses, skips a check), as its branches read? (M-141)
 - **Q-38.** Does every term in a new name or comment appear in the glossary, even one
-  that other docs already use? Does its definition still match the code? (M-028, M-031, M-131)
+  that other docs already use? Does its definition still match the code? (M-028, M-031, M-131, M-379)
 - **Q-39.** A record that says a decision is built ("now runs", "already"): were its
   code and its test found, not taken from the ADR's status? (M-152)
 - **Q-40.** Does each new glossary row agree with its ADR, including the risks the ADR
@@ -194,7 +194,7 @@ A review walks only the sections for the paths it touches:
   file's diff show only that change? A golden file edited in place is the
   missed bump it exists to catch (ADR-0089). (M-222)
 - **Q-58.** Does each new name, local variables included, say what the value
-  holds, not its type or storage (`bitfield`, `result`, `data`)? (M-329)
+  holds, not its type or storage (`bitfield`, `result`, `data`)? (M-329, M-379)
 - **Q-59.** Is the same guard call repeated at the top of several methods? See
   "Patterns to avoid" in `docs/coding-style.md`: check once where every call
   already passes, or declare the rule with a decorator and a fitness function.

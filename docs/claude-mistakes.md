@@ -69,14 +69,14 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 28 |
-| safety design | 5 | 25 |
+| design | 8 | 29 |
+| safety design | 5 | 27 |
 | recommendation | 8 | 13 |
-| environment | 4 | 22 |
-| communication | 27 | 107 |
-| testing | 2 | 48 |
+| environment | 4 | 24 |
+| communication | 27 | 108 |
+| testing | 2 | 49 |
 | process | 10 | 66 |
-| **Total** | **64** | **309** |
+| **Total** | **64** | **316** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -84,11 +84,11 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 84 |
 | how-I-work | 54 |
-| records-ahead-of-code | 48 |
-| weak-test | 40 |
-| vocabulary | 35 |
-| environment | 22 |
-| safety-judgment | 19 |
+| records-ahead-of-code | 49 |
+| weak-test | 41 |
+| vocabulary | 36 |
+| environment | 24 |
+| safety-judgment | 21 |
 | recommendation | 18 |
 | window-between-steps | 18 |
 | message-misstates-outcome | 16 |
@@ -112,6 +112,13 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-380 | 2026-12-07 | A Python edit script wrote Windows line endings into eight files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
+| M-379 | 2026-12-07 | The missing-value table's test used a term not in the glossary and named locals by their kind | communication | vocabulary | REVIEW.md Q-38 and Q-58, which now name this entry |
+| M-378 | 2026-12-07 | The missing-value table's completeness test let a new value skip the not-finite case | testing | weak-test | the completeness test itself (ADR-0110) |
+| M-377 | 2026-12-07 | ADR-0110's failure lines didn't match its own table | design | records-ahead-of-code | REVIEW.md Q-24, which now names this entry |
+| M-376 | 2026-12-07 | The touchdown detector read a NaN down range as low, and +∞ made the final descent's time limit infinite | safety design | safety-judgment | `fresh_down_distance()` drops a non-finite distance for all the take-off and landing code, and `test_anything_but_a_fresh_distance_is_no_reading` has NaN and infinite cases (ADR-0110) |
+| M-375 | 2026-12-07 | The plant script's restore wrote Windows line endings into two source files and a test file | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
+| M-374 | 2026-12-07 | Two safety checks let a value that isn't finite through as safe | safety design | safety-judgment | the missing-value table, `tests/safety/test_missing_value_table.py` (ADR-0110) |
 | M-373 | 2026-12-07 | A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't | communication | said-without-checking | working rule 2 (read a doc before quoting it) |
 | M-372 | 2026-12-07 | A commit went in with a docs test failing, its check piped through `tail` | process | how-I-work | none yet |
 | M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
@@ -593,6 +600,69 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-380, 2026-12-07: A Python edit script wrote Windows line endings into eight files again
+
+- **What happened:** the review fixes for ADR-0110 used `read_text`/`write_text`, which on Windows write CRLF, in six tracked files and the two new ones.
+- **Caught at:** git's line-ending warnings on the next `git diff`; fixed with `sed` before the tests ran, and the later edits read and wrote bytes.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
+- **Takeaway:** the fourth slip past this guard (M-256, M-278, M-368, M-375): every edit script here reads and writes bytes. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-379, 2026-12-07: The missing-value table's test used a term not in the glossary and named locals by their kind
+
+- **What happened:** `MISSING_VALUE_TABLE`, its module docstring and both test names used *missing-value table* with no glossary row, and ADR-0110's glossary line didn't name it. `with_one_value_changed` named its locals `holder`, `stamped` and `changed`, and `row_id` its `detail`.
+- **Caught at:** the project review of ADR-0110, before commit; Joe approved the glossary row and the locals were renamed.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** REVIEW.md Q-38 and Q-58, which now name this entry.
+- **Takeaway:** a test that names a new mechanism proposes its glossary term with the ADR.
+
+### M-378, 2026-12-07: The missing-value table's completeness test let a new value skip the not-finite case
+
+- **What happened:** the completeness test required only a missing and a stale row for each value, though ADR-0110 said a new reading can't skip the question and the bugs it fixed (M-374) were all in the not-finite case.
+- **Caught at:** the project review of ADR-0110, before commit; the test now requires a not-finite row unless `NO_NOT_FINITE_ROW` gives a reason, proven by a plant that drops the battery voltage's rows.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** the completeness test itself (ADR-0110).
+- **Takeaway:** a completeness check requires every case its ADR names, not only the ones that were easy to fill in.
+
+### M-377, 2026-12-07: ADR-0110's failure lines didn't match its own table
+
+- **What happened:** the Inputs line said a non-finite down range on the floor only refuses a take-off, but the pre-check fails and the flight ends. The Never line and "the same rule holds for every value" left out the stale previous battery voltage, which passes (ADR-0069), as the table's own row showed. `ARCHITECTURE.md` had the same overbroad Never line.
+- **Caught at:** the project review of ADR-0110, before commit; corrected in ADR-0110 and `ARCHITECTURE.md` (Joe's OK).
+- **Kind:** design.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** REVIEW.md Q-24, which now names this entry.
+- **Takeaway:** when a test lists the cases, an ADR's failure lines are read against it, row by row.
+
+### M-376, 2026-12-07: The touchdown detector read a NaN down range as low, and +∞ made the final descent's time limit infinite
+
+- **What happened:** `TouchdownDetector.observe()` tested `distance > TOUCHDOWN_DOWN_RANGE`, false for NaN, so a NaN started the touchdown hold and could stop the motors in the air; a +∞ distance made the final descent's time limit infinite. M-374 fixed the same comparison in the take-off rule's floor check that day without searching the other code that reads the down range. The real drone can't produce either value (whole millimeters); a mock or simulator running this code (#159) could.
+- **Caught at:** the project review of ADR-0110, before commit; fixed under ADR-0110.
+- **Kind:** safety design.
+- **Pattern:** safety-judgment.
+- **Guard:** `fresh_down_distance()` drops a non-finite distance for all the take-off and landing code, and `test_anything_but_a_fresh_distance_is_no_reading` has NaN and infinite cases (ADR-0110).
+- **Takeaway:** a fix for a comparison that lets a non-finite value through searches every reader of that value for the same comparison. REVIEW.md Q-14 now names this entry.
+
+### M-375, 2026-12-07: The plant script's restore wrote Windows line endings into two source files and a test file
+
+- **What happened:** #182's plant script read and wrote each planted file with `read_text`/`write_text`, which on Windows write CRLF, so its restore left `snapshot.py` and `safety_layer.py` with Windows line endings; a one-off edit with `write_text` did the same to the new `tests/safety/test_missing_value_table.py`.
+- **Caught at:** `git status` right after the plant run showed `snapshot.py` changed; fixed before anything was committed, and the script now reads and writes bytes.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
+- **Takeaway:** a script that restores a file writes back its bytes, not its text.
+
+### M-374, 2026-12-07: Two safety checks let a value that isn't finite through as safe
+
+- **What happened:** writing the missing-value table (#182) showed that the take-off rule's floor check read a NaN down range distance as the floor (`distance > limit` is false for NaN), the in-flight flow check passed a velocity uncertainty of −∞ (`not value < limit` is false for it), the take-off rule took +∞ as no flow and −∞ as flow, and the pre-check checked only the down range's age. `CLAUDE.md` and ADR-0030 say a value that isn't finite counts as missing. The Crazyflie adapter can't produce these values; the mock or a simulator can.
+- **Caught at:** writing the missing-value table, before any flight relied on it; fixed under ADR-0110.
+- **Kind:** safety design.
+- **Pattern:** safety-judgment.
+- **Guard:** the missing-value table, `tests/safety/test_missing_value_table.py` (ADR-0110).
+- **Takeaway:** a comparison catches NaN only when false means unsafe, and none catches −∞ against an upper limit: check finiteness on its own line.
 
 ### M-373, 2026-12-07: A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't
 

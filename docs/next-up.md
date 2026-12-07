@@ -9,14 +9,29 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-07 (Pacific)
-- **Last commit:** `96891a6`, ADR-0108 and ADR-0109, then this day's records.
-  Uncommitted: nothing.
+- **Last commit:** `13ca247`, ADR-0110's landing fix, then this day's records.
+  Uncommitted: nothing. Not pushed yet.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **The project review of the missing-value table** (high, 2026-12-07, `6d5a4e2`,
+  `13ca247`): six findings, all fixed. The touchdown detector read a NaN down
+  range as low, and +∞ made the final descent's time limit infinite:
+  `fresh_down_distance()` now drops it (folded into ADR-0110 at Joe's choice;
+  amends ADR-0019). ADR-0110's failure lines and `ARCHITECTURE.md` corrected;
+  the completeness test requires a not-finite row; glossary *Missing-value
+  table*; the test's locals renamed. A low review of the fix lines: one nit,
+  open in the review queue. M-376 to M-380.
+- **The missing-value table** (#182's first item, 2026-12-07, `6d5a4e2`):
+  `tests/safety/test_missing_value_table.py`, through the safety layer, with a
+  completeness test. It found a NaN down range distance and an infinite
+  velocity uncertainty counted as safe; both now count as missing (ADR-0110,
+  M-374). The floor test gained two refused cases (a NaN distance, a missing
+  down range). Plants: `drafts/182-plants/` (`plants.py`, `results.json`):
+  no survivors. Glossary: *Safety pre-check* and *Take-off rule* reworded.
 - **ADR-0108 and ADR-0109** (2026-12-07): new tests come from a list Joe
   approves, with one plant each, checked in their test folder; boundary
   checks are for safety code only, and no bug-planting tool is built. M-373.
@@ -39,11 +54,12 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - The review of pull request #37 (`bc3faf0` onward: the shared cflib
   fake, ADR-0106 to ADR-0109): pending Joe's feedback.
+- Joe's code review of ADR-0110 (`6d5a4e2`, `13ca247`): with pull request #37's or
+  the next. The review queue holds its findings.
 
 ## Next three
 
-1. C9, every small mechanism Joe kept, the missing-value table first (#182):
-   - the missing-value table for the pre-check and the take-off rule
+1. C9, the rest of the small mechanisms Joe kept (#182):
    - the `Streak` helper
    - the `DroneWrapper` base class for fault drones (with #44)
    - the helper that tests just under, at and just over a limit
@@ -82,7 +98,12 @@ work log entries). A second work session's edits to the shared records go to
   approved list names for it. Which tests do you run with the plant in, and
   what result means the new test gets dropped or folded into another?
 
-The next one is E46.
+- **E46** (ADR-0110's floor check, 2026-12-07): the take-off rule's floor
+  check was `if down.value.distance > TOUCHDOWN_DOWN_RANGE:` (refuse: not
+  on the floor) and is now `if not down.value.distance <= TOUCHDOWN_DOWN_RANGE:`.
+  What does each do with a NaN distance, and why?
+
+The next one is E47.
 
 ## Last reviewed
 
