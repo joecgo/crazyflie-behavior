@@ -5,14 +5,11 @@ it raises first thing and sends nothing. The emergency stop goes out at any time
 thread (ADR-0013).
 """
 
-# The Crazyflie adapter has no seam for a fake connection, so the tests set its private field directly.
-# pyright: reportPrivateUsage=false
-
 from collections.abc import Callable
 from typing import NamedTuple
-from unittest.mock import MagicMock
 
 import pytest
+from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.interface import DroneInterface
@@ -49,17 +46,16 @@ class Connected(NamedTuple):
     """What an emergency stop sends, as `sent` names it."""
 
 
-def connected_crazyflie_adapter() -> Connected:
-    """On a fake cflib link, which records every call."""
-    fake_link = MagicMock()
-    adapter = CrazyflieAdapter(SimClock(start=10.0))
-    adapter._sync_crazyflie = fake_link
-    return Connected(
-        adapter, lambda: [name for name, _, _ in fake_link.mock_calls], "cf.supervisor.send_emergency_stop"
-    )
+def connected_crazyflie_adapter(fake_cflib: FakeCflib) -> Connected:
+    """Connected on the shared fake cflib, which records every call."""
+    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0))
+    adapter.connect()
+    fake_cflib.mark_calls()
+    return Connected(adapter, fake_cflib.call_names_since_mark, "cf.supervisor.send_emergency_stop")
 
 
-def connected_mock_adapter() -> Connected:
+def connected_mock_adapter(_: FakeCflib) -> Connected:
+    """The fake cflib goes unused: the mock adapter has no cflib."""
     drone = MockAdapter(SimClock(start=10.0))
     drone.connect()
     drone.command_log.clear()
@@ -79,9 +75,11 @@ def test_every_command_of_the_drone_interface_but_the_emergency_stop_is_checked_
 @pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
 @pytest.mark.parametrize("command", COMMANDS.values(), ids=COMMANDS.keys())
 def test_a_command_before_the_first_snapshot_raises_and_sends_nothing(
-    connected: Callable[[], Connected], command: Callable[[DroneInterface], None]
+    connected: Callable[[FakeCflib], Connected],
+    command: Callable[[DroneInterface], None],
+    fake_cflib: FakeCflib,
 ) -> None:
-    drone, sent, _ = connected()
+    drone, sent, _ = connected(fake_cflib)
 
     with pytest.raises(RuntimeError, match="No snapshot yet"):
         command(drone)
@@ -92,17 +90,21 @@ def test_a_command_before_the_first_snapshot_raises_and_sends_nothing(
 @pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
 @pytest.mark.parametrize("command", COMMANDS.values(), ids=COMMANDS.keys())
 def test_after_the_first_update_no_command_raises(
-    connected: Callable[[], Connected], command: Callable[[DroneInterface], None]
+    connected: Callable[[FakeCflib], Connected],
+    command: Callable[[DroneInterface], None],
+    fake_cflib: FakeCflib,
 ) -> None:
-    drone, _, _ = connected()
+    drone, _, _ = connected(fake_cflib)
     drone.update_take_off_and_landing(drone.take_snapshot(0.0))
 
     command(drone)
 
 
 @pytest.mark.parametrize("connected", ADAPTERS.values(), ids=ADAPTERS.keys())
-def test_the_emergency_stop_goes_out_with_no_snapshot(connected: Callable[[], Connected]) -> None:
-    drone, sent, emergency_stop = connected()
+def test_the_emergency_stop_goes_out_with_no_snapshot(
+    connected: Callable[[FakeCflib], Connected], fake_cflib: FakeCflib
+) -> None:
+    drone, sent, emergency_stop = connected(fake_cflib)
 
     drone.emergency_stop()
 
