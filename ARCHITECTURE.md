@@ -208,7 +208,9 @@ Forbidden:
   any flight end: a stop request, or a behavior done while the drone may be
   flying (ADR-0083).
 - The tick step reports done while the drone may be flying (ADR-0083).
-- A missing, stale or non-finite value counts as safe (ADR-0030).
+- A missing, stale or non-finite value counts as safe (ADR-0030, ADR-0110).
+  The one exception: the previous battery voltage counts whatever its age
+  (ADR-0069).
 - The motors stop before the down range confirms touchdown or the final
   descent's time limit runs out (ADR-0012, ADR-0019), except in the
   last-resort landing (ADR-0084).

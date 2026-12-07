@@ -120,6 +120,9 @@ def safety_pre_check(snapshot: Snapshot) -> list[str]:
     if position is not None and not position.value.is_finite():
         p = position.value
         failures.append(f"position estimate isn't finite: ({p.x:.2f}, {p.y:.2f}, {p.z:.2f}) m")
+    down = snapshot.range_readings.down
+    if down is not None and down.value.distance is not None and not math.isfinite(down.value.distance):
+        failures.append(f"down range distance isn't finite: {down.value.distance} m")  # ADR-0110
     battery = snapshot.battery_voltage
     if battery is not None and not math.isfinite(battery.value):
         failures.append(f"battery voltage isn't finite: {battery.value} V")
@@ -149,9 +152,11 @@ def _velocity_uncertainty_failure(snapshot: Snapshot) -> str | None:
     stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, STALE_AFTER), snapshot.time)
     if stale is not None or uncertainty is None:
         return stale
+    # Not finite counts as missing (ADR-0110): -inf would pass the limit below.
+    if not math.isfinite(uncertainty.value):
+        return f"velocity uncertainty isn't finite: {uncertainty.value} m/s"
     height = _known_height(snapshot)
     limit = in_flight_velocity_uncertainty_limit(height)
-    # The comparison is false for NaN too, so NaN fails like a missing value (ADR-0030).
     if not uncertainty.value < limit:
         at_height = "an unknown height" if height is None else f"{height:.2f} m"
         return (
@@ -253,7 +258,8 @@ def _judge_on_the_floor(snapshot: Snapshot) -> Verdict | None:
     down = snapshot.range_readings.down
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return Verdict.refused("the down range doesn't read the floor: no distance")
-    if down.value.distance > TOUCHDOWN_DOWN_RANGE:
+    # False for NaN too, so a distance that isn't finite doesn't read the floor (ADR-0110).
+    if not down.value.distance <= TOUCHDOWN_DOWN_RANGE:
         return Verdict.refused(
             f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {TOUCHDOWN_DOWN_RANGE:g})"
         )
@@ -261,7 +267,7 @@ def _judge_on_the_floor(snapshot: Snapshot) -> Verdict | None:
 
 
 def _judge_take_off_estimate(snapshot: Snapshot) -> Verdict:
-    """On the floor, with a fresh velocity uncertainty and a fresh, finite velocity estimate (ADR-0101).
+    """On the floor, with a fresh, finite velocity uncertainty and velocity estimate (ADR-0101, ADR-0110).
 
     With flow arriving, the position and velocity estimates must also show the drone still, at the reset
     point (ADR-0054). Without flow, the take-off goes ahead: the initial climb checks the flow at the final
@@ -276,8 +282,9 @@ def _judge_take_off_estimate(snapshot: Snapshot) -> Verdict:
     stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, STALE_AFTER), snapshot.time)
     if stale is not None:
         return Verdict.refused(stale)
-    if math.isnan(uncertainty.value):
-        return Verdict.refused("velocity uncertainty isn't a number")
+    # Not finite counts as missing (ADR-0110): +inf would pass as no flow, -inf as flow.
+    if not math.isfinite(uncertainty.value):
+        return Verdict.refused(f"velocity uncertainty isn't finite: {uncertainty.value} m/s")
     # The safety pre-check doesn't check the velocity estimate, which can go stale while the position
     # estimate stays fresh (ADR-0101).
     velocity = snapshot.velocity_estimate

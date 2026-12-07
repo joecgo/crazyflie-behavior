@@ -851,11 +851,13 @@ def test_during_the_initial_climb_the_pre_check_ignores_the_velocity_uncertainty
 def test_a_take_off_is_refused_unless_the_down_range_reads_the_floor() -> None:
     above_the_floor = with_down_range(snapshot(ARMED), RangeReading.at_distance(TOUCHDOWN_DOWN_RANGE + 0.01))
     no_distance = with_down_range(snapshot(ARMED), RangeReading.out_of_range())
+    not_finite = with_down_range(snapshot(ARMED), RangeReading.at_distance(math.nan))
+    missing = replace(snapshot(ARMED), range_readings=replace(snapshot(ARMED).range_readings, down=None))
 
     assert judge(
         TakeOff(1.0), with_down_range(snapshot(ARMED), RangeReading.at_distance(TOUCHDOWN_DOWN_RANGE))
     ).is_approved
-    for refused in (above_the_floor, no_distance):
+    for refused in (above_the_floor, no_distance, not_finite, missing):
         verdict = judge(TakeOff(1.0), refused)
         assert not verdict.is_approved
         assert "doesn't read the floor" in verdict.reason
@@ -899,7 +901,7 @@ def test_a_take_off_is_refused_without_a_fresh_velocity_uncertainty() -> None:
     assert judge(TakeOff(1.0), stale) == Verdict.refused(
         f"velocity uncertainty is {STALE_AFTER + 0.01:.2f} s old (stale after {STALE_AFTER:g} s)"
     )
-    assert judge(TakeOff(1.0), not_a_number) == Verdict.refused("velocity uncertainty isn't a number")
+    assert judge(TakeOff(1.0), not_a_number) == Verdict.refused("velocity uncertainty isn't finite: nan m/s")
 
 
 def test_a_take_off_is_approved_on_a_velocity_uncertainty_exactly_at_its_age_limit() -> None:
