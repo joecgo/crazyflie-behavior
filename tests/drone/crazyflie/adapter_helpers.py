@@ -58,6 +58,10 @@ def send_state(
     fake_cflib.send("state", sample)
 
 
-def send_down_range(fake_cflib: FakeCflib, distance: float) -> None:
-    """One down-range packet: `distance` in meters, with the latest velocity uncertainty."""
-    fake_cflib.send("down", {**fake_cflib.samples["down"], "range.zrange": distance * 1000.0})
+def send_down_range(fake_cflib: FakeCflib, distance: float, *, velocity_uncertainty: float | None = None) -> None:
+    """One down-range packet: `distance` in meters, and `velocity_uncertainty` in m/s, the latest when not given."""
+    sample = {**fake_cflib.samples["down"], "range.zrange": distance * 1000.0}
+    if velocity_uncertainty is not None:
+        variance = velocity_uncertainty**2  # NaN stays NaN
+        sample |= {"kalman.varPX": variance, "kalman.varPY": variance}
+    fake_cflib.send("down", sample)
