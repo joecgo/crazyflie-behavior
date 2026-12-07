@@ -7,6 +7,7 @@ it to write it again, so the diff shows the change.
 """
 
 # pyright: reportPrivateUsage=false
+# pyright: reportMissingTypeStubs=false
 
 import difflib
 import inspect
@@ -17,9 +18,9 @@ from typing import Protocol, cast
 from unittest.mock import NonCallableMock
 
 import pytest
+from cflib.crazyflie.supervisor import BIT_IS_FLYING
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.timing.clock import SimClock
@@ -34,7 +35,7 @@ TAKE_OVER_HEIGHT = 0.6
 """Meters: where the taken-over drone is flying when the link opens."""
 FLIGHT_TIME_LIMIT = 60.0
 """Seconds a scripted flight may tick while waiting for something, before its test fails."""
-FLYING = float(1 << adapter_module.BIT_IS_FLYING)
+FLYING = float(1 << BIT_IS_FLYING)
 """The status flags of a drone that reports flying."""
 TRANSCRIPT_NAMES = [
     (re.compile(r"^SyncCrazyflie\(\)\.cf(?=\.|$)"), "Crazyflie()"),

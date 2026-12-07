@@ -24,10 +24,9 @@ from crazyflie_behavior.behaviors.hover_test import (
     check_take_off_height,
     note_pitch,
 )
-from crazyflie_behavior.drone.crazyflie.adapter import MIN_MOVE_DURATION
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT, INITIAL_CLIMB_TIME_LIMIT
 from crazyflie_behavior.drone.crazyflie.conversions import move_duration
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TAKE_OFF_HEIGHT_SPEED
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import MIN_MOVE_DURATION, TAKE_OFF_HEIGHT_SPEED
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped

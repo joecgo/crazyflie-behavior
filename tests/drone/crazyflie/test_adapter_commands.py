@@ -14,14 +14,14 @@ from tests.drone.crazyflie.adapter_helpers import send_down_range, send_state, u
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie.adapter import (
-    DEFAULT_YAW_RAD,
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT, INITIAL_CLIMB_SPEED
+from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
     HOVER_SETTLE_DURATION,
     MIN_MOVE_DURATION,
     TAKE_OFF_STATUS_GRACE,
-    CrazyflieAdapter,
 )
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
@@ -57,7 +57,7 @@ def fly_above_the_bad_flow_zone(adapter: CrazyflieAdapter, clock: StreamingSimCl
     """
     adapter.take_off(1.0)
     height = 0.0
-    while adapter._is_in_initial_climb:
+    while adapter._take_off_and_landing.is_in_initial_climb:
         if height > 1.0:
             pytest.fail("the initial climb never handed over")
         clock.advance(TICK)
@@ -158,7 +158,8 @@ def test_hover_right_after_the_initial_climb_still_flies_before_the_status_shows
     adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     fly_above_the_bad_flow_zone(adapter, clock, fake_cflib)
-    adapter._take_off_sent_at = clock.now()  # a climb quicker than the status: still in the take-off grace
+    # A climb quicker than the status: still in the take-off grace.
+    adapter._take_off_and_landing._take_off_sent_at = clock.now()
     send_state(fake_cflib, status=ON_THE_FLOOR)
     update_from_a_new_snapshot(adapter)
 

@@ -28,13 +28,8 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
 from crazyflie_behavior.drone.crazyflie.adapter import (
-    DEFAULT_YAW_RAD,
-    LANDING_APPROACH_AIM_BELOW,
-    LANDING_APPROACH_BACKUP,
     LAST_RESORT_LANDING_SPEED,
-    MIN_MOVE_DURATION,
     NOT_FLYING_TIME_LIMIT,
-    TAKE_OFF_STATUS_GRACE,
     TOUCHDOWN_POLL_PERIOD,
     WAIT_AFTER_SILENCE,
     CrazyflieAdapter,
@@ -44,8 +39,16 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
+from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
+    LANDING_APPROACH_AIM_BELOW,
+    LANDING_APPROACH_BACKUP,
+    LANDING_APPROACH_SPEED,
+    MIN_MOVE_DURATION,
+    TAKE_OFF_HEIGHT_SPEED,
+    TAKE_OFF_STATUS_GRACE,
+)
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import (
     FINAL_DESCENT_MARGIN,
@@ -108,7 +111,7 @@ def fly_above_the_bad_flow_zone(adapter: CrazyflieAdapter, clock: BoundedSimCloc
     update_from_a_new_snapshot(adapter)  # the take-off's tick
     adapter.take_off(1.0)
     height = 0.0
-    while adapter._is_in_initial_climb:
+    while adapter._take_off_and_landing.is_in_initial_climb:
         if height > 1.0:
             pytest.fail("the initial climb never handed over")
         clock.advance(TICK)
@@ -195,7 +198,7 @@ def go_to_duration(fake_cflib: FakeCflib) -> float:
 
 def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: BoundedSimClock) -> None:
     adapter.land()
-    clock.sleep_until(adapter._landing_approach_ends_at)
+    clock.sleep_until(adapter._take_off_and_landing._landing_approach_ends_at)
 
 
 # --- The landing approach -------------------------------------------------------------
@@ -429,7 +432,8 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.land()
-    tick_for(adapter, clock, fake_cflib, adapter._landing_approach_ends_at - clock.now() - TICK, 0.9)
+    approach_ends_at = adapter._take_off_and_landing._landing_approach_ends_at
+    tick_for(adapter, clock, fake_cflib, approach_ends_at - clock.now() - TICK, 0.9)
     tick(adapter, clock, fake_cflib, 0.1)  # an outlier, as the final descent starts
     final_descent_starts = clock.now()
 

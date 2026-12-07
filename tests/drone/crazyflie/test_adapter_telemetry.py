@@ -3,29 +3,30 @@
 Each test connects, sends the fake drone's packets, and reads them back through a snapshot.
 """
 
-# The block variable lists are private to the adapter.
+# The block variable lists are private to log_blocks.py.
 # pyright: reportPrivateUsage=false
+# pyright: reportMissingTypeStubs=false
 
 import logging
 import math
 
 import pytest
+from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie.adapter import (
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.log_blocks import (
     _CONTROLLER_VARIABLES,
     _DIAGNOSTIC_VARIABLES,
     _DOWN_VARIABLES,
     _STATE_VARIABLES,
     _TAKE_OFF_VARIABLES,
-    CrazyflieAdapter,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot
 
-# Supervisor bit positions, from cflib.crazyflie.supervisor.
-ARMED = 1 << 1
-FLYING = 1 << 4
+ARMED = 1 << BIT_IS_ARMED
+FLYING = 1 << BIT_IS_FLYING
 
 LOG_BLOCK_LIMIT_BYTES = 26  # cflib's LogConfig.MAX_LEN
 FP16_SIZE_BYTES = 2  # cflib's size for a variable fetched as FP16

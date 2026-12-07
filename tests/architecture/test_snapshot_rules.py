@@ -45,15 +45,12 @@ READ_OUTSIDE_SNAPSHOTS = {
     "latest_status_flags": {
         f"{ADAPTER}._wait_for_drone_status": "connect()'s first status, before there's a snapshot (ADR-0038)",
         f"{ADAPTER}._log_whether_the_drone_arms_itself": "a bit the drone status doesn't carry (ADR-0037)",
-        f"{ADAPTER}._latest_status_flags": "test-only, until #158",
     },
     "latest_image_quality": {
         f"{ADAPTER}._log_low_light_warning": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
-        f"{ADAPTER}._latest_image_quality": "test-only, until #158",
     },
     "is_thrust_base_confirmed": {
         f"{ADAPTER}._log_thrust_base_warning": "the link's own state, not telemetry (ADR-0061)",
-        f"{ADAPTER}._is_thrust_base_confirmed": "test-only, until #158",
     },
 }
 """The adapter's values that aren't in the snapshot, and every function that reads each (ADR-0104)."""

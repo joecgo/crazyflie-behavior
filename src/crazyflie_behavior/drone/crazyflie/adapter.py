@@ -23,57 +23,21 @@ import logging
 from collections.abc import Callable
 from typing import cast
 
-from cflib.crazyflie.log import LogConfig
-
-# TODO: test-only, until the tests take the bit positions from cflib themselves (#158).
-from cflib.crazyflie.supervisor import BIT_IS_ARMED as BIT_IS_ARMED
-
-# The adapter's own.
 from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED
 
-# TODO: test-only, until the tests take the bit positions from cflib themselves (#158).
-from cflib.crazyflie.supervisor import BIT_IS_FLYING as BIT_IS_FLYING
-from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
-
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
-
-# TODO: test-only, until the tests import it from commands.py (#158).
-from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD as DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
-
-# TODO: test-only, until the tests import it from link.py (#158).
-from crazyflie_behavior.drone.crazyflie.link import THRUST_BASE as THRUST_BASE
-
-# The adapter's own.
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
-
-# TODO: test-only, until the tests import them from log_blocks.py (#158).
-from crazyflie_behavior.drone.crazyflie.log_blocks import _CONTROLLER_VARIABLES as _CONTROLLER_VARIABLES
-from crazyflie_behavior.drone.crazyflie.log_blocks import _DIAGNOSTIC_VARIABLES as _DIAGNOSTIC_VARIABLES
-from crazyflie_behavior.drone.crazyflie.log_blocks import _DOWN_VARIABLES as _DOWN_VARIABLES
-from crazyflie_behavior.drone.crazyflie.log_blocks import _STATE_VARIABLES as _STATE_VARIABLES
-from crazyflie_behavior.drone.crazyflie.log_blocks import _TAKE_OFF_VARIABLES as _TAKE_OFF_VARIABLES
-from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION as TAKE_OFF_BLOCK_DURATION
-
-# The adapter's own.
 from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
     HOVER_SETTLE_DURATION,
     MIN_MOVE_DURATION,
     TakeOffAndLanding,
 )
-
-# TODO: test-only, until the tests import them from take_off_and_landing.py (#158).
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
-    LANDING_APPROACH_AIM_BELOW as LANDING_APPROACH_AIM_BELOW,
-)
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_BACKUP as LANDING_APPROACH_BACKUP
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TAKE_OFF_STATUS_GRACE as TAKE_OFF_STATUS_GRACE
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import HEIGHT_IF_UNKNOWN
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
 from crazyflie_behavior.drone.interface import STALE_AFTER, DroneInterface
-from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import yes_or_no
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
@@ -462,121 +426,6 @@ class CrazyflieAdapter(DroneInterface):
     def _shut_down_link(self) -> None:
         self._log_blocks.stop_log_blocks()
         self._close_link()
-
-    # --- Test-only forwards to the parts (ADR-0093) --------------------------
-    # TODO: test-only, until the tests reach the take-off and landing part themselves (#158).
-
-    @property
-    def _is_in_initial_climb(self) -> bool:
-        return self._take_off_and_landing.is_in_initial_climb
-
-    @property
-    def _take_off_sent_at(self) -> float:
-        return self._take_off_and_landing._take_off_sent_at
-
-    @_take_off_sent_at.setter
-    def _take_off_sent_at(self, sent_at: float) -> None:
-        self._take_off_and_landing._take_off_sent_at = sent_at
-
-    @property
-    def _landing_approach_ends_at(self) -> float:
-        return self._take_off_and_landing._landing_approach_ends_at
-
-    @property
-    def _has_stopped_motors(self) -> bool:
-        return self._take_off_and_landing.has_stopped_motors
-
-    @_has_stopped_motors.setter
-    def _has_stopped_motors(self, has_stopped_motors: bool) -> None:
-        self._take_off_and_landing._has_stopped_motors = has_stopped_motors
-
-    # TODO: test-only, until the tests reach the log-block part themselves (#158).
-
-    @property
-    def _telemetry(self) -> TelemetryBuffer:
-        return self._log_blocks.telemetry
-
-    @property
-    def _log_configs(self) -> list[LogConfig]:
-        return self._log_blocks._log_configs
-
-    @property
-    def _latest_status_flags(self) -> int | None:
-        return self._log_blocks.latest_status_flags
-
-    @_latest_status_flags.setter
-    def _latest_status_flags(self, status_flags: int | None) -> None:
-        self._log_blocks._latest_status_flags = status_flags
-
-    @property
-    def _latest_image_quality(self) -> Stamped[int] | None:
-        return self._log_blocks.latest_image_quality
-
-    @_latest_image_quality.setter
-    def _latest_image_quality(self, quality: Stamped[int] | None) -> None:
-        self._log_blocks._latest_image_quality = quality
-
-    @property
-    def _take_off_block(self) -> LogConfig | None:
-        return self._log_blocks._take_off_block
-
-    @_take_off_block.setter
-    def _take_off_block(self, block: LogConfig | None) -> None:
-        self._log_blocks._take_off_block = block
-
-    @property
-    def _is_take_off_block_running(self) -> bool:
-        return self._log_blocks._is_take_off_block_running
-
-    @_is_take_off_block_running.setter
-    def _is_take_off_block_running(self, is_running: bool) -> None:
-        self._log_blocks._is_take_off_block_running = is_running
-
-    @property
-    def _on_state(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_state
-
-    @property
-    def _on_down_range(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_down_range
-
-    @property
-    def _on_diagnostic(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_diagnostic
-
-    @property
-    def _on_controller(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_controller
-
-    @property
-    def _on_take_off_block(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_take_off_block
-
-    @property
-    def _on_multiranger(self) -> Callable[[int, dict[str, float], LogConfig], None]:
-        return self._log_blocks._on_multiranger
-
-    # TODO: test-only, until the tests reach the link part themselves (#158).
-
-    @property
-    def _sync_crazyflie(self) -> SyncCrazyflie | None:
-        return self._link._sync_crazyflie
-
-    @_sync_crazyflie.setter
-    def _sync_crazyflie(self, sync_crazyflie: SyncCrazyflie | None) -> None:
-        self._link._sync_crazyflie = sync_crazyflie
-
-    @property
-    def _on_connection_lost(self) -> Callable[[str, str], None]:
-        return self._link._on_connection_lost
-
-    @property
-    def _on_thrust_base_reported(self) -> Callable[[str, str], None]:
-        return self._link._on_thrust_base_reported
-
-    @property
-    def _is_thrust_base_confirmed(self) -> bool:
-        return self._link.is_thrust_base_confirmed
 
     # --- Connect's and disconnect's steps -----------------------------------
 

@@ -1,6 +1,7 @@
 """The Crazyflie adapter's connect(), against the shared fake cflib (`tests/fake_cflib.py`)."""
 
 # pyright: reportPrivateUsage=false
+# pyright: reportMissingTypeStubs=false
 
 import logging
 import math
@@ -12,6 +13,8 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
+from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_AUTO_ARMED, BIT_IS_FLYING
+from tests.drone.crazyflie.adapter_helpers import update_from_a_new_snapshot
 from tests.fake_cflib import (
     FIRST_SAMPLES,
     LOST_LINK_ERROR,
@@ -22,9 +25,12 @@ from tests.fake_cflib import (
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import link as link_module
-from crazyflie_behavior.drone.crazyflie.adapter import TAKE_OFF_BLOCK_DURATION, CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED
+from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
+from crazyflie_behavior.drone.crazyflie.link import THRUST_BASE
+from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_AIM_BELOW, LANDING_APPROACH_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
 from crazyflie_behavior.geometry import Vector3
@@ -43,13 +49,6 @@ def assert_only_the_radio_link_closed(fake_cflib: FakeCflib) -> None:
 @pytest.fixture
 def adapter(fake_cflib: FakeCflib) -> CrazyflieAdapter:
     return CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0))
-
-
-def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
-    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it, and
-    need one after `connect()` (ADR-0104). TODO: one copy for every adapter test file, with the shared cflib fake
-    (#158)."""
-    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
 
 
 def test_connecting_resets_the_estimate_and_starts_telemetry(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
@@ -114,7 +113,7 @@ def test_connecting_logs_that_the_drone_arms_itself(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fake_cflib.samples["state"]["supervisor.info"] = float(1 << adapter_module.BIT_IS_AUTO_ARMED)
+    fake_cflib.samples["state"]["supervisor.info"] = float(1 << BIT_IS_AUTO_ARMED)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.connect()
@@ -242,7 +241,7 @@ def test_connect_does_not_wait_for_the_diagnostic_block(adapter: CrazyflieAdapte
 
     adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.missing_values() == []
     assert fake_cflib.log_block_periods_ms["diagnostic"] == 100
 
 
@@ -250,7 +249,7 @@ def test_the_diagnostic_block_carries_the_battery_voltage(adapter: CrazyflieAdap
     """10 times a second, for the debug log only (ADR-0053)."""
     adapter.connect()
 
-    diagnostic_block = adapter._log_configs[fake_cflib.log_block_names.index("diagnostic")]
+    diagnostic_block = adapter._log_blocks._log_configs[fake_cflib.log_block_names.index("diagnostic")]
     add_variable = cast(MagicMock, cast(MagicMock, diagnostic_block).add_variable)
     variables: list[str] = [added.args[0] for added in add_variable.call_args_list]
     assert "pm.vbatMV" in variables
@@ -275,7 +274,8 @@ def test_without_a_multi_ranger_its_directions_read_invalid_never_clear(
 ) -> None:
     adapter.connect()
 
-    readings = adapter._telemetry.snapshot(0.0, is_in_initial_climb=False, may_be_flying=False).range_readings
+    snapshot = adapter._log_blocks.telemetry.snapshot(0.0, is_in_initial_climb=False, may_be_flying=False)
+    readings = snapshot.range_readings
     for reading in (readings.front, readings.back, readings.left, readings.right, readings.up):
         assert reading is not None
         assert reading.value.status is RangeStatus.INVALID
@@ -505,7 +505,7 @@ def test_connect_returns_only_once_every_telemetry_value_has_arrived(
 ) -> None:
     adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.missing_values() == []
 
 
 def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) -> None:
@@ -515,7 +515,7 @@ def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) ->
 
     adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.missing_values() == []
     # Noticed soon after arriving, not only when the 3 s limit ends the wait.
     assert time.perf_counter() - started < 2.0
 
@@ -610,7 +610,7 @@ def test_connecting_again_drops_the_last_connections_snapshot(adapter: Crazyflie
 
 # --- Connecting to a flying drone (ADR-0038) --------------------------------------
 
-FLYING = float(1 << adapter_module.BIT_IS_FLYING)
+FLYING = float(1 << BIT_IS_FLYING)
 """A `supervisor.info` value whose flying bit is set."""
 
 
@@ -710,7 +710,7 @@ def test_taking_over_keeps_the_position_the_drone_already_reported(
 
     taking_over_adapter.connect()
 
-    position_estimate = taking_over_adapter._telemetry.snapshot(
+    position_estimate = taking_over_adapter._log_blocks.telemetry.snapshot(
         0.0, is_in_initial_climb=False, may_be_flying=False
     ).position_estimate
     assert position_estimate is not None
@@ -726,7 +726,7 @@ def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
     fake_cflib.samples["down"]["range.zrange"] = 600.0
     taking_over_adapter.connect()
     update_from_a_new_snapshot(taking_over_adapter)
-    aim = FINAL_DESCENT_HEIGHT - adapter_module.LANDING_APPROACH_AIM_BELOW
+    aim = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
 
     taking_over_adapter.land()
 
@@ -735,7 +735,7 @@ def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
         0.0,
         0.0,
         pytest.approx(aim),
-        adapter_module.DEFAULT_YAW_RAD,
+        DEFAULT_YAW_RAD,
         pytest.approx((0.6 - aim) / LANDING_APPROACH_SPEED),
     )
     commander.stop.assert_not_called()
@@ -767,7 +767,7 @@ def test_taking_over_a_drone_that_reports_it_is_on_the_floor_only_stops_the_moto
     taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
     # A land request must not spin up the motors of an armed drone our code knows is on the floor (ADR-0039).
-    fake_cflib.samples["state"]["supervisor.info"] = float(1 << adapter_module.BIT_IS_ARMED)
+    fake_cflib.samples["state"]["supervisor.info"] = float(1 << BIT_IS_ARMED)
     taking_over_adapter.connect()
     update_from_a_new_snapshot(taking_over_adapter)
 
@@ -909,7 +909,7 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
 def test_the_time_limit_message_names_what_was_missing_when_the_wait_ran_out(fake_cflib: FakeCflib) -> None:
     fake_cflib.silent_blocks.add("battery")
     clock = ValueArrivesAtTheDeadlineClock(
-        fake_cflib, 10.0, lambda adapter: adapter._telemetry.write_battery_voltage(4.0, drone_time=None)
+        fake_cflib, 10.0, lambda adapter: adapter._log_blocks.telemetry.write_battery_voltage(4.0, drone_time=None)
     )
     adapter = CrazyflieAdapter(clock)
     clock.adapter = adapter
@@ -917,7 +917,7 @@ def test_the_time_limit_message_names_what_was_missing_when_the_wait_ran_out(fak
     with pytest.raises(TimeoutError, match=r"Still missing: battery voltage\. "):
         adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []  # it did arrive, after the check that timed out
+    assert adapter._log_blocks.telemetry.missing_values() == []  # it did arrive, after the check that timed out
 
 
 def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_emergency_stop(
@@ -927,7 +927,9 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
     fake_cflib.samples["state"]["stateEstimate.z"] = math.nan
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
     clock = ValueArrivesAtTheDeadlineClock(
-        fake_cflib, 10.0, lambda adapter: adapter._telemetry.write_position_estimate(Vector3(0.0, 0.0, 0.3), None)
+        fake_cflib,
+        10.0,
+        lambda adapter: adapter._log_blocks.telemetry.write_position_estimate(Vector3(0.0, 0.0, 0.3), None),
     )
     adapter = CrazyflieAdapter(clock, take_over_flight=True)
     clock.adapter = adapter
@@ -935,7 +937,7 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
     with pytest.raises(TimeoutError, match=r"Still missing: position estimate\. If the drone is in the air"):
         adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.missing_values() == []
     assert_only_the_radio_link_closed(fake_cflib)
 
 
@@ -946,7 +948,7 @@ def test_connecting_again_waits_for_a_new_status_not_the_last_connections(
     adapter.disconnect()
     fake_cflib.silent_blocks.add("state")
     second_adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
-    second_adapter._latest_status_flags = 0  # as if left from an earlier connection
+    second_adapter._log_blocks._latest_status_flags = 0  # as if left from an earlier connection
 
     with pytest.raises(TimeoutError, match="Waiting for the drone's status"):
         second_adapter.connect()
@@ -978,7 +980,7 @@ def take_off_logs(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -
 def test_connecting_writes_the_thrust_base(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     adapter.connect()
 
-    assert thrust_base_writes(fake_cflib) == [f"write thrust base {adapter_module.THRUST_BASE}"]
+    assert thrust_base_writes(fake_cflib) == [f"write thrust base {THRUST_BASE}"]
 
 
 def test_a_flying_drone_is_refused_without_a_thrust_base_write(
@@ -1009,14 +1011,14 @@ def test_taking_over_leaves_the_thrust_base_as_it_is(
     ("value", "level", "message"),
     [
         (
-            str(adapter_module.THRUST_BASE),
+            str(THRUST_BASE),
             logging.INFO,
-            f"Thrust base confirmed: the drone reports {adapter_module.THRUST_BASE}.",
+            f"Thrust base confirmed: the drone reports {THRUST_BASE}.",
         ),
         (
             "36000",
             logging.WARNING,
-            f"Thrust base not confirmed: the drone reports 36000, not {adapter_module.THRUST_BASE}.",
+            f"Thrust base not confirmed: the drone reports 36000, not {THRUST_BASE}.",
         ),
     ],
     ids=["the written value", "another value"],
@@ -1054,7 +1056,7 @@ def test_a_take_off_warns_when_the_drone_has_not_confirmed_the_thrust_base(
     adapter.connect()
 
     assert take_off_logs(adapter, caplog) == [UNCONFIRMED_TAKE_OFF_WARNING]
-    assert adapter._is_in_initial_climb  # only a log line: it never refuses
+    assert adapter._take_off_and_landing.is_in_initial_climb  # only a log line: it never refuses
 
 
 @pytest.mark.parametrize("reports_the_write", [False, True], ids=["instead of the write", "after the write"])
@@ -1085,7 +1087,7 @@ def test_a_thrust_base_the_firmware_cannot_write_is_warned_and_the_drone_still_f
 
     assert thrust_base_logs(caplog) == ["Thrust base not sent: the firmware can't write it."]
     assert take_off_logs(adapter, caplog) == [UNCONFIRMED_TAKE_OFF_WARNING]
-    assert adapter._is_in_initial_climb
+    assert adapter._take_off_and_landing.is_in_initial_climb
 
 
 def test_a_thrust_base_write_after_the_link_is_lost_says_the_link_is_closed(
@@ -1115,9 +1117,9 @@ def test_connecting_again_needs_a_new_report_of_the_thrust_base(
 
 def test_the_thrust_base_report_never_raises_on_cflibs_receive_thread(adapter: CrazyflieAdapter) -> None:
     """An exception there would block every later parameter write in cflib."""
-    adapter._on_thrust_base_reported("posCtlPid.thrustBase", "not a number")
+    adapter._link._on_thrust_base_reported("posCtlPid.thrustBase", "not a number")
 
-    assert not adapter._is_thrust_base_confirmed
+    assert not adapter._link.is_thrust_base_confirmed
 
 
 # --- The controller block and the take-off block (ADR-0063, ADR-0065) -------------------
@@ -1139,7 +1141,7 @@ def test_connect_does_not_wait_for_the_controller_block(adapter: CrazyflieAdapte
 
     adapter.connect()
 
-    assert adapter._telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.missing_values() == []
     assert fake_cflib.log_block_periods_ms["controller"] == 100
 
 
@@ -1150,7 +1152,7 @@ def test_only_the_controller_block_fetches_its_variables_as_fp16(fake_cflib: Fak
 
     adapter.connect()
 
-    for name, block in zip(fake_cflib.log_block_names, adapter._log_configs, strict=True):
+    for name, block in zip(fake_cflib.log_block_names, adapter._log_blocks._log_configs, strict=True):
         fetched_as = {fetch_as for _, fetch_as in variables_fetched(block)}
         assert fetched_as == ({"FP16"} if name == "controller" else {None}), name
 
@@ -1162,8 +1164,8 @@ def test_with_every_block_the_drones_limits_hold(fake_cflib: FakeCflib) -> None:
 
     adapter.connect()
 
-    assert len(adapter._log_configs) <= 16
-    assert sum(len(variables_fetched(block)) for block in adapter._log_configs) <= 128
+    assert len(adapter._log_blocks._log_configs) <= 16
+    assert sum(len(variables_fetched(block)) for block in adapter._log_blocks._log_configs) <= 128
 
 
 FIRST_TICK_AFTER_CONNECT = 0.5
@@ -1232,7 +1234,7 @@ def test_the_take_off_block_is_never_stopped_before_the_drone_confirms_its_start
     """cflib sends the start only once the drone confirms the create: a stop sent earlier would arrive first."""
     fake_cflib.silent_blocks.add("take_off")  # no confirmation
     adapter, clock, run_ends = connected_with_the_take_off_log(fake_cflib)
-    block = cast(MagicMock, adapter._log_configs[fake_cflib.log_block_names.index("take_off")])
+    block = cast(MagicMock, adapter._log_blocks._log_configs[fake_cflib.log_block_names.index("take_off")])
 
     tick_at(adapter, clock, run_ends)
     tick_at(adapter, clock, run_ends + 1.0)
@@ -1418,7 +1420,7 @@ def test_a_link_lost_before_any_cflib_call_of_connect_once_the_link_is_open_ends
     assert fake_cflib.lost_at == lost_before  # the fake's count of calls agrees with link.mock_calls
     name, args, kwargs = fake_cflib.link.mock_calls[lost_before]
     assert described_call(name, args, kwargs) == call  # so the link was lost just before the call its ID names
-    assert has_connected or adapter._sync_crazyflie is None  # connect() raised it only after the link close
+    assert has_connected or adapter._link._sync_crazyflie is None  # connect() raised it only after the link close
     # The cleanup's own raise comes while handling the step's error, and never before the link close.
     assert raised.value.__context__ is None or was_raised_at_each_close == [False]
 
@@ -1472,4 +1474,4 @@ def test_the_interrupt_signal_after_a_lost_link_gets_through_and_closes_the_link
         adapter.connect()
 
     assert adapter._link.is_lost
-    assert adapter._sync_crazyflie is None
+    assert adapter._link._sync_crazyflie is None

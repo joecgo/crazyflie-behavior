@@ -15,12 +15,13 @@ import pytest
 from tests.drone.crazyflie.adapter_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie.adapter import TAKE_OFF_STATUS_GRACE, CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_HEIGHT,
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
 )
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TAKE_OFF_STATUS_GRACE
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE, SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus
@@ -79,7 +80,8 @@ def fail_the_pre_check_and_send(adapter: CrazyflieAdapter, clock: SimClock) -> S
     snapshot = adapter.take_snapshot(TICK)
     safety_layer.pre_check(snapshot)
     adapter.update_take_off_and_landing(snapshot)
-    assert adapter._is_in_initial_climb, "the update ended the initial climb before the failsafe could"
+    is_in_initial_climb = adapter._take_off_and_landing.is_in_initial_climb
+    assert is_in_initial_climb, "the update ended the initial climb before the failsafe could"
     safety_layer.send()
     return safety_layer
 

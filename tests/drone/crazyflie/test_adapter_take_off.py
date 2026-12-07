@@ -21,21 +21,20 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
-from crazyflie_behavior.drone.crazyflie.adapter import (
-    DEFAULT_YAW_RAD,
-    LOW_LIGHT_IMAGE_QUALITY,
-    TAKE_OFF_STATUS_GRACE,
-    TOUCHDOWN_POLL_PERIOD,
-    CrazyflieAdapter,
-)
+from crazyflie_behavior.drone.crazyflie.adapter import LOW_LIGHT_IMAGE_QUALITY, TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     FINAL_DESCENT_HEIGHT,
     FINAL_DESCENT_SPEED,
     INITIAL_CLIMB_SPEED,
     INITIAL_CLIMB_TIME_LIMIT,
 )
+from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, alt_hold_packet_data
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_SPEED, TAKE_OFF_HEIGHT_SPEED
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
+    LANDING_APPROACH_SPEED,
+    TAKE_OFF_HEIGHT_SPEED,
+    TAKE_OFF_STATUS_GRACE,
+)
 from crazyflie_behavior.drone.crazyflie.touchdown import TOUCHDOWN_HOLD
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
@@ -131,7 +130,7 @@ def skip_to_a_whole_second(adapter: CrazyflieAdapter, clock: BoundedSimClock) ->
 def climb_until_handed_over(adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib) -> list[float]:
     """Tick the initial climb with good flow until it hands over. Returns the height of each tick."""
     heights: list[float] = []
-    while adapter._is_in_initial_climb:
+    while adapter._take_off_and_landing.is_in_initial_climb:
         if len(heights) > GIVE_UP_AFTER_TICKS:
             pytest.fail("the initial climb never handed over")
         heights.append((len(heights) + 1) * CLIMB_STEP)
@@ -233,7 +232,7 @@ def test_the_climb_to_the_take_off_height_holds_the_current_x_and_y_not_the_take
 ) -> None:
     adapter.take_off(1.0)
     tick = 0
-    while adapter._is_in_initial_climb and tick < GIVE_UP_AFTER_TICKS:
+    while adapter._take_off_and_landing.is_in_initial_climb and tick < GIVE_UP_AFTER_TICKS:
         tick += 1
         climb_tick(adapter, clock, fake_cflib, tick * CLIMB_STEP, x=0.5 + 0.01 * tick)  # the estimate shifts
 
@@ -249,7 +248,7 @@ def test_the_climb_hands_over_at_a_down_range_at_or_above_the_final_descent_heig
 
     climb_tick(adapter, clock, fake_cflib, down)
 
-    assert adapter._is_in_initial_climb is not hands_over
+    assert adapter._take_off_and_landing.is_in_initial_climb is not hands_over
 
 
 def test_the_climb_logs_the_down_range_where_it_ended(
@@ -293,7 +292,7 @@ def test_a_climb_without_a_fresh_down_range_distance_lands_at_its_time_limit(
 
     for tick in range(1, GIVE_UP_AFTER_TICKS):
         climb_tick(adapter, clock, fake_cflib, tick * CLIMB_STEP, down=OUT_OF_RANGE)
-        if not adapter._is_in_initial_climb:
+        if not adapter._take_off_and_landing.is_in_initial_climb:
             break
 
     assert clock.now() - take_off_sent_at == pytest.approx(INITIAL_CLIMB_TIME_LIMIT)
@@ -502,7 +501,7 @@ def test_commands_during_the_initial_climb_are_ignored_and_logged_once(
     assert fake_cflib.call_names_since_mark() == []
     ignored = [record for record in caplog.records if "ignored during the initial climb" in record.getMessage()]
     assert [record.levelno for record in ignored] == [logging.INFO]
-    assert adapter._is_in_initial_climb
+    assert adapter._take_off_and_landing.is_in_initial_climb
 
 
 def fly_at_1_m_after_the_hand_over(adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib) -> None:
@@ -601,7 +600,7 @@ def test_no_flow_below_the_final_descent_height_doesnt_stop_the_climb(
             height,
             velocity_uncertainty=NO_FLOW if height < FINAL_DESCENT_HEIGHT else 0.01,
         )
-        if not adapter._is_in_initial_climb:
+        if not adapter._take_off_and_landing.is_in_initial_climb:
             break
 
     assert len(go_to_calls(fake_cflib)) == 1
@@ -635,7 +634,7 @@ def test_a_take_off_warns_of_low_light_under_the_image_quality_limit(
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         adapter.take_off(1.0)
 
-    assert adapter._is_in_initial_climb  # only a log line: it never refuses
+    assert adapter._take_off_and_landing.is_in_initial_climb  # only a log line: it never refuses
     assert bool(low_light_warnings(caplog)) == warns
 
 
