@@ -255,6 +255,16 @@ class FakeCflib:
         for name in list(self._started_blocks):
             self._send(name)
 
+    def send(self, block_name: str, sample: dict[str, float] | None = None, *, timestamp_ms: int | None = None) -> None:
+        """Send one packet of a started block now. `sample` and `timestamp_ms`, when given, replace the block's sample
+        and the drone's clock from this packet on, as a drone's later packets would carry them."""
+        assert block_name in self._started_blocks, f"The {block_name} block hasn't started"
+        if sample is not None:
+            self.samples[block_name] = dict(sample)
+        if timestamp_ms is not None:
+            self.timestamp_ms = timestamp_ms
+        self._send(block_name)
+
     def stop(self) -> None:
         self._stopped.set()
 

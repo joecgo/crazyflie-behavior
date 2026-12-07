@@ -1,17 +1,16 @@
-"""The Crazyflie adapter's telemetry callbacks (ADR-0021), without a drone.
+"""The Crazyflie adapter's telemetry (ADR-0021), against the shared fake cflib (`tests/fake_cflib.py`).
 
-Log callbacks only convert and write to the telemetry buffer, so they can be
-called directly with the data cflib would deliver.
+Each test connects, sends the fake drone's packets, and reads them back through a snapshot.
 """
 
-# The callbacks are private; the tests call them as cflib would.
+# The block variable lists are private to the adapter.
 # pyright: reportPrivateUsage=false
 
 import logging
 import math
-from unittest.mock import MagicMock
 
 import pytest
+from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import (
     _CONTROLLER_VARIABLES,
@@ -23,7 +22,6 @@ from crazyflie_behavior.drone.crazyflie.adapter import (
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot
-from crazyflie_behavior.timing.clock import SimClock
 
 # Supervisor bit positions, from cflib.crazyflie.supervisor.
 ARMED = 1 << 1
@@ -71,21 +69,23 @@ ADAPTER_LOGGER = "crazyflie_behavior.drone.crazyflie"
 
 
 @pytest.fixture
-def clock() -> SimClock:
-    return SimClock(start=10.0)
+def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
+    return StreamingSimClock(fake_cflib, start=10.0)
 
 
 @pytest.fixture
-def adapter(clock: SimClock) -> CrazyflieAdapter:
-    return CrazyflieAdapter(clock)
+def adapter(clock: StreamingSimClock) -> CrazyflieAdapter:
+    adapter = CrazyflieAdapter(clock)
+    adapter.connect()
+    return adapter
 
 
 def snapshot_of(adapter: CrazyflieAdapter) -> Snapshot:
-    return adapter._telemetry.snapshot(0.05, is_in_initial_climb=False, may_be_flying=False)
+    return adapter.take_snapshot(0.05)
 
 
-def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieAdapter) -> None:
-    adapter._on_state(1500, STATE_SAMPLE, MagicMock())
+def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+    fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
 
     snapshot = snapshot_of(adapter)
 
@@ -99,8 +99,8 @@ def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieA
     )
 
 
-def test_position_velocity_and_status_share_one_drone_time(adapter: CrazyflieAdapter) -> None:
-    adapter._on_state(1500, STATE_SAMPLE, MagicMock())
+def test_position_velocity_and_status_share_one_drone_time(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+    fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
 
     snapshot = snapshot_of(adapter)
 
@@ -117,14 +117,14 @@ def test_position_velocity_and_status_share_one_drone_time(adapter: CrazyflieAda
     [("stateEstimate.z", math.nan), ("stateEstimate.x", math.inf), ("stateEstimate.vy", -math.inf)],
 )
 def test_an_estimate_that_isnt_finite_is_dropped_and_the_last_finite_one_goes_stale(
-    adapter: CrazyflieAdapter, clock: SimClock, variable: str, value: float
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, clock: StreamingSimClock, variable: str, value: float
 ) -> None:
-    adapter._on_state(1500, STATE_SAMPLE, MagicMock())
+    fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
     clock.advance(1.0)
 
-    adapter._on_state(2500, {**STATE_SAMPLE, variable: value, "supervisor.info": float(ARMED)}, MagicMock())
+    fake_cflib.send("state", {**STATE_SAMPLE, variable: value, "supervisor.info": float(ARMED)}, timestamp_ms=2500)
 
-    snapshot = adapter._telemetry.snapshot(0.05, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = snapshot_of(adapter)
     assert snapshot.position_estimate is not None
     assert snapshot.velocity_estimate is not None
     assert snapshot.drone_status is not None
@@ -136,24 +136,24 @@ def test_an_estimate_that_isnt_finite_is_dropped_and_the_last_finite_one_goes_st
 
 
 def test_dropped_estimates_are_warned_once_per_streak(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO, logger=ADAPTER_LOGGER)
     nan_sample = {**STATE_SAMPLE, "stateEstimate.z": math.nan}
 
     for timestamp in (1500, 1520, 1540):
-        adapter._on_state(timestamp, nan_sample, MagicMock())
-    adapter._on_state(1560, STATE_SAMPLE, MagicMock())
-    adapter._on_state(1580, nan_sample, MagicMock())  # a new streak
+        fake_cflib.send("state", nan_sample, timestamp_ms=timestamp)
+    fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1560)
+    fake_cflib.send("state", nan_sample, timestamp_ms=1580)  # a new streak
 
     assert [record.levelno for record in caplog.records] == [logging.WARNING, logging.INFO, logging.WARNING]
     assert "isn't finite" in caplog.messages[0]
     assert caplog.messages[1] == "Finite estimates are back after 3 dropped state packets"
 
 
-def test_drone_status_is_unknown_until_the_first_state_arrives(adapter: CrazyflieAdapter) -> None:
-    # Unknown is None, never a made-up "all flags false".
-    assert snapshot_of(adapter).drone_status is None
+def test_drone_status_is_unknown_until_the_first_state_arrives(clock: StreamingSimClock) -> None:
+    # Unknown is None, never a made-up "all flags false". Only before connecting: connect() waits for the status.
+    assert snapshot_of(CrazyflieAdapter(clock)).drone_status is None
 
 
 def test_the_state_block_fits_in_one_log_block() -> None:
@@ -180,7 +180,7 @@ def test_the_take_off_block_fits_in_one_log_block() -> None:
 
 
 def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     sample = {  # a value with 4 significant digits in each pair: FP16 keeps about 3.3
         "pid_attitude.roll_outI": 1.234,
@@ -197,7 +197,7 @@ def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
     before = snapshot_of(adapter)
 
     with caplog.at_level(logging.DEBUG, logger=ADAPTER_LOGGER):
-        adapter._on_controller(3000, sample, MagicMock())
+        fake_cflib.send("controller", sample, timestamp_ms=3000)
 
     assert [r.getMessage() for r in caplog.records] == [
         "Controller block: drone_time=3.000 attitude_integral_deg_per_s=[1.234, -0.25] rate_integral=[1234, -56] "
@@ -208,8 +208,10 @@ def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
 
 
 def test_a_take_off_block_sample_is_one_debug_line_and_never_telemetry(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+    fake_cflib: FakeCflib, clock: StreamingSimClock, caplog: pytest.LogCaptureFixture
 ) -> None:
+    adapter = CrazyflieAdapter(clock, is_take_off_log_enabled=True)
+    adapter.connect()
     sample = {
         "stateEstimate.roll": 0.42,
         "stateEstimate.pitch": -0.9,
@@ -222,7 +224,7 @@ def test_a_take_off_block_sample_is_one_debug_line_and_never_telemetry(
     before = snapshot_of(adapter)
 
     with caplog.at_level(logging.DEBUG, logger=ADAPTER_LOGGER):
-        adapter._on_take_off_block(3010, sample, MagicMock())
+        fake_cflib.send("take_off", sample, timestamp_ms=3010)
 
     assert [r.getMessage() for r in caplog.records] == [
         "Take-off block: drone_time=3.010 roll_deg=0.42 pitch_deg=-0.90 yaw_deg=1.00 "
@@ -233,7 +235,7 @@ def test_a_take_off_block_sample_is_one_debug_line_and_never_telemetry(
 
 
 def test_a_diagnostic_sample_is_one_debug_line_and_never_telemetry(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     sample = {
         "stateEstimate.roll": 1.5,
@@ -250,7 +252,7 @@ def test_a_diagnostic_sample_is_one_debug_line_and_never_telemetry(
     before = snapshot_of(adapter)
 
     with caplog.at_level(logging.DEBUG, logger=ADAPTER_LOGGER):
-        adapter._on_diagnostic(3000, sample, MagicMock())
+        fake_cflib.send("diagnostic", sample, timestamp_ms=3000)
 
     assert [r.getMessage() for r in caplog.records] == [
         "Diagnostic: drone_time=3.000 roll_deg=1.50 pitch_deg=-2.25 yaw_deg=10.00 "
@@ -260,8 +262,8 @@ def test_a_diagnostic_sample_is_one_debug_line_and_never_telemetry(
     assert snapshot_of(adapter) == before
 
 
-def test_the_down_range_arrives_in_meters(adapter: CrazyflieAdapter) -> None:
-    adapter._on_down_range(2000, {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 1e-4}, MagicMock())
+def test_the_down_range_arrives_in_meters(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+    fake_cflib.send("down", {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 1e-4}, timestamp_ms=2000)
 
     down = snapshot_of(adapter).range_readings.down
 
@@ -270,7 +272,10 @@ def test_the_down_range_arrives_in_meters(adapter: CrazyflieAdapter) -> None:
     assert down.drone_time == 2.0
 
 
-def test_each_multi_ranger_direction_reads_its_own_variable(adapter: CrazyflieAdapter) -> None:
+def test_each_multi_ranger_direction_reads_its_own_variable(fake_cflib: FakeCflib, clock: StreamingSimClock) -> None:
+    fake_cflib.parameters["deck.bcMultiranger"] = "1"
+    adapter = CrazyflieAdapter(clock)
+    adapter.connect()
     sample = {
         "range.front": 100.0,
         "range.back": 200.0,
@@ -279,7 +284,7 @@ def test_each_multi_ranger_direction_reads_its_own_variable(adapter: CrazyflieAd
         "range.up": 8000.0,
     }
 
-    adapter._on_multiranger(2000, sample, MagicMock())
+    fake_cflib.send("multiranger", sample, timestamp_ms=2000)
     readings = snapshot_of(adapter).range_readings
 
     distances = {
@@ -303,9 +308,9 @@ def test_the_down_range_block_fits_one_log_block() -> None:
 
 
 def test_the_down_range_block_writes_the_velocity_uncertainty_from_the_larger_variance(
-    adapter: CrazyflieAdapter,
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    adapter._on_down_range(2000, {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 4e-4}, MagicMock())
+    fake_cflib.send("down", {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 4e-4}, timestamp_ms=2000)
 
     uncertainty = adapter.take_snapshot(0.05).velocity_uncertainty
     assert uncertainty is not None
