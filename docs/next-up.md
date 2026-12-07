@@ -9,7 +9,7 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-07 (Pacific)
-- **Last commit:** `2bea5d0`, #158's records, after `88d366a` (the
+- **Last commit:** `2bea5d0`, the shared cflib fake's records, after `88d366a` (the
   shared cflib fake's last step); `a55c8b4` and before are pushed, the rest
   not. Uncommitted: nothing. Pull request #36 is open for its review.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can

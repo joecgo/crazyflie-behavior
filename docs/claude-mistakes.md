@@ -75,15 +75,15 @@ entries go at the top of their section without an ID.
 | environment | 4 | 22 |
 | communication | 27 | 106 |
 | testing | 2 | 48 |
-| process | 10 | 65 |
-| **Total** | **64** | **307** |
+| process | 10 | 66 |
+| **Total** | **64** | **308** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 83 |
-| how-I-work | 53 |
+| how-I-work | 54 |
 | records-ahead-of-code | 48 |
 | weak-test | 40 |
 | vocabulary | 35 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-372 | 2026-12-07 | A commit went in with a docs test failing, its check piped through `tail` | process | how-I-work | none yet |
 | M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
 | M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | none yet |
 | M-369 | 2026-12-06 | Recommended keeping a test case that catches no planted bug, against ADR-0097 | recommendation | recommendation | none yet |
@@ -591,6 +592,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-372, 2026-12-07: A commit went in with a docs test failing, its check piped through `tail`
+
+- **What happened:** committing #158's next-up brief, Claude ran `pytest ... | tail -1 && git add ... && git commit`. The pipeline's exit code is `tail`'s, so the commit (`a1bef78`) ran although `tests/docs/test_work_dependencies.py` failed on a `#158` the brief still named.
+- **Caught at:** the printed summary, right after; fixed in the next commit, before any push.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** a command that commits only on green tests checks pytest's own exit code (`pytest -q; test $? -eq 0 && git commit`), never a piped one.
 
 ### M-368, 2026-12-06: A Python edit script wrote Windows line endings into a test file again
 
