@@ -291,7 +291,7 @@ class TakeOffAndLanding:
             self.land()
             return
         down = fresh_down_distance(snapshot)
-        if down is None or not math.isfinite(down.value) or down.value < FINAL_DESCENT_HEIGHT:
+        if down is None or down.value < FINAL_DESCENT_HEIGHT:
             self._commands.send_level_setpoint(INITIAL_CLIMB_SPEED)
         elif has_fresh_flow(snapshot):
             self._end_initial_climb(snapshot, down.value)

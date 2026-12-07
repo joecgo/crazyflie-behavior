@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED
@@ -84,8 +86,10 @@ def test_a_distance_at_its_age_limit_is_still_fresh() -> None:
         snapshot_with(down=RangeReading.invalid()),
         snapshot_with(down=RangeReading.out_of_range()),
         snapshot_with(down=RangeReading.at_distance(0.02), down_arrived=STALE),
+        snapshot_with(down=RangeReading.at_distance(math.nan)),
+        snapshot_with(down=RangeReading.at_distance(math.inf)),
     ],
-    ids=["missing", "invalid", "out of range", "stale"],
+    ids=["missing", "invalid", "out of range", "stale", "NaN", "infinite"],
 )
 def test_anything_but_a_fresh_distance_is_no_reading(snapshot: Snapshot) -> None:
     assert fresh_down_distance(snapshot) is None
