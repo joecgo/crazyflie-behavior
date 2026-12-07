@@ -73,16 +73,16 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 25 |
 | recommendation | 8 | 13 |
 | environment | 4 | 22 |
-| communication | 27 | 106 |
+| communication | 27 | 107 |
 | testing | 2 | 48 |
 | process | 10 | 66 |
-| **Total** | **64** | **308** |
+| **Total** | **64** | **309** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 83 |
+| said-without-checking | 84 |
 | how-I-work | 54 |
 | records-ahead-of-code | 48 |
 | weak-test | 40 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-373 | 2026-12-07 | A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't | communication | said-without-checking | working rule 2 (read a doc before quoting it) |
 | M-372 | 2026-12-07 | A commit went in with a docs test failing, its check piped through `tail` | process | how-I-work | none yet |
 | M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
 | M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | none yet |
@@ -592,6 +593,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-373, 2026-12-07: A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't
+
+- **What happened:** asking where bug planting is required (test-rules work order), Claude's dialog said "one plant everywhere" changes `CLAUDE.md`'s definition of done. That line says new tests are "proven by bug planting (`docs/coding-style.md`)", which one plant still meets. Claude carried the work order's note, written for two other options, onto a new one without reading the line.
+- **Caught at:** writing ADR-0108's consequences, before anything was committed; Joe was told in the next message.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2 (read a doc before quoting it).
+- **Takeaway:** a cost written for one option is checked again before it's put on another.
 
 ### M-372, 2026-12-07: A commit went in with a docs test failing, its check piped through `tail`
 

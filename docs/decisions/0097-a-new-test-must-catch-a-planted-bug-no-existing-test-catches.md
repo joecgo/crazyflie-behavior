@@ -1,6 +1,6 @@
 # 0097: A new test must catch a planted bug no existing test catches
 
-- **Status:** Accepted
+- **Status:** Superseded by [0108](0108-new-tests-come-from-an-approved-list-and-must-catch-their-planted-bug-alone-in-their-test-folder.md) (2026-12-07): the duplicate check runs the new test's folder, not the whole suite, and one plant per test is enough outside safety code. The unique-catch rule and the two looks (backlog #174) still hold.
 - **Date:** 2026-11-29
 - **Origin:** AI recommendation accepted (the question came from Joe, after an outside review called the suite bloated)
 

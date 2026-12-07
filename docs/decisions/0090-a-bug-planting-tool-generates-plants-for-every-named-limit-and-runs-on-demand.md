@@ -1,6 +1,6 @@
 # 0090: A bug-planting tool generates plants for every named limit and runs on demand
 
-- **Status:** Accepted
+- **Status:** Superseded by [0109](0109-boundary-checks-are-for-safety-code-only-and-no-bug-planting-tool-is-built.md) (2026-12-07): no tool is built, and the boundary plants are for safety code only, by hand. What a boundary plant is still holds.
 - **Date:** 2026-11-24
 - **Origin:** AI recommendation accepted (the tool generated from the code,
   run on demand, and the coding-style line).

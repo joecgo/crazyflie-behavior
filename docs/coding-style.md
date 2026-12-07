@@ -185,20 +185,29 @@ each.
 
 ## Tests
 
-- **Prove every new test by bug planting** (see the glossary): break the
-  behavior the test guards, one small change at a time, and check that the
-  test fails, fails on its own (an escaped KeyboardInterrupt or crash stops
-  the whole run) and doesn't hang. Then restore the code. A test that no
-  planted bug can fail is a gap.
-- **A new test must catch a planted bug no existing test catches**: run the
-  existing tests against each plant too. If they all catch it, make the new
-  test a parametrized case of an existing one or drop it
-  ([ADR-0097](decisions/0097-a-new-test-must-catch-a-planted-bug-no-existing-test-catches.md)).
-- **For a limit, plant the other comparison** and, for a time limit, the
-  limit plus 0.8 of a tick period (`0.8 / TICK_RATE`, 0.04 s at 20 Hz). A
-  test one whole tick past the limit lets that pass. This covers what the
-  bug-planting tool, once built, can't see, such as a typed number
-  ([ADR-0090](decisions/0090-a-bug-planting-tool-generates-plants-for-every-named-limit-and-runs-on-demand.md)).
+- **Joe approves a test list first.** Before writing tests, list each test's
+  name, the bug it would catch, and why that's likely to break as the project
+  grows; Joe cuts any they don't want. New code counts as likely to break, and
+  so does a bug that already happened (a field finding or a logged mistake).
+  Safety code's tests (see the glossary) aren't cut on that ground: a failsafe
+  that rarely changes still needs its test
+  ([ADR-0108](decisions/0108-new-tests-come-from-an-approved-list-and-must-catch-their-planted-bug-alone-in-their-test-folder.md)).
+- **Prove every new test by bug planting** (see the glossary): plant the bug
+  the list names for it, and check that the test fails, fails on its own (an
+  escaped KeyboardInterrupt or crash stops the whole run) and doesn't hang.
+  In safety code, also break the rest of the behavior the test guards, one
+  small change at a time. Then restore the code. A test that no planted bug
+  can fail is a gap.
+- **A new test must catch a planted bug no other test in its folder
+  catches**: run the folder under `tests/` that mirrors the source's
+  (`tests/drone/crazyflie/` for the Crazyflie adapter) against each plant. If
+  each plant also fails another test there, make the new test a
+  parametrized case of an existing one or drop it (ADR-0108).
+- **Boundary checks are for safety code only.** For a limit there, plant the
+  other comparison and, for a time limit, the limit plus 0.8 of a tick period
+  (`0.8 / TICK_RATE`, 0.04 s at 20 Hz). A test one whole tick past the limit
+  lets that pass. Outside safety code, no exact-edge tests and no limit plants
+  ([ADR-0109](decisions/0109-boundary-checks-are-for-safety-code-only-and-no-bug-planting-tool-is-built.md)).
 - **Compare computed floats with `pytest.approx`**, never `==`: most decimals
   (0.1, 0.3) aren't exact in binary, so `0.1 + 0.2 == 0.3` is false. `==` is
   fine for a value passed through unchanged, or for exact values (whole
