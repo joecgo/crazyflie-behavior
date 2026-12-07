@@ -10,9 +10,8 @@ Milestones so far:
   architecture, the drone interface, the tick loop and the first programs.
   Reached when that first hover passes.
   - Goal: a reliable take-off, hover and landing.
-- **Airworthy:** the refactor toward ARCHITECTURE.md's target, simulated
-  flights and replay tests, a review and docs process that works for Joe and
-  Claude, and a project tour. Reached when the First flight suite passes on
+- **Airworthy:** the refactor toward ARCHITECTURE.md's target, a review
+  and docs process that works for Joe and Claude, and a project tour. Reached when the First flight suite passes on
   the refactored code and the tour is published. Goals, each with when it's
   done:
   1. Refactor toward the target. Done when every row of ARCHITECTURE.md
@@ -22,9 +21,7 @@ Milestones so far:
      silent about it.
   3. The review and docs process. Done when each of the 2026-11-13 workflow
      recommendations (W1-W16) is adopted, deferred or rejected.
-  4. Simulated flights and replay tests. Done when the programs fly in the
-     simulator and recorded real flights replay, both in continuous
-     integration.
+  4. Moved out of *Airworthy*, with no milestone set (Joe, 2026-12-06).
   5. No flight regresses. The baseline is First flight 6 (2026-11-14). A
      regression suite (failsafe low, failsafe high, and a 0.5 m hover for
      5 s with chirps) is flown partway through (after the take-off and

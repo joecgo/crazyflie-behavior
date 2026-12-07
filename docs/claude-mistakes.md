@@ -71,26 +71,26 @@ entries go at the top of their section without an ID.
 |---|---|---|
 | design | 8 | 28 |
 | safety design | 5 | 25 |
-| recommendation | 7 | 13 |
-| environment | 4 | 21 |
-| communication | 26 | 106 |
+| recommendation | 8 | 13 |
+| environment | 4 | 22 |
+| communication | 27 | 106 |
 | testing | 2 | 48 |
-| process | 9 | 65 |
-| **Total** | **61** | **306** |
+| process | 10 | 65 |
+| **Total** | **64** | **307** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 83 |
-| how-I-work | 51 |
+| how-I-work | 53 |
 | records-ahead-of-code | 48 |
 | weak-test | 40 |
 | vocabulary | 35 |
-| environment | 21 |
+| environment | 22 |
 | safety-judgment | 19 |
+| recommendation | 18 |
 | window-between-steps | 18 |
-| recommendation | 17 |
 | message-misstates-outcome | 16 |
 | reading-field-data | 15 |
 | leftover-state | 4 |
@@ -112,6 +112,10 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
+| M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | none yet |
+| M-369 | 2026-12-06 | Recommended keeping a test case that catches no planted bug, against ADR-0097 | recommendation | recommendation | none yet |
+| M-368 | 2026-12-06 | A Python edit script wrote Windows line endings into a test file again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-367 | 2026-12-06 | A second work session wrote the next-up brief directly | process | how-I-work | none yet |
 | M-366 | 2026-12-06 | A review-queue line pointed at the wrong class's `sleep_until` | process | said-without-checking | none yet |
 | M-365 | 2026-12-06 | Test code with a `\n` escape sent through a Bash heredoc again, against M-256's guard | environment | environment | M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc |
@@ -485,6 +489,33 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-371, 2026-12-06: Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule
+
+- **What happened:** applying `drafts/milestone-move.md`, Claude wrote ADR-0108 for moving the simulator and replay tests out of *Airworthy*. The next-up brief it had just read says moving work between milestones needs no ADR (Joe, 2026-12-04, for C8). Joe asked why a change in priorities needed an ADR; the ADR was removed.
+- **Caught at:** Joe's question, the same work session.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 7 (read the records plainly before acting).
+- **Takeaway:** a draft from another work session gets checked against the records before it's applied, not copied as written.
+
+### M-370, 2026-12-06: A choice dialog asked about new test names with no code to show them
+
+- **What happened:** at the end of moving two test files onto the shared fake (#158), Claude's choice dialog listed the fake's and the helpers' new names (`send`, `mark_calls`, `calls_since_mark` and others) and asked whether to keep them, with no code. Joe said he had no idea what it meant. The second try showed before-and-after code but didn't say where it runs, and Joe asked.
+- **Caught at:** Joe's answers to the dialog, the same work session.
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** none yet.
+- **Takeaway:** a question about code names the file and test it's in and quotes those lines, as the explain-back rule asks.
+
+### M-369, 2026-12-06: Recommended keeping a test case that catches no planted bug, against ADR-0097
+
+- **What happened:** the hover test's "without a position estimate" case caught no planted bug the other case missed. Claude recommended keeping it, because it "still runs the climb's no-estimate handover", though the test checks only the calls after the climb. ADR-0097 says such a case goes.
+- **Caught at:** Joe asked why, in the choice dialog, the same work session. The case is dropped.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** none yet.
+- **Takeaway:** before recommending to keep a test, check its plant results against ADR-0097; running code isn't testing it.
+
 ### M-355, 2026-12-06: The landing at disconnect's docstring said it finishes a take-off
 
 - **What happened:** `_land_and_wait_for_touchdown`'s docstring, rewritten for ADR-0104, began "Land, or finish a take-off or landing under way". It never finishes a take-off: `land()` during the initial climb starts the final descent, and after the hand-over it starts the landing approach. The name didn't say it's the backup for a tick loop that ended with the drone airborne either. Sonnet, asked to explain it, got it wrong at least once. Renamed `_land_at_disconnect`, with a docstring that says it cuts a take-off short, and a glossary row, *Landing at disconnect*.
@@ -560,6 +591,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-368, 2026-12-06: A Python edit script wrote Windows line endings into a test file again
+
+- **What happened:** moving `test_adapter_commands.py` onto the shared fake (#158), Claude's edit script saved it with `Path.write_text`, which on Windows writes CRLF.
+- **Caught at:** `tests/test_line_endings.py`, in the full run before any commit, the same work session.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
+- **Takeaway:** the guard worked as built. An edit script writes bytes, or passes `newline="\n"`.
 
 ### M-367, 2026-12-06: A second work session wrote the next-up brief directly
 
