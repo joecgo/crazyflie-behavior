@@ -7,6 +7,7 @@ import math
 from unittest.mock import Mock
 
 import pytest
+from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
@@ -167,24 +168,30 @@ def test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_
     )
 
 
+# The backup's end is worked out in the test, so the cases are times past it.
+@pytest.mark.parametrize(
+    ("time_past_the_limit", "is_past_the_limit"), limit_cases_in_seconds(0.0, crossed_at_the_limit=True)
+)
 def test_without_a_position_estimate_the_landing_approach_waits_a_backup_past_the_end_of_its_go_to_for_the_down_range(
-    flying_without_an_estimate: TakeOffAndLanding, commands: Mock, caplog: pytest.LogCaptureFixture
+    flying_without_an_estimate: TakeOffAndLanding,
+    commands: Mock,
+    caplog: pytest.LogCaptureFixture,
+    time_past_the_limit: float,
+    is_past_the_limit: bool,
 ) -> None:
     # The drone trails the move, so it is still above the final descent height when the move ends (ADR-0068).
     flying_without_an_estimate.land()
     duration = commands.go_to_relative.call_args.args[1]
-    backup_ends = START + duration + LANDING_APPROACH_BACKUP
+    backup_ends = START + duration + LANDING_APPROACH_BACKUP  # in the order land() adds them, so it's exact
+    time = backup_ends + time_past_the_limit
     still_above = FINAL_DESCENT_HEIGHT + 0.05
 
-    def update_at(time: float) -> None:
-        flying_without_an_estimate.update(
-            snapshot_at(time, down=still_above, velocity_uncertainty=Stamped(FLOW, time, None), has_position=False)
-        )
+    flying_without_an_estimate.update(
+        snapshot_at(time, down=still_above, velocity_uncertainty=Stamped(FLOW, time, None), has_position=False)
+    )
 
-    update_at(backup_ends - TICK / 2)
-    commands.send_level_setpoint.assert_not_called()
-    assert "hasn't reached the final descent height" not in caplog.text
-
-    update_at(backup_ends + TICK / 2)
-    assert last_level_setpoint(commands) == pytest.approx(-FINAL_DESCENT_SPEED)
-    assert "hasn't reached the final descent height" in caplog.text
+    if is_past_the_limit:
+        assert last_level_setpoint(commands) == pytest.approx(-FINAL_DESCENT_SPEED)
+    else:
+        commands.send_level_setpoint.assert_not_called()
+    assert ("hasn't reached the final descent height" in caplog.text) == is_past_the_limit

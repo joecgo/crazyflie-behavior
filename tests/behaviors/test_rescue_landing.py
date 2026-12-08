@@ -4,6 +4,7 @@ import logging
 from dataclasses import replace
 
 import pytest
+from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.behaviors.rescue_landing import LANDING_TIME_LIMIT, RescueLanding
 from crazyflie_behavior.geometry import Vector3
@@ -86,18 +87,20 @@ def test_a_refused_landing_ends_it_with_an_error_naming_the_reason(caplog: pytes
     assert safety_layer.requests == [Land()]  # it doesn't ask again
 
 
-def test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit(caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize(("time", "is_past_the_limit"), limit_cases_in_seconds(LANDING_TIME_LIMIT))
+def test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit(
+    time: float, is_past_the_limit: bool, caplog: pytest.LogCaptureFixture
+) -> None:
     safety_layer = SafetyLayerStandIn()
     rescue_landing = RescueLanding()
     rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
-    assert not rescue_landing.tick(snapshot(LANDING_TIME_LIMIT, FLYING), safety_layer)  # at exactly the limit
     with caplog.at_level(logging.ERROR):
-        is_done = rescue_landing.tick(snapshot(LANDING_TIME_LIMIT + 0.05, FLYING), safety_layer)
+        is_done = rescue_landing.tick(snapshot(time, FLYING), safety_layer)
 
-    assert is_done
-    assert rescue_landing.has_failed
-    assert "still reports flying" in caplog.text
+    assert is_done == is_past_the_limit
+    assert rescue_landing.has_failed == is_past_the_limit
+    assert ("still reports flying" in caplog.text) == is_past_the_limit
 
 
 def test_a_tick_without_a_drone_status_is_a_bug_the_safety_pre_check_rules_out() -> None:

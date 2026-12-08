@@ -208,6 +208,12 @@ each.
   (`0.8 / TICK_RATE`, 0.04 s at 20 Hz). A test one whole tick past the limit
   lets that pass. Outside safety code, no exact-edge tests and no limit plants
   ([ADR-0109](decisions/0109-boundary-checks-are-for-safety-code-only-and-no-bug-planting-tool-is-built.md)).
+- **A safety-code test at a limit takes its cases from `tests/limit_test_helpers.py`:**
+  `limit_cases_in_seconds` for a time limit, whose step stays under that plant;
+  `limit_cases` with the test's own `step` for any other limit. Each gives
+  just under, at and just over the limit, with whether the limit is crossed
+  there
+  ([ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md)).
 - **Compare computed floats with `pytest.approx`**, never `==`: most decimals
   (0.1, 0.3) aren't exact in binary, so `0.1 + 0.2 == 0.3` is false. `==` is
   fine for a value passed through unchanged, or for exact values (whole

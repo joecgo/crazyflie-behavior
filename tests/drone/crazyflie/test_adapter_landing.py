@@ -24,6 +24,7 @@ from tests.drone.crazyflie.adapter_test_helpers import (
     update_from_a_new_snapshot,
 )
 from tests.fake_cflib import FakeCflib, StreamingSimClock
+from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
@@ -486,18 +487,30 @@ def test_the_high_level_final_descent_and_its_time_limit_use_the_final_descent_s
     assert z == pytest.approx(-speed * duration)
 
 
+# The time limit counts from when the final descent starts, so the cases are times past it.
+@pytest.mark.parametrize(
+    ("time_past_the_limit", "is_past_the_limit"), limit_cases_in_seconds(0.0, crossed_at_the_limit=True)
+)
 def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
+    adapter: CrazyflieAdapter,
+    clock: BoundedSimClock,
+    fake_cflib: FakeCflib,
+    time_past_the_limit: float,
+    is_past_the_limit: bool,
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
     tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
-    final_descent_starts = clock.now()
-    limit = HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
-
-    while not motors_stopped(fake_cflib):
+    # In the order final_descent_deadline() adds them, so it's exact.
+    deadline = clock.now() + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
+    while clock.now() + 2 * TICK < deadline:
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
+    assert not motors_stopped(fake_cflib)
 
-    assert final_descent_starts + limit <= clock.now() < final_descent_starts + limit + TICK
+    clock.sleep_until(deadline + time_past_the_limit)
+    send_down_range(fake_cflib, OUT_OF_RANGE)
+    adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
+
+    assert motors_stopped(fake_cflib) == is_past_the_limit
 
 
 def test_a_land_during_the_final_descent_does_not_restart_the_landing(
@@ -919,38 +932,23 @@ def test_shutdown_waits_no_longer_than_its_time_limit_and_warns(
 
 
 @pytest.mark.usefixtures("no_wait_after_the_silence")
-def test_an_old_not_flying_status_does_not_end_the_wait(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
+@pytest.mark.parametrize(("status_age", "is_stale"), limit_cases_in_seconds(STALE_AFTER))
+def test_a_not_flying_status_ends_the_wait_until_its_age_limit(
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, status_age: float, is_stale: bool
 ) -> None:
-    # Sent once, never refreshed: the link may have gone quiet. One tick past its age limit (ADR-0081).
-    land_until_the_motors_stop(adapter, clock, fake_cflib)
-    send_state(fake_cflib, status=ON_THE_FLOOR)
-    fake_cflib.muted_blocks.add("state")
-    clock.advance(STALE_AFTER + TICK)
-    closed_at = record_link_close_time(clock, fake_cflib)
-    started_at = clock.now()
-
-    adapter.disconnect()
-
-    assert closed_at == [pytest.approx(started_at + NOT_FLYING_TIME_LIMIT)]
-
-
-@pytest.mark.usefixtures("no_wait_after_the_silence")
-def test_a_not_flying_status_at_its_age_limit_ends_the_wait(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
-) -> None:
-    # Still fresh at exactly its age limit (ADR-0081).
+    # Sent once, never refreshed: the link may have gone quiet. Still fresh at exactly its age limit (ADR-0081); once
+    # stale, the wait runs to its time limit.
     land_until_the_motors_stop(adapter, clock, fake_cflib)
     skip_to_a_whole_second(clock)
     send_state(fake_cflib, status=ON_THE_FLOOR)
     fake_cflib.muted_blocks.add("state")
-    clock.advance(STALE_AFTER)
+    clock.advance(status_age)
     closed_at = record_link_close_time(clock, fake_cflib)
     started_at = clock.now()
 
     adapter.disconnect()
 
-    assert closed_at == [started_at]
+    assert closed_at == [pytest.approx(started_at + NOT_FLYING_TIME_LIMIT) if is_stale else started_at]
 
 
 def test_shutdown_reports_a_locked_drone(
@@ -1041,36 +1039,22 @@ def test_each_snapshot_judges_whether_the_drone_may_be_flying_on_its_own_status_
     assert adapter.take_snapshot(TICK).may_be_flying  # unsure, so flying (ADR-0039)
 
 
-def test_an_old_on_the_floor_status_counts_as_unknown_so_it_lands(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
+@pytest.mark.parametrize(("status_age", "is_stale"), limit_cases_in_seconds(STALE_AFTER))
+def test_an_on_the_floor_status_counts_until_its_age_limit_so_land_just_stops_the_motors(
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, status_age: float, is_stale: bool
 ) -> None:
-    # The status stream stalled one tick past its age limit (ADR-0081), after the take-off grace.
-    # The drone may be flying: landing is safe, stopping the motors could drop it.
-    clock.advance(TAKE_OFF_STATUS_GRACE)
-    send_state(fake_cflib, status=ON_THE_FLOOR)
-    clock.advance(STALE_AFTER + TICK)
-    update_from_a_new_snapshot(adapter)
-
-    adapter.land()
-
-    assert len(landing_approach_moves(fake_cflib)) == 1
-    assert not motors_stopped(fake_cflib)
-
-
-def test_an_on_the_floor_status_at_its_age_limit_still_counts_so_land_just_stops_the_motors(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
-) -> None:
-    # Still fresh at exactly its age limit (ADR-0081), after the take-off grace.
+    # Still fresh at exactly its age limit (ADR-0081), after the take-off grace. Once the status stream has stalled
+    # past it, the drone may be flying: landing is safe, stopping the motors could drop it.
     clock.advance(TAKE_OFF_STATUS_GRACE)
     skip_to_a_whole_second(clock)
     send_state(fake_cflib, status=ON_THE_FLOOR)
-    clock.advance(STALE_AFTER)
+    clock.advance(status_age)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
-    assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == []
-    assert motors_stopped(fake_cflib)
+    assert len(landing_approach_moves(fake_cflib)) == (1 if is_stale else 0)
+    assert motors_stopped(fake_cflib) == (not is_stale)
 
 
 # --- A lost link (ADR-0084, ADR-0086) -------------------------------------------------
