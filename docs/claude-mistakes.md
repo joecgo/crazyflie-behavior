@@ -69,31 +69,31 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 29 |
+| design | 8 | 30 |
 | safety design | 5 | 27 |
-| recommendation | 8 | 13 |
-| environment | 4 | 24 |
-| communication | 27 | 108 |
-| testing | 2 | 49 |
-| process | 10 | 66 |
-| **Total** | **64** | **316** |
+| recommendation | 8 | 14 |
+| environment | 4 | 25 |
+| communication | 28 | 109 |
+| testing | 2 | 50 |
+| process | 10 | 68 |
+| **Total** | **65** | **323** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 84 |
-| how-I-work | 54 |
+| said-without-checking | 87 |
+| how-I-work | 56 |
 | records-ahead-of-code | 49 |
 | weak-test | 41 |
 | vocabulary | 36 |
-| environment | 24 |
+| environment | 25 |
 | safety-judgment | 21 |
-| recommendation | 18 |
+| recommendation | 19 |
 | window-between-steps | 18 |
 | message-misstates-outcome | 16 |
 | reading-field-data | 15 |
-| leftover-state | 4 |
+| leftover-state | 5 |
 <!-- end generated -->
 
 Of the 33 I pointed out up to 2026-11-16, a later Claude review would
@@ -112,6 +112,14 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-388 | 2026-12-07 | The test list said no test reached `FaultDrone.take_snapshot`, then the build made one | testing | said-without-checking | ADR-0108's plant and duplicate check |
+| M-387 | 2026-12-07 | A Python edit script wrote Windows line endings into four records again | environment | environment | working rule 11; `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
+| M-386 | 2026-12-07 | A take-off didn't end the ignored-estimate-reset streak, so a later flight's refusal went unlogged | design | leftover-state | REVIEW.md Q-18, which now names this entry; the new test |
+| M-385 | 2026-12-07 | Passed on a review finding that misread the coding style's query rule, marked confirmed | communication | said-without-checking | working rule 7; the project review's step 8 now reads a finding that cites a rule against the rule's plain words before marking it verified |
+| M-384 | 2026-12-07 | The next-up brief said the review queue was empty after this session added ADR-0111's decisions | process | how-I-work | the brief's "Keep it current" rule |
+| M-383 | 2026-12-07 | The next-up brief kept a stale last commit and "nothing uncommitted", and named pull request #38 as a bare number | process | how-I-work | the brief's "Keep it current" rule; `tests/docs/test_work_dependencies.py` for the bare number |
+| M-382 | 2026-12-07 | Recommended a `streak.py` in the Crazyflie adapter against ADR-0100's helpers-module rule | recommendation | recommendation | working rule 5 (search the backlog and the ADR index before recommending) |
+| M-381 | 2026-12-07 | Said the adapter hand-writes five once-per-streak flags, counting a counter the plan leaves alone | communication | said-without-checking | working rule 2 (read the code, not an old count of it) |
 | M-380 | 2026-12-07 | A Python edit script wrote Windows line endings into eight files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-379 | 2026-12-07 | The missing-value table's test used a term not in the glossary and named locals by their kind | communication | vocabulary | REVIEW.md Q-38 and Q-58, which now name this entry |
 | M-378 | 2026-12-07 | The missing-value table's completeness test let a new value skip the not-finite case | testing | weak-test | the completeness test itself (ADR-0110) |
@@ -498,6 +506,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-385, 2026-12-07: Passed on a review finding that misread the coding style's query rule, marked confirmed
+
+- **What happened:** ADR-0111's project review reported that `Streak.starts()` breaks the coding style's "a function that changes state says so in its name", marked it confirmed, and offered to record an exception. The rule is about queries, functions worded as a question; `starts` names the state change and isn't one. The `/code-review` finding was passed on without reading the rule plainly.
+- **Caught at:** Joe's answer to the rename question, before any change.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 7; the project review's step 8 now reads a finding that cites a rule against the rule's plain words before marking it verified.
+- **Takeaway:** applies to reviews. The pattern is past its third entry, so its step on the escalation ladder is the line in `/project-review`'s step 8.
+
 ### M-371, 2026-12-06: Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule
 
 - **What happened:** applying `drafts/milestone-move.md`, Claude wrote ADR-0108 for moving the simulator and replay tests out of *Airworthy*. The next-up brief it had just read says moving work between milestones needs no ADR (Joe, 2026-12-04, for C8). Joe asked why a change in priorities needed an ADR; the ADR was removed.
@@ -600,6 +617,69 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-388, 2026-12-07: The test list said no test reached `FaultDrone.take_snapshot`, then the build made one
+
+- **What happened:** ADR-0112's test list kept a test that `take_snapshot` returns the wrapped drone's snapshot, since the forged low battery drone overrides `take_snapshot` and "no existing test reaches the base class's version". Building it, Claude had that drone call `super().take_snapshot()`, so 23 of its tests reach it. Joe dropped the test (ADR-0108).
+- **Caught at:** the test's plant, by ADR-0108's duplicate check, before commit.
+- **Kind:** testing.
+- **Pattern:** said-without-checking.
+- **Guard:** ADR-0108's plant and duplicate check.
+- **Takeaway:** a test list's "no other test reaches it" depends on how the new code will be called: decide that before writing the list. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-387, 2026-12-07: A Python edit script wrote Windows line endings into four records again
+
+- **What happened:** recording ADR-0112, Claude's edit script used `read_text`/`write_text`, which on Windows write CRLF, in the backlog, the ADR index, the review queue and ADR-0041, against M-380's takeaway from the same day.
+- **Caught at:** git's line-ending warnings on the next `git diff --stat`; turned back to LF with `sed` and checked with `git ls-files --eol`, before any commit.
+- **Kind:** environment.
+- **Pattern:** environment.
+- **Guard:** working rule 11; `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
+- **Takeaway:** the fifth slip past this guard (M-256, M-278, M-368, M-375, M-380). A takeaway here doesn't reach the next edit script, since this log isn't read before writing one; Joe added working rule 11 to `CLAUDE.md`, which every work session reads (2026-12-07). Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-386, 2026-12-07: A take-off didn't end the ignored-estimate-reset streak, so a later flight's refusal went unlogged
+
+- **What happened:** `reset_estimate()`'s once-per-streak warning ended its streak only when a reset went through. The hover streak also ends at each take-off; this one didn't, so a reset ignored just after a second take-off logged nothing when no reset went through between flights (ADR-0020's "never hide a failure"). Older code, from ADR-0054.
+- **Caught at:** `/code-review` in ADR-0111's project review; fixed with `test_a_take_off_ends_the_streak_of_ignored_estimate_resets`, before commit.
+- **Kind:** design.
+- **Pattern:** leftover-state.
+- **Guard:** REVIEW.md Q-18, which now names this entry; the new test.
+- **Takeaway:** a streak whose condition comes back with each flight ends at each take-off. The pattern is past its third entry; no cheap mechanism finds a path that should end a streak, so Q-18 stays.
+
+### M-384, 2026-12-07: The next-up brief said the review queue was empty after this session added ADR-0111's decisions
+
+- **What happened:** the session that logged M-383 added ADR-0111's two decisions to the review queue and left the brief's "Review queue: empty" line, the same stale-status-line slip.
+- **Caught at:** `/code-review` in ADR-0111's project review; fixed before commit.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** the brief's "Keep it current" rule.
+- **Takeaway:** a records step ends by re-reading the brief's status lines: last commit, uncommitted, the review queue. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-383, 2026-12-07: The next-up brief kept a stale last commit and "nothing uncommitted", and named pull request #38 as a bare number
+
+- **What happened:** the records for opening pull request #38 updated the brief's "In progress" and "Last reviewed" but left "Last commit" at `13ca247` and "Uncommitted: nothing" while three records files were uncommitted, and wrote "pull requests #37 and #38", which reads #38 as a backlog row.
+- **Caught at:** the next work session: `tests/docs/test_work_dependencies.py` failed on the bare #38, and reading the diff showed the stale lines. Fixed before any commit.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** the brief's "Keep it current" rule; `tests/docs/test_work_dependencies.py` for the bare number.
+- **Takeaway:** a records edit to the brief also updates its "Last commit" and "Uncommitted" lines. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-382, 2026-12-07: Recommended a `streak.py` in the Crazyflie adapter against ADR-0100's helpers-module rule
+
+- **What happened:** the placement question for the `Streak` helper recommended a new `drone/crazyflie/streak.py`; ADR-0100 says a helper several modules need goes in a helpers module named for its job and ending in `helpers`. The ADR index wasn't searched before recommending.
+- **Caught at:** reading ADR-0100 before writing ADR-0111, after Joe had chosen `log_helpers.py`.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** working rule 5 (search the backlog and the ADR index before recommending).
+- **Takeaway:** a new module's name is checked against ADR-0100 before it's offered. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-381, 2026-12-07: Said the adapter hand-writes five once-per-streak flags, counting a counter the plan leaves alone
+
+- **What happened:** told Joe the `Streak` helper would replace five flags, the 2026-11-13 draft's count, and listed `log_blocks.py`'s dropped-estimate warning; that one is `_dropped_state_count`, which the draft itself says to leave. Four flags remain.
+- **Caught at:** reading `log_blocks.py` before the edit; corrected in the next message.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2 (read the code, not an old count of it).
+- **Takeaway:** a count from an old draft is checked against the code before it's said. Not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-380, 2026-12-07: A Python edit script wrote Windows line endings into eight files again
 

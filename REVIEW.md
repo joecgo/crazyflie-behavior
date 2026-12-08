@@ -85,7 +85,8 @@ A review walks only the sections for the paths it touches:
   constructor sets either reset or kept on purpose? Check against the field
   list, not memory. (M-073)
 - **Q-18.** A flag that limits a log line to once per streak: is it cleared on every
-  path that ends the streak, not only the usual one? (M-074)
+  path that ends the streak, not only the usual one? A streak whose condition
+  comes back with each flight ends at each take-off. (M-074, M-386)
 - **Q-19.** For each cleanup path: what if an interruption lands between two lines (log
   lines included), or comes twice? Is everything that needs cleaning up started inside the `try`
   that cleans it up? (M-018, M-020, M-040, M-053)
@@ -292,4 +293,5 @@ packet's file name:
 | 2026-12-05 | `bee4865` to `1523ba4` | [#35](https://github.com/joecgo/crazyflie-behavior/pull/35), closed unmerged | ADR-0104 (take-off and landing decides from the tick's snapshot) and its project review's seven fixes, with tour chapter 1's lost-link script. `ad69e54` is quoted in its summary. Led to ADR-0105 (the first-snapshot decorator, disconnect's measured `dt`), Q-59 and a coding-style pattern |
 | 2026-12-06 | `1523ba4` to `bc3faf0` | [#36](https://github.com/joecgo/crazyflie-behavior/pull/36), closed unmerged | ADR-0105 and its project review's ten fixes. No comments from Joe |
 | 2026-12-07 | `bc3faf0` to `4e8b747` | [#37](https://github.com/joecgo/crazyflie-behavior/pull/37), open | The shared cflib fake (ADR-0106, ADR-0107) and the test rules (ADR-0108, ADR-0109) |
-| Next | | none yet | Everything after `4e8b747`. Joe finished the line-by-line read of the code during the pull request reviews (2026-12-07). `reviewed` is on GitHub at `0846826`, and the `review-base/*` branches stay so the diffs stay viewable |
+| 2026-12-07 | `4e8b747` to `c424f7f` | [#38](https://github.com/joecgo/crazyflie-behavior/pull/38), open | ADR-0110: non-finite values count as missing, and the missing-value table |
+| Next | | none yet | Everything after `c424f7f`. Joe finished the line-by-line read of the code during the pull request reviews (2026-12-07). `reviewed` is on GitHub at `0846826`, and the `review-base/*` branches stay so the diffs stay viewable |

@@ -170,6 +170,8 @@ number, so renumbering means updating those guards.
 10. Run `/project-review` before committing changes to the safety layer, the
     Crazyflie adapter or the tick loop, and never push a commit that fails
     its tests.
+11. An edit script reads and writes bytes (or opens with `newline=""`), never
+    `read_text`/`write_text`: the repository keeps LF and Windows writes CRLF.
 
 ## Shared language
 

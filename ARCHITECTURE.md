@@ -47,7 +47,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`. All frozen (ADR-0018). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
-| `log_helpers.py` | Helpers that put values into words for log messages, such as `yes_or_no` (ADR-0100). |
+| `log_helpers.py` | Helpers for log messages: `yes_or_no` puts a value into words (ADR-0100), and `Streak` tells when a repeating condition is new, for a line once per streak (ADR-0111). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and the limits the safety layer and the adapters share. |
 | `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |
@@ -59,7 +59,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/tick_step.py` | The order of one tick. |
 | `recording/` | A recording's format and reading it back (`encoding.py`), and the recorder (`recorder.py`): one JSON Lines file per run, written on the tick's thread. An error stops the recording, never the flight (ADR-0034, ADR-0087, ADR-0088). |
-| `programs/` | Putting it together: the clock, the drone, the safety layer, the behavior and the loop; logging; the interrupt signal; exit codes (ADR-0028). `failsafe_fault.py` holds fault injection, for test programs only (ADR-0041). |
+| `programs/` | Putting it together: the clock, the drone, the safety layer, the behavior and the loop; logging; the interrupt signal; exit codes (ADR-0028). `faults/` holds the fault drones, for the test programs a fitness function lists (ADR-0041, ADR-0112). |
 | `tools/` (repository root) | Standalone scripts that may use cflib. `src/` never imports them (ADR-0002). |
 | `analysis/` (repository root) | Scripts whose numbers or charts a committed doc cites. They read committed recordings only. `src/` never imports them, and they never import cflib (ADR-0092). |
 
@@ -142,13 +142,13 @@ Forbidden:
    `requests.py`; a clock, meaning `time`, `datetime` or `timing/`
    (ADR-0009). **[fitness]**, all three.
 4. A drone command called from outside `safety/` and `drone/` (ADR-0008,
-   ADR-0030). **[fitness]** Two exceptions: the forged low battery drone
-   passes commands on unchanged (ADR-0041), and the kill switch (ADR-0013,
+   ADR-0030). **[fitness]** Two exceptions: fault drones in `programs/faults/`
+   pass commands on unchanged (ADR-0041, ADR-0112), and the kill switch (ADR-0013,
    accepted, not built).
 5. In `loop/tick_loop.py`: any project code but the clock (ADR-0026).
    **[fitness]**
-6. `programs/failsafe_fault.py` imported by anything but the failsafe program
-   (ADR-0041); a take-over asked for by anything but the rescue landing
+6. `programs/faults/` imported by anything but its own modules and the listed
+   programs, today the failsafe program (ADR-0041, ADR-0112); a take-over asked for by anything but the rescue landing
    program (ADR-0038). **[fitness]**, both.
 7. A dataclass that isn't frozen with slots (ADR-0018). **[fitness]**
 8. A clock in the safety layer (ADR-0030). By review: no fitness function.

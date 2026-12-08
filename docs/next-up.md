@@ -9,14 +9,28 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-07 (Pacific)
-- **Last commit:** `13ca247`, ADR-0110's landing fix, then this day's records.
-  Uncommitted: nothing. Not pushed yet.
+- **Last commit:** `c424f7f`, ADR-0110's project reviews' records. Uncommitted:
+  pull request #38's records; C9's `Streak` helper (ADR-0111) and its records; ADR-0112, built, and its records. Not pushed yet.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **ADR-0112** (C9's base class, with #44, 2026-12-07, uncommitted): drones that inject a fault go in
+  `programs/faults/` on a `FaultDrone` base class, made now rather than with the second fault; only a
+  listed set of programs (the failsafe program) imports from `faults/`; the name, after its purpose, is
+  Joe's. Built: `programs/faults/` (`fault_drone.py`, `forged_low_battery.py`), the fitness functions,
+  `ARCHITECTURE.md` (Joe's OK). Plants: `drafts/191-plants/`, each test caught its plant; a second new
+  test was dropped (ADR-0108). #44 keeps only how the Flow cut program reaches its parameter. M-387, M-388.
+- **The `Streak` helper** (#182, 2026-12-07, uncommitted): `Streak` in
+  `log_helpers.py` (Joe's call, ADR-0111, amends ADR-0100); the adapter's four
+  once-per-streak flags use it (`adapter.py` two, `commands.py`,
+  `take_off_and_landing.py`). No test of its own (Joe cut it): the call sites'
+  tests caught both plants. `ARCHITECTURE.md`'s row reworded with Joe's OK.
+  Its project review (high, `fresh` skipped at Joe's call): a take-off now ends
+  the ignored-estimate-reset streak, with a test; two records fixed; one older
+  naming finding open. M-381 to M-386.
 - **The project review of the missing-value table** (high, 2026-12-07, `6d5a4e2`,
   `13ca247`): six findings, all fixed. The touchdown detector read a NaN down
   range as low, and +∞ made the final descent's time limit infinite:
@@ -54,14 +68,14 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - The review of pull request #37 (`bc3faf0` onward: the shared cflib
   fake, ADR-0106 to ADR-0109): pending Joe's feedback.
-- Joe's code review of ADR-0110 (`6d5a4e2`, `13ca247`): with pull request #37's or
-  the next. The review queue holds its findings.
+- The review of pull request #38 (ADR-0110, `4e8b747..c424f7f`): pending Joe's
+  feedback. One finding is open for Joe: "fresh" now also means finite.
+- **The `Streak` change:** reviewed and fixed, uncommitted. Q-51 asks for a
+  review of the fix lines (one line in `take_off()`, one test) before committing.
 
 ## Next three
 
 1. C9, the rest of the small mechanisms Joe kept (#182):
-   - the `Streak` helper
-   - the `DroneWrapper` base class for fault drones (with #44)
    - the helper that tests just under, at and just over a limit
    - the time limit on closing the link (#163)
 
@@ -103,11 +117,42 @@ work log entries). A second work session's edits to the shared records go to
   on the floor) and is now `if not down.value.distance <= TOUCHDOWN_DOWN_RANGE:`.
   What does each do with a NaN distance, and why?
 
-The next one is E47.
+- **E47** (ADR-0111's `Streak`, 2026-12-07): in the adapter,
+
+  ```python
+  # hover():
+  if not may_be_flying:
+      if self._ignored_hover_streak.starts():  # true only the first time in a streak
+          logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
+      return
+  self._ignored_hover_streak.end()  # this hover goes through
+  # take_off(), once the take-off is sent:
+  self._ignored_hover_streak.end()
+  ```
+
+  Three hovers on the floor, a take-off and a landing with no hover between,
+  then two hovers on the floor: how many "Hover ignored" lines? And how many
+  if `take_off()` didn't call `end()`?
+
+- **E48** (ADR-0112's `FaultDrone`, 2026-12-07): the fitness function "only the safety layer sends
+  commands" flags a file outside `safety/` and `drone/` that calls a command such as
+  `self._drone.arm()` or `drone.land()`. Someone writes this inside a game program:
+
+  ```python
+  class SneakyDrone(FaultDrone):  # FaultDrone passes every call on to self._drone
+      def take_snapshot(self, dt: float) -> Snapshot:
+          snapshot = self._drone.take_snapshot(dt)
+          return replace(snapshot, battery_voltage=None)  # forges a missing battery
+  ```
+
+  Does that fitness function flag it, and why? Which rule in ADR-0112 catches it instead?
+
+The next one is E49.
 
 ## Last reviewed
 
 `bc3faf0`, pull request #36 (ADR-0105), closed 2026-12-07. Open: pull
-request #37.
+request #37 and pull request #38.
 
-Review queue: empty (posted to pull request #37).
+Review queue: ADR-0111's two decisions and ADR-0112's four, and ADR-0111's project review with five findings
+(one open).

@@ -95,7 +95,10 @@ file, a line, the claim, and what it costs if it stays.
    isn't in the glossary, and every name that says more or less than its code
    does. Don't look for bugs." Add what it reports to the findings. The point
    is a reader without the author's context, which is what the user brings.
-8. **Report.** Merge everything into one list, most severe first: safety and
+8. **Report.** A finding that cites a rule (the coding style, an ADR, a
+   checklist question) is read against the rule's plain words before it's
+   marked verified, `/code-review`'s included (M-385). Merge everything into
+   one list, most severe first: safety and
    correctness, then ADR conflicts, then names, comments and the rest. Drop
    duplicates, and mark each one verified or plausible. Call `ReportFindings`
    once with the full list, including the
