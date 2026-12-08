@@ -16,6 +16,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
+- **Pull request #37's review** (2026-12-08, `41a7698`, `31a660f`): closed unmerged;
+  `adapter_helpers.py` renamed `adapter_test_helpers.py`; tour chapter 2 left Airworthy.
 - **ADR-0112** (C9's base class, with #44, 2026-12-07, `08adfdd`): drones that inject a fault go in
   `programs/faults/` on a `FaultDrone` base class, made now rather than with the second fault; only a
   listed set of programs (the failsafe program) imports from `faults/`; the name, after its purpose, is
