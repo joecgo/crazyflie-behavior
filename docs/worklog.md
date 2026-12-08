@@ -24,8 +24,8 @@ Milestones so far:
   4. Moved out of *Airworthy*, with no milestone set (Joe, 2026-12-06).
   5. No flight regresses. The baseline is First flight 6 (2026-11-14). A
      regression suite (failsafe low, failsafe high, and a 0.5 m hover for
-     5 s with chirps) is flown partway through (after the take-off and
-     landing refactor) and at the end. Done when the final session passes.
+     5 s with chirps) is flown once, at the end (Joe, 2026-12-08: no
+     partway flight). Done when that session passes.
   6. The project tour. Done when the overview and chapter 1 (the Crazyflie
      adapter) are published. Chapter 2 (the safety layer) moved out of
      *Airworthy*, with no milestone set (Joe, 2026-12-08). Chapter 3 (the

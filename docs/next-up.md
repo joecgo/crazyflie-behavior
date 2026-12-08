@@ -93,14 +93,12 @@ move the item, renumber "Next three", and update "Last commit" and
      reword `ARCHITECTURE.md`'s sentence on what crosses threads rather than
      move code (#176; Joe approves the wording first)
 
-2. The partway regression flights (#185), overdue: fly them before #147's
-   phase 2 and #160 change flight code, so a regression has fewer suspects.
-   Their debrief checks the recordings and drops the snapshot line (#155).
-
-3. C7, both phases (#147, needs a decision and an ADR):
+2. C7, both phases (#147, needs a decision and an ADR):
    - phase 1: log the tuning values, commit and versions at start-up
    - phase 2: group the values and pass them in (touches flight-critical code)
    - phase 3, per-run overrides, only when something needs it
+
+3. One state object per take-off and landing phase (#160), before #159.
 
 ## The next milestone
 
@@ -113,12 +111,12 @@ move the item, renumber "Next three", and update "Last commit" and
 
 After "Next three", in this order:
 
-- One state object per take-off and landing phase (#160), before #159.
 - The mock runs the real take-off and landing code (#159, needs an ADR). It
   also answers #64 and #122.
 - Section 4's unenforced import rules (#183).
-- The final regression flights (#185), with the rescue landing flown on
-  hardware (part of #105). Passing them reaches Airworthy.
+- The regression flights (#185), once, at the end, with the rescue landing
+  flown on hardware (part of #105). Passing them reaches Airworthy. Their
+  debrief checks the recordings and drops the snapshot line (#155).
 
 Also in Airworthy, order not set:
 
