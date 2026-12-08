@@ -39,7 +39,7 @@ from crazyflie_behavior.drone.crazyflie.touchdown import HEIGHT_IF_UNKNOWN
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
 from crazyflie_behavior.drone.interface import STALE_AFTER, DroneInterface
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.log_helpers import yes_or_no
+from crazyflie_behavior.log_helpers import Streak, yes_or_no
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
@@ -101,7 +101,7 @@ class CrazyflieAdapter(DroneInterface):
         self._build_parts()
 
     def _build_parts(self) -> None:
-        """Build fresh parts and clear the adapter's once-per-streak flags (ADR-0093). `_is_drone_state_unknown`
+        """Build fresh parts and end the adapter's streaks (ADR-0093, ADR-0111). `_is_drone_state_unknown`
         isn't here: `connect()` sets it True, and `__init__` False."""
         self._commands = CrazyflieCommands(lambda: self._link.crazyflie)
         """The commands sent to the drone (ADR-0093), with no setpoint stream."""
@@ -117,12 +117,10 @@ class CrazyflieAdapter(DroneInterface):
             self._clock, self._uri, self._cache_directory, take_over_flight=self._take_over_flight
         )
         """The radio link (ADR-0093), with no lost link and no thrust base report."""
-        self._is_ignoring_hover = False
-        """The latest hover was ignored because the drone isn't one that may be flying: the log line for
-        it comes once per streak."""
-        self._is_ignoring_estimate_reset = False
-        """The latest estimate reset was ignored because the drone may be flying: the warning for it
-        comes once per streak."""
+        self._ignored_hover_streak = Streak()
+        """Hovers ignored because the drone isn't one that may be flying: the log line comes once per streak."""
+        self._ignored_estimate_reset_streak = Streak()
+        """Estimate resets ignored because the drone may be flying: the warning comes once per streak."""
 
     # --- Connection ---------------------------------------------------------
 
@@ -279,7 +277,8 @@ class CrazyflieAdapter(DroneInterface):
             )
         if not self._take_off_and_landing.take_off(height, self._log_take_off_warnings):
             return
-        self._is_ignoring_hover = False  # flying from now on: a hover on the floor later is a new streak
+        self._ignored_hover_streak.end()  # flying from now on: a hover on the floor later is a new streak
+        self._ignored_estimate_reset_streak.end()  # a reset ignored after this take-off is a new streak
         # After the take-off's own commands (ADR-0065). The take-off just used the snapshot, so it's there.
         self._log_blocks.run_take_off_block(self._take_off_and_landing.snapshot_for_commands())
 
@@ -311,11 +310,10 @@ class CrazyflieAdapter(DroneInterface):
         if not self._take_off_and_landing.may_be_flying(snapshot):
             # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
             # an armed drone's motors (ADR-0039).
-            if not self._is_ignoring_hover:
+            if self._ignored_hover_streak.starts():
                 logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
-                self._is_ignoring_hover = True
             return
-        self._is_ignoring_hover = False  # this hover goes through: the streak is over
+        self._ignored_hover_streak.end()  # this hover goes through
         self._take_off_and_landing.cancel_landing()
         # Holds at the high-level commander's own setpoint, or its own estimate after a setpoint stream, with no
         # radio delay, and keeps the yaw (ADR-0103).
@@ -332,11 +330,10 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.may_be_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
             # range still reads the floor, so the safety layer can't tell (ADR-0039).
-            if not self._is_ignoring_estimate_reset:
+            if self._ignored_estimate_reset_streak.starts():
                 logger.warning("Estimate reset ignored: the drone may be flying. Warned once per streak.")
-                self._is_ignoring_estimate_reset = True
             return
-        self._is_ignoring_estimate_reset = False  # this reset goes through: the streak is over
+        self._ignored_estimate_reset_streak.end()  # this reset goes through
         self._commands.send_estimate_reset(snapshot)
 
     @after_first_snapshot

@@ -733,3 +733,21 @@ def test_an_estimate_reset_while_the_drone_may_be_flying_is_ignored_and_warned_o
 
     assert reset_writes(fake_cflib) == 0
     assert sum("Estimate reset ignored" in record.getMessage() for record in caplog.records) == 1
+
+
+def test_a_take_off_ends_the_streak_of_ignored_estimate_resets(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A reset ignored after a later take-off is warned again, though none went through between (ADR-0111).
+    send_state(fake_cflib, status=ON_THE_FLOOR)
+    update_from_a_new_snapshot(adapter)
+
+    with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
+        adapter.take_off(1.0)
+        adapter.reset_estimate()  # ignored: warned
+        adapter.emergency_stop()
+        adapter.take_off(1.0)  # a new flight
+        adapter.reset_estimate()  # ignored: warned again
+
+    assert reset_writes(fake_cflib) == 0
+    assert sum("Estimate reset ignored" in record.getMessage() for record in caplog.records) == 2

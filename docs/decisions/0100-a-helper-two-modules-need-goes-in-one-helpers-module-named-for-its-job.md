@@ -1,6 +1,7 @@
 # 0100: A helper two modules need goes in one helpers module, named for its one job
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0111](0111-once-per-streak-log-lines-use-a-streak-helper-in-log-helpers.md)
+  (2026-12-07): `log_helpers.py`'s job widens to when a once-per-streak line comes, with `Streak`.
 - **Date:** 2026-12-03
 - **Origin:** Mine: the rule came from my review of pull request #31, where the adapter and the bench program each kept a copy of one helper. Recording it as an ADR, so `ARCHITECTURE.md` can cite one, was an AI recommendation accepted.
 

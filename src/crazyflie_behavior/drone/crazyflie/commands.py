@@ -23,6 +23,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
 )
 from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.snapshot import Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
@@ -57,9 +58,8 @@ class CrazyflieCommands:
         """Low-level setpoints are being sent, velocity or level: a high-level command needs a hand-over."""
         self._level_vertical_speed: float | None = None
         """Meters per second, up: the latest level setpoint's, while the stream is level."""
-        self._is_skipping_buzzer_commands = False
-        """The latest buzzer command was skipped because the link is closed: the warning for it
-        comes once per streak."""
+        self._skipped_buzzer_command_streak = Streak()
+        """Buzzer commands skipped because the link is closed: the warning comes once per streak (ADR-0111)."""
 
     # --- Setpoints ------------------------------------------------------------
 
@@ -189,11 +189,10 @@ class CrazyflieCommands:
         # Once the link is lost, cflib forgets the parameter list and a write raises, while a
         # movement command is only dropped.
         if crazyflie.link is None:
-            if not self._is_skipping_buzzer_commands:
+            if self._skipped_buzzer_command_streak.starts():
                 logger.warning("Buzzer command not sent: the link is closed. Warned once per streak.")
-                self._is_skipping_buzzer_commands = True
             return
-        self._is_skipping_buzzer_commands = False  # this write goes through: the streak is over
+        self._skipped_buzzer_command_streak.end()  # this write goes through
         crazyflie.param.set_value(name, value)
 
     # --- Estimate -------------------------------------------------------------

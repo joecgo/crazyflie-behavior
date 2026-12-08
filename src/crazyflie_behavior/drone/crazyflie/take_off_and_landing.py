@@ -29,6 +29,7 @@ from crazyflie_behavior.drone.crazyflie.touchdown import (
 from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE
 from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
@@ -95,9 +96,8 @@ class TakeOffAndLanding:
         self._is_in_initial_climb = False
         self._take_off_height = 0.0
         """Meters: the latest take-off's target. Meaningful during the initial climb."""
-        self._is_ignoring_commands = False
-        """The latest command was ignored while crossing the bad-flow zone: the log line for it comes
-        once per streak."""
+        self._ignored_command_streak = Streak()
+        """Commands ignored while crossing the bad-flow zone: the log line comes once per streak (ADR-0111)."""
         self._landing_phase = _LandingPhase.NOT_LANDING
         self._landing_approach_ends_at = 0.0
         """When the landing approach ends if the down range hasn't ended it: its backup (ADR-0068).
@@ -253,11 +253,10 @@ class TakeOffAndLanding:
         elif self._landing_phase is _LandingPhase.FINAL_DESCENT:
             part = "final descent"
         else:
-            self._is_ignoring_commands = False  # this command goes through: the streak is over
+            self._ignored_command_streak.end()  # this command goes through
             return False
-        if not self._is_ignoring_commands:
+        if self._ignored_command_streak.starts():
             logger.info("%s ignored during the %s. Logged once per streak.", command, part)
-            self._is_ignoring_commands = True
         return True
 
     # --- Internals ----------------------------------------------------------
@@ -277,7 +276,7 @@ class TakeOffAndLanding:
         """Start climbing level through the bad-flow zone (ADR-0048). The first setpoint goes out at once."""
         self.cancel_landing()
         self._is_in_initial_climb = True
-        self._is_ignoring_commands = False  # a new crossing: a new streak
+        self._ignored_command_streak.end()  # a new crossing: a new streak
         self._take_off_height = height
         # A landing during the climb sets its final descent's time limit from these readings (ADR-0049).
         self._touchdown_detector = TouchdownDetector()
@@ -384,7 +383,7 @@ class TakeOffAndLanding:
             self.stop_motors()
             return
         self._landing_phase = _LandingPhase.FINAL_DESCENT
-        self._is_ignoring_commands = False  # a new crossing: a new streak
+        self._ignored_command_streak.end()  # a new crossing: a new streak
         down = fresh_down_distance(snapshot)
         heights = [self._touchdown_detector.highest_recent_distance(), None if down is None else down.value]
         highest = max((height for height in heights if height is not None), default=None)
