@@ -9,21 +9,21 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-07 (Pacific)
-- **Last commit:** `c424f7f`, ADR-0110's project reviews' records. Uncommitted:
-  pull request #38's records; C9's `Streak` helper (ADR-0111) and its records; ADR-0112, built, and its records. Not pushed yet.
+- **Last commit:** the records of pull request #39 and of the fixes to its findings, after `30158b8`;
+  not pushed. Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
   start now and run in the background beside other work (Joe, 2026-12-04).
   Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **ADR-0112** (C9's base class, with #44, 2026-12-07, uncommitted): drones that inject a fault go in
+- **ADR-0112** (C9's base class, with #44, 2026-12-07, `08adfdd`): drones that inject a fault go in
   `programs/faults/` on a `FaultDrone` base class, made now rather than with the second fault; only a
   listed set of programs (the failsafe program) imports from `faults/`; the name, after its purpose, is
   Joe's. Built: `programs/faults/` (`fault_drone.py`, `forged_low_battery.py`), the fitness functions,
   `ARCHITECTURE.md` (Joe's OK). Plants: `drafts/191-plants/`, each test caught its plant; a second new
   test was dropped (ADR-0108). #44 keeps only how the Flow cut program reaches its parameter. M-387, M-388.
-- **The `Streak` helper** (#182, 2026-12-07, uncommitted): `Streak` in
+- **The `Streak` helper** (#182, 2026-12-07, `0c574dc`): `Streak` in
   `log_helpers.py` (Joe's call, ADR-0111, amends ADR-0100); the adapter's four
   once-per-streak flags use it (`adapter.py` two, `commands.py`,
   `take_off_and_landing.py`). No test of its own (Joe cut it): the call sites'
@@ -70,8 +70,10 @@ move the item, renumber "Next three", and update "Last commit" and
   fake, ADR-0106 to ADR-0109): pending Joe's feedback.
 - The review of pull request #38 (ADR-0110, `4e8b747..c424f7f`): pending Joe's
   feedback. One finding is open for Joe: "fresh" now also means finite.
-- **The `Streak` change:** reviewed and fixed, uncommitted. Q-51 asks for a
-  review of the fix lines (one line in `take_off()`, one test) before committing.
+- The review of pull request #39 (ADR-0111, ADR-0112, `c424f7f..30158b8`): pending Joe's
+  feedback. Its findings were fixed as recommended (2026-12-07, M-389 to M-395); three stay open with
+  no fix recommended (the review queue): the forged low battery's saved take-off height,
+  `FaultDrone`'s copied yaw-rate default, and `is_ignored_while_crossing_the_bad_flow_zone`'s name.
 
 ## Next three
 
@@ -152,7 +154,6 @@ The next one is E49.
 ## Last reviewed
 
 `bc3faf0`, pull request #36 (ADR-0105), closed 2026-12-07. Open: pull
-request #37 and pull request #38.
+request #37, pull request #38 and pull request #39.
 
-Review queue: ADR-0111's two decisions and ADR-0112's four, and ADR-0111's project review with five findings
-(one open).
+Review queue: the fixes to pull request #39's findings and their project review (low, no findings).

@@ -294,4 +294,5 @@ packet's file name:
 | 2026-12-06 | `1523ba4` to `bc3faf0` | [#36](https://github.com/joecgo/crazyflie-behavior/pull/36), closed unmerged | ADR-0105 and its project review's ten fixes. No comments from Joe |
 | 2026-12-07 | `bc3faf0` to `4e8b747` | [#37](https://github.com/joecgo/crazyflie-behavior/pull/37), open | The shared cflib fake (ADR-0106, ADR-0107) and the test rules (ADR-0108, ADR-0109) |
 | 2026-12-07 | `4e8b747` to `c424f7f` | [#38](https://github.com/joecgo/crazyflie-behavior/pull/38), open | ADR-0110: non-finite values count as missing, and the missing-value table |
-| Next | | none yet | Everything after `c424f7f`. Joe finished the line-by-line read of the code during the pull request reviews (2026-12-07). `reviewed` is on GitHub at `0846826`, and the `review-base/*` branches stay so the diffs stay viewable |
+| 2026-12-07 | `c424f7f` to `30158b8` | [#39](https://github.com/joecgo/crazyflie-behavior/pull/39), open | ADR-0111 (the `Streak` helper) and ADR-0112 (fault drones) |
+| Next | | none yet | Everything after `30158b8`. Joe finished the line-by-line read of the code during the pull request reviews (2026-12-07). `reviewed` is on GitHub at `0846826`, and the `review-base/*` branches stay so the diffs stay viewable |

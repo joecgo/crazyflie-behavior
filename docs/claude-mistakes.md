@@ -69,23 +69,23 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 30 |
+| design | 8 | 31 |
 | safety design | 5 | 27 |
 | recommendation | 8 | 14 |
 | environment | 4 | 25 |
-| communication | 28 | 109 |
-| testing | 2 | 50 |
-| process | 10 | 68 |
-| **Total** | **65** | **323** |
+| communication | 28 | 112 |
+| testing | 2 | 51 |
+| process | 10 | 70 |
+| **Total** | **65** | **330** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 87 |
-| how-I-work | 56 |
+| said-without-checking | 91 |
+| how-I-work | 57 |
 | records-ahead-of-code | 49 |
-| weak-test | 41 |
+| weak-test | 42 |
 | vocabulary | 36 |
 | environment | 25 |
 | safety-judgment | 21 |
@@ -93,7 +93,7 @@ entries go at the top of their section without an ID.
 | window-between-steps | 18 |
 | message-misstates-outcome | 16 |
 | reading-field-data | 15 |
-| leftover-state | 5 |
+| leftover-state | 6 |
 <!-- end generated -->
 
 Of the 33 I pointed out up to 2026-11-16, a later Claude review would
@@ -112,6 +112,13 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-395 | 2026-12-07 | M-386's fix ended the streaks at a take-off sent while already flying | design | leftover-state | REVIEW.md Q-18; the new test |
+| M-394 | 2026-12-07 | `FaultDrone`'s pass-through test checked the named call, not that it was the only one | testing | weak-test | the stricter assertion, proven by planting a second call |
+| M-393 | 2026-12-07 | `Streak.end()`'s docstring and the glossary's *Streak* left out the events that end a streak | communication | said-without-checking | working rule 2; the project review's step 4 |
+| M-392 | 2026-12-07 | A comment said a command "goes through" where only the bad-flow check passed | communication | said-without-checking | the project review's step 4 |
+| M-391 | 2026-12-07 | ARCHITECTURE.md named today's importer list in prose | communication | said-without-checking | coding style: point to the owner of a fact instead of copying it |
+| M-390 | 2026-12-07 | ADR-0112 widened the commands exemption without amending ADR-0008's and ADR-0030's status lines | process | how-I-work | the `/decide` skill's step for amended ADRs' status lines |
+| M-389 | 2026-12-07 | Relied on pytest skipping an empty parameter set without a facts register row | process | said-without-checking | working rule 1 |
 | M-388 | 2026-12-07 | The test list said no test reached `FaultDrone.take_snapshot`, then the build made one | testing | said-without-checking | ADR-0108's plant and duplicate check |
 | M-387 | 2026-12-07 | A Python edit script wrote Windows line endings into four records again | environment | environment | working rule 11; `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-386 | 2026-12-07 | A take-off didn't end the ignored-estimate-reset streak, so a later flight's refusal went unlogged | design | leftover-state | REVIEW.md Q-18, which now names this entry; the new test |
@@ -617,6 +624,69 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-395, 2026-12-07: M-386's fix ended the streaks at a take-off sent while already flying
+
+- **What happened:** the take-off fix ended the hover and estimate-reset streaks whenever `take_off()` returned True, which includes a take-off while flying, so the reset warning could repeat within one flight. Now only a take-off that starts an initial climb ends them, with `test_a_take_off_while_flying_doesnt_end_the_streak_of_ignored_estimate_resets`.
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** design.
+- **Pattern:** leftover-state.
+- **Guard:** REVIEW.md Q-18; the new test.
+- **Takeaway:** an event that ends a streak needs the same scope as the condition: a new flight, not any successful command.
+
+### M-394, 2026-12-07: `FaultDrone`'s pass-through test checked the named call, not that it was the only one
+
+- **What happened:** `assert_called_once_with` on the named method let a slip such as `disarm()` also calling `arm()` pass. The test now compares `mock_calls` with the one expected call.
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** the stricter assertion, proven by planting a second call.
+- **Takeaway:** a pass-through test asserts the whole call list, not one method's calls.
+
+### M-393, 2026-12-07: `Streak.end()`'s docstring and the glossary's *Streak* left out the events that end a streak
+
+- **What happened:** both said a streak ends when the condition doesn't hold, but `end()` is also called at a take-off and at each new crossing. Both reworded (glossary with Joe's OK).
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2; the project review's step 4.
+- **Takeaway:** after adding a new caller of `end()`, re-read the definition it must still match.
+
+### M-392, 2026-12-07: A comment said a command "goes through" where only the bad-flow check passed
+
+- **What happened:** `is_ignored_while_crossing_the_bad_flow_zone` ended its streak with "this command goes through", but `hover()` can still ignore it on the floor. Now "not ignored for the bad-flow zone".
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** the project review's step 4.
+- **Takeaway:** a comment at a check says what that check decided, not the command's fate.
+
+### M-391, 2026-12-07: ARCHITECTURE.md named today's importer list in prose
+
+- **What happened:** rule 6 said "today the failsafe program", which goes stale when the Flow cut program joins the fitness function's list. Now "the programs the fitness function lists".
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** coding style: point to the owner of a fact instead of copying it.
+- **Takeaway:** a list a fitness function owns is named, not copied.
+
+### M-390, 2026-12-07: ADR-0112 widened the commands exemption without amending ADR-0008's and ADR-0030's status lines
+
+- **What happened:** both still said the exemption was one file. Each now says ADR-0112 widens it to `programs/faults/`.
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** the `/decide` skill's step for amended ADRs' status lines.
+- **Takeaway:** an ADR that widens another's exemption amends every ADR that states it.
+
+### M-389, 2026-12-07: Relied on pytest skipping an empty parameter set without a facts register row
+
+- **What happened:** the module-level check in `test_fault_drone.py` rests on pytest's `get_empty_parameterset_mark`; it was checked in source but not added to `docs/verified-facts.md`. Row added.
+- **Caught at:** the second project review of pull request #39's range; fixed before commit.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1.
+- **Takeaway:** a fact checked in source is added to the register in the same change.
 
 ### M-388, 2026-12-07: The test list said no test reached `FaultDrone.take_snapshot`, then the build made one
 
