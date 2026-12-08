@@ -73,17 +73,17 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 8 | 14 |
 | environment | 4 | 25 |
-| communication | 28 | 112 |
+| communication | 29 | 112 |
 | testing | 2 | 52 |
-| process | 11 | 70 |
-| **Total** | **66** | **331** |
+| process | 11 | 71 |
+| **Total** | **67** | **332** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 91 |
-| how-I-work | 58 |
+| said-without-checking | 92 |
+| how-I-work | 59 |
 | records-ahead-of-code | 49 |
 | weak-test | 43 |
 | vocabulary | 36 |
@@ -112,6 +112,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-399 | 2026-12-08 | Both of ADR-0113's build commits carried another session's link in their trailer | process | said-without-checking | none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit |
+| M-398 | 2026-12-08 | A choice dialog asked how the limit helper tells a time limit apart, with no code, and named a test file that didn't exist | communication | how-I-work | working rule 12 (a choice dialog about code shows each option's code in its preview, and says when a name doesn't exist yet) |
 | M-397 | 2026-12-08 | The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason | testing | weak-test | ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits |
 | M-396 | 2026-12-08 | Planning the limit helper took about 27 steps, a third of them checks nobody asked for | process | how-I-work | answer what was asked in one or two batched calls; ask before an extra check, with its rough step count; options once, in the dialog |
 | M-395 | 2026-12-07 | M-386's fix ended the streaks at a take-off sent while already flying | design | leftover-state | REVIEW.md Q-18; the new test |
@@ -139,7 +141,7 @@ times so far).
 | M-373 | 2026-12-07 | A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't | communication | said-without-checking | working rule 2 (read a doc before quoting it) |
 | M-372 | 2026-12-07 | A commit went in with a docs test failing, its check piped through `tail` | process | how-I-work | none yet |
 | M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
-| M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | none yet |
+| M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | working rule 12, added after M-398 repeated it |
 | M-369 | 2026-12-06 | Recommended keeping a test case that catches no planted bug, against ADR-0097 | recommendation | recommendation | none yet |
 | M-368 | 2026-12-06 | A Python edit script wrote Windows line endings into a test file again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-367 | 2026-12-06 | A second work session wrote the next-up brief directly | process | how-I-work | none yet |
@@ -515,6 +517,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-398, 2026-12-08: A choice dialog asked how the limit helper tells a time limit apart, with no code, and named a test file that didn't exist
+
+- **What happened:** building ADR-0113, Claude's choice dialog asked "how should the limit helper tell a time limit from any other limit" with three options in prose and no calls to compare, and the test list named `tests/test_limit_test_helpers.py`, a file it only proposed, without saying so. Joe asked whether that file existed and didn't follow the question. The second try showed the three options as calls and was answered.
+- **Caught at:** Joe's answer to the dialog, the same work session.
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 12 (a choice dialog about code shows each option's code in its preview, and says when a name doesn't exist yet).
+- **Takeaway:** second after M-370 (a dialog about names with no code), so the escalation ladder's second step: a template line, not only a question.
+
 ### M-396, 2026-12-08: Planning the limit helper took about 27 steps, a third of them checks nobody asked for
 
 - **What happened:** asked whether the helper's plan had been revised and to start planning it, Claude made about 27 tool calls: separate searches where the `/decide` skill says to batch them into one, and checks Joe hadn't asked for (planting a bug in the rescue landing, running the whole suite twice, the tour tests' failures, fetching the git history to date a test). Then it wrote the options in full and again in the dialog. Joe: about 2% of the plan's usage for one or two simple questions.
@@ -548,7 +559,7 @@ times so far).
 - **Caught at:** Joe's answers to the dialog, the same work session.
 - **Kind:** communication.
 - **Pattern:** how-I-work.
-- **Guard:** none yet.
+- **Guard:** working rule 12, added after M-398 repeated it.
 - **Takeaway:** a question about code names the file and test it's in and quotes those lines, as the explain-back rule asks.
 
 ### M-369, 2026-12-06: Recommended keeping a test case that catches no planted bug, against ADR-0097
@@ -636,10 +647,19 @@ times so far).
 
 ## Mistakes Claude caught itself
 
+### M-399, 2026-12-08: Both of ADR-0113's build commits carried another session's link in their trailer
+
+- **What happened:** the two commits copied the `Claude-Session` trailer from `260c6a8`, the commit this session brought in from the session that wrote ADR-0113, instead of this session's own link from the attribution reminder.
+- **Caught at:** reading the commits' log before pushing; the messages were fixed before the push.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit.
+- **Takeaway:** a value that names this session comes from this session.
+
 ### M-397, 2026-12-08: The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason
 
 - **What happened:** `a900cb6` (2026-11-22, #133 part 1) added an at-the-limit tick to `test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit` but kept its tick past the limit at `LANDING_TIME_LIMIT + 0.05`, in the same commit that moved row 14's to 0.01 s past so a limit 0.04 s too long is caught. With `> LANDING_TIME_LIMIT + 0.8 / 20` planted on 2026-12-08, the whole suite passed (the tour tests left out).
-- **Caught at:** planning ADR-0113, 2026-12-08. Not fixed yet: backlog #191.
+- **Caught at:** planning ADR-0113, 2026-12-08. Fixed the same day: the test takes its cases from `limit_cases_in_seconds` (ADR-0113's build).
 - **Kind:** testing.
 - **Pattern:** weak-test.
 - **Guard:** ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits.

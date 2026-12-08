@@ -42,7 +42,13 @@ Backlog #182's last item.
 - **The step:** 0.01 s for a time limit, written `0.2 / TICK_RATE` so it
   stays under the limit plus 0.8 of a tick period if the tick rate changes.
   Any other limit's step is passed by the test, in the limit's unit, with no
-  default: no one step suits meters, volts and m/s.
+  default: no one step suits meters, volts and m/s. Built (2026-12-08) as two
+  functions, so a test can't pick the wrong one silently:
+  `limit_cases_in_seconds(limit)` for a time limit, and
+  `limit_cases(limit, step=...)` for any other, whose `step` pyright requires.
+  The two functions and their names were Joe's choice; Joe had first asked for
+  one function with the time step as its default, and kept two after the
+  pushback that a forgotten `step` would go unnoticed.
 - **Who uses it:** every new safety-code test at a limit. Plus one sweep: at
   each time limit in safety code, plant the other comparison and the limit
   plus 0.8 of a tick period, and move each test that lets one through onto
@@ -63,5 +69,12 @@ Backlog #182's last item.
 - `crossed_at_the_limit` is the test's claim about `>` or `>=`; the limit's
   own ADR says which is right.
 - The helper's own tests come from an approved list (ADR-0108).
-- Not built: the helper, the sweep and the coding-style line (backlog #191).
+- Built 2026-12-08: the helper, its tests (`tests/test_limit_cases.py`), the
+  coding-style line, and the sweep. The sweep's 33 plants left five survivors
+  that matter; their tests moved onto the helper: the rescue landing's time
+  limit, may-be-flying's and the wait for not flying's status age limits, and
+  the landing approach's and the final descent's ends. Two spots stay
+  without a test (backlog #190): the velocity uncertainty's age at the
+  climb's end, which only picks a warning, and `_wait_until`'s `>=`, whose
+  plant hangs on the fake clock rather than passing.
 - Glossary: no change.

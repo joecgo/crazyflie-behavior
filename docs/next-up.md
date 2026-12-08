@@ -9,17 +9,21 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-08 (Pacific)
-- **Last commit:** the rename to `adapter_test_helpers.py` and tour chapter 2 leaving
-  Airworthy. Uncommitted: ADR-0113 and its records.
+- **Last commit:** ADR-0113's records (`260c6a8`, brought onto `claude/adr-113-383s53`).
+  Uncommitted: ADR-0113's build and its records.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **ADR-0113** (the limit helper, 2026-12-08, uncommitted): safety-code limit tests use `limit_cases`
-  in `tests/limit_test_helpers.py`; 0.01 s past a time limit; one sweep of the time limits; no
-  fitness function. Not built (#191). The rescue landing's time-limit test lets a limit 0.04 s too
-  long through. Two mistakes logged, one for this session's usage.
+- **ADR-0113 built** (the limit helper, 2026-12-08, uncommitted): `limit_cases` and
+  `limit_cases_in_seconds` (Joe's names) in `tests/limit_test_helpers.py`, tested in
+  `tests/test_limit_cases.py`; the coding-style line. The sweep (`drafts/191-plants/`: `before.json`,
+  `after.json`) planted 33 bugs at safety code's time limits; five tests moved onto the helper (the
+  rescue landing, two status age limits, the landing approach's and final descent's ends). Two spots
+  noted in #190 with no test. M-398 (a dialog about code with no code, after M-370) added working
+  rule 12 to `CLAUDE.md`. M-399 (a commit trailer copied from another session's commit).
+- **ADR-0113** (decided, 2026-12-08, `260c6a8`): no fitness function; amends ADR-0109. M-396, M-397.
 - **Pull request #37's review** (2026-12-08, `41a7698`, `31a660f`): closed unmerged;
   `adapter_helpers.py` renamed `adapter_test_helpers.py`; tour chapter 2 left Airworthy.
 - **ADR-0112** (C9's base class, with #44, 2026-12-07, `08adfdd`): drones that inject a fault go in
@@ -81,7 +85,6 @@ move the item, renumber "Next three", and update "Last commit" and
 ## Next three
 
 1. C9, the rest of the small mechanisms Joe kept:
-   - build ADR-0113: the limit helper, and one sweep of safety code's time limits (#191)
    - the time limit on closing the link (#163)
 
 2. C7, both phases (#147, needs a decision and an ADR):

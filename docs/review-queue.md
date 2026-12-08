@@ -13,7 +13,12 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
-- 2026-12-08: [ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md), no code yet: safety-code limit tests use `limit_cases` (just under, at, just over); a time limit's step is 0.01 s; one sweep of the time limits; no fitness function (backlog #191).
+- 2026-12-08: [ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md), no code yet: safety-code limit tests use `limit_cases` (just under, at, just over); a time limit's step is 0.01 s; one sweep of the time limits; no fitness function. Built 2026-12-08.
+- 2026-12-08: ADR-0113, `tests/limit_test_helpers.py:21` and `:34`: two functions, `limit_cases(limit, step=...)` and `limit_cases_in_seconds(limit)`, so a time limit can't get the wrong step; the names show one is a variation of the other. Decided while building (my call, after first asking for one function with a default).
+- 2026-12-08: ADR-0113, `tests/test_limit_cases.py`: the helper's tests are named after the function, not the module. Decided while building (my call).
+- 2026-12-08: ADR-0113, `tests/drone/crazyflie/test_adapter_landing.py` and `test_take_off_and_landing.py`: a limit worked out while the test runs (the landing approach's end, the final descent's deadline) uses `limit_cases_in_seconds(0.0)` as times past it, the sum written in the code's order so "at the limit" is exact. Claude's detail, kept (my call).
+- 2026-12-08: ADR-0113, `tests/drone/crazyflie/test_adapter_landing.py`: each status age limit's pair of tests merged into one on the helper's three cases, renamed. Claude's detail, kept (my call).
+- 2026-12-08: ADR-0113, `tests/limit_test_helpers.py:12`: `ParameterSet` imported from pytest's private `_pytest.mark.structures`, as pytest doesn't export it. Claude's detail.
 
 ## Project reviews
 
