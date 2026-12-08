@@ -26,8 +26,9 @@ Milestones so far:
      regression suite (failsafe low, failsafe high, and a 0.5 m hover for
      5 s with chirps) is flown partway through (after the take-off and
      landing refactor) and at the end. Done when the final session passes.
-  6. The project tour. Done when the overview, chapter 1 (the Crazyflie
-     adapter) and chapter 2 (the safety layer) are published. Chapter 3 (the
+  6. The project tour. Done when the overview and chapter 1 (the Crazyflie
+     adapter) are published. Chapter 2 (the safety layer) moved out of
+     *Airworthy*, with no milestone set (Joe, 2026-12-08). Chapter 3 (the
      tick) belongs to the next milestone, on an interaction loop with a
      human.
   7. Joe reviews all the code line by line, aside from tests. Done when

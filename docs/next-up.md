@@ -8,12 +8,11 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-07 (Pacific)
-- **Last commit:** the records of pull request #39 and of the fixes to its findings, after `30158b8`;
-  not pushed. Uncommitted: nothing.
-- **The tour:** chapter 2 (the safety layer) is left for Airworthy. It can
-  start now and run in the background beside other work (Joe, 2026-12-04).
-  Chapter 3 (the tick) is in the next milestone.
+- **Date:** 2026-12-08 (Pacific)
+- **Last commit:** the rename to `adapter_test_helpers.py` and tour chapter 2 leaving
+  Airworthy. Uncommitted: nothing.
+- **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
+  #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
@@ -66,8 +65,6 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-- The review of pull request #37 (`bc3faf0` onward: the shared cflib
-  fake, ADR-0106 to ADR-0109): pending Joe's feedback.
 - The review of pull request #38 (ADR-0110, `4e8b747..c424f7f`): pending Joe's
   feedback. One finding is open for Joe: "fresh" now also means finite.
 - The review of pull request #39 (ADR-0111, ADR-0112, `c424f7f..30158b8`): pending Joe's
@@ -80,12 +77,6 @@ move the item, renumber "Next three", and update "Last commit" and
 1. C9, the rest of the small mechanisms Joe kept (#182):
    - the helper that tests just under, at and just over a limit
    - the time limit on closing the link (#163)
-
-**Alongside, now:** tour chapter 2, the safety layer (`/project-tour`; #170
-and #180 come with it). First bring the rest of the redesign's branch to
-`main` (#189: the tour skill's rules, ADR-0096's amendment, its mistakes and
-work log entries). A second work session's edits to the shared records go to
-`drafts/` (the one-writer rule).
 
 2. C7, both phases (#147, needs a decision and an ADR):
    - phase 1: log the tuning values, commit and versions at start-up
@@ -153,7 +144,7 @@ The next one is E49.
 
 ## Last reviewed
 
-`bc3faf0`, pull request #36 (ADR-0105), closed 2026-12-07. Open: pull
-request #37, pull request #38 and pull request #39.
+`4e8b747`, pull request #37 (the shared cflib fake), closed 2026-12-08. Open:
+pull request #38 and pull request #39.
 
 Review queue: the fixes to pull request #39's findings and their project review (low, no findings).

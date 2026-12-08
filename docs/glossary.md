@@ -232,7 +232,7 @@ only an example: "For example, about 43,300 for this drone".
 | Term | Definition |
 |---|---|
 | **First flight** | The project's first milestone: everything up to the drone's first hover through the project's own code (the Hover field test). Code "minimal for First flight" does only what that hover needs. |
-| **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's first two chapters are published. |
+| **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
 
 ## Review and records
 
