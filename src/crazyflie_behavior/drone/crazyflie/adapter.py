@@ -277,8 +277,11 @@ class CrazyflieAdapter(DroneInterface):
             )
         if not self._take_off_and_landing.take_off(height, self._log_take_off_warnings):
             return
-        self._ignored_hover_streak.end()  # flying from now on: a hover on the floor later is a new streak
-        self._ignored_estimate_reset_streak.end()  # a reset ignored after this take-off is a new streak
+        if self._take_off_and_landing.is_in_initial_climb:
+            # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
+            # already flying ends neither.
+            self._ignored_hover_streak.end()
+            self._ignored_estimate_reset_streak.end()
         # After the take-off's own commands (ADR-0065). The take-off just used the snapshot, so it's there.
         self._log_blocks.run_take_off_block(self._take_off_and_landing.snapshot_for_commands())
 

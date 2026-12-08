@@ -751,3 +751,18 @@ def test_a_take_off_ends_the_streak_of_ignored_estimate_resets(
 
     assert reset_writes(fake_cflib) == 0
     assert sum("Estimate reset ignored" in record.getMessage() for record in caplog.records) == 2
+
+
+def test_a_take_off_while_flying_doesnt_end_the_streak_of_ignored_estimate_resets(
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Same flight, same streak: only a take-off from the floor starts a new one (ADR-0111).
+    fly_at_1_m_after_the_hand_over(adapter, clock, fake_cflib)
+
+    with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
+        adapter.reset_estimate()  # ignored: warned
+        adapter.take_off(1.5)  # already flying: a high-level climb
+        adapter.reset_estimate()  # ignored: same streak, no warning
+
+    assert reset_writes(fake_cflib) == 0
+    assert sum("Estimate reset ignored" in record.getMessage() for record in caplog.records) == 1

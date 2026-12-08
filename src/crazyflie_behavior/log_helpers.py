@@ -20,5 +20,5 @@ class Streak:
         return is_new
 
     def end(self) -> None:
-        """Call each time the condition doesn't hold."""
+        """Call each time the condition doesn't hold, or at an event that starts a new streak."""
         self._is_running = False

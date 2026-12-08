@@ -253,7 +253,7 @@ class TakeOffAndLanding:
         elif self._landing_phase is _LandingPhase.FINAL_DESCENT:
             part = "final descent"
         else:
-            self._ignored_command_streak.end()  # this command goes through
+            self._ignored_command_streak.end()  # not ignored for the bad-flow zone
             return False
         if self._ignored_command_streak.starts():
             logger.info("%s ignored during the %s. Logged once per streak.", command, part)
