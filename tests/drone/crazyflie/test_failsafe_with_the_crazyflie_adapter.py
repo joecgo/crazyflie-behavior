@@ -12,7 +12,7 @@ import struct
 from typing import Any
 
 import pytest
-from tests.drone.crazyflie.adapter_helpers import send_down_range, send_state, update_from_a_new_snapshot
+from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter

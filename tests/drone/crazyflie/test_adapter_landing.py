@@ -17,7 +17,7 @@ from typing import Any
 from unittest.mock import call
 
 import pytest
-from tests.drone.crazyflie.adapter_helpers import (
+from tests.drone.crazyflie.adapter_test_helpers import (
     send_down_range,
     send_state,
     status_flags,

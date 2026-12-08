@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_AUTO_ARMED, BIT_IS_FLYING
-from tests.drone.crazyflie.adapter_helpers import update_from_a_new_snapshot
+from tests.drone.crazyflie.adapter_test_helpers import update_from_a_new_snapshot
 from tests.fake_cflib import (
     FIRST_SAMPLES,
     LOST_LINK_ERROR,
