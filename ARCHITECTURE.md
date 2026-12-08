@@ -148,7 +148,7 @@ Forbidden:
 5. In `loop/tick_loop.py`: any project code but the clock (ADR-0026).
    **[fitness]**
 6. `programs/faults/` imported by anything but its own modules and the listed
-   programs, today the failsafe program (ADR-0041, ADR-0112); a take-over asked for by anything but the rescue landing
+   programs the fitness function lists (ADR-0041, ADR-0112); a take-over asked for by anything but the rescue landing
    program (ADR-0038). **[fitness]**, both.
 7. A dataclass that isn't frozen with slots (ADR-0018). **[fitness]**
 8. A clock in the safety layer (ADR-0030). By review: no fitness function.
