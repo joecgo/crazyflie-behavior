@@ -9,14 +9,14 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-08 (Pacific)
-- **Last commit:** ADR-0113's records (`260c6a8`, brought onto `claude/adr-113-383s53`).
-  Uncommitted: ADR-0113's build and its records.
+- **Last commit:** the records that scope the rest of Airworthy (2026-12-08),
+  after ADR-0113's build (`b1dd5e5`). Pushed. Nothing uncommitted.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **ADR-0113 built** (the limit helper, 2026-12-08, uncommitted): `limit_cases` and
+- **ADR-0113 built** (the limit helper, 2026-12-08, `1a5ed10`): `limit_cases` and
   `limit_cases_in_seconds` (Joe's names) in `tests/limit_test_helpers.py`, tested in
   `tests/test_limit_cases.py`; the coding-style line. The sweep (`drafts/191-plants/`: `before.json`,
   `after.json`) planted 33 bugs at safety code's time limits; five tests moved onto the helper (the
@@ -79,15 +79,25 @@ move the item, renumber "Next three", and update "Last commit" and
   feedback. One finding is open for Joe: "fresh" now also means finite.
 - The review of pull request #39 (ADR-0111, ADR-0112, `c424f7f..30158b8`): pending Joe's
   feedback. Its findings were fixed as recommended (2026-12-07, M-389 to M-395); three stay open with
-  no fix recommended (the review queue): the forged low battery's saved take-off height,
+  no fix recommended (pull request #40's summary): the forged low battery's saved take-off height,
   `FaultDrone`'s copied yaw-rate default, and `is_ignored_while_crossing_the_bad_flow_zone`'s name.
+
+- The review of pull request #40 (ADR-0113 and the fixes to pull request #39's findings, `30158b8..b1dd5e5`):
+  pending Joe's feedback. No project review covers ADR-0113 or the helper file's rename.
 
 ## Next three
 
 1. C9, the rest of the small mechanisms Joe kept:
    - the time limit on closing the link (#163)
+   - with it: can the adapter swallow a `BoundedSimClock` failure (#132), and
+     reword `ARCHITECTURE.md`'s sentence on what crosses threads rather than
+     move code (#176; Joe approves the wording first)
 
-2. C7, both phases (#147, needs a decision and an ADR):
+2. The partway regression flights (#185), overdue: fly them before #147's
+   phase 2 and #160 change flight code, so a regression has fewer suspects.
+   Their debrief checks the recordings and drops the snapshot line (#155).
+
+3. C7, both phases (#147, needs a decision and an ADR):
    - phase 1: log the tuning values, commit and versions at start-up
    - phase 2: group the values and pass them in (touches flight-critical code)
    - phase 3, per-run overrides, only when something needs it
@@ -101,11 +111,24 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## The rest of Airworthy
 
-- The mock runs the real take-off and landing code (#159).
-- The other open `ARCHITECTURE.md` section 7 rows are #147 and #159. Section
-  4's unenforced import rules are #183.
-- The regression flights (#185): the one after the take-off and landing
-  refactor hasn't been flown. Not placed yet.
+After "Next three", in this order:
+
+- One state object per take-off and landing phase (#160), before #159.
+- The mock runs the real take-off and landing code (#159, needs an ADR). It
+  also answers #64 and #122.
+- Section 4's unenforced import rules (#183).
+- The final regression flights (#185), with the rescue landing flown on
+  hardware (part of #105). Passing them reaches Airworthy.
+
+Also in Airworthy, order not set:
+
+- Yes-or-no renames, in one pass (#100).
+- The clarity items from ADR-0077's fresh read: check which still hold, then
+  Joe picks (#124).
+- The reason ADR-0102 gives, and its comment in `connect()` (#187).
+
+Also open: Joe's reviews of pull request #38, pull request #39 and pull
+request #40.
 
 ## Explain-backs waiting
 
@@ -160,6 +183,6 @@ The next one is E50.
 ## Last reviewed
 
 `4e8b747`, pull request #37 (the shared cflib fake), closed 2026-12-08. Open:
-pull request #38 and pull request #39.
+pull request #38, pull request #39 and pull request #40.
 
-Review queue: the fixes to pull request #39's findings and their project review (low, no findings).
+Review queue: empty (posted to pull request #40).

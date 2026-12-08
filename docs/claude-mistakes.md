@@ -75,15 +75,15 @@ entries go at the top of their section without an ID.
 | environment | 4 | 25 |
 | communication | 29 | 112 |
 | testing | 2 | 52 |
-| process | 11 | 71 |
-| **Total** | **67** | **332** |
+| process | 12 | 72 |
+| **Total** | **68** | **333** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 92 |
-| how-I-work | 59 |
+| how-I-work | 61 |
 | records-ahead-of-code | 49 |
 | weak-test | 43 |
 | vocabulary | 36 |
@@ -112,6 +112,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-401 | 2026-12-08 | Two backlog rows for the same yes-or-no renames | process | how-I-work | working rule 5 (search the backlog for the topic), which applies to adding a row too |
+| M-400 | 2026-12-08 | Backlog #123 stayed open after ADR-0110 answered it | process | how-I-work | none cheap: `/decide` and `CLAUDE.md` already say a decided question leaves the backlog, but this one was decided by a review fix |
 | M-399 | 2026-12-08 | Both of ADR-0113's build commits carried another session's link in their trailer | process | said-without-checking | none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit |
 | M-398 | 2026-12-08 | A choice dialog asked how the limit helper tells a time limit apart, with no code, and named a test file that didn't exist | communication | how-I-work | working rule 12 (a choice dialog about code shows each option's code in its preview, and says when a name doesn't exist yet) |
 | M-397 | 2026-12-08 | The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason | testing | weak-test | ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits |
@@ -517,6 +519,14 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-401, 2026-12-08: Two backlog rows for the same yes-or-no renames
+
+- **What happened:** when the naming rule widened to variables and parameters on 2026-12-03, Claude added #179 instead of widening #100, so the two had different due points.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 5 (search the backlog for the topic), which applies to adding a row too.
+- **Takeaway:** before adding a backlog row, search for one on the same topic and widen it.
+
 ### M-398, 2026-12-08: A choice dialog asked how the limit helper tells a time limit apart, with no code, and named a test file that didn't exist
 
 - **What happened:** building ADR-0113, Claude's choice dialog asked "how should the limit helper tell a time limit from any other limit" with three options in prose and no calls to compare, and the test list named `tests/test_limit_test_helpers.py`, a file it only proposed, without saying so. Joe asked whether that file existed and didn't follow the question. The second try showed the three options as calls and was answered.
@@ -646,6 +656,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-400, 2026-12-08: Backlog #123 stayed open after ADR-0110 answered it
+
+- **What happened:** ADR-0110 made `fresh_down_distance` treat a NaN or infinite down range as missing, which was #123's own option, but the row stayed in the decision backlog.
+- **Caught at:** reading the backlog to scope Airworthy; the row is now removed.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none cheap: `/decide` and `CLAUDE.md` already say a decided question leaves the backlog, but this one was decided by a review fix.
+- **Takeaway:** a fix folded into an ADR also closes any backlog row about the same value.
 
 ### M-399, 2026-12-08: Both of ADR-0113's build commits carried another session's link in their trailer
 
