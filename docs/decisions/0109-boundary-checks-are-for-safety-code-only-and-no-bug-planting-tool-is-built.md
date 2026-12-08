@@ -1,6 +1,6 @@
 # 0109: Boundary checks are for safety code only, and no bug-planting tool is built
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0113](0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md): a `limit_cases` helper and one sweep of the time limits
 - **Date:** 2026-12-07
 - **Origin:** Mixed. Boundary checks for safety code only: Joe's choice ("its
   too many tests"), going further than Claude's suggestion, which kept them

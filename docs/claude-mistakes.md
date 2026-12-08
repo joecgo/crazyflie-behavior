@@ -74,18 +74,18 @@ entries go at the top of their section without an ID.
 | recommendation | 8 | 14 |
 | environment | 4 | 25 |
 | communication | 28 | 112 |
-| testing | 2 | 51 |
-| process | 10 | 70 |
-| **Total** | **65** | **330** |
+| testing | 2 | 52 |
+| process | 11 | 70 |
+| **Total** | **66** | **331** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 91 |
-| how-I-work | 57 |
+| how-I-work | 58 |
 | records-ahead-of-code | 49 |
-| weak-test | 42 |
+| weak-test | 43 |
 | vocabulary | 36 |
 | environment | 25 |
 | safety-judgment | 21 |
@@ -112,6 +112,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-397 | 2026-12-08 | The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason | testing | weak-test | ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits |
+| M-396 | 2026-12-08 | Planning the limit helper took about 27 steps, a third of them checks nobody asked for | process | how-I-work | answer what was asked in one or two batched calls; ask before an extra check, with its rough step count; options once, in the dialog |
 | M-395 | 2026-12-07 | M-386's fix ended the streaks at a take-off sent while already flying | design | leftover-state | REVIEW.md Q-18; the new test |
 | M-394 | 2026-12-07 | `FaultDrone`'s pass-through test checked the named call, not that it was the only one | testing | weak-test | the stricter assertion, proven by planting a second call |
 | M-393 | 2026-12-07 | `Streak.end()`'s docstring and the glossary's *Streak* left out the events that end a streak | communication | said-without-checking | working rule 2; the project review's step 4 |
@@ -513,6 +515,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-396, 2026-12-08: Planning the limit helper took about 27 steps, a third of them checks nobody asked for
+
+- **What happened:** asked whether the helper's plan had been revised and to start planning it, Claude made about 27 tool calls: separate searches where the `/decide` skill says to batch them into one, and checks Joe hadn't asked for (planting a bug in the rescue landing, running the whole suite twice, the tour tests' failures, fetching the git history to date a test). Then it wrote the options in full and again in the dialog. Joe: about 2% of the plan's usage for one or two simple questions.
+- **Caught at:** Joe's answer to the decision dialog, before any record was written.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** answer what was asked in one or two batched calls; ask before an extra check, with its rough step count; options once, in the dialog.
+- **Takeaway:** each step re-reads the whole context, so the number of steps is the cost, not the size of each.
+
 ### M-385, 2026-12-07: Passed on a review finding that misread the coding style's query rule, marked confirmed
 
 - **What happened:** ADR-0111's project review reported that `Streak.starts()` breaks the coding style's "a function that changes state says so in its name", marked it confirmed, and offered to record an exception. The rule is about queries, functions worded as a question; `starts` names the state change and isn't one. The `/code-review` finding was passed on without reading the rule plainly.
@@ -624,6 +635,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-397, 2026-12-08: The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason
+
+- **What happened:** `a900cb6` (2026-11-22, #133 part 1) added an at-the-limit tick to `test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit` but kept its tick past the limit at `LANDING_TIME_LIMIT + 0.05`, in the same commit that moved row 14's to 0.01 s past so a limit 0.04 s too long is caught. With `> LANDING_TIME_LIMIT + 0.8 / 20` planted on 2026-12-08, the whole suite passed (the tour tests left out).
+- **Caught at:** planning ADR-0113, 2026-12-08. Not fixed yet: backlog #191.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits.
+- **Takeaway:** applies to reviews. Third at a time limit after M-206 and M-217; ADR-0113 is the mechanism the escalation ladder asked for.
 
 ### M-395, 2026-12-07: M-386's fix ended the streaks at a take-off sent while already flying
 

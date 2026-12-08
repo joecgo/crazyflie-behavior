@@ -13,6 +13,8 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-08: [ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md), no code yet: safety-code limit tests use `limit_cases` (just under, at, just over); a time limit's step is 0.01 s; one sweep of the time limits; no fitness function (backlog #191).
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it

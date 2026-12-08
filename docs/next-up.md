@@ -10,12 +10,16 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - **Date:** 2026-12-08 (Pacific)
 - **Last commit:** the rename to `adapter_test_helpers.py` and tour chapter 2 leaving
-  Airworthy. Uncommitted: nothing.
+  Airworthy. Uncommitted: ADR-0113 and its records.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **ADR-0113** (the limit helper, 2026-12-08, uncommitted): safety-code limit tests use `limit_cases`
+  in `tests/limit_test_helpers.py`; 0.01 s past a time limit; one sweep of the time limits; no
+  fitness function. Not built (#191). The rescue landing's time-limit test lets a limit 0.04 s too
+  long through. Two mistakes logged, one for this session's usage.
 - **Pull request #37's review** (2026-12-08, `41a7698`, `31a660f`): closed unmerged;
   `adapter_helpers.py` renamed `adapter_test_helpers.py`; tour chapter 2 left Airworthy.
 - **ADR-0112** (C9's base class, with #44, 2026-12-07, `08adfdd`): drones that inject a fault go in
@@ -76,8 +80,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Next three
 
-1. C9, the rest of the small mechanisms Joe kept (#182):
-   - the helper that tests just under, at and just over a limit
+1. C9, the rest of the small mechanisms Joe kept:
+   - build ADR-0113: the limit helper, and one sweep of safety code's time limits (#191)
    - the time limit on closing the link (#163)
 
 2. C7, both phases (#147, needs a decision and an ADR):
@@ -142,7 +146,13 @@ move the item, renumber "Next three", and update "Last commit" and
 
   Does that fitness function flag it, and why? Which rule in ADR-0112 catches it instead?
 
-The next one is E49.
+- **E49** (ADR-0113's time step, 2026-12-08): the rescue landing gives up with
+  `if now - self._landing_requested_at > LANDING_TIME_LIMIT:` (30 s). Its test ticks at 30.0 s
+  (not given up) and 30.05 s (given up). Someone changes the line to
+  `> LANDING_TIME_LIMIT + 0.04`. Does the test fail? And what does the helper's "just over"
+  case, at 30.01 s, do with that change?
+
+The next one is E50.
 
 ## Last reviewed
 
