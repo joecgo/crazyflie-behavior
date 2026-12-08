@@ -36,7 +36,7 @@ import sys
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
 from crazyflie_behavior.behaviors.hover_test import TAKE_OFF_HEIGHT
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
-from crazyflie_behavior.programs.failsafe_fault import FaultTrigger, ForgedLowBatteryDrone
+from crazyflie_behavior.programs.faults.forged_low_battery import FaultTrigger, ForgedLowBatteryDrone
 from crazyflie_behavior.programs.start_up import (
     EXIT_ERROR,
     EXIT_OK,

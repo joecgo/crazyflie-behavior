@@ -8,7 +8,7 @@ import pytest
 from crazyflie_behavior.behaviors.failsafe_test import HOVER_TIME_LIMIT
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.programs.failsafe_fault import (
+from crazyflie_behavior.programs.faults.forged_low_battery import (
     CLIMB_FAULT_DOWN_RANGE,
     CLIMB_FAULT_READINGS,
     FORGED_BATTERY_VOLTAGE,

@@ -36,7 +36,7 @@ of the height. It must stay below the take-off height, or the floor counts as be
 HOVER_TIME_LIMIT = 10.0
 """Seconds of hovering after which the injected fault is taken never to have worked. Longer
 than the failsafe program's wait before it forges the battery (`HOVER_DURATION_BEFORE_FAULT`
-in `programs/failsafe_fault.py`, ADR-0041): a test keeps it so."""
+in `programs/faults/forged_low_battery.py`, ADR-0041): a test keeps it so."""
 
 
 def is_at_take_off_height(height: float, take_off_height: float) -> bool:

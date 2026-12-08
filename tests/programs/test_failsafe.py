@@ -12,8 +12,8 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs import failsafe as failsafe_module
-from crazyflie_behavior.programs import failsafe_fault as failsafe_fault_module
 from crazyflie_behavior.programs.failsafe import main
+from crazyflie_behavior.programs.faults import forged_low_battery as forged_low_battery_module
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -141,7 +141,7 @@ def test_a_fault_that_never_takes_effect_lands_normally_and_fails_the_test(
 ) -> None:
     """A fault that never takes effect (a drone that injects nothing) must fail the test: the time limit lands it."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(failsafe_fault_module, "HOVER_DURATION_BEFORE_FAULT", 1000.0)
+    monkeypatch.setattr(forged_low_battery_module, "HOVER_DURATION_BEFORE_FAULT", 1000.0)
 
     exit_code = main(["--fault-at", "hover"], clock=sim_clock)
 
@@ -162,7 +162,7 @@ def test_failsafe_low_never_waits_for_a_hover(
 ) -> None:
     """With the hover trigger out of reach, only the climb trigger can fire the fault."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(failsafe_fault_module, "HOVER_DURATION_BEFORE_FAULT", 1000.0)
+    monkeypatch.setattr(forged_low_battery_module, "HOVER_DURATION_BEFORE_FAULT", 1000.0)
 
     exit_code = main(["--fault-at", "climb"], clock=sim_clock)
 
@@ -175,7 +175,7 @@ def test_failsafe_low_with_a_down_range_that_never_clears_the_floor_lands_normal
 ) -> None:
     """A climb trigger that never fires must fail the test: the time limit lands the drone (ADR-0049)."""
     monkeypatch.chdir(tmp_path)
-    mock_adapter_maker.down_range = failsafe_fault_module.CLIMB_FAULT_DOWN_RANGE - 0.01
+    mock_adapter_maker.down_range = forged_low_battery_module.CLIMB_FAULT_DOWN_RANGE - 0.01
 
     exit_code = main(["--fault-at", "climb"], clock=sim_clock)
 
@@ -194,7 +194,7 @@ def test_a_stop_request_before_the_fault_never_passes_the_test_though_the_fault_
 ) -> None:
     """A stop request sets the flight end, never a failed pre-check, so it can't count as the pass (ADR-0083)."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(failsafe_fault_module, "HOVER_DURATION_BEFORE_FAULT", 0.25)  # during the landing
+    monkeypatch.setattr(forged_low_battery_module, "HOVER_DURATION_BEFORE_FAULT", 0.25)  # during the landing
     mock_adapter_maker.adapter_class = StopRequestAtTheHoverHeightMockAdapter
 
     exit_code = main(["--fault-at", "hover"], clock=sim_clock)

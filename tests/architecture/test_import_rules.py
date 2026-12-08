@@ -52,8 +52,10 @@ RECORDING_ROOT = PACKAGE_ROOT / "recording"
 RECORDING_PACKAGE = "crazyflie_behavior.recording"
 PROGRAMS_ROOT = PACKAGE_ROOT / "programs"
 FAILSAFE_PROGRAM = PROGRAMS_ROOT / "failsafe.py"
-FORGED_BATTERY_WRAPPER = "crazyflie_behavior.programs.failsafe_fault"
-FORGED_BATTERY_FILE = PROGRAMS_ROOT / "failsafe_fault.py"
+FAULTS_ROOT = PROGRAMS_ROOT / "faults"
+FAULTS_PACKAGE = "crazyflie_behavior.programs.faults"
+FAULT_IMPORTERS = [FAILSAFE_PROGRAM]
+"""The programs that may import from `programs/faults/` (ADR-0112). A test program that needs a fault adds itself."""
 RESCUE_LANDING_PROGRAM = PROGRAMS_ROOT / "rescue_landing.py"
 START_UP = PROGRAMS_ROOT / "start_up.py"
 TAKE_OVER_SETTING = "take_over_flight"
@@ -140,7 +142,7 @@ def imports_module_in_any_form(path: Path, module_name: str) -> bool:
     """Whether a source file imports exactly this module: `import a.b`, `from a import b` or `from a.b import x`.
 
     `imported_modules` records only the module a `from` import names, so
-    `from crazyflie_behavior.programs import failsafe_fault` would slip past it.
+    `from crazyflie_behavior import recording` would slip past it.
     """
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import) and any(alias.name == module_name for alias in node.names):
@@ -150,6 +152,11 @@ def imports_module_in_any_form(path: Path, module_name: str) -> bool:
             if source == module_name or any(f"{source}.{alias.name}" == module_name for alias in node.names):
                 return True
     return False
+
+
+def imports_faults(path: Path) -> bool:
+    """Whether a source file imports the faults package or anything in it, in any form."""
+    return imports_any(path, [FAULTS_PACKAGE]) or imports_module_in_any_form(path, FAULTS_PACKAGE)
 
 
 def passes_keyword(path: Path, keyword: str) -> bool:
@@ -340,17 +347,18 @@ def test_behaviors_use_only_the_request_types_from_the_safety_package() -> None:
 def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
     """ADR-0008, ADR-0030: everything else asks. The drone package implements the commands.
 
-    One exemption: the forged low battery drone is itself a drone that passes
-    every command on unchanged (ADR-0041), so it calls them without ever
-    deciding one. Its own fitness function keeps everyone else from importing
-    it. ADR-0041 records the exemption; backlog #44 would move it to a faults
-    folder with a second fault.
+    One exemption: fault drones, in `programs/faults/`, are drones that pass
+    every command on unchanged (ADR-0041, ADR-0112), so they call them without
+    ever deciding one. Their own fitness function keeps everyone but the listed
+    programs from importing them.
     """
     offenders = [
         path
         for path in python_files(PACKAGE_ROOT)
         if drone_commands_called(path)
-        and not (path.is_relative_to(SAFETY_ROOT) or path.is_relative_to(DRONE_ROOT) or path == FORGED_BATTERY_FILE)
+        and not (
+            path.is_relative_to(SAFETY_ROOT) or path.is_relative_to(DRONE_ROOT) or path.is_relative_to(FAULTS_ROOT)
+        )
     ]
 
     assert relative_paths(offenders) == []
@@ -389,19 +397,17 @@ def test_log_helpers_imports_nothing_from_the_project() -> None:
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
 
 
-def test_only_the_failsafe_program_imports_the_forged_battery_wrapper() -> None:
-    """ADR-0041: the fault must be unreachable from a game program, a behavior or the safety layer.
+def test_only_the_listed_programs_import_the_faults_package() -> None:
+    """ADR-0041, ADR-0112: a fault must be unreachable from a game program, a behavior or the safety layer.
 
-    Not behaviors/, safety/, loop/ or drone/, and no other program either. (The
-    wrapper itself and tests don't count: the tests are outside the package.)
+    Only the programs in `FAULT_IMPORTERS`, and the fault drones themselves. (Tests don't count: they are outside the
+    package.)
     """
     importers = [
-        path
-        for path in python_files(PACKAGE_ROOT)
-        if path != FORGED_BATTERY_FILE and imports_module_in_any_form(path, FORGED_BATTERY_WRAPPER)
+        path for path in python_files(PACKAGE_ROOT) if not path.is_relative_to(FAULTS_ROOT) and imports_faults(path)
     ]
 
-    assert relative_paths(importers) == relative_paths([FAILSAFE_PROGRAM])
+    assert relative_paths(importers) == relative_paths(FAULT_IMPORTERS)
 
 
 def test_only_the_rescue_landing_program_asks_to_take_over_a_flight() -> None:
@@ -464,9 +470,9 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert imports_any(RECORDING_ROOT / "recorder.py", ["crazyflie_behavior.snapshot"])
     assert imports_any(BEHAVIORS_ROOT / "hover_test.py", ["crazyflie_behavior.safety"])
     assert drone_commands_called(SAFETY_ROOT / "safety_layer.py") >= {"arm", "take_off", "land", "chirp", "silence"}
-    assert drone_commands_called(FORGED_BATTERY_FILE) >= {"arm", "take_off", "land"}  # why it needs its exemption
-    assert imports_module_in_any_form(FAILSAFE_PROGRAM, FORGED_BATTERY_WRAPPER)
-    assert not imports_module_in_any_form(PROGRAMS_ROOT / "hover.py", FORGED_BATTERY_WRAPPER)
+    assert drone_commands_called(FAULTS_ROOT / "fault_drone.py") >= {"arm", "take_off", "land"}  # why it's exempt
+    assert imports_faults(FAILSAFE_PROGRAM)
+    assert not imports_faults(PROGRAMS_ROOT / "hover.py")
     assert passes_keyword(RESCUE_LANDING_PROGRAM, TAKE_OVER_SETTING)
     assert not passes_keyword(PROGRAMS_ROOT / "hover.py", TAKE_OVER_SETTING)
     assert files_loaded_with(TAKE_OFF_AND_LANDING) >= {
@@ -483,19 +489,20 @@ def test_the_import_scanner_sees_real_imports() -> None:
 @pytest.mark.parametrize(
     "import_line",
     [
-        "import crazyflie_behavior.programs.failsafe_fault",
-        "import crazyflie_behavior.programs.failsafe_fault as fault",
-        "from crazyflie_behavior.programs import failsafe_fault",
-        "from crazyflie_behavior.programs.failsafe_fault import ForgedLowBatteryDrone",
-        "from . import failsafe_fault",
-        "from .failsafe_fault import ForgedLowBatteryDrone",
-        "from ..programs import failsafe_fault",
+        "import crazyflie_behavior.programs.faults",
+        "import crazyflie_behavior.programs.faults.forged_low_battery as fault",
+        "from crazyflie_behavior.programs import faults",
+        "from crazyflie_behavior.programs.faults import forged_low_battery",
+        "from crazyflie_behavior.programs.faults.fault_drone import FaultDrone",
+        "from . import faults",
+        "from .faults.fault_drone import FaultDrone",
+        "from ..programs import faults",
     ],
 )
 def test_the_import_scanner_sees_every_form_of_an_import(
     import_line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each form `imports_module_in_any_form` handles, on a made-up program file.
+    """Each form of importing the faults package or a module in it, on a made-up program file.
 
     Relative imports resolve from the file's package, so the file sits in a
     made-up source tree at the same place as the real programs.
@@ -505,7 +512,7 @@ def test_the_import_scanner_sees_every_form_of_an_import(
     program.parent.mkdir(parents=True)
     program.write_text(import_line + "\n", encoding="utf-8")
 
-    assert imports_module_in_any_form(program, FORGED_BATTERY_WRAPPER)
+    assert imports_faults(program)
 
 
 @pytest.mark.parametrize(
@@ -513,7 +520,7 @@ def test_the_import_scanner_sees_every_form_of_an_import(
     [
         "import crazyflie_behavior.programs",
         "from crazyflie_behavior.programs import failsafe",
-        "from crazyflie_behavior.programs.failsafe_faults import x",
+        "from crazyflie_behavior.programs.faults_extra import x",
         "from . import failsafe",
     ],
 )
@@ -525,7 +532,7 @@ def test_the_import_scanner_does_not_see_a_near_miss(
     program.parent.mkdir(parents=True)
     program.write_text(import_line + "\n", encoding="utf-8")
 
-    assert not imports_module_in_any_form(program, FORGED_BATTERY_WRAPPER)
+    assert not imports_faults(program)
 
 
 @pytest.mark.parametrize(

@@ -5,12 +5,12 @@ trigger fires (the drone has hovered for a while, or is climbing and is clear
 of the floor, ADR-0049), then the same snapshot with both battery readings
 replaced by a voltage below the safety pre-check's limit, so the real pre-check
 fails at once (ADR-0069) and the real failsafe lands the drone. Every other field stays real, down range
-included: the landing uses it for touchdown (ADR-0032). Everything else is
-delegated to the real drone.
+included: the landing uses it for touchdown (ADR-0032). Every call passes
+through `FaultDrone` (ADR-0112).
 
-Only the failsafe program uses this. A fitness function keeps everything else
-from importing it (ADR-0041): the fault must be unreachable from a game
-program or a behavior, and never on by default.
+Only the failsafe program uses this. A fitness function lists the programs
+that may import from `faults/` (ADR-0041, ADR-0112): the fault must be
+unreachable from a game program or a behavior, and never on by default.
 """
 
 import logging
@@ -19,7 +19,7 @@ from enum import Enum
 
 from crazyflie_behavior.behaviors.failsafe_test import is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.programs.faults.fault_drone import FaultDrone
 from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
 
@@ -47,7 +47,7 @@ class FaultTrigger(Enum):
     """After hovering at the take-off height for `HOVER_DURATION_BEFORE_FAULT` (Failsafe high)."""
 
 
-class ForgedLowBatteryDrone(DroneInterface):
+class ForgedLowBatteryDrone(FaultDrone):
     """Passes everything to a real drone, but forges a low battery when its trigger fires."""
 
     def __init__(
@@ -58,7 +58,7 @@ class ForgedLowBatteryDrone(DroneInterface):
     ) -> None:
         """`trigger`: when the fault is injected. `hover_duration_before_fault`: seconds, used
         by the hover trigger; None means `HOVER_DURATION_BEFORE_FAULT`."""
-        self._drone = drone
+        super().__init__(drone)
         self._trigger = trigger
         self._clear_of_floor_readings = 0
         """How many down range readings in a row have been at least `CLIMB_FAULT_DOWN_RANGE`, while flying."""
@@ -80,7 +80,7 @@ class ForgedLowBatteryDrone(DroneInterface):
         return self._has_forged
 
     def take_snapshot(self, dt: float) -> Snapshot:
-        snapshot = self._drone.take_snapshot(dt)
+        snapshot = super().take_snapshot(dt)
         if not self._has_fault_started(snapshot):
             return snapshot
         battery_voltage = snapshot.battery_voltage
@@ -97,6 +97,10 @@ class ForgedLowBatteryDrone(DroneInterface):
             battery_voltage=replace(battery_voltage, value=FORGED_BATTERY_VOLTAGE),
             previous_battery_voltage=None if previous is None else replace(previous, value=FORGED_BATTERY_VOLTAGE),
         )
+
+    def take_off(self, height: float) -> None:
+        self._take_off_height = height
+        super().take_off(height)
 
     def _has_fault_started(self, snapshot: Snapshot) -> bool:
         """Whether this snapshot is at or after the trigger. The trigger latches: once started, it stays started."""
@@ -136,51 +140,3 @@ class ForgedLowBatteryDrone(DroneInterface):
         if self._take_off_height is None or status is None or position is None:
             return False
         return status.value.is_flying and is_at_take_off_height(position.value.z, self._take_off_height)
-
-    # --- Everything else goes to the real drone, unchanged -----------------------------
-
-    def connect(self) -> None:
-        self._drone.connect()
-
-    def disconnect(self) -> None:
-        self._drone.disconnect()
-
-    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        self._drone.update_take_off_and_landing(snapshot)
-
-    def arm(self) -> None:
-        self._drone.arm()
-
-    def disarm(self) -> None:
-        self._drone.disarm()
-
-    def take_off(self, height: float) -> None:
-        self._take_off_height = height
-        self._drone.take_off(height)
-
-    def land(self) -> None:
-        self._drone.land()
-
-    def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
-        self._drone.set_velocity(velocity, yaw_rate_rad_per_s)
-
-    def move_to(self, position: Vector3, duration: float) -> None:
-        self._drone.move_to(position, duration)
-
-    def hover(self) -> None:
-        self._drone.hover()
-
-    def emergency_stop(self) -> None:
-        self._drone.emergency_stop()
-
-    def reset_estimate(self) -> None:
-        self._drone.reset_estimate()
-
-    def chirp(self) -> None:
-        self._drone.chirp()
-
-    def play_tone(self, pitch: float) -> None:
-        self._drone.play_tone(pitch)
-
-    def silence(self) -> None:
-        self._drone.silence()

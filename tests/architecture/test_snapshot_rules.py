@@ -24,7 +24,8 @@ ADAPTER = "drone/crazyflie/adapter.py::CrazyflieAdapter"
 TAKE_SNAPSHOT_USERS = {
     "loop/tick_step.py::BehaviorTickStep.run": "the start of each tick",
     "programs/bench.py::BenchTickStep.run": "the start of each bench tick",
-    "programs/failsafe_fault.py::ForgedLowBatteryDrone.take_snapshot": "the tick's call, passed on to the real drone",
+    "programs/faults/fault_drone.py::FaultDrone.take_snapshot": "the tick's call, passed on to the wrapped drone",
+    "programs/faults/forged_low_battery.py::ForgedLowBatteryDrone.take_snapshot": "the tick's call, passed on",
     f"{ADAPTER}._land_at_disconnect": "each pass of the landing at disconnect",
     f"{ADAPTER}._wait_for_not_flying": "each pass of disconnect()'s wait for not flying",
     f"{ADAPTER}._reset_the_estimate_and_the_telemetry_buffer": "once, just before connect()'s estimate reset",
