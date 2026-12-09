@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-09 (Pacific)
-- **Last commit:** ADR-0115's phase 1, after `8954e59` (five constants
-  renamed). Uncommitted: nothing.
+- **Last commit:** the review queue emptied into pull request #42, after
+  `86745ef` (ADR-0115's project review records). Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
@@ -37,7 +37,9 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Nothing.
+Joe's review of pull request #42: `dab4b21` to `86745ef`, ADR-0115's phase 1
+and the Crazyradio unplug probe, which no project review has covered. Its
+packet is `drafts/review-packets/2026-12-09-2.md`.
 
 ## Next three
 
@@ -173,7 +175,28 @@ Also in Airworthy, order not set:
   prevents? And why do the safety layer and the adapter get one `ReadingLimits` object
   (which holds `stale_after`), not one each?
 
-The next one is E53.
+- **E53** (ADR-0115's flown height, 2026-12-09): two ways to build the hover program's tuning group:
+
+  ```python
+  ("take_off_height", TAKE_OFF_HEIGHT)  # 1: the constant, 0.5
+  ("take_off_height", take_off_height)  # 2: from --take-off-height, or 0.5 without it
+  ```
+
+  For a run with `--take-off-height 0.8`, what does each write in the header? The header also keeps
+  the command-line arguments, so why does it still matter?
+
+- **E54** (ADR-0115's format version 2, 2026-12-09): a version 1 header has no `tuning` field. In the reader:
+
+  ```python
+  if format_version != FORMAT_VERSION:  # was: format_version > FORMAT_VERSION
+      raise ValueError(f"Format version {format_version} isn't the one this code reads ...")
+  header = decode_header(first)  # raises "Expected the fields ..." unless the fields match exactly
+  ```
+
+  With the old `>`, which of the two errors does a version 1 recording give? What would you wrongly
+  conclude about the file?
+
+The next one is E55.
 
 ## Last reviewed
 
