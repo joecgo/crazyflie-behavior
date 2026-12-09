@@ -83,7 +83,8 @@ After "Next three", in this order:
   also answers #64 and #122.
 - Section 4's unenforced import rules (#183).
 - The regression flights (#185), once, at the end, with the rescue landing
-  flown on hardware (part of #105). Passing them reaches Airworthy. Their
+  flown on hardware (part of #105), and the Crazyradio unplug bench test
+  (#193). Passing them reaches Airworthy. Their
   debrief checks the recordings and drops the snapshot line (#155).
 
 Also in Airworthy, order not set:
