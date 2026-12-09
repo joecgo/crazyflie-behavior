@@ -7,7 +7,7 @@ they're sent (latency), and the waits for arming and taking off have time limits
 With chirps (ADR-0053), to see how the buzzer drains the battery: chirp on the
 floor and wait `FLOOR_CHIRP_WAIT` before arming; chirp every `CHIRP_PERIOD`
 from the take-off request until the drone status says landed; chirp
-`LANDED_CHIRP_DELAY` after that, wait `CHARGE_WAIT`, play "Charge" one note
+`LANDED_CHIRP_DELAY` after that, wait `CHARGE_MELODY_WAIT`, play "Charge" one note
 per tick as each is due, then silence; done `SILENCE_HOLD` later, so the
 silence reaches the drone before the link closes.
 
@@ -59,7 +59,7 @@ CHIRP_PERIOD = 5.0
 """Seconds between chirps in flight, counted from the take-off request."""
 LANDED_CHIRP_DELAY = 1.0
 """Seconds from the drone status saying landed to the chirp after landing."""
-CHARGE_WAIT = 5.0
+CHARGE_MELODY_WAIT = 5.0
 """Seconds from the chirp after landing to "Charge"."""
 SILENCE_HOLD = 1.0
 """Seconds from the silence to done: cflib drops writes still waiting when the link closes."""
@@ -226,10 +226,10 @@ class HoverTest(Behavior):
                         self._start_step(_Step.DONE, now)
             case _Step.LANDED:
                 if time_in_step >= LANDED_CHIRP_DELAY and self._ask(ask_safety_layer, Chirp(), now):
-                    logger.info('Hover test: chirp after landing. "Charge" in %g s', CHARGE_WAIT)
+                    logger.info('Hover test: chirp after landing. "Charge" in %g s', CHARGE_MELODY_WAIT)
                     self._start_step(_Step.AFTER_LANDED_CHIRP, now)
             case _Step.AFTER_LANDED_CHIRP:
-                if time_in_step >= CHARGE_WAIT:
+                if time_in_step >= CHARGE_MELODY_WAIT:
                     logger.info('Hover test: playing "Charge"')
                     self._start_step(_Step.CHARGE, now)
                     self._play_charge(ask_safety_layer, now, time_in_charge=0.0)

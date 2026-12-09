@@ -16,7 +16,7 @@ from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
     INITIAL_CLIMB_SPEED,
 )
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
-    LANDING_APPROACH_BACKUP,
+    LANDING_APPROACH_BACKUP_TIME,
     LANDING_APPROACH_SPEED,
     TAKE_OFF_HEIGHT_SPEED,
     FlightCommands,
@@ -182,7 +182,7 @@ def test_without_a_position_estimate_the_landing_approach_waits_a_backup_past_th
     # The drone trails the move, so it is still above the final descent height when the move ends (ADR-0068).
     flying_without_an_estimate.land()
     duration = commands.go_to_relative.call_args.args[1]
-    backup_ends = START + duration + LANDING_APPROACH_BACKUP  # in the order land() adds them, so it's exact
+    backup_ends = START + duration + LANDING_APPROACH_BACKUP_TIME  # in the order land() adds them, so it's exact
     time = backup_ends + time_past_the_limit
     still_above = FINAL_DESCENT_HEIGHT + 0.05
 

@@ -20,7 +20,7 @@ from types import FrameType, TracebackType
 from typing import Any, Self, TextIO
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION, TAKE_OFF_PERIOD_MS
+from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION, TAKE_OFF_BLOCK_PERIOD_MS
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
@@ -82,7 +82,7 @@ def add_take_off_log_option(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         dest="is_take_off_log_enabled",
         help=(
-            f"run the take-off block: attitude and motor power to the log file every {TAKE_OFF_PERIOD_MS} ms, "
+            f"run the take-off block: attitude and motor power to the log file every {TAKE_OFF_BLOCK_PERIOD_MS} ms, "
             f"for {TAKE_OFF_BLOCK_DURATION:g} s from connecting and from each take-off (the Crazyflie only)"
         ),
     )

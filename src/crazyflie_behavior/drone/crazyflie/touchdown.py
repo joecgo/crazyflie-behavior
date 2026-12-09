@@ -15,9 +15,9 @@ from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
 TOUCHDOWN_HOLD = 0.3
 """Seconds the down range must stay at or below TOUCHDOWN_DOWN_RANGE to confirm
 touchdown, so one noisy reading can't."""
-RECENT_WINDOW = 1.0
+RECENT_DOWN_RANGE_WINDOW = 1.0
 """Seconds of down range history used to set the final descent's time limit."""
-FINAL_DESCENT_MARGIN = 2.0
+FINAL_DESCENT_TIME_MARGIN = 2.0
 """Seconds added to the final descent's time limit."""
 HEIGHT_IF_UNKNOWN = 2.0
 """Meters. The most the drone could be above the floor (about the ceiling),
@@ -50,7 +50,7 @@ def final_descent_deadline(start: float, highest_recent_distance: float | None, 
     the descent's `speed` in meters per second.
     """
     height = HEIGHT_IF_UNKNOWN if highest_recent_distance is None else highest_recent_distance
-    return start + height / speed + FINAL_DESCENT_MARGIN
+    return start + height / speed + FINAL_DESCENT_TIME_MARGIN
 
 
 class TouchdownDetector:
@@ -76,12 +76,14 @@ class TouchdownDetector:
                 self._low_since = None
             elif self._low_since is None:
                 self._low_since = reading.arrival_time
-        self._recent_down_readings = [r for r in self._recent_down_readings if r.age(snapshot.time) <= RECENT_WINDOW]
+        self._recent_down_readings = [
+            r for r in self._recent_down_readings if r.age(snapshot.time) <= RECENT_DOWN_RANGE_WINDOW
+        ]
 
     def touchdown_confirmed(self, snapshot: Snapshot) -> bool:
         """True once the down range has stayed low for TOUCHDOWN_HOLD by the snapshot's time."""
         return self._low_since is not None and snapshot.time - self._low_since >= TOUCHDOWN_HOLD
 
     def highest_recent_distance(self) -> float | None:
-        """The highest down range in the last RECENT_WINDOW, if any."""
+        """The highest down range in the last RECENT_DOWN_RANGE_WINDOW, if any."""
         return max((r.value for r in self._recent_down_readings), default=None)

@@ -47,7 +47,7 @@ DIAGNOSTIC_PERIOD_MS = 100
 """Attitude, motor power and flow quality, for the debug log only (ADR-0050)."""
 CONTROLLER_PERIOD_MS = 100
 """The controller block, for the debug log only (ADR-0063)."""
-TAKE_OFF_PERIOD_MS = 10
+TAKE_OFF_BLOCK_PERIOD_MS = 10
 """The take-off block, for the debug log only (ADR-0063)."""
 TAKE_OFF_BLOCK_DURATION = 2.0
 """Seconds the take-off block runs from the first tick and from each take-off (ADR-0065, ADR-0104)."""
@@ -217,7 +217,7 @@ class LogBlocks:
         """At the end of connect. cflib starts it once the drone confirms the create, and its run counts from the first
         tick (ADR-0065, ADR-0104)."""
         self._take_off_block = self._add_log_block(
-            "take_off", TAKE_OFF_PERIOD_MS, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
+            "take_off", TAKE_OFF_BLOCK_PERIOD_MS, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
         )
         self._is_take_off_block_running = True
         self._take_off_block_stops_at = None

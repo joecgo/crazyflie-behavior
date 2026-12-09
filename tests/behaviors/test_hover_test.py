@@ -10,7 +10,7 @@ import pytest
 from crazyflie_behavior.behaviors.hover_test import (
     ARM_TIME_LIMIT,
     CHARGE,
-    CHARGE_WAIT,
+    CHARGE_MELODY_WAIT,
     CHIRP_PERIOD,
     FLOOR_CHIRP_WAIT,
     HEIGHT_TOLERANCE,
@@ -483,7 +483,7 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
     chirp_after_landing, *charge_notes, silence = [timed for timed in flight.buzzer_requests() if timed.time >= landed]
     assert chirp_after_landing.request == Chirp()
     assert on_its_tick(chirp_after_landing.time, due=landed + LANDED_CHIRP_DELAY)
-    note_start = chirp_after_landing.time + CHARGE_WAIT
+    note_start = chirp_after_landing.time + CHARGE_MELODY_WAIT
     assert len(charge_notes) == len(CHARGE)
     for timed, note in zip(charge_notes, CHARGE, strict=True):
         assert timed.request == Tone(note_pitch(note.name, 4 + note.octaves_up))

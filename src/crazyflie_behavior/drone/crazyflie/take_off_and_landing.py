@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 LANDING_APPROACH_AIM_BELOW = 0.05
 """How far below the final descent height the landing approach aims, in meters (ADR-0068)."""
-LANDING_APPROACH_BACKUP = 1.0
+LANDING_APPROACH_BACKUP_TIME = 1.0
 """Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if
 the down range hasn't started it (ADR-0068)."""
 LANDING_APPROACH_SPEED = 0.3
@@ -341,7 +341,7 @@ class TakeOffAndLanding:
             self._commands.go_to(Vector3(here.x, here.y, height), duration)
         # The drone trails the `go_to`, so the down range, not the `go_to`'s end, should start
         # the final descent (ADR-0068).
-        self._landing_approach_ends_at = snapshot.time + duration + LANDING_APPROACH_BACKUP
+        self._landing_approach_ends_at = snapshot.time + duration + LANDING_APPROACH_BACKUP_TIME
         self._landing_phase = _LandingPhase.LANDING_APPROACH
 
     def _update_landing(self, snapshot: Snapshot) -> None:
@@ -360,7 +360,7 @@ class TakeOffAndLanding:
                     logger.warning(
                         "The down range hasn't reached the final descent height %g s after the "
                         "landing approach's go_to ended. Starting the final descent.",
-                        LANDING_APPROACH_BACKUP,
+                        LANDING_APPROACH_BACKUP_TIME,
                     )
                     self._start_final_descent(snapshot)
             case _LandingPhase.FINAL_DESCENT:

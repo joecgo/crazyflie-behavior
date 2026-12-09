@@ -4,9 +4,9 @@ import pytest
 
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED
 from crazyflie_behavior.drone.crazyflie.touchdown import (
-    FINAL_DESCENT_MARGIN,
+    FINAL_DESCENT_TIME_MARGIN,
     HEIGHT_IF_UNKNOWN,
-    RECENT_WINDOW,
+    RECENT_DOWN_RANGE_WINDOW,
     TOUCHDOWN_HOLD,
     TouchdownDetector,
     final_descent_deadline,
@@ -192,7 +192,7 @@ def test_the_highest_recent_distance_ignores_short_outliers() -> None:
 def test_old_readings_leave_the_recent_window() -> None:
     detector = TouchdownDetector()
     detector.observe(down_reading_at(0.9, NOW))
-    later = NOW + RECENT_WINDOW + 0.1
+    later = NOW + RECENT_DOWN_RANGE_WINDOW + 0.1
 
     detector.observe(down_reading_at(0.3, later))
 
@@ -203,7 +203,7 @@ def test_a_reading_exactly_the_recent_window_old_is_kept() -> None:
     detector = TouchdownDetector()
     detector.observe(down_reading_at(0.9, 0.0))
 
-    detector.observe(down_reading_at(0.3, RECENT_WINDOW))
+    detector.observe(down_reading_at(0.3, RECENT_DOWN_RANGE_WINDOW))
 
     assert detector.highest_recent_distance() == 0.9
 
@@ -211,7 +211,7 @@ def test_a_reading_exactly_the_recent_window_old_is_kept() -> None:
 def test_a_reading_just_older_than_the_recent_window_is_dropped() -> None:
     detector = TouchdownDetector()
     detector.observe(down_reading_at(0.9, 0.0))
-    just_after = RECENT_WINDOW + 0.01
+    just_after = RECENT_DOWN_RANGE_WINDOW + 0.01
 
     detector.observe(down_reading_at(0.3, just_after))
 
@@ -223,12 +223,12 @@ def test_no_readings_means_no_recent_distance() -> None:
 
 
 def test_the_final_descent_deadline_comes_from_the_recent_distance_at_the_descent_speed() -> None:
-    expected = NOW + 0.6 / 0.25 + FINAL_DESCENT_MARGIN
+    expected = NOW + 0.6 / 0.25 + FINAL_DESCENT_TIME_MARGIN
 
     assert final_descent_deadline(NOW, 0.6, speed=0.25) == pytest.approx(expected)
 
 
 def test_without_a_recent_distance_the_deadline_assumes_the_highest_height() -> None:
-    expected = NOW + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
+    expected = NOW + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_TIME_MARGIN
 
     assert final_descent_deadline(NOW, None, FINAL_DESCENT_SPEED) == pytest.approx(expected)

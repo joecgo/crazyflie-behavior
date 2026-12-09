@@ -44,7 +44,7 @@ from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
     LANDING_APPROACH_AIM_BELOW,
-    LANDING_APPROACH_BACKUP,
+    LANDING_APPROACH_BACKUP_TIME,
     LANDING_APPROACH_SPEED,
     MIN_MOVE_DURATION,
     TAKE_OFF_HEIGHT_SPEED,
@@ -52,7 +52,7 @@ from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
 )
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.crazyflie.touchdown import (
-    FINAL_DESCENT_MARGIN,
+    FINAL_DESCENT_TIME_MARGIN,
     HEIGHT_IF_UNKNOWN,
     TOUCHDOWN_HOLD,
 )
@@ -272,7 +272,7 @@ def test_the_landing_approach_waits_a_backup_past_the_end_of_its_go_to_for_the_d
     still_above = FINAL_DESCENT_HEIGHT + 0.05
     landing_starts = clock.now()
     adapter.land()
-    backup_ends = landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP
+    backup_ends = landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP_TIME
 
     clock.sleep_until(backup_ends - 1.5 * TICK)
     tick(adapter, clock, fake_cflib, still_above)
@@ -290,7 +290,7 @@ def test_the_down_range_reaching_the_final_descent_height_at_the_backup_time_end
     landing_starts = clock.now()
     adapter.land()
 
-    clock.sleep_until(landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP)
+    clock.sleep_until(landing_starts + go_to_duration(fake_cflib) + LANDING_APPROACH_BACKUP_TIME)
     tick(adapter, clock, fake_cflib, FINAL_DESCENT_HEIGHT)
 
     assert level_setpoints(fake_cflib) == [pytest.approx(-FINAL_DESCENT_SPEED)]
@@ -427,7 +427,7 @@ def test_a_down_range_lost_mid_descent_keeps_it_level_until_its_time_limit(
     while not motors_stopped(fake_cflib):
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
-    assert clock.now() == pytest.approx(final_descent_starts + 0.6 / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN)
+    assert clock.now() == pytest.approx(final_descent_starts + 0.6 / FINAL_DESCENT_SPEED + FINAL_DESCENT_TIME_MARGIN)
     assert all(speed == pytest.approx(-FINAL_DESCENT_SPEED) for speed in level_setpoints(fake_cflib))
     assert high_level_descent_moves(fake_cflib) == []
 
@@ -486,7 +486,7 @@ def test_the_high_level_final_descent_and_its_time_limit_use_the_final_descent_s
     tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
 
     _, _, z, _, duration = high_level_descent_moves(fake_cflib)[0].args
-    assert duration == pytest.approx(HEIGHT_IF_UNKNOWN / speed + FINAL_DESCENT_MARGIN)
+    assert duration == pytest.approx(HEIGHT_IF_UNKNOWN / speed + FINAL_DESCENT_TIME_MARGIN)
     assert z == pytest.approx(-speed * duration)
 
 
@@ -504,7 +504,7 @@ def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
     land_and_wait_for_the_landing_approach(adapter, clock)
     tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
     # In the order final_descent_deadline() adds them, so it's exact.
-    deadline = clock.now() + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN
+    deadline = clock.now() + HEIGHT_IF_UNKNOWN / FINAL_DESCENT_SPEED + FINAL_DESCENT_TIME_MARGIN
     while clock.now() + 2 * TICK < deadline:
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
     assert not motors_stopped(fake_cflib)
