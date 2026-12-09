@@ -37,7 +37,8 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
-| 2026-12-08 | ~2 | Airworthy | **The limit helper; reviews.** Decided and built ADR-0113 (limit tests take their cases from one helper) and swept safety code's time limits. Scoped the rest of *Airworthy*; tour chapter 2 left it, unscheduled. Closed pull requests #37, #38 and #39 and opened #40. |
+| 2026-12-09 | ~2 | Airworthy | **ADR-0114's project review; pull request #41.** Ran the max review of the link close's time limit (17 findings, 16 fixed), added `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT` and the glossary's *Abandoned call*, and wrote a bench probe of the Crazyradio's USB calls (backlog #193, #185). Opened and closed pull request #41; closed #40. |
+| 2026-12-08 | ~3 | Airworthy | **The limit helper; ADR-0114; reviews.** Decided and built ADR-0113 (limit tests take their cases from one helper) and swept safety code's time limits. At night, decided and built ADR-0114 (the link close's 5 s time limit). Scoped the rest of *Airworthy*; tour chapter 2 left it, unscheduled. Closed pull requests #37, #38 and #39 and opened #40. |
 | 2026-12-07 | ~2 | Airworthy | **#158 finished; the test rules.** The rest of the adapter tests moved to the shared cflib fake and `adapter.py`'s test-only forwards went (ADR-0106, ADR-0107 built). Decided ADR-0108 (new tests come from an approved list) and ADR-0109 (boundary checks for safety code only; no bug-planting tool). Closed pull request #36 and opened #37. |
 | 2026-12-06 | ~4 | Airworthy | **ADR-0105, pull request #36 and the shared cflib fake.** Built ADR-0105 (commands declare the first-snapshot rule; `disconnect()`'s waits measure dt) with its records: index, architecture, glossary and backlog Q-59. Ran its project review (mistakes M-355 to M-362), closed pull request #35, opened #36 and posted the review queue. At night, decided ADR-0106 and ADR-0107 and began #158: the connect tests and both transcripts on the shared cflib fake. |
 | 2026-12-04 | ~4.5 | Airworthy | **Closing out #33, and the tour's scope.** Closed pull request #33 after rewording `connect()`'s already-connected error (M-332). Looked at which files remain to be reviewed and planned the tour's chapters. Joe set Airworthy's tour at the overview and chapters 1 and 2 (the safety layer), with chapter 3 (the tick) in the next milestone; the goal and the glossary's *Airworthy* say so. Then ordered the rest of the work (#171, #177, #158, then C9 and C7, with tour chapter 2 alongside and C8 last in the next milestone), added backlog #181 to #186 for untracked work, and stopped logging mistakes made entirely by Sonnet. Then built ADR-0101 (the take-off rule checks the velocity estimate's age and finiteness), with a project review at high with `fresh` (8 findings, all fixed or decided), and opened pull request #34, closed after its explain-back. Explain-back questions are now short, with their code quoted. The tour: chapter 1's two test sections merged into "Failures", with a simpler lost-link strip written by `tools/tour_link_loss.py` (ADR-0098 amended), pushed and added to the live copy. Found that the tour's redesign is live but not on `main`. Mistakes M-332 to M-339. |
@@ -195,5 +196,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~63.75 |
-| **Total** | **~143.5** |
+| Airworthy | ~66.75 |
+| **Total** | **~146.5** |

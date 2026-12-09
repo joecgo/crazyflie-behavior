@@ -69,29 +69,29 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 32 |
+| design | 8 | 34 |
 | safety design | 5 | 27 |
-| recommendation | 8 | 14 |
+| recommendation | 8 | 15 |
 | environment | 4 | 25 |
-| communication | 29 | 114 |
-| testing | 3 | 54 |
+| communication | 29 | 116 |
+| testing | 3 | 55 |
 | process | 12 | 76 |
-| **Total** | **69** | **342** |
+| **Total** | **69** | **348** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 94 |
+| said-without-checking | 95 |
 | how-I-work | 65 |
 | records-ahead-of-code | 50 |
-| weak-test | 44 |
-| vocabulary | 37 |
+| weak-test | 45 |
+| vocabulary | 38 |
 | environment | 25 |
 | safety-judgment | 21 |
-| recommendation | 19 |
+| recommendation | 20 |
 | window-between-steps | 19 |
-| message-misstates-outcome | 16 |
+| message-misstates-outcome | 18 |
 | reading-field-data | 15 |
 | leftover-state | 6 |
 <!-- end generated -->
@@ -112,6 +112,12 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-417 | 2026-12-09 | The hover program recorded the default take-off height, not the one it flew | design | message-misstates-outcome | `test_the_hover_program_records_the_take_off_height_it_flew` |
+| M-416 | 2026-12-09 | ADR-0115's tests could pass without checking what they claimed | testing | weak-test | REVIEW.md Q-32, which caught it; three new tests in `test_tuning_rules.py`, and the check compares JSON text |
+| M-415 | 2026-12-09 | A format change refused old recordings with an error that read like damage | design | message-misstates-outcome | the older case of `test_a_recording_with_another_format_version_is_refused` |
+| M-414 | 2026-12-09 | ADR-0115's phase 1 broke written rules on wording, terms and log messages | communication | vocabulary | REVIEW.md Q-38, Q-39, Q-44 and Q-46, which caught them; the start-up log test keeps the tuning values off the console |
+| M-413 | 2026-12-09 | A choice dialog said the fitness function lists 33 facts; it lists 35 | communication | said-without-checking | working rule 1 |
+| M-412 | 2026-12-09 | A choice dialog offered a `dict` of raw values across a module boundary | recommendation | recommendation | none built |
 | M-411 | 2026-12-08 | The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice | design | window-between-steps | REVIEW.md Q-19 and Q-28, which caught it; the two tests in `test_adapter_connect.py` |
 | M-410 | 2026-12-08 | ADR-0114 called the radio thread's join unchecked, with no backlog row | process | how-I-work | none cheap: `CLAUDE.md` already says a new open question goes to the backlog |
 | M-409 | 2026-12-08 | ADR-0114's records had a wrong source range, two facts left out and a line the same change made stale | process | said-without-checking | REVIEW.md Q-01, Q-35 and Q-49, which caught them |
@@ -674,6 +680,60 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-417, 2026-12-09: The hover program recorded the default take-off height, not the one it flew
+
+- **What happened:** building ADR-0115's phase 1, Claude read the hover test's `take_off_height` from its constant, so a run with `--take-off-height 0.8` logged and recorded 0.5. The failsafe program's value of the same name was the height flown, and the ADR says what's logged is what flew.
+- **Caught at:** the project review before the commit, with a mock run at 0.8 m.
+- **Kind:** design.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** `test_the_hover_program_records_the_take_off_height_it_flew`.
+- **Takeaway:** a value a command-line option can change is logged from the run, never from its default.
+
+### M-416, 2026-12-09: ADR-0115's tests could pass without checking what they claimed
+
+- **What happened:** the new fitness function passed when its scanner read no files, and when an unlogged constant shared its name with another file's tuning value. The check that phase 2 changes no value compared numbers, so 43000 and 43000.0 were equal, though its docstring called it exact.
+- **Caught at:** the project review before the commit, by planting each one.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** REVIEW.md Q-32, which caught it; three new tests in `test_tuning_rules.py`, and the check compares JSON text.
+- **Takeaway:** a new scanner gets a test that it reads a real file in the same change.
+
+### M-415, 2026-12-09: A format change refused old recordings with an error that read like damage
+
+- **What happened:** format version 2 added a header field, and the strict reader then refused version 1 recordings with "Expected the fields ...". Claude didn't follow an older file through the reader, though backlog #150 asks what to do with one.
+- **Caught at:** the project review before the commit.
+- **Kind:** design.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** the older case of `test_a_recording_with_another_format_version_is_refused`.
+- **Takeaway:** a format change includes reading a file of the version before it.
+
+### M-414, 2026-12-09: ADR-0115's phase 1 broke written rules on wording, terms and log messages
+
+- **What happened:** the glossary still said tuning values weren't built, `TuningGroup` had no term, temporary wording had no `TODO:`, docstrings said a program adds "its own behavior's" groups and that the tick loop connects the drone, and the console got lines of up to 526 characters.
+- **Caught at:** the project review before the commit, half of it by the fresh-context read.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** REVIEW.md Q-38, Q-39, Q-44 and Q-46, which caught them; the start-up log test keeps the tuning values off the console.
+- **Takeaway:** look at a real run's console before calling a logging change done.
+
+### M-413, 2026-12-09: A choice dialog said the fitness function lists 33 facts; it lists 35
+
+- **What happened:** the end-of-task dialog for ADR-0115's phase 1 gave the size of `FACTS` in `tests/architecture/test_tuning_rules.py` from memory as 33, before counting. The file has 35.
+- **Caught at:** counting the entries for the review queue, the same step.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1.
+- **Takeaway:** count before giving a count, even in a dialog.
+
+### M-412, 2026-12-09: A choice dialog offered a `dict` of raw values across a module boundary
+
+- **What happened:** settling how ADR-0115's tuning values reach start-up, Claude's recommended option showed them crossing from `programs/` into the recording as `type TuningValues = dict[str, dict[str, float | int]]`, and Joe picked it. `docs/coding-style.md` ("Module boundaries") says only project types cross a boundary, never a `dict` of raw values.
+- **Caught at:** reading the coding style before writing the code, the same day; Joe then chose a frozen record, `TuningGroup`.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** none built. A cheap mechanism would be the dataclass fitness function refusing a `dict` or `list` field in a record (Joe's call).
+- **Takeaway:** read `docs/coding-style.md` before a choice dialog that shows code, not only before writing it.
 
 ### M-411, 2026-12-08: The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice
 
