@@ -20,12 +20,15 @@ from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
 
-# Time limits for connecting (ADR-0029). VERIFY at the bench, and measure (backlog #25).
-LINK_TIME_LIMIT = 15.0
+# Time limits for connecting (ADR-0029) and closing (ADR-0114). VERIFY at the bench, and measure (backlog #25).
+OPEN_LINK_TIME_LIMIT = 15.0
 """Seconds to open the link and get the drone's variable lists. A first connect,
 with nothing cached, downloads more."""
 PARAMETERS_TIME_LIMIT = 10.0
 """Seconds to read the parameter values."""
+CLOSE_LINK_TIME_LIMIT = 5.0
+"""Seconds for cflib's `close_link()`, whose wait a link lost during the close can leave with no end; ADR-0114 says
+how it adds up. Closing only the radio link has no time limit (backlog #193)."""
 
 THRUST_BASE = 43_000
 """Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's
@@ -94,8 +97,8 @@ class CrazyflieLink:
         run_with_time_limit(
             "Opening the link",
             sync_crazyflie.open_link,  # raises if it can't connect
-            LINK_TIME_LIMIT,
-            what_to_check="Check the Crazyflie is switched on, charged and in range.",
+            OPEN_LINK_TIME_LIMIT,
+            advice="Check the Crazyflie is switched on, charged and in range.",
             clock=self._clock,
             # Stop a connection still under way, without cflib's zero-thrust
             # setpoint: the drone may be flying (ADR-0038). When connecting
@@ -106,7 +109,7 @@ class CrazyflieLink:
             "Reading the parameters",
             sync_crazyflie.wait_for_params,
             PARAMETERS_TIME_LIMIT,
-            what_to_check="The link may have dropped: check the Crazyflie is still switched on.",
+            advice="The link may have dropped: check the Crazyflie is still switched on.",
             clock=self._clock,
         )
 
@@ -120,13 +123,34 @@ class CrazyflieLink:
             CrazyflieLink._are_drivers_initialized = True
 
     def close(self, *, radio_link_only: bool) -> None:
-        """Close the link if there is one, only its radio link when `radio_link_only` (ADR-0038). Blocks."""
-        if self._sync_crazyflie is not None:
+        """Close the link if there is one, only its radio link when `radio_link_only` (ADR-0038). Blocks.
+
+        cflib's close has a time limit: past it, the close is abandoned with a warning. A close counts as done however
+        it ends, so no link is closed twice (ADR-0114)."""
+        if self._sync_crazyflie is None:
+            return
+        try:
             if radio_link_only:
                 # The drone may be flying: cflib's close_link() would drop it (ADR-0038).
                 self.close_radio_link_only()
             else:
-                self._sync_crazyflie.close_link()
+                try:
+                    run_with_time_limit(
+                        "Closing the link",
+                        # A link lost during the close can leave its wait with no end.
+                        self._sync_crazyflie.close_link,
+                        CLOSE_LINK_TIME_LIMIT,
+                        advice="Abandoned: the drone is on the floor, and the Crazyradio is freed when the program "
+                        "exits.",
+                        clock=self._clock,
+                        # No on_abandon: close_radio_link_only() would close the radio link again, a wait with no
+                        # time limit that a stuck close may be in too.
+                    )
+                except TimeoutError as error:
+                    # Only the time limit's: the close's own error, and a sim clock failing the test, still rise.
+                    logger.warning("%s", error)
+        finally:
+            # Also after the interrupt signal or the close's own error, so disconnect() doesn't close it again.
             self._sync_crazyflie = None
 
     def close_radio_link_only(self) -> None:

@@ -49,7 +49,7 @@ def stuck_steps() -> Generator[list[StuckStep]]:
 def test_a_step_that_finishes_in_time_returns_normally() -> None:
     results: list[str] = []
 
-    run_with_time_limit("A quick step", lambda: results.append("done"), 1.0, what_to_check="", clock=RealClock())
+    run_with_time_limit("A quick step", lambda: results.append("done"), 1.0, advice="", clock=RealClock())
 
     assert results == ["done"]
 
@@ -59,17 +59,17 @@ def test_a_steps_own_error_rises_as_if_it_ran_on_this_thread() -> None:
         raise RuntimeError("the drone said no")
 
     with pytest.raises(RuntimeError, match="the drone said no"):
-        run_with_time_limit("A failing step", fail, 1.0, what_to_check="", clock=RealClock())
+        run_with_time_limit("A failing step", fail, 1.0, advice="", clock=RealClock())
 
 
-def test_a_step_past_its_time_limit_raises_naming_the_step_and_what_to_check(
+def test_a_step_past_its_time_limit_raises_naming_the_step_and_its_advice(
     stuck_steps: list[StuckStep],
 ) -> None:
     step = StuckStep()
     stuck_steps.append(step)
 
     with pytest.raises(TimeoutError, match=r"^A stuck step took longer than 0\.2 s\. Check it\.$"):
-        run_with_time_limit("A stuck step", step, 0.2, what_to_check="Check it.", clock=RealClock())
+        run_with_time_limit("A stuck step", step, 0.2, advice="Check it.", clock=RealClock())
 
 
 def test_on_abandon_runs_before_the_timeout_rises(stuck_steps: list[StuckStep]) -> None:
@@ -82,7 +82,7 @@ def test_on_abandon_runs_before_the_timeout_rises(stuck_steps: list[StuckStep]) 
             "A stuck step",
             step,
             0.2,
-            what_to_check="",
+            advice="",
             clock=RealClock(),
             on_abandon=lambda: events.append("abandoned"),
         )
@@ -101,7 +101,7 @@ def test_the_interrupt_signal_gets_through_while_a_step_is_stuck(stuck_steps: li
             "A stuck step",
             step,
             30.0,
-            what_to_check="",
+            advice="",
             clock=RealClock(),
             on_abandon=lambda: events.append("abandoned"),
         )
@@ -127,7 +127,7 @@ def test_the_interrupt_signal_the_moment_the_step_starts_still_cleans_up(
             "A step",
             lambda: None,
             1.0,
-            what_to_check="",
+            advice="",
             clock=SimClock(),
             on_abandon=lambda: events.append("abandoned"),
         )
@@ -156,7 +156,7 @@ def test_an_interrupt_signal_hidden_in_a_cpython_threading_lock_error_still_rise
             "A step",
             lambda: None,
             1.0,
-            what_to_check="",
+            advice="",
             clock=SimClock(),
             on_abandon=lambda: events.append(f"abandoned with {len(caplog.records)} log records"),
         )
@@ -177,7 +177,7 @@ def test_an_error_after_a_step_was_abandoned_is_still_logged(
     stuck_steps.append(step)
 
     with pytest.raises(TimeoutError):
-        run_with_time_limit("A stuck step", step, 0.2, what_to_check="", clock=RealClock())
+        run_with_time_limit("A stuck step", step, 0.2, advice="", clock=RealClock())
     step.release.set()
 
     deadline = time.monotonic() + 5.0
@@ -200,7 +200,7 @@ def test_a_failing_cleanup_keeps_the_time_limit_message(
         raise RuntimeError("the link was half open")
 
     with pytest.raises(TimeoutError, match="A stuck step took longer"):
-        run_with_time_limit("A stuck step", step, 0.2, what_to_check="", clock=RealClock(), on_abandon=broken_cleanup)
+        run_with_time_limit("A stuck step", step, 0.2, advice="", clock=RealClock(), on_abandon=broken_cleanup)
 
     assert "Cleaning up after A stuck step failed" in caplog.messages
 
@@ -235,8 +235,6 @@ def test_a_step_that_finishes_just_after_a_wait_slice_still_counts_as_in_time() 
         let_step_finish.wait(timeout=10.0)
         results.append("done")
 
-    run_with_time_limit(
-        "A step", finishes_when_let, 1.0, what_to_check="", clock=FinishesBetweenWaitAndCheck(let_step_finish)
-    )
+    run_with_time_limit("A step", finishes_when_let, 1.0, advice="", clock=FinishesBetweenWaitAndCheck(let_step_finish))
 
     assert results == ["done"]

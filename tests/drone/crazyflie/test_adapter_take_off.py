@@ -58,11 +58,14 @@ GIVE_UP_AFTER_TICKS = round(GIVE_UP_AFTER / TICK)
 
 
 class BoundedSimClock(StreamingSimClock):
-    """A streaming sim clock that fails the test if a loop keeps waiting past GIVE_UP_AFTER."""
+    """A streaming sim clock that fails the test if a loop keeps waiting past GIVE_UP_AFTER.
+
+    With pytest.fail, which raises a BaseException that the landing at disconnect lets through: it catches an
+    AssertionError and runs the last-resort landing."""
 
     def sleep_until(self, deadline: float) -> None:
         if deadline > START + GIVE_UP_AFTER:
-            raise AssertionError(f"still waiting at t={deadline:.1f} s: the motors never stopped")
+            pytest.fail(f"still waiting at t={deadline:.1f} s: the motors never stopped")
         super().sleep_until(deadline)
 
 

@@ -61,6 +61,7 @@ ALLOWED_STORED_CALLABLES: dict[tuple[str, str], str] = {
     ("link.py::CrazyflieLink.open", "open_link"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "wait_for_params"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "close_radio_link_only"): "run_with_time_limit runs it as on_abandon",
+    ("link.py::CrazyflieLink.close", "close_link"): "run_with_time_limit's helper thread runs it",
 }
 """Blocking functions and calls used as a value: (the function that uses it, its name) to what runs it. Allowed only
 when what it's passed to runs it, or waits for it, before returning: the function that passes it then blocks too."""

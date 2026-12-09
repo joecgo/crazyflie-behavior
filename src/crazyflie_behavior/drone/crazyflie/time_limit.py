@@ -1,6 +1,6 @@
-"""Running a blocking step with a time limit, so the interrupt signal still gets through (ADR-0029).
+"""Running a blocking step with a time limit, so the interrupt signal still gets through (ADR-0029, ADR-0114).
 
-cflib's connect waits with no time limit, and on Windows Python 3.12 can't
+cflib's connect and close wait with no time limit, and on Windows Python 3.12 can't
 interrupt such a wait. So each step runs on a helper thread, and the calling
 thread waits for it in short slices: between slices, Python handles the
 interrupt signal and the time limit is checked.
@@ -34,7 +34,7 @@ class _HelperStep:
         self._error: BaseException | None = None
         self._is_abandoned = False
         # A daemon thread doesn't keep the program alive if the step never returns.
-        self._thread = threading.Thread(target=self._run, name=f"connect: {name}", daemon=True)
+        self._thread = threading.Thread(target=self._run, name=f"time limit: {name}", daemon=True)
 
     def start(self) -> None:
         self._thread.start()
@@ -74,13 +74,13 @@ def run_with_time_limit(
     action: Callable[[], object],
     time_limit: float,
     *,
-    what_to_check: str,
+    advice: str,
     clock: Clock,
     on_abandon: Callable[[], object] | None = None,
 ) -> None:
     """Run `action` on a helper thread and wait for it, at most `time_limit` seconds.
 
-    Past the limit, raises TimeoutError naming the step and `what_to_check`.
+    Past the limit, raises TimeoutError naming the step, followed by `advice`, such as what to check.
     The action's own error rises here, as if it had run on this thread. On a
     timeout or KeyboardInterrupt (the interrupt signal), `on_abandon` runs
     before the error rises, for example to stop a connection still under way.
@@ -97,7 +97,7 @@ def run_with_time_limit(
         while not step.finished.wait(WAIT_SLICE):
             # A step that finished just after the wait gave up still counts as in time.
             if clock.now() >= deadline and not step.finished.is_set():
-                raise TimeoutError(f"{name} took longer than {time_limit:g} s. {what_to_check}")
+                raise TimeoutError(f"{name} took longer than {time_limit:g} s. {advice}")
     except BaseException as error:
         hidden_interrupt = _interrupt_hidden_in(error)
         step.abandon()
@@ -105,7 +105,7 @@ def run_with_time_limit(
             try:
                 on_abandon()
             except Exception:
-                # Keep the timeout (it names the step and what to check) or KeyboardInterrupt, not this error.
+                # Keep the timeout (it names the step and gives the advice) or KeyboardInterrupt, not this error.
                 logger.warning("Cleaning up after %s failed", name, exc_info=True)
         if hidden_interrupt is None:
             raise

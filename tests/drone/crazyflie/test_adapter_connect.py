@@ -9,6 +9,7 @@ import signal
 import threading
 import time
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from typing import cast
 from unittest.mock import MagicMock
 
@@ -18,6 +19,7 @@ from tests.drone.crazyflie.adapter_test_helpers import update_from_a_new_snapsho
 from tests.fake_cflib import (
     FIRST_SAMPLES,
     LOST_LINK_ERROR,
+    PAST_EVERY_TIME_LIMIT,
     FakeCflib,
     StreamingSimClock,
     install_fake_cflib,
@@ -28,7 +30,7 @@ from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
-from crazyflie_behavior.drone.crazyflie.link import THRUST_BASE
+from crazyflie_behavior.drone.crazyflie.link import CLOSE_LINK_TIME_LIMIT, THRUST_BASE
 from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_AIM_BELOW, LANDING_APPROACH_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
@@ -346,7 +348,7 @@ def interrupt_signal_step() -> Generator[BlockingStep]:
 
 @pytest.fixture
 def short_time_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("LINK_TIME_LIMIT", "PARAMETERS_TIME_LIMIT"):
+    for name in ("OPEN_LINK_TIME_LIMIT", "PARAMETERS_TIME_LIMIT"):
         monkeypatch.setattr(link_module, name, 0.2)
 
 
@@ -491,6 +493,99 @@ def test_any_failing_setup_step_closes_the_link(adapter: CrazyflieAdapter, fake_
     fake_cflib.link.close_link.assert_called_once()
 
 
+ABANDONED_LINK_CLOSE_WARNING = (
+    f"Closing the link took longer than {CLOSE_LINK_TIME_LIMIT:g} s. Abandoned: the drone is on the floor, and the "
+    "Crazyradio is freed when the program exits."
+)
+
+
+@contextmanager
+def link_close_held_past_its_time_limit(fake_cflib: FakeCflib, clock: SimClock) -> Generator[None]:
+    """cflib's link close held in its wait until the block ends, as a link lost during the close can leave it
+    (ADR-0114). Time passes on `clock` meanwhile, past the close's time limit."""
+    release = threading.Event()
+
+    def stuck_close() -> None:
+        clock.advance(PAST_EVERY_TIME_LIMIT)
+        release.wait(timeout=10.0)
+
+    fake_cflib.link.close_link.side_effect = stuck_close
+    try:
+        yield
+    finally:
+        release.set()  # let the abandoned helper thread finish
+
+
+def link_close_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING and record.getMessage().startswith("Closing the link")
+    ]
+
+
+def test_a_link_close_past_its_time_limit_ends_disconnect_with_a_warning_and_no_radio_only_close_after_it(
+    fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = StreamingSimClock(fake_cflib, start=10.0)
+    adapter = CrazyflieAdapter(clock)
+    adapter.connect()
+
+    with (
+        link_close_held_past_its_time_limit(fake_cflib, clock),
+        caplog.at_level(logging.WARNING, logger=adapter_module.__package__),
+    ):
+        adapter.disconnect()
+
+    assert link_close_warnings(caplog) == [ABANDONED_LINK_CLOSE_WARNING]
+    # Closing the radio link only would close it again: a wait with no time limit that a stuck close may be in too.
+    fake_cflib.radio_link.close.assert_not_called()
+
+
+def test_a_link_close_that_fails_raises_its_own_error(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+    adapter.connect()
+    fake_cflib.link.close_link.side_effect = RuntimeError("the Crazyradio was unplugged")
+
+    with pytest.raises(RuntimeError, match="the Crazyradio was unplugged"):
+        adapter.disconnect()
+
+
+def test_a_disconnect_after_a_link_close_cut_short_by_the_interrupt_signal_does_nothing(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, interrupt_signal_step: BlockingStep
+) -> None:
+    # connect()'s cleanup closes the link while the interrupt signal still raises KeyboardInterrupt (ADR-0114).
+    fake_cflib.reset_estimate_error = TimeoutError("parameter write failed")
+
+    def close_cut_short_once() -> None:
+        fake_cflib.link.close_link.side_effect = None  # a second close returns at once: a plant fails, never hangs
+        interrupt_signal_step()
+
+    fake_cflib.link.close_link.side_effect = close_cut_short_once
+    with pytest.raises(KeyboardInterrupt):
+        adapter.connect()
+    calls_after_the_connect = list(fake_cflib.link.mock_calls)
+
+    adapter.disconnect()
+
+    assert fake_cflib.link.mock_calls == calls_after_the_connect
+
+
+def test_a_disconnect_after_a_radio_only_close_cut_short_by_the_interrupt_signal_does_nothing(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+) -> None:
+    # The drone's state isn't known yet, so connect()'s cleanup closes only the radio link (ADR-0038).
+    fake_cflib.parameters["deck.bcFlow2"] = "0"
+    # The interrupt signal lands while the radio link closes; a second close returns at once.
+    fake_cflib.radio_link.close.side_effect = [KeyboardInterrupt(), None]
+    with pytest.raises(KeyboardInterrupt):
+        adapter.connect()
+    calls_after_the_connect = list(fake_cflib.link.mock_calls)
+
+    adapter.disconnect()
+
+    assert fake_cflib.link.mock_calls == calls_after_the_connect
+
+
 def test_a_missing_log_variable_says_to_update_the_firmware(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     fake_cflib.link.cf.log.add_config.side_effect = KeyError("Variable supervisor.info not in TOC")
 
@@ -521,7 +616,10 @@ def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) ->
 
 
 class BoundedSimClock(StreamingSimClock):
-    """A sim clock that fails the test instead of letting a broken wait loop forever."""
+    """A sim clock that fails the test instead of letting a broken wait loop forever.
+
+    With pytest.fail, which raises a BaseException that connect()'s `except Exception` lets through. After a lost
+    link, connect()'s cleanup would raise the lost link's error in place of an AssertionError."""
 
     MAX_SLEEPS = 1000
 
@@ -532,7 +630,7 @@ class BoundedSimClock(StreamingSimClock):
     def sleep_until(self, deadline: float) -> None:
         self._sleeps += 1
         if self._sleeps > self.MAX_SLEEPS:
-            raise AssertionError("still waiting after 1000 sleeps: the wait never ends")
+            pytest.fail("still waiting after 1000 sleeps: the wait never ends")
         super().sleep_until(deadline)
 
 

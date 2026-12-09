@@ -79,16 +79,19 @@ ON_THE_FLOOR = DroneStatus(
 
 
 class BoundedSimClock(StreamingSimClock):
-    """A streaming sim clock that fails the test if a loop keeps waiting or ticking past TIME_LIMIT."""
+    """A streaming sim clock that fails the test if a loop keeps waiting or ticking past TIME_LIMIT.
+
+    With pytest.fail, which raises a BaseException that the landing at disconnect lets through: it catches an
+    AssertionError and runs the last-resort landing."""
 
     def sleep_until(self, deadline: float) -> None:
         if deadline > START + TIME_LIMIT:
-            raise AssertionError(f"still waiting at t={deadline:.1f} s: the motors never stopped")
+            pytest.fail(f"still waiting at t={deadline:.1f} s: the motors never stopped")
         super().sleep_until(deadline)
 
     def advance(self, duration: float) -> None:
         if self.now() + duration > START + TIME_LIMIT:
-            raise AssertionError(f"still ticking at t={self.now():.1f} s: the motors never stopped")
+            pytest.fail(f"still ticking at t={self.now():.1f} s: the motors never stopped")
         super().advance(duration)
 
 
