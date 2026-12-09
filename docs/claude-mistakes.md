@@ -69,28 +69,28 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 31 |
+| design | 8 | 32 |
 | safety design | 5 | 27 |
 | recommendation | 8 | 14 |
 | environment | 4 | 25 |
-| communication | 29 | 112 |
-| testing | 2 | 52 |
-| process | 12 | 72 |
-| **Total** | **68** | **333** |
+| communication | 29 | 114 |
+| testing | 3 | 54 |
+| process | 12 | 76 |
+| **Total** | **69** | **342** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 92 |
-| how-I-work | 61 |
-| records-ahead-of-code | 49 |
-| weak-test | 43 |
-| vocabulary | 36 |
+| said-without-checking | 94 |
+| how-I-work | 65 |
+| records-ahead-of-code | 50 |
+| weak-test | 44 |
+| vocabulary | 37 |
 | environment | 25 |
 | safety-judgment | 21 |
 | recommendation | 19 |
-| window-between-steps | 18 |
+| window-between-steps | 19 |
 | message-misstates-outcome | 16 |
 | reading-field-data | 15 |
 | leftover-state | 6 |
@@ -112,6 +112,16 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-411 | 2026-12-08 | The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice | design | window-between-steps | REVIEW.md Q-19 and Q-28, which caught it; the two tests in `test_adapter_connect.py` |
+| M-410 | 2026-12-08 | ADR-0114 called the radio thread's join unchecked, with no backlog row | process | how-I-work | none cheap: `CLAUDE.md` already says a new open question goes to the backlog |
+| M-409 | 2026-12-08 | ADR-0114's records had a wrong source range, two facts left out and a line the same change made stale | process | said-without-checking | REVIEW.md Q-01, Q-35 and Q-49, which caught them |
+| M-408 | 2026-12-08 | The close's expected warning copied `CLOSE_TIME_LIMIT`'s 5 s | testing | weak-test | REVIEW.md Q-47, which caught it |
+| M-407 | 2026-12-08 | Five terms in ADR-0114's build weren't in the glossary | communication | vocabulary | REVIEW.md Q-38, which caught them |
+| M-406 | 2026-12-08 | Names and comments in ADR-0114's build said more or less than their code | communication | records-ahead-of-code | the fresh-context read (`/project-review` with `fresh`) and REVIEW.md Q-02, which caught them |
+| M-405 | 2026-12-08 | The plant left in `adapter.py` was undone with `git checkout` | process | how-I-work | M-196's: undo a plant by reversing the edit or from a copy taken first, never with `git checkout` or `git restore` |
+| M-404 | 2026-12-08 | ADR-0114's tests were written before Joe approved a test list | testing | how-I-work | `CLAUDE.md`'s "`docs/coding-style.md` before writing code", read before the first test too; an ADR's list of tests to build isn't the approved test list |
+| M-403 | 2026-12-08 | A planted wait with no end hung the test run, and stopping it left the plant in `adapter.py` | testing | how-I-work | a plant script runs pytest with `subprocess.run(timeout=...)` and restores the files from the parent process, and after any stopped plant run, `git diff` looks for a plant left behind |
+| M-402 | 2026-12-08 | The next-up brief's uncommitted line cited backlog #163 after ADR-0114 removed it | process | said-without-checking | `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it |
 | M-401 | 2026-12-08 | Two backlog rows for the same yes-or-no renames | process | how-I-work | working rule 5 (search the backlog for the topic), which applies to adding a row too |
 | M-400 | 2026-12-08 | Backlog #123 stayed open after ADR-0110 answered it | process | how-I-work | none cheap: `/decide` and `CLAUDE.md` already say a decided question leaves the backlog, but this one was decided by a review fix |
 | M-399 | 2026-12-08 | Both of ADR-0113's build commits carried another session's link in their trailer | process | said-without-checking | none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit |
@@ -519,6 +529,14 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-403, 2026-12-08: A planted wait with no end hung the test run, and stopping it left the plant in `adapter.py`
+
+- **What happened:** to show #132's answer, Claude's script planted a wait with no end in `_wait_until` (no lost-link check, no time limit) and ran all of `test_adapter_connect.py` against it, with no timeout. Tests whose clock isn't bounded (the plain streaming sim clock, or real time) waited forever, so I had to ask whether it was hanging. Stopping it killed the script before its restore step, which left the plant in `adapter.py` and the connect tests' old `AssertionError` line in place. Both were found by `git diff` and restored, and the whole suite passed again.
+- **Kind:** testing.
+- **Pattern:** how-I-work.
+- **Guard:** a plant script runs pytest with `subprocess.run(timeout=...)` and restores the files from the parent process, and after any stopped plant run, `git diff` looks for a plant left behind. The coding style already says a planted bug's test must not hang.
+- **Takeaway:** a plant that takes away a wait's end can hang every test whose clock has no bound: run it only against the tests whose clock fails them, under a timeout. Not a code-review takeaway, so no step on the escalation ladder.
+
 ### M-401, 2026-12-08: Two backlog rows for the same yes-or-no renames
 
 - **What happened:** when the naming rule widened to variables and parameters on 2026-12-03, Claude added #179 instead of widening #100, so the two had different due points.
@@ -656,6 +674,87 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-411, 2026-12-08: The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice
+
+- **What happened:** building ADR-0114, Claude ran cflib's close through `run_with_time_limit`, whose wait lets KeyboardInterrupt through. In `connect()`'s cleanup the interrupt signal still raises one, so a Ctrl+C there skipped `close()`'s last line, `self._sync_crazyflie = None`, and `disconnect()` would close the same link again while the first close might still run. ADR-0114's Context said the signal is a stop request by then, true only in `disconnect()`, and no ADR said what an interrupted close leaves.
+- **Caught at:** the project review of the build (max, 2026-12-08). Joe chose that a close counts as done however it ends: a `finally` now clears the link, and two tests cover both closes.
+- **Kind:** design.
+- **Pattern:** window-between-steps.
+- **Guard:** REVIEW.md Q-19 and Q-28, which caught it; the two tests in `test_adapter_connect.py`.
+- **Takeaway:** a call that gains a time limit can now raise KeyboardInterrupt where it couldn't before, so what follows it goes in a `finally`, and the ADR says what the caller does then. The pattern is past its third entry; its mechanism, a test that interrupts cleanup at every line, is backlog #186.
+
+### M-410, 2026-12-08: ADR-0114 called the radio thread's join unchecked, with no backlog row
+
+- **What happened:** ADR-0114's Context said the radio thread's join has no time limit and "whether it can hang isn't checked", but no backlog row tracked the question, though closing only the radio link, used while the drone may be flying, makes the same join.
+- **Caught at:** the project review of the build; now backlog #193.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none cheap: `CLAUDE.md` already says a new open question goes to the backlog.
+- **Takeaway:** an ADR line that says "isn't checked" gets a backlog row in the same step.
+
+### M-409, 2026-12-08: ADR-0114's records had a wrong source range, two facts left out and a line the same change made stale
+
+- **What happened:** the facts register's new row cited `syncCrazyflie.py` 122-128 for `close_link()` (it's 123-129, as two other rows say) and called pyusb unchecked. The close's join of cflib's `incoming` thread, up to 1 s, which the 5 s rests on, had no row. Backlog #25 didn't list the close's limit, though ADR-0114 says it's measured there. ADR-0114's Never line named a test clock's `AssertionError`, which the same change replaced with `pytest.fail`.
+- **Caught at:** the project review of the build (Q-01, Q-35, Q-49); all four are fixed.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** REVIEW.md Q-01, Q-35 and Q-49, which caught them.
+- **Takeaway:** a number a limit rests on gets its own facts row, and a line range is copied from the source as it's read.
+
+### M-408, 2026-12-08: The close's expected warning copied `CLOSE_TIME_LIMIT`'s 5 s
+
+- **What happened:** the test's `ABANDONED_LINK_CLOSE_WARNING` spelled out "5 s", so measuring the limit (backlog #25) would fail the test for a correct change. It's now built from the constant.
+- **Caught at:** the project review of the build (Q-47).
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** REVIEW.md Q-47, which caught it.
+- **Takeaway:** an expected message builds its numbers from the constants it reports.
+
+### M-407, 2026-12-08: Five terms in ADR-0114's build weren't in the glossary
+
+- **What happened:** the build's comments, docstrings and warning used "abandoned", "the radio", "radio thread", "packet handler" and "a test clock", none of them glossary terms. The glossary now has *Abandoned call* (Joe's wording, 2026-12-09); the rest became Crazyradio, sim clock, or plainer wording.
+- **Caught at:** the project review of the build (Q-38).
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** REVIEW.md Q-38, which caught them.
+- **Takeaway:** each new comment's nouns are checked against the glossary while it's written (working rule 6), not at review.
+
+### M-406, 2026-12-08: Names and comments in ADR-0114's build said more or less than their code
+
+- **What happened:** `what_to_check` was given a sentence with nothing to check; `CLOSE_TIME_LIMIT` read as every close's limit and `LINK_TIME_LIMIT` as the whole link's; `link_close_that_never_returns` returns, and a test named "nothing after it" checked one call. Comments pointed to cflib waits the reader can't see ("the same radio thread", the 2 s and 1 s), implied every close after a lost link hangs, and didn't say why `pytest.fail` gets past `except Exception`. Now `advice`, `CLOSE_LINK_TIME_LIMIT`, `OPEN_LINK_TIME_LIMIT`, `link_close_held_past_its_time_limit`, and reworded comments.
+- **Caught at:** the project review's fresh-context read and Q-02.
+- **Kind:** communication.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** the fresh-context read (`/project-review` with `fresh`) and REVIEW.md Q-02, which caught them.
+- **Takeaway:** before finishing, each new name and comment is read as someone who sees only its file and the glossary would read it.
+
+### M-405, 2026-12-08: The plant left in `adapter.py` was undone with `git checkout`
+
+- **What happened:** after the hung plant run, Claude restored `adapter.py` with `git checkout`, against M-196's guard. It checked first that the file's only uncommitted change was the plant, so nothing was lost, but the guard allows no exceptions.
+- **Caught at:** reading M-196 while logging the hung plant run.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** M-196's: undo a plant by reversing the edit or from a copy taken first, never with `git checkout` or `git restore`. A plant script writes that copy to a file before planting, so a stopped run still leaves one.
+- **Takeaway:** a second slip on M-196's rule, after M-090. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-404, 2026-12-08: ADR-0114's tests were written before Joe approved a test list
+
+- **What happened:** building ADR-0114, Claude wrote three tests from the ADR's Consequences without first listing each test's name, the bug it catches and why, for Joe to cut, as the coding style's first test rule says (ADR-0108). The plants then showed the connect cleanup's test catches no bug alone.
+- **Caught at:** reading the coding style's bug-planting rules before planting.
+- **Kind:** testing.
+- **Pattern:** how-I-work.
+- **Guard:** `CLAUDE.md`'s "`docs/coding-style.md` before writing code", read before the first test too; an ADR's list of tests to build isn't the approved test list.
+- **Takeaway:** the test list comes before the tests even when the ADR names them. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-402, 2026-12-08: The next-up brief's uncommitted line cited backlog #163 after ADR-0114 removed it
+
+- **What happened:** writing ADR-0114's records, I removed #163 from the backlog and in the same script wrote "backlog #163 decided" into the next-up brief's Uncommitted line, outside the Done-last section the check skips. The facts register's row on the close's race also still cited #163.
+- **Caught at:** running the docs tests before reporting: `test_every_work_dependency_names_a_backlog_row` failed on #163; both places are fixed.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it.
+- **Takeaway:** a row that leaves the backlog is searched for (`grep '#NNN'` over `docs/`) in the same step, the facts register included, which the check doesn't read.
 
 ### M-400, 2026-12-08: Backlog #123 stayed open after ADR-0110 answered it
 

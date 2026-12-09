@@ -10,12 +10,33 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - **Date:** 2026-12-08 (Pacific)
 - **Last commit:** the day's wrap-up records (2026-12-08), after `4543b34`.
-  Uncommitted: nothing.
+  Uncommitted: ADR-0114 and its records; ADR-0114's build, the test clocks'
+  `pytest.fail` and `ARCHITECTURE.md`'s Threads bullet, with their records
+  (its project review, max: 17 findings, 16 fixed on 2026-12-09 and one name
+  kept; the review queue's outcomes get their commit hashes at commit);
+  M-403 to M-411.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **ADR-0114's project review** (max, `fresh`; 17 findings): Joe chose that a
+  close counts as done however it ends (a `finally`, two tests). Also
+  `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT` and `advice`, the glossary's
+  *Abandoned call*, and backlog #193 (closing only the radio link has no time
+  limit). The tour reads `LINK_TIME_LIMIT` at its pinned commit: when the
+  adapter page's pin moves, `tools/tour_numbers.py` and the pages' `data-const`
+  names become `OPEN_LINK_TIME_LIMIT`.
+- **ADR-0114 built** (#192): `CLOSE_LINK_TIME_LIMIT` and cflib's close through
+  `run_with_time_limit` in `link.py`, a warning past it; two tests. The
+  connect-cleanup test was dropped: it caught no plant alone (ADR-0108, Joe).
+- **#132 answered:** yes. connect()'s cleanup raises the lost link's error in
+  place of an `AssertionError`, and the landing at disconnect catches one, so
+  the three `BoundedSimClock`s now call `pytest.fail`.
+- **#176:** `ARCHITECTURE.md`'s Threads bullet reworded (Joe approved): the
+  close's helper thread, and the four values that cross outside the buffer.
+- **ADR-0114** decided (#163): the link close gets a 5 s time limit through
+  `run_with_time_limit`; past it, a warning, never a retry.
 - **ADR-0113** decided and built (the limit helper, `1a5ed10`): limit tests in
   safety code take their cases from `tests/limit_test_helpers.py`. Two spots
   with no test are noted in #190. Working rule 12 added.
@@ -35,11 +56,10 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Next three
 
-1. C9, the rest of the small mechanisms Joe kept:
-   - the time limit on closing the link (#163)
-   - with it: can the adapter swallow a `BoundedSimClock` failure (#132), and
-     reword `ARCHITECTURE.md`'s sentence on what crosses threads rather than
-     move code (#176; Joe approves the wording first)
+1. C9's last step: `/project-review max` of ADR-0114's build (uncommitted:
+   `link.py`, `time_limit.py`, the adapter tests, the blocking-call fitness
+   function), then commit it with its records. Crazyflie adapter code: Opus,
+   Max effort.
 
 2. C7, both phases (#147, needs a decision and an ADR):
    - phase 1: log the tuning values, commit and versions at start-up
@@ -121,7 +141,42 @@ Also in Airworthy, order not set:
   `> LANDING_TIME_LIMIT + 0.04`. Does the test fail? And what does the helper's "just over"
   case, at 30.01 s, do with that change?
 
-The next one is E50.
+- **E50** (ADR-0114's close time limit, 2026-12-08): with the drone on the floor, `link.py`
+  will close the link like this:
+
+  ```python
+  try:
+      run_with_time_limit(  # the close on a helper thread; past the limit, raises TimeoutError
+          "Closing the link", self._sync_crazyflie.close_link, CLOSE_LINK_TIME_LIMIT, ...
+      )  # no on_abandon
+  except TimeoutError:
+      logger.warning(...)
+  # close_radio_link_only() calls crazyflie.link.close(): cflib joins its radio thread, no time limit
+  ```
+
+  Why must a close past its limit not be followed by `close_radio_link_only()`? And why
+  `except TimeoutError`, not `except Exception`?
+
+- **E51** (the test clocks' `pytest.fail`, 2026-12-08): a test clock fails the test from its `sleep_until`
+  when a wait never ends. In `connect()`:
+
+  ```python
+  try:
+      ...  # the waits, which sleep on the test's clock
+  except Exception:
+      self._close_link()
+      self._raise_if_lost_while_connecting()  # after a lost link: raises ConnectionError
+      raise
+  except BaseException:
+      self._close_link()
+      raise
+  ```
+
+  After a lost link, which error does the test see when the clock raises `AssertionError`, and which
+  when it calls `pytest.fail()` (it raises a `BaseException` that isn't an `Exception`)? Why does that
+  matter for a test that expects the lost link's error?
+
+The next one is E52.
 
 ## Last reviewed
 
