@@ -35,7 +35,14 @@ from crazyflie_behavior.programs.start_up import (
     run_tick_loop,
     take_off_log_description,
 )
-from crazyflie_behavior.recording.encoding import CodeVersion, LastLine, RecordedError, Recording, read_recording
+from crazyflie_behavior.recording.encoding import (
+    CodeVersion,
+    LastLine,
+    RecordedError,
+    Recording,
+    TuningGroup,
+    read_recording,
+)
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -438,8 +445,35 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock:
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
 
+TEST_TUNING = (TuningGroup("safety", (("low_battery_voltage", 3.2),)), TuningGroup("tick", (("hang_timeout", 1.0),)))
+
+
 def run_test_program(clock: SimClock, tick_step: TickStep) -> int:
-    return run_program("test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock)
+    return run_program("test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock, TEST_TUNING)
+
+
+def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR-0115. `run_tick_loop()` connects the drone, so the log when it's called is the log before connecting.
+    The tuning values stay off the console."""
+    monkeypatch.chdir(tmp_path)
+    log_before_connecting: list[str] = []
+
+    def read_the_log_instead(*_arguments: object) -> None:
+        log_before_connecting.append(the_log_file_text(tmp_path / "logs"))
+
+    monkeypatch.setattr(start_up_module, "run_tick_loop", read_the_log_instead)
+
+    assert run_test_program(sim_clock, CountingTickStep(1)) == 0
+
+    [log_text] = log_before_connecting
+    assert re.search(r"Code version \S+ \((clean|not clean|unknown)\), Python 3\.\d+\.\d+, cflib \S+", log_text)
+    assert "Tuning values, safety: low_battery_voltage=3.2" in log_text
+    assert "Tuning values, tick: hang_timeout=1.0" in log_text
+    console = capsys.readouterr().err
+    assert "Code version" in console
+    assert "Tuning values" not in console
 
 
 def test_a_program_that_runs_until_done_ends_with_exit_code_0(
@@ -533,7 +567,9 @@ def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_
 
 def run_recorded_test_program(clock: SimClock, tick_step: TickStep) -> int:
     recorder = Recorder("mock", ["--test-argument"])
-    return run_program("test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock, recorder)
+    return run_program(
+        "test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock, TEST_TUNING, recorder
+    )
 
 
 def the_recording(tmp_path: Path) -> Recording:
@@ -600,7 +636,7 @@ def test_a_recordings_header_names_the_adapter_by_its_short_name(
 ) -> None:
     recorder = make_recorder(use_crazyflie, [])
 
-    recorder.start(tmp_path / "run.jsonl", "test", CodeVersion(None, None))
+    recorder.start(tmp_path / "run.jsonl", "test", CodeVersion(None, None), ())
     recorder.finish(None)
 
     assert read_recording(tmp_path / "run.jsonl").header.adapter == adapter

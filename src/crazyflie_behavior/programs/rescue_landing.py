@@ -9,7 +9,8 @@ It uses the mock adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.rescue_landing --crazyflie
 
 The exit code is 0 unless the rescue failed (a refused landing, or the drone still reporting
-flying after the time limit) or the program stopped with an error.
+flying after the time limit), the program stopped with an error, or the interrupt signal stopped it
+before the tick loop started (130).
 
 If this can't bring the drone down, the last resort is `tools/emergency_stop.py`:
 slide something soft under the drone first.
@@ -18,11 +19,18 @@ slide something soft under the drone first.
 import argparse
 import sys
 
-from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
+from crazyflie_behavior.behaviors.rescue_landing import LANDING_TIME_LIMIT, RescueLanding
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.start_up import EXIT_ERROR, EXIT_OK, make_drone, make_recorder, run_program
+from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
+from crazyflie_behavior.recording.encoding import TuningGroup
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
+
+
+def rescue_landing_tuning_group() -> TuningGroup:
+    """The rescue landing program's own group."""
+    return TuningGroup("rescue_landing", (("landing_time_limit", LANDING_TIME_LIMIT),))
 
 
 def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> int:
@@ -45,7 +53,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     recorder = make_recorder(use_crazyflie, arguments)
     tick_step = BehaviorTickStep(drone, SafetyLayer(drone), rescue_landing, recorder)
     description = f"Rescue landing program, {adapter_name}"
-    exit_code = run_program("rescue_landing", description, drone, tick_step, clock, recorder)
+    tuning = (*shared_tuning_groups(), rescue_landing_tuning_group())
+    exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
     # A refused landing or the time limit is a failed rescue, even though the program itself ran fine.
     return EXIT_ERROR if exit_code == EXIT_OK and rescue_landing.has_failed else exit_code
 

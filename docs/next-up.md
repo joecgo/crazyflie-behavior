@@ -8,65 +8,50 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-08 (Pacific)
-- **Last commit:** the day's wrap-up records (2026-12-08), after `4543b34`.
-  Uncommitted: ADR-0114 and its records; ADR-0114's build, the test clocks'
-  `pytest.fail` and `ARCHITECTURE.md`'s Threads bullet, with their records
-  (its project review, max: 17 findings, 16 fixed on 2026-12-09 and one name
-  kept; the review queue's outcomes get their commit hashes at commit);
-  M-403 to M-411.
+- **Date:** 2026-12-09 (Pacific)
+- **Last commit:** ADR-0115's phase 1, after `8954e59` (five constants
+  renamed). Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
-- **ADR-0114's project review** (max, `fresh`; 17 findings): Joe chose that a
-  close counts as done however it ends (a `finally`, two tests). Also
-  `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT` and `advice`, the glossary's
-  *Abandoned call*, and backlog #193 (closing only the radio link has no time
-  limit). The tour reads `LINK_TIME_LIMIT` at its pinned commit: when the
-  adapter page's pin moves, `tools/tour_numbers.py` and the pages' `data-const`
-  names become `OPEN_LINK_TIME_LIMIT`.
-- **ADR-0114 built** (#192): `CLOSE_LINK_TIME_LIMIT` and cflib's close through
-  `run_with_time_limit` in `link.py`, a warning past it; two tests. The
-  connect-cleanup test was dropped: it caught no plant alone (ADR-0108, Joe).
-- **#132 answered:** yes. connect()'s cleanup raises the lost link's error in
-  place of an `AssertionError`, and the landing at disconnect catches one, so
-  the three `BoundedSimClock`s now call `pytest.fail`.
-- **#176:** `ARCHITECTURE.md`'s Threads bullet reworded (Joe approved): the
-  close's helper thread, and the four values that cross outside the buffer.
-- **ADR-0114** decided (#163): the link close gets a 5 s time limit through
-  `run_with_time_limit`; past it, a warning, never a retry.
-- **ADR-0113** decided and built (the limit helper, `1a5ed10`): limit tests in
-  safety code take their cases from `tests/limit_test_helpers.py`. Two spots
-  with no test are noted in #190. Working rule 12 added.
-- **Reviews:** pull requests #37, #38 and #39 closed unmerged (Joe approved
-  #39 as is). Pull request #40 opened.
-- **Airworthy's scope:** the regression flights are flown once, at the end;
-  tour chapter 2 left it.
+- **ADR-0115's phase 1 built and reviewed** (high, 18 findings, all fixed):
+  start-up logs the versions, the log file gets the tuning values, and the
+  header keeps them (format version 2). The hover program records the height
+  it flew. Glossary *Tuning value* and *Tuning group*. Five constants renamed;
+  the tour's next pin move follows (#180).
+- **ADR-0114 built and reviewed** (max, 17 findings, 16 fixed): the link close
+  has a 5 s time limit through `run_with_time_limit`; a close counts as done
+  however it ends. `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT`, glossary
+  *Abandoned call*. The tour reads `LINK_TIME_LIMIT` at its pinned commit: when
+  the adapter page's pin moves, `tools/tour_numbers.py` and the pages'
+  `data-const` names become `OPEN_LINK_TIME_LIMIT`.
+- **#193:** closing only the radio link has no time limit (checked in source);
+  a bench probe of the Crazyradio's USB calls when unplugged is committed, and
+  the unplug bench test joined #185.
+- **Reviews:** pull requests #40 and #41 closed unmerged (Joe approved both
+  as is).
+- **#132, #176:** the test clocks call `pytest.fail`; `ARCHITECTURE.md`'s
+  Threads bullet reworded.
 
 ## In progress
 
-- Joe's review of pull request #40 (ADR-0113 and the fixes to pull request
-  #39's findings, `30158b8..b1dd5e5`). No project review covers ADR-0113 or the
-  helper file's rename. Its summary lists three findings open with no fix
-  recommended: the forged low battery's saved take-off height, `FaultDrone`'s
-  copied yaw-rate default, and `is_ignored_while_crossing_the_bad_flow_zone`'s
-  name.
+Nothing.
 
 ## Next three
 
-1. C9's last step: `/project-review max` of ADR-0114's build (uncommitted:
-   `link.py`, `time_limit.py`, the adapter tests, the blocking-call fitness
-   function), then commit it with its records. Crazyflie adapter code: Opus,
-   Max effort.
+1. C7 phase 2: build the rest of ADR-0115 (#194). Phase 1 is built
+   (2026-12-09): start-up logs the versions and tuning values,
+   the header keeps them (format version 2), and the dump of today's values
+   is committed. Phase 2 groups the values as dataclasses with their owners,
+   passed in; the dump test must pass, then goes; project review at max.
+   Phase 3 waits (#195). Opus, high; max for the review.
 
-2. C7, both phases (#147, needs a decision and an ADR):
-   - phase 1: log the tuning values, commit and versions at start-up
-   - phase 2: group the values and pass them in (touches flight-critical code)
-   - phase 3, per-run overrides, only when something needs it
+2. One state object per take-off and landing phase (#160), before #159.
 
-3. One state object per take-off and landing phase (#160), before #159.
+3. The mock runs the real take-off and landing code (#159, needs an ADR). It
+   also answers #64 and #122.
 
 ## The next milestone
 
@@ -79,13 +64,11 @@ move the item, renumber "Next three", and update "Last commit" and
 
 After "Next three", in this order:
 
-- The mock runs the real take-off and landing code (#159, needs an ADR). It
-  also answers #64 and #122.
 - Section 4's unenforced import rules (#183).
 - The regression flights (#185), once, at the end, with the rescue landing
   flown on hardware (part of #105), and the Crazyradio unplug bench test
-  (#193). Passing them reaches Airworthy. Their
-  debrief checks the recordings and drops the snapshot line (#155).
+  (#193). Passing them reaches Airworthy. Their debrief checks the recordings
+  and drops the snapshot line (#155).
 
 Also in Airworthy, order not set:
 
@@ -93,6 +76,7 @@ Also in Airworthy, order not set:
 - The clarity items from ADR-0077's fresh read: check which still hold, then
   Joe picks (#124).
 - The reason ADR-0102 gives, and its comment in `connect()` (#187).
+- ADR-0113's two untested spots (#190).
 
 ## Explain-backs waiting
 
@@ -177,11 +161,23 @@ Also in Airworthy, order not set:
   when it calls `pytest.fail()` (it raises a `BaseException` that isn't an `Exception`)? Why does that
   matter for a test that expects the lost link's error?
 
-The next one is E52.
+- **E52** (ADR-0115's required parameter, 2026-12-09): two ways to write the
+  safety layer's constructor once tuning values are passed in:
+
+  ```python
+  def __init__(self, drone: DroneInterface, tuning: SafetyTuning) -> None:                  # 1: required
+  def __init__(self, drone: DroneInterface, tuning: SafetyTuning = SafetyTuning()) -> None: # 2: a default
+  ```
+
+  Start-up logs the tuning values it built. What can go wrong with version 2 that version 1
+  prevents? And why do the safety layer and the adapter get one `ReadingLimits` object
+  (which holds `stale_after`), not one each?
+
+The next one is E53.
 
 ## Last reviewed
 
-`30158b8`, pull request #39 (ADR-0111, ADR-0112), closed 2026-12-08. Open:
-pull request #40.
+`dab4b21`, pull request #41 (ADR-0114), closed 2026-12-09. The next code
+review covers everything after it.
 
-Review queue: empty (posted to pull request #40).
+Review queue: empty (`docs/review-queue.md`).

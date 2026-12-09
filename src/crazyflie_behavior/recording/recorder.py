@@ -25,6 +25,7 @@ from crazyflie_behavior.recording.encoding import (
     RecordedTick,
     RecordingHeader,
     RequestAndVerdict,
+    TuningGroup,
     encode_header,
     encode_last_line,
     encode_tick,
@@ -36,7 +37,7 @@ from crazyflie_behavior.snapshot import Snapshot
 logger = logging.getLogger(__name__)
 
 GIT_TIME_LIMIT = 5.0
-"""Seconds to wait for git at start-up. Past it, the recording has no commit."""
+"""Seconds to wait for git at start-up. Past it, the code version is unknown."""
 
 _SOURCE_FOLDER = Path(__file__).resolve().parent
 """Where git looks for the commit: the code's own folder, wherever the program runs from."""
@@ -58,10 +59,10 @@ def read_code_version(folder: Path = _SOURCE_FOLDER) -> CodeVersion:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        logger.warning("Couldn't run git: the recording has no commit", exc_info=True)
+        logger.warning("Couldn't run git: the code version is unknown", exc_info=True)
         return CodeVersion(None, None)
     if result.returncode != 0:
-        logger.warning("Git couldn't read the commit, so the recording has none: %s", result.stderr.strip())
+        logger.warning("Git couldn't read the commit, so the code version is unknown: %s", result.stderr.strip())
         return CodeVersion(None, None)
     return code_version_from_git_status(result.stdout)
 
@@ -114,13 +115,15 @@ class Recorder:
         """Whether lines still go to the file: from `start()` until `finish()` or an error."""
         return self._file is not None
 
-    def start(self, path: Path, program: str, code_version: CodeVersion) -> None:
+    def start(self, path: Path, program: str, code_version: CodeVersion, tuning: tuple[TuningGroup, ...]) -> None:
         """Create the recording at `path` and write its header."""
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             self._file = _open_new_file(path)
             self._write(
-                encode_header(RecordingHeader(FORMAT_VERSION, code_version, program, self._adapter, self._arguments))
+                encode_header(
+                    RecordingHeader(FORMAT_VERSION, code_version, program, self._adapter, self._arguments, tuning)
+                )
             )
         except Exception:
             logger.exception("Couldn't start the recording at %s. The flight goes on without one.", path)

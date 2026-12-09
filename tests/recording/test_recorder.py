@@ -21,6 +21,7 @@ from crazyflie_behavior.recording.encoding import (
     RecordedTick,
     RecordingHeader,
     RequestAndVerdict,
+    TuningGroup,
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder, code_version_from_git_status, read_code_version
@@ -57,9 +58,12 @@ def snapshot_at(time: float) -> Snapshot:
     )
 
 
+TUNING = (TuningGroup("safety", (("low_battery_voltage", 3.2),)),)
+
+
 def started_recorder(path: Path) -> Recorder:
     recorder = Recorder("mock", ["--hover-seconds", "0.1"])
-    recorder.start(path, "hover", CODE_VERSION)
+    recorder.start(path, "hover", CODE_VERSION, TUNING)
     return recorder
 
 
@@ -94,7 +98,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
 
     recording = read_recording(path)
     assert recording.header == RecordingHeader(
-        FORMAT_VERSION, CODE_VERSION, "hover", "mock", ("--hover-seconds", "0.1")
+        FORMAT_VERSION, CODE_VERSION, "hover", "mock", ("--hover-seconds", "0.1"), TUNING
     )
     assert recording.ticks == (
         RecordedTick(
@@ -394,7 +398,7 @@ def test_outside_a_repository_there_is_no_commit_and_one_warning(
 
     assert read_code_version(tmp_path) == CodeVersion(None, None)
     [warning] = records_at(caplog, logging.WARNING)
-    assert warning.getMessage().startswith("Git couldn't read the commit, so the recording has none: ")
+    assert warning.getMessage().startswith("Git couldn't read the commit, so the code version is unknown: ")
     assert "not a git repository" in warning.getMessage()
 
 
@@ -405,7 +409,7 @@ def test_without_git_there_is_no_commit_and_one_warning(
 
     assert read_code_version() == CodeVersion(None, None)
     [warning] = records_at(caplog, logging.WARNING)
-    assert warning.getMessage() == "Couldn't run git: the recording has no commit"
+    assert warning.getMessage() == "Couldn't run git: the code version is unknown"
     assert warning.exc_info is not None
 
 
@@ -416,4 +420,4 @@ def test_a_git_slower_than_its_time_limit_gives_no_commit_and_one_warning(
 
     assert read_code_version() == CodeVersion(None, None)
     [warning] = records_at(caplog, logging.WARNING)
-    assert warning.getMessage() == "Couldn't run git: the recording has no commit"
+    assert warning.getMessage() == "Couldn't run git: the code version is unknown"

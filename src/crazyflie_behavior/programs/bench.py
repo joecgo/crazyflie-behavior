@@ -27,6 +27,7 @@ from crazyflie_behavior.programs.start_up import (
     run_program,
     take_off_log_description,
 )
+from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.safety_layer import SafetyEvents
 from crazyflie_behavior.snapshot import RangeReading, RangeStatus, Snapshot, Stamped
@@ -146,7 +147,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     description = f"Bench program, {adapter_name}"
     if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
-    return run_program("bench", description, drone, BenchTickStep(drone, recorder), clock, recorder)
+    tick_step = BenchTickStep(drone, recorder)
+    return run_program("bench", description, drone, tick_step, clock, shared_tuning_groups(), recorder)
 
 
 if __name__ == "__main__":

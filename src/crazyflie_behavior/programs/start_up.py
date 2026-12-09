@@ -1,14 +1,16 @@
-"""Start-up code every program shares (ADR-0026, ADR-0028, ADR-0035, ADR-0088).
+"""Start-up code every program shares (ADR-0026, ADR-0028, ADR-0035, ADR-0088, ADR-0115).
 
 Choosing the drone, logging to the console and a log file, QuickEdit off in an
-old Windows console window, the run's recording, and running the tick loop
-between connecting and disconnecting the drone, with the interrupt signal as a
-stop request.
+old Windows console window, logging the versions and tuning values, the run's
+recording, and running the tick loop between connecting and disconnecting the
+drone, with the interrupt signal as a stop request.
 """
 
 import argparse
 import ctypes
+import importlib.metadata
 import logging
+import platform
 import signal
 import sys
 import threading
@@ -25,6 +27,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.programs.console_output import console_output
+from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroup
 from crazyflie_behavior.recording.recorder import Recorder, read_code_version
 from crazyflie_behavior.timing.clock import Clock
 
@@ -109,6 +112,7 @@ def run_program(
     drone: DroneInterface,
     tick_step: TickStep,
     clock: Clock,
+    tuning: tuple[TuningGroup, ...],
     recorder: Recorder | None = None,
 ) -> int:
     """Run a program: its log and its recording, then the tick loop between connecting and disconnecting.
@@ -117,12 +121,16 @@ def run_program(
     request too, 1 after an error, a lost link included (ADR-0084), 130 when the
     interrupt signal stopped the program before the tick loop started.
     Every error goes to the log with its stack trace (ADR-0020).
-    The recording, if `recorder` is given, has its log file's name (ADR-0088).
+    The recording, if `recorder` is given, has its log file's name (ADR-0088). Before connecting, the log gets
+    the code version, the Python and cflib versions and the `tuning` values, which the recording keeps too
+    (ADR-0115).
     """
     with logging_for_run(program_name) as log_file, quick_edit_off():
         try:
             logger.info("%s", description)
-            with _recording(recorder, program_name, log_file):
+            code_version = read_code_version()
+            log_versions_and_tuning(code_version, tuning)
+            with _recording(recorder, program_name, log_file, code_version, tuning):
                 run_tick_loop(drone, tick_step, clock, log_file, None if recorder is None else recorder.write_tick)
         except KeyboardInterrupt as interrupt:
             if interrupt.__context__ is not None:
@@ -140,13 +148,45 @@ def run_program(
     return EXIT_OK
 
 
+def log_versions_and_tuning(code_version: CodeVersion, tuning: tuple[TuningGroup, ...]) -> None:
+    """Log which code and libraries run, and every tuning value, one group per line (ADR-0115).
+
+    The tuning values go to the log file only: their lines are too long for the console.
+    """
+    tree_state = {True: "clean", False: "not clean", None: "unknown"}[code_version.is_tree_clean]
+    logger.info(
+        "Code version %s (%s), Python %s, cflib %s",
+        code_version.commit or "unknown",
+        tree_state,
+        platform.python_version(),
+        _cflib_version(),
+    )
+    for group in tuning:
+        logger.debug(
+            "Tuning values, %s: %s", group.name, ", ".join(f"{name}={value!r}" for name, value in group.values)
+        )
+
+
+def _cflib_version() -> str:
+    try:
+        return importlib.metadata.version("cflib")
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"
+
+
 @contextmanager
-def _recording(recorder: Recorder | None, program_name: str, log_file: TextIO) -> Generator[None]:
+def _recording(
+    recorder: Recorder | None,
+    program_name: str,
+    log_file: TextIO,
+    code_version: CodeVersion,
+    tuning: tuple[TuningGroup, ...],
+) -> Generator[None]:
     """Start the recorder, and have it write the last line however the run ends (ADR-0087, ADR-0088)."""
     if recorder is None:
         yield
         return
-    recorder.start(RECORDING_DIRECTORY / f"{Path(log_file.name).stem}.jsonl", program_name, read_code_version())
+    recorder.start(RECORDING_DIRECTORY / f"{Path(log_file.name).stem}.jsonl", program_name, code_version, tuning)
     try:
         yield
     except BaseException as error:

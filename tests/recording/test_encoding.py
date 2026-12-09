@@ -20,6 +20,7 @@ from crazyflie_behavior.recording.encoding import (
     Recording,
     RecordingHeader,
     RequestAndVerdict,
+    TuningGroup,
     decode_float,
     decode_header,
     decode_last_line,
@@ -166,7 +167,14 @@ def write_lines(path: Path, *lines: str) -> Path:
     return path
 
 
-HEADER = RecordingHeader(FORMAT_VERSION, CodeVersion("0123abc", True), "hover", "mock", ("--chirp",))
+HEADER = RecordingHeader(
+    FORMAT_VERSION,
+    CodeVersion("0123abc", True),
+    "hover",
+    "mock",
+    ("--chirp",),
+    (TuningGroup("safety", (("low_battery_voltage", 3.2),)),),
+)
 HEADER_LINE = as_line(encode_header(HEADER))
 TICK_LINE = as_line(encode_tick(full_tick()))
 LAST_LINE = as_line(encode_last_line(LastLine(None)))
@@ -229,7 +237,7 @@ def test_a_tick_with_every_field_set_comes_back_the_same_whatever_its_flight_end
 
 @pytest.mark.parametrize(
     "header",
-    [HEADER, RecordingHeader(FORMAT_VERSION, CodeVersion(None, None), "bench", "crazyflie", ())],
+    [HEADER, RecordingHeader(FORMAT_VERSION, CodeVersion(None, None), "bench", "crazyflie", (), ())],
     ids=["with a commit", "without git"],
 )
 def test_a_header_comes_back_the_same(header: RecordingHeader) -> None:
@@ -320,11 +328,13 @@ def test_a_cut_off_final_line_is_left_out_and_the_rest_reads_back(tmp_path: Path
     assert recording.last_line is None
 
 
-def test_a_recording_with_a_newer_format_version_is_refused(tmp_path: Path) -> None:
-    newer = dataclasses.replace(HEADER, format_version=FORMAT_VERSION + 1)
-    path = write_lines(tmp_path / "run.jsonl", as_line(encode_header(newer)), LAST_LINE)
+@pytest.mark.parametrize("format_version", [FORMAT_VERSION + 1, FORMAT_VERSION - 1], ids=["newer", "older"])
+def test_a_recording_with_another_format_version_is_refused(format_version: int, tmp_path: Path) -> None:
+    """The error names the version, so an older recording doesn't look damaged."""
+    other = dataclasses.replace(HEADER, format_version=format_version)
+    path = write_lines(tmp_path / "run.jsonl", as_line(encode_header(other)), LAST_LINE)
 
-    with pytest.raises(ValueError, match="newer"):
+    with pytest.raises(ValueError, match=f"Format version {format_version} isn't the one this code reads"):
         read_recording(path)
 
 
@@ -369,7 +379,12 @@ GOLDEN_HEADER = RecordingHeader(
     program="hover",
     adapter="crazyflie",
     arguments=("--crazyflie", "--hover-seconds", "2.5"),
+    tuning=(
+        TuningGroup("safety", (("low_battery_voltage", 3.2), ("battery_stale_after", 3.0))),
+        TuningGroup("drone_profile", (("thrust_base", 43_000),)),
+    ),
 )
+"""Its tuning values include a whole-number float and an integer, so a change in how either is written shows."""
 
 GOLDEN_SNAPSHOT = Snapshot(
     time=31.25,
@@ -508,7 +523,7 @@ def test_a_damaged_compressed_recording_is_refused(tmp_path: Path, damage: str) 
     data = gzip.compress(GOLDEN_FILE.read_bytes())
     damaged = {
         "cut off": data[:-12],
-        "an invalid block": data[:10] + b"" + data[11:],  # the first block's type set to the reserved one
+        "an invalid block": data[:10] + b"\x07" + data[11:],  # the first block's type set to the reserved one
         "not gzip": GOLDEN_FILE.read_bytes(),
     }[damage]
     path = tmp_path / "run.jsonl.gz"
@@ -527,7 +542,7 @@ def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path
     """All but ticks 3 and 4, since a run records only its first flight end reason."""
     path = tmp_path / "run.jsonl"
     recorder = Recorder(GOLDEN_HEADER.adapter, GOLDEN_HEADER.arguments)
-    recorder.start(path, GOLDEN_HEADER.program, GOLDEN_HEADER.code_version)
+    recorder.start(path, GOLDEN_HEADER.program, GOLDEN_HEADER.code_version, GOLDEN_HEADER.tuning)
     for tick in GOLDEN_TICKS[:3]:
         for answered in tick.requests:
             recorder.record_request(answered.request, answered.verdict)

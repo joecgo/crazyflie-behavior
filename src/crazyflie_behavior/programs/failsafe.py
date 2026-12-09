@@ -33,10 +33,17 @@ and the test hasn't passed.
 import argparse
 import sys
 
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
-from crazyflie_behavior.behaviors.hover_test import TAKE_OFF_HEIGHT
+from crazyflie_behavior.behaviors.failsafe_test import HEIGHT_TOLERANCE, HOVER_TIME_LIMIT, FailsafeTest
+from crazyflie_behavior.behaviors.hover_test import ARM_TIME_LIMIT, TAKE_OFF_HEIGHT, TAKE_OFF_TIME_LIMIT
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
-from crazyflie_behavior.programs.faults.forged_low_battery import FaultTrigger, ForgedLowBatteryDrone
+from crazyflie_behavior.programs.faults.forged_low_battery import (
+    CLIMB_FAULT_DOWN_RANGE,
+    CLIMB_FAULT_READINGS,
+    FORGED_BATTERY_VOLTAGE,
+    HOVER_DURATION_BEFORE_FAULT,
+    FaultTrigger,
+    ForgedLowBatteryDrone,
+)
 from crazyflie_behavior.programs.start_up import (
     EXIT_ERROR,
     EXIT_OK,
@@ -46,6 +53,8 @@ from crazyflie_behavior.programs.start_up import (
     run_program,
     take_off_log_description,
 )
+from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
+from crazyflie_behavior.recording.encoding import TuningGroup
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
 
@@ -53,6 +62,35 @@ FAILSAFE_TAKE_OFF_HEIGHT = TAKE_OFF_HEIGHT
 """Meters: both tests' take-off height, the Hover test's (ADR-0049). Failsafe low's fault fires
 during the initial climb, so the drone gets there only if the fault never fires."""
 TEST_NAMES = {FaultTrigger.CLIMB: "Failsafe low", FaultTrigger.HOVER: "Failsafe high"}
+
+
+def failsafe_tuning_groups(take_off_height: float) -> tuple[TuningGroup, ...]:
+    """The failsafe program's own groups: one for the failsafe test and one for the forged low battery drone.
+
+    The failsafe test uses the hover test's `ARM_TIME_LIMIT` and `TAKE_OFF_TIME_LIMIT`. `take_off_height` is the
+    height the run flies to.
+    """
+    return (
+        TuningGroup(
+            "failsafe_test",
+            (
+                ("take_off_height", take_off_height),
+                ("height_tolerance", HEIGHT_TOLERANCE),
+                ("arm_time_limit", ARM_TIME_LIMIT),
+                ("take_off_time_limit", TAKE_OFF_TIME_LIMIT),
+                ("hover_time_limit", HOVER_TIME_LIMIT),
+            ),
+        ),
+        TuningGroup(
+            "forged_low_battery",
+            (
+                ("hover_duration_before_fault", HOVER_DURATION_BEFORE_FAULT),
+                ("forged_battery_voltage", FORGED_BATTERY_VOLTAGE),
+                ("climb_fault_down_range", CLIMB_FAULT_DOWN_RANGE),
+                ("climb_fault_readings", CLIMB_FAULT_READINGS),
+            ),
+        ),
+    )
 
 
 def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> int:
@@ -95,7 +133,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     description = f"Failsafe program, {adapter_name}, {test_name} ({height:g} m)"
     if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
-    exit_code = run_program("failsafe", description, drone, tick_step, clock, recorder)
+    tuning = (*shared_tuning_groups(), *failsafe_tuning_groups(height))
+    exit_code = run_program("failsafe", description, drone, tick_step, clock, tuning, recorder)
     if exit_code != EXIT_OK:
         return exit_code
     # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the

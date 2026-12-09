@@ -1,0 +1,90 @@
+{
+  "reading_limits": {
+    "stale_after": 0.25,
+    "touchdown_down_range": 0.05,
+    "flow_velocity_uncertainty": 0.03,
+    "floor_max_speed": 0.05
+  },
+  "safety": {
+    "battery_stale_after": 3.0,
+    "low_battery_voltage": 3.2,
+    "battery_sag_voltage": 0.42,
+    "take_off_max_distance_from_reset_point": 0.05,
+    "velocity_uncertainty_limit_per_meter": 0.1,
+    "max_velocity_uncertainty_limit": 0.1
+  },
+  "take_off_and_landing": {
+    "initial_climb_speed": 0.4,
+    "final_descent_speed": 0.3,
+    "final_descent_height": 0.15,
+    "initial_climb_time_limit": 1.5,
+    "landing_approach_aim_below": 0.05,
+    "landing_approach_backup_time": 1.0,
+    "landing_approach_speed": 0.3,
+    "take_off_height_speed": 0.3,
+    "hover_settle_duration": 1.0,
+    "min_move_duration": 0.5,
+    "take_off_status_grace": 1.0,
+    "touchdown_hold": 0.3,
+    "recent_down_range_window": 1.0,
+    "final_descent_time_margin": 2.0,
+    "height_if_unknown": 2.0,
+    "last_resort_landing_speed": 0.3,
+    "low_light_image_quality": 60
+  },
+  "link": {
+    "open_link_time_limit": 15.0,
+    "parameters_time_limit": 10.0,
+    "close_link_time_limit": 5.0,
+    "telemetry_wait_time_limit": 3.0,
+    "not_flying_time_limit": 3.0,
+    "wait_after_silence": 1.0
+  },
+  "log_periods": {
+    "state_period_ms": 20,
+    "down_range_period_ms": 20,
+    "multiranger_period_ms": 100,
+    "battery_period_ms": 1000,
+    "diagnostic_period_ms": 100,
+    "controller_period_ms": 100,
+    "take_off_block_period_ms": 10,
+    "take_off_block_duration": 2.0
+  },
+  "drone_profile": {
+    "thrust_base": 43000
+  },
+  "tick": {
+    "flight_end_time_limit": 60.0,
+    "hang_timeout": 1.0
+  },
+  "hover_test": {
+    "take_off_height": 0.5,
+    "min_take_off_height": 0.4,
+    "max_take_off_height": 1.0,
+    "default_hover_duration": 10.0,
+    "height_tolerance": 0.1,
+    "arm_time_limit": 2.0,
+    "take_off_time_limit": 5.0,
+    "floor_chirp_wait": 5.0,
+    "chirp_period": 5.0,
+    "landed_chirp_delay": 1.0,
+    "charge_melody_wait": 5.0,
+    "silence_hold": 1.0
+  },
+  "failsafe_test": {
+    "take_off_height": 0.5,
+    "height_tolerance": 0.05,
+    "arm_time_limit": 2.0,
+    "take_off_time_limit": 5.0,
+    "hover_time_limit": 10.0
+  },
+  "forged_low_battery": {
+    "hover_duration_before_fault": 3.0,
+    "forged_battery_voltage": 3.0,
+    "climb_fault_down_range": 0.05,
+    "climb_fault_readings": 2
+  },
+  "rescue_landing": {
+    "landing_time_limit": 30.0
+  }
+}

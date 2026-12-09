@@ -32,8 +32,8 @@ from crazyflie_behavior.safety.requests import (
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 
-FORMAT_VERSION = 1
-"""Every change to the format bumps it (ADR-0034). A reader refuses a version newer than it knows."""
+FORMAT_VERSION = 2
+"""Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 """A value `json` writes and reads back as it was. Its floats are finite: `encode_float` turns the rest into strings."""
@@ -59,6 +59,16 @@ class CodeVersion:
 
 
 @dataclass(frozen=True, slots=True)
+class TuningGroup:
+    """One group of tuning values, as a run logs and records them (ADR-0115)."""
+
+    name: str
+    """Such as "safety"."""
+    values: tuple[tuple[str, float | int], ...]
+    """Each value's name and value, in order, such as ("low_battery_voltage", 3.2)."""
+
+
+@dataclass(frozen=True, slots=True)
 class RecordingHeader:
     """A recording's first line (ADR-0034, ADR-0088)."""
 
@@ -68,7 +78,9 @@ class RecordingHeader:
     adapter: str
     """The adapter the run used: "crazyflie" or "mock"."""
     arguments: tuple[str, ...]
-    """The program's command-line arguments, as given. With a clean commit, they fix every setting."""
+    """The program's command-line arguments, as given. With a clean tree, the commit and these fix every setting."""
+    tuning: tuple[TuningGroup, ...]
+    """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -442,11 +454,12 @@ def encode_header(header: RecordingHeader) -> dict[str, Json]:
         "program": header.program,
         "adapter": header.adapter,
         "arguments": [argument for argument in header.arguments],
+        "tuning": [_encode_tuning_group(group) for group in header.tuning],
     }
 
 
 def decode_header(value: object) -> RecordingHeader:
-    fields = _fields(value, "kind", "format_version", "code_version", "program", "adapter", "arguments")
+    fields = _fields(value, "kind", "format_version", "code_version", "program", "adapter", "arguments", "tuning")
     code_version = _fields(fields["code_version"], "commit", "is_tree_clean")
     commit = code_version["commit"]
     is_tree_clean = code_version["is_tree_clean"]
@@ -459,7 +472,37 @@ def decode_header(value: object) -> RecordingHeader:
         program=_decode_str(fields["program"]),
         adapter=_decode_str(fields["adapter"]),
         arguments=tuple(_decode_str(argument) for argument in _decode_list(fields["arguments"])),
+        tuning=tuple(_decode_tuning_group(group) for group in _decode_list(fields["tuning"])),
     )
+
+
+def _encode_tuning_group(group: TuningGroup) -> Json:
+    return {"name": group.name, "values": [[name, _encode_tuning_value(value)] for name, value in group.values]}
+
+
+def _decode_tuning_group(value: object) -> TuningGroup:
+    fields = _fields(value, "name", "values")
+    return TuningGroup(
+        _decode_str(fields["name"]), tuple(_decode_named_value(pair) for pair in _decode_list(fields["values"]))
+    )
+
+
+def _decode_named_value(value: object) -> tuple[str, float | int]:
+    pair = _decode_list(value)
+    if len(pair) != 2:
+        raise ValueError(f"Not a name and a value: {value!r}")
+    return _decode_str(pair[0]), _decode_tuning_value(pair[1])
+
+
+def _encode_tuning_value(value: float | int) -> Json:
+    """An integer stays an integer, so 43000 reads back as one; a float goes through `encode_float`."""
+    return value if isinstance(value, int) else encode_float(value)
+
+
+def _decode_tuning_value(value: object) -> float | int:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return decode_float(value)
 
 
 def encode_tick(tick: RecordedTick) -> dict[str, Json]:
@@ -550,7 +593,7 @@ def _read_text(path: Path) -> str:
 
 
 def read_recording(path: Path) -> Recording:
-    """Read a recording back, plain or compressed. Raises ValueError for a format version newer than `FORMAT_VERSION`,
+    """Read a recording back, plain or compressed. Raises ValueError for any format version but `FORMAT_VERSION`,
     a bad line, or a damaged compressed file.
 
     A plain file's final line that isn't whole JSON was cut off, by a crash or a failed write, and is left out. A
@@ -563,8 +606,9 @@ def read_recording(path: Path) -> Recording:
     if first.get("kind") != "header":
         raise ValueError(f"A recording starts with its header: {path}")
     format_version = _decode_int(first.get("format_version"))
-    if format_version > FORMAT_VERSION:
-        raise ValueError(f"Format version {format_version} is newer than this code reads ({FORMAT_VERSION}): {path}")
+    # TODO: decide whether an older version is read, converted or refused (backlog #150).
+    if format_version != FORMAT_VERSION:
+        raise ValueError(f"Format version {format_version} isn't the one this code reads ({FORMAT_VERSION}): {path}")
     header = decode_header(first)
     ticks: list[RecordedTick] = []
     last_line: LastLine | None = None

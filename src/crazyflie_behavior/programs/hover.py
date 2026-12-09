@@ -25,11 +25,18 @@ import argparse
 import sys
 
 from crazyflie_behavior.behaviors.hover_test import (
+    ARM_TIME_LIMIT,
+    CHARGE_MELODY_WAIT,
     CHIRP_PERIOD,
     DEFAULT_HOVER_DURATION,
+    FLOOR_CHIRP_WAIT,
+    HEIGHT_TOLERANCE,
+    LANDED_CHIRP_DELAY,
     MAX_TAKE_OFF_HEIGHT,
     MIN_TAKE_OFF_HEIGHT,
+    SILENCE_HOLD,
     TAKE_OFF_HEIGHT,
+    TAKE_OFF_TIME_LIMIT,
     HoverTest,
     check_take_off_height,
 )
@@ -43,8 +50,31 @@ from crazyflie_behavior.programs.start_up import (
     run_program,
     take_off_log_description,
 )
+from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
+from crazyflie_behavior.recording.encoding import TuningGroup
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
+
+
+def hover_test_tuning_group(take_off_height: float) -> TuningGroup:
+    """The hover program's own group. `take_off_height` is the height the run flies to."""
+    return TuningGroup(
+        "hover_test",
+        (
+            ("take_off_height", take_off_height),
+            ("min_take_off_height", MIN_TAKE_OFF_HEIGHT),
+            ("max_take_off_height", MAX_TAKE_OFF_HEIGHT),
+            ("default_hover_duration", DEFAULT_HOVER_DURATION),
+            ("height_tolerance", HEIGHT_TOLERANCE),
+            ("arm_time_limit", ARM_TIME_LIMIT),
+            ("take_off_time_limit", TAKE_OFF_TIME_LIMIT),
+            ("floor_chirp_wait", FLOOR_CHIRP_WAIT),
+            ("chirp_period", CHIRP_PERIOD),
+            ("landed_chirp_delay", LANDED_CHIRP_DELAY),
+            ("charge_melody_wait", CHARGE_MELODY_WAIT),
+            ("silence_hold", SILENCE_HOLD),
+        ),
+    )
 
 
 def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> int:
@@ -104,7 +134,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         description += ", with chirps"
     if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
-    exit_code = run_program("hover", description, drone, tick_step, clock, recorder)
+    tuning = (*shared_tuning_groups(), hover_test_tuning_group(take_off_height))
+    exit_code = run_program("hover", description, drone, tick_step, clock, tuning, recorder)
     # A failed hover test exits 1 even though the program itself ran fine: see `has_failed` (ADR-0062).
     return EXIT_ERROR if exit_code == EXIT_OK and hover_test.has_failed else exit_code
 
