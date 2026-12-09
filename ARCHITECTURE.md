@@ -181,10 +181,13 @@ Forbidden:
   2 s during radio trouble (ADR-0027).
 - **Threads:** the tick's thread, which is the main thread and runs the
   signal handler; cflib's receive thread, where a callback converts, writes
-  to the telemetry buffer and returns; cflib's own radio and parameter
-  threads; helper threads only while connecting (ADR-0029). Data crosses
-  threads through the telemetry buffer, and `request_stop()` is the only call
-  into the loop from another thread.
+  and returns; cflib's own radio and parameter threads; helper threads only
+  while connecting and closing the link (ADR-0029, ADR-0114). Telemetry
+  crosses threads through the telemetry buffer. Four single values cross
+  outside it, each set by a cflib callback and read by the adapter: the
+  latest status flags and image quality, the thrust base's confirmation and
+  the lost link's message. `request_stop()` is the only call into the loop
+  from another thread.
 - **Time:** behaviors and the safety layer take time from the snapshot
   (ADR-0009, ADR-0030, ADR-0046). Only programs, the tick loop and the drone
   package hold a clock. In the drone package, commands and the take-off and
