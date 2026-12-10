@@ -9,13 +9,17 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-09 (Pacific)
-- **Last commit:** the review queue emptied into pull request #42, after
-  `86745ef` (ADR-0115's project review records). Uncommitted: nothing.
+- **Last commit:** the tuning values' log lines and ADR-0115's phase 3
+  change, after `2665656` (review queue emptied into pull request #42).
+  Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **Walked through ADR-0115 with Joe.** The log now gives each tuning value
+  its own line. Phase 3 (per-run overrides) is next after phase 2, with its
+  own ADR; ideas to vet are in `drafts/phase-3-ideas.md`.
 - **ADR-0115's phase 1 built and reviewed** (high, 18 findings, all fixed):
   start-up logs the versions, the log file gets the tuning values, and the
   header keeps them (format version 2). The hover program records the height
@@ -39,7 +43,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 Joe's review of pull request #42: `dab4b21` to `86745ef`, ADR-0115's phase 1
 and the Crazyradio unplug probe, which no project review has covered. Its
-packet is `drafts/review-packets/2026-12-09-2.md`.
+packet is `drafts/review-packets/2026-12-09-2.md`. The log's new one-value-per-line
+format came after it. Phase 3's ADR waits for Joe's approval of phases 1 and 2.
 
 ## Next three
 
@@ -48,12 +53,14 @@ packet is `drafts/review-packets/2026-12-09-2.md`.
    the header keeps them (format version 2), and the dump of today's values
    is committed. Phase 2 groups the values as dataclasses with their owners,
    passed in; the dump test must pass, then goes; project review at max.
-   Phase 3 waits (#195). Opus, high; max for the review.
+   Opus, high; max for the review.
 
-2. One state object per take-off and landing phase (#160), before #159.
+2. Phase 3's ADR, per-run overrides of tuning values (#195), once Joe has
+   approved phases 1 and 2. Field testing will need it soon.
 
-3. The mock runs the real take-off and landing code (#159, needs an ADR). It
-   also answers #64 and #122.
+3. One state object per take-off and landing phase (#160), before the mock
+   runs the real take-off and landing code (#159, needs an ADR; it also
+   answers #64 and #122).
 
 ## The next milestone
 
@@ -203,4 +210,4 @@ The next one is E55.
 `dab4b21`, pull request #41 (ADR-0114), closed 2026-12-09. The next code
 review covers everything after it.
 
-Review queue: empty (`docs/review-queue.md`).
+Review queue: 2 decisions, 0 findings waiting (`docs/review-queue.md`).
