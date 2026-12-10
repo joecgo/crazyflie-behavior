@@ -13,6 +13,9 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-09, [ADR-0115](decisions/0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md), `src/crazyflie_behavior/programs/start_up.py:164`: the log gives each tuning value its own line under its group's name (my call).
+- 2026-12-09, [ADR-0115](decisions/0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md): phase 3 (per-run overrides) comes next after phase 2, with its own ADR once I've approved phases 1 and 2 (my call).
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it
