@@ -699,3 +699,22 @@ rect { rx: 0; ry: 0; }
 .ll-card .log { font: 0.8rem var(--font-mono); color: var(--ink-2); display: block; margin-top: 0.2rem; overflow-wrap: anywhere; }
 /* Section 8's drop-down of what the lost-link test guards against: one column inside the drop-down's width */
 .kinds.ll-risks { grid-template-columns: 1fr; }
+/* Chapter 2: the battery readings strip and the command slots */
+.batt-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.3rem; margin-top: 0.4rem; }
+@media (max-width: 600px) { .batt-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.batt-cell { font: inherit; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line-2); border-top: 3px solid var(--good); padding: 0.4rem 0.2rem; cursor: pointer; display: grid; gap: 0.15rem; text-align: center; }
+.batt-cell .t { font: 0.72rem var(--font-mono); color: var(--ink-3); }
+.batt-cell b { font: 600 0.82rem var(--font-mono); color: var(--ink); }
+.batt-cell.low { border-top-color: var(--caution); }
+.batt-cell.fail { border-color: var(--critical); border-top-color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
+.batt-cell.after { opacity: 0.45; }
+.legend i.batt-ok { background: var(--good); }
+.legend i.batt-low { background: var(--caution); }
+.legend i.batt-fail { background: var(--critical); }
+.slot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem; margin: 0.4rem 0 0.9rem; }
+.slot { border: 1px solid var(--line-2); background: var(--panel-2); padding: 0.6rem 0.7rem; display: grid; gap: 0.3rem; }
+.slot code { font: 0.9rem var(--font-mono); color: var(--ink); }
+.slot-log { font: 0.82rem/1.45 var(--font-mono); color: var(--ink-2); padding-left: 1.6rem; margin: 0.3rem 0 0; min-height: 3em; overflow-wrap: anywhere; }
+.slot-log .lvl { display: inline-block; min-width: 4.8rem; font-weight: 600; color: var(--ink-3); }
+.slot-log .lvl.warning { color: var(--caution); }
+.slot-log .lvl.info { color: var(--good); }

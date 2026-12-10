@@ -22,6 +22,7 @@ PINNED_COMMIT = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<comm
 """A link pinned to a full commit hash, as the link test reads it."""
 
 ADAPTER = "src/crazyflie_behavior/drone/crazyflie/"
+SAFETY_LAYER = "src/crazyflie_behavior/safety/safety_layer.py"
 GLOSSARY = "docs/glossary.md"
 
 
@@ -69,7 +70,14 @@ CONSTANTS = (
     ConstantSpec("WAIT_AFTER_SILENCE", ADAPTER + "adapter.py", "s"),
     ConstantSpec("WAIT_SLICE", ADAPTER + "time_limit.py", "s"),
     ConstantSpec("TICK_RATE", "src/crazyflie_behavior/loop/tick_loop.py", "Hz"),
-    ConstantSpec("BATTERY_STALE_AFTER", "src/crazyflie_behavior/safety/safety_layer.py", "s"),
+    ConstantSpec("BATTERY_STALE_AFTER", SAFETY_LAYER, "s"),
+    ConstantSpec("LOW_BATTERY_VOLTAGE", SAFETY_LAYER, "V"),
+    ConstantSpec("BATTERY_SAG_VOLTAGE", SAFETY_LAYER, "V"),
+    ConstantSpec("TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT", SAFETY_LAYER, "m"),
+    ConstantSpec("VELOCITY_UNCERTAINTY_LIMIT_PER_METER", SAFETY_LAYER, "m/s"),
+    ConstantSpec("MAX_VELOCITY_UNCERTAINTY_LIMIT", SAFETY_LAYER, "m/s"),
+    ConstantSpec("FLOOR_MAX_SPEED", "src/crazyflie_behavior/drone/interface.py", "m/s"),
+    ConstantSpec("FLIGHT_END_TIME_LIMIT", "src/crazyflie_behavior/loop/tick_step.py", "s"),
 )
 
 
@@ -113,6 +121,26 @@ FORMULAS = (
         "The last-resort landing's fixed time: down from the most the drone could be above the floor, at the "
         "high-level vertical speed (ADR-0084).",
         digits=1,
+    ),
+    FormulaSpec(
+        "take-off-battery-voltage",
+        "LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE",
+        "V",
+        "The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at "
+        "once (ADR-0051).",
+    ),
+    FormulaSpec(
+        "velocity-uncertainty-limit-grows-from",
+        "FLOW_VELOCITY_UNCERTAINTY / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+        "m",
+        "The height where the in-flight velocity uncertainty limit starts to grow: below it the limit is the flow "
+        "threshold (ADR-0064).",
+    ),
+    FormulaSpec(
+        "velocity-uncertainty-limit-capped-from",
+        "MAX_VELOCITY_UNCERTAINTY_LIMIT / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+        "m",
+        "The height where the in-flight velocity uncertainty limit reaches its cap (ADR-0064).",
     ),
 )
 
@@ -243,7 +271,7 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
 
 def work_out(spec: FormulaSpec, constants: Mapping[str, CodeConstant]) -> FormulaValue:
     tree = ast.parse(spec.formula, mode="eval")
-    uses = tuple(dict.fromkeys(node.id for node in ast.walk(tree) if isinstance(node, ast.Name)))
+    uses = formula_names(spec)
     missing = [name for name in uses if name not in constants]
     if missing:
         raise TourNumbersError(f"the formula {spec.key} uses constants the tour doesn't read: {', '.join(missing)}")
@@ -514,11 +542,31 @@ def git_output(*args: str) -> str:
     return result.stdout.decode("utf-8")
 
 
+def assigned_names(source: str) -> set[str]:
+    """The names a module's source assigns at the top level."""
+    return {assignment[0] for statement in ast.parse(source).body if (assignment := _assignment(statement)) is not None}
+
+
+def formula_names(spec: FormulaSpec) -> tuple[str, ...]:
+    """The constants `spec`'s formula uses, in order."""
+    tree = ast.parse(spec.formula, mode="eval")
+    return tuple(dict.fromkeys(node.id for node in ast.walk(tree) if isinstance(node, ast.Name)))
+
+
 def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
-    """Every constant, formula and glossary term the tour shows, and the lengths of `modules`, read at `commit`."""
-    sources = {path: git_output("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS})}
-    constants = {spec.name: read_constant(sources[spec.path], spec) for spec in CONSTANTS}
-    formulas = {spec.key: work_out(spec, constants) for spec in FORMULAS}
+    """Every constant, formula and glossary term the tour shows, and the lengths of `modules`, read at `commit`.
+
+    A constant the code doesn't have at `commit`, because it came later or was renamed, is left out, and so is a
+    formula using one; a page pinned there that shows it still raises, in render_page.
+    """
+    files = set(git_output("ls-tree", "-r", "--name-only", commit).splitlines())
+    sources = {path: git_output("show", f"{commit}:{path}") for path in sorted({s.path for s in CONSTANTS} & files)}
+    constants = {
+        spec.name: read_constant(sources[spec.path], spec)
+        for spec in CONSTANTS
+        if spec.path in sources and spec.name in assigned_names(sources[spec.path])
+    }
+    formulas = {spec.key: work_out(spec, constants) for spec in FORMULAS if set(formula_names(spec)) <= set(constants)}
     adr_files: dict[str, str] = {}
     for line in git_output("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():
         name = line.rsplit("/", 1)[-1]
