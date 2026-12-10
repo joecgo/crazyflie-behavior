@@ -445,7 +445,10 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock:
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
 
-TEST_TUNING = (TuningGroup("safety", (("low_battery_voltage", 3.2),)), TuningGroup("tick", (("hang_timeout", 1.0),)))
+TEST_TUNING = (
+    TuningGroup("safety", (("low_battery_voltage", 3.2), ("battery_sag_voltage", 0.4))),
+    TuningGroup("tick", (("hang_timeout", 1.0),)),
+)
 
 
 def run_test_program(clock: SimClock, tick_step: TickStep) -> int:
@@ -469,8 +472,8 @@ def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
 
     [log_text] = log_before_connecting
     assert re.search(r"Code version \S+ \((clean|not clean|unknown)\), Python 3\.\d+\.\d+, cflib \S+", log_text)
-    assert "Tuning values, safety: low_battery_voltage=3.2" in log_text
-    assert "Tuning values, tick: hang_timeout=1.0" in log_text
+    assert "Tuning values, safety:\n    low_battery_voltage = 3.2\n    battery_sag_voltage = 0.4\n" in log_text
+    assert "Tuning values, tick:\n    hang_timeout = 1.0\n" in log_text
     console = capsys.readouterr().err
     assert "Code version" in console
     assert "Tuning values" not in console

@@ -149,9 +149,9 @@ def run_program(
 
 
 def log_versions_and_tuning(code_version: CodeVersion, tuning: tuple[TuningGroup, ...]) -> None:
-    """Log which code and libraries run, and every tuning value, one group per line (ADR-0115).
+    """Log which code and libraries run, and every tuning value, one per line under its group's name (ADR-0115).
 
-    The tuning values go to the log file only: their lines are too long for the console.
+    The tuning values go to the log file only: they'd fill the console.
     """
     tree_state = {True: "clean", False: "not clean", None: "unknown"}[code_version.is_tree_clean]
     logger.info(
@@ -162,9 +162,8 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: tuple[TuningGroup
         _cflib_version(),
     )
     for group in tuning:
-        logger.debug(
-            "Tuning values, %s: %s", group.name, ", ".join(f"{name}={value!r}" for name, value in group.values)
-        )
+        lines = "\n".join(f"    {name} = {value!r}" for name, value in group.values)
+        logger.debug("Tuning values, %s:\n%s", group.name, lines)
 
 
 def _cflib_version() -> str:
