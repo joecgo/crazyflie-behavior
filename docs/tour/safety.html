@@ -610,7 +610,7 @@
   <details class="more py">
     <summary><span class="kind">Python note</span><code>match</code> on a request's class</summary>
     <div class="body">
-      <p>Each request is a small frozen dataclass, such as <code>TakeOff(height=0.5)</code>. A <code>case TakeOff():</code> line matches any <code>TakeOff</code>, like a type switch in C#: the parentheses are a class pattern, not a call. <code>isinstance(request, Hover | Land)</code> above it does the same for two classes at once.</p>
+      <p>Each request is a small frozen dataclass, such as <code>TakeOff(height=0.5)</code>. A <code>case TakeOff():</code> line matches any <code>TakeOff</code>, like an <code>if (Cast&lt;UTakeOff&gt;(Request))</code> check in Unreal, but written as one branch of a switch: the parentheses are a class pattern, not a call. <code>isinstance(request, Hover | Land)</code> above it does the same for two classes at once.</p>
       <figure class="code" data-excerpt="src/crazyflie_behavior/safety/requests.py:30-39"><pre><code>@dataclass(frozen=True, slots=True)
 <span class="k">class</span> TakeOff:
     <span class="c">"""Rise straight up to `height` and hover."""</span>
