@@ -12,7 +12,7 @@
 Tuning constants are spread across many modules, and no run logs the values
 it flew with. Only the recording's header has the commit, and the text log
 doesn't. [ADR-0088](0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md)
-left the values out of the header because a clean commit fixes them. It
+left the values out of the header because a clean commit determines them. It
 accepted that a flight from a dirty tree can't be tied to exact values. Tests
 change values by patching module constants (16 places), and the safety layer
 and the adapter share four limits through `drone/interface.py`.
@@ -54,8 +54,10 @@ All four A.
   as `EXIT_OK` and `GIT_TIME_LIMIT`), `TICK_RATE` and the mock's simulated
   world stay module constants. A fitness function fails on any module
   constant in `src/` that is neither in a group nor on a short list of facts.
-- **Phase 3,** per-run overrides, comes only when something needs it. No
-  configuration files before then.
+- **Phase 3,** per-run overrides, comes next after phase 2, because field
+  testing will need it soon (Joe, 2026-12-09; first decided as "only when
+  something needs it"). It gets its own ADR, planned after Joe has approved
+  phases 1 and 2.
 - **Settled before phase 1 (2026-12-09, Joe's choices):** groups by job:
   seven shared ones, `reading_limits`, `safety`, `take_off_and_landing`,
   `link`, `log_periods`, `drone_profile` and `tick`, and each program's own
@@ -102,6 +104,6 @@ All four A.
   group.
 - `ARCHITECTURE.md`'s target row for tuning values changes when this is
   built.
-- Backlog: #147 is answered; #194 builds this, and #195 holds phase 3.
+- Backlog: #147 is answered; #194 builds this, and #195 holds phase 3's ADR.
 - Glossary: *Tuning value* and *Tuning group* added, and *Recording*'s header
   lists the tuning values.
