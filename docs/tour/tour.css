@@ -718,3 +718,39 @@ rect { rx: 0; ry: 0; }
 .slot-log .lvl { display: inline-block; min-width: 4.8rem; font-weight: 600; color: var(--ink-3); }
 .slot-log .lvl.warning { color: var(--caution); }
 .slot-log .lvl.info { color: var(--good); }
+
+/* Chapter 2's section images. Each moves a little, on a loop; none moves for a reader who prefers reduced motion. */
+28923
+.blueprint .bp-critical { stroke: var(--critical); }
+.blueprint .bp-batt-level { fill: var(--own-project); stroke: none; }
+.blueprint .bp-floor-slide { stroke-width: 1.6; stroke-dasharray: 0.1 5; stroke-opacity: 0.8; }
+.blueprint :is(.bp-verdict-ok, .bp-verdict-no) { transform-box: view-box; transform-origin: 0 0; }
+.blueprint .bp-verdict-ok { transform: translate(36px, 22px); }
+.blueprint .bp-verdict-no { transform: translate(62px, 22px); }
+.blueprint .bp-batt-level { transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-batt-level { transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint :is(.bp-gate-check, .bp-verdict-check) { stroke-dasharray: 1; }
+  .blueprint .bp-gate-dot { animation: bp-gate-dot 3s ease-in-out infinite; }
+  .blueprint .bp-gate-shield { animation: bp-gate-shield 3s ease-in-out infinite; }
+  .blueprint .bp-gate-check { animation: bp-gate-check 3s ease-out infinite; }
+  .blueprint .bp-scan { animation: bp-scan 1.8s ease-in-out infinite alternate; }
+  .blueprint .bp-floor-slide { animation: bp-floor-slide 0.8s linear infinite; }
+  .blueprint .bp-verdict-ok { animation: bp-verdict-ok 4s ease-in-out infinite; }
+  .blueprint .bp-verdict-check { animation: bp-verdict-check 4s ease-out infinite; }
+  .blueprint .bp-verdict-no { animation: bp-verdict-no 4s ease-in-out infinite; }
+  .blueprint .bp-verdict-x { animation: bp-verdict-x 4s linear infinite; }
+  .blueprint .bp-slot-cmd { animation: bp-slot-cmd 2.4s ease-in-out infinite; }
+  .blueprint .bp-batt-level { animation: bp-batt-level 4s ease-in-out infinite; }
+}
+@keyframes bp-gate-dot { 0% { transform: translateX(0); opacity: 0; } 8% { opacity: 1; } 40%, 52% { transform: translateX(18px); } 88% { transform: translateX(40px); opacity: 1; } 100% { transform: translateX(42px); opacity: 0; } }
+@keyframes bp-gate-shield { 0%, 35%, 75%, 100% { opacity: 0.55; } 46% { opacity: 1; } }
+@keyframes bp-gate-check { 0%, 40% { stroke-dashoffset: 1.01; } 55%, 85% { stroke-dashoffset: 0; } 95%, 100% { stroke-dashoffset: 1.01; } }
+@keyframes bp-scan { from { transform: translateY(0); } to { transform: translateY(33px); } }
+@keyframes bp-floor-slide { to { stroke-dashoffset: 5.1; } }
+@keyframes bp-verdict-ok { 0% { transform: translate(20px, 22px); opacity: 0; } 10%, 42% { transform: translate(48px, 22px); opacity: 1; } 50%, 100% { transform: translate(48px, 22px); opacity: 0; } }
+@keyframes bp-verdict-check { 0%, 12% { stroke-dashoffset: 1.01; } 22%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-verdict-no { 0%, 50% { transform: translate(20px, 22px); opacity: 0; } 60%, 76% { transform: translate(48px, 22px); opacity: 1; } 95%, 100% { transform: translate(48px, 40px); opacity: 0; } }
+@keyframes bp-verdict-x { 0%, 62% { opacity: 0; } 66%, 100% { opacity: 1; } }
+@keyframes bp-slot-cmd { 0%, 50% { transform: translateX(0); opacity: 1; } 75% { transform: translateX(38px); opacity: 1; } 80% { transform: translateX(40px); opacity: 0; } 81% { transform: translateX(0); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+@keyframes bp-batt-level { 0% { transform: scaleX(1); fill: var(--own-project); } 35% { fill: var(--own-project); } 45% { fill: var(--caution); } 60% { transform: scaleX(0.3); fill: var(--caution); } 64%, 90% { transform: scaleX(0.3); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }

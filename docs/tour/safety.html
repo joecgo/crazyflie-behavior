@@ -17,12 +17,11 @@
     <nav class="route" aria-label="Sections">
       <a href="#s1">1 Layer</a>
       <a href="#s2">2 Pre-check</a>
-      <a href="#s3">3 Missing</a>
-      <a href="#s4">4 Battery</a>
-      <a href="#s5">5 Flow</a>
-      <a href="#s6">6 Requests</a>
-      <a href="#s7">7 Slots</a>
-      <a href="#s8">8 Flight End</a>
+      <a href="#s3">3 Battery</a>
+      <a href="#s4">4 Flow</a>
+      <a href="#s5">5 Requests</a>
+      <a href="#s6">6 Slots</a>
+      <a href="#s7">7 Flight End</a>
     </nav>
   </div>
 </header>
@@ -76,7 +75,7 @@
 
 <!-- ======================================================= 1 -->
 <section class="stop" id="s1">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">01</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 29)"><rect class="bp-project" x="-26" y="-16" width="52" height="5"/><rect class="bp-project" x="-26" y="-6" width="52" height="8"/><path class="bp-project bp-check" pathLength="1" d="M-5,-2 L-2,1 L4,-5"/><rect class="bp-firmware" x="-26" y="7" width="52" height="5"/></g></svg><h2>The Layer</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">01</text><path class="bp-num-rule" d="M0,16 H16"/><path class="bp-line bp-dotted" d="M22,26 H62"/><g class="bp-gate-shield"><path class="bp-project" d="M40,12 L48,15 V24 Q48,32 40,36 Q32,32 32,24 V15 Z"/><g transform="translate(40 24)"><path class="bp-project bp-gate-check" pathLength="1" d="M-5,0 L-2,3 L4,-3"/></g></g><circle class="bp-fill-project bp-gate-dot" cx="22" cy="26" r="2"/><g transform="translate(69 26)"><g class="bp-firmware "><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g></svg><h2>The Layer</h2></div>
   <p class="lede"><span class="term" tabindex="0" data-term="Behavior">Behaviors</span> decide what the drone should do, but they never <span class="plain">command</span> it. They ask the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span>, one <span class="term" tabindex="0" data-term="Command request">command request</span> at a time. It answers each request at once and sends the approved ones at the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>. Apart from the operator's <span class="term" tabindex="0" data-term="Kill switch">kill switch</span>, it's the only code that sends the drone a <span class="term" tabindex="0" data-term="Command">command</span> (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0013-operator-kill-switch.md">ADR-0013</a>).</p>
   <p>Each tick, the <span class="term" tabindex="0" data-term="Tick step">tick step</span> runs five steps in a fixed order, and the safety layer owns three of them: the <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span>, the judging of requests and the send. Its checks and judgments are plain functions of the tick's <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>, so a test can hand them any snapshot and read the answer. Only the <code>SafetyLayer</code> class holds state: what it sends this tick, the <span class="term" tabindex="0" data-term="Flight end">flight end</span>, and which warnings it has already given.</p>
 
@@ -103,7 +102,7 @@
         </div>
         <div class="tk-card" data-for="pre-check" hidden>
           <span class="label">Step 2 · safety layer</span><h3>Safety pre-check</h3>
-          <p>One question about the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>: is it safe to fly on this data? If the answer is no, the <span class="term" tabindex="0" data-term="Failsafe">failsafe</span> lands the drone, the <span class="term" tabindex="0" data-term="Behavior">behavior</span> is skipped this <span class="term" tabindex="0" data-term="Tick">tick</span>, and the flight is over (section 8). Sections 2 to 5 show what it checks.</p>
+          <p>One question about the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>: is it safe to fly on this data? If the answer is no, the <span class="term" tabindex="0" data-term="Failsafe">failsafe</span> lands the drone, the <span class="term" tabindex="0" data-term="Behavior">behavior</span> is skipped this <span class="term" tabindex="0" data-term="Tick">tick</span>, and the flight is over (section 7). Sections 2 to 4 show what it checks.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L437-L458">safety_layer.py 437-458</a></div>
         </div>
         <div class="tk-card" data-for="take-off-landing" hidden>
@@ -118,7 +117,7 @@
         </div>
         <div class="tk-card" data-for="send" hidden>
           <span class="label">Step 5 · safety layer</span><h3>Send</h3>
-          <p>Each <span class="term" tabindex="0" data-term="Command slot">command slot</span> holds at most one approved request, and the send turns it into a <span class="term" tabindex="0" data-term="Command">command</span>: movement first, then buzzer, then an approved <span class="term" tabindex="0" data-term="Estimate reset">estimate reset</span>. Then the slots are empty for the next <span class="term" tabindex="0" data-term="Tick">tick</span> (section 7).</p>
+          <p>Each <span class="term" tabindex="0" data-term="Command slot">command slot</span> holds at most one approved request, and the send turns it into a <span class="term" tabindex="0" data-term="Command">command</span>: movement first, then buzzer, then an approved <span class="term" tabindex="0" data-term="Estimate reset">estimate reset</span>. Then the slots are empty for the next <span class="term" tabindex="0" data-term="Tick">tick</span> (section 6).</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L483-L499">safety_layer.py 483-499</a></div>
         </div>
       </div>
@@ -129,7 +128,7 @@
   <details class="more">
     <summary><span class="kind">The code</span>One tick, as the tick step runs it</summary>
     <div class="body">
-      <p>The three calls into the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> are <code>pre_check</code>, <code>request</code> (passed to the <span class="term" tabindex="0" data-term="Behavior">behavior</span> as <code>ask</code>) and <code>send</code>. The end of the method decides whether the run is done, which section 8 explains.</p>
+      <p>The three calls into the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> are <code>pre_check</code>, <code>request</code> (passed to the <span class="term" tabindex="0" data-term="Behavior">behavior</span> as <code>ask</code>) and <code>send</code>. The end of the method decides whether the run is done, which section 7 explains.</p>
       <figure class="code" data-excerpt="src/crazyflie_behavior/loop/tick_step.py:55-79"><pre><code><span class="k">def</span> run(self, time: float, dt: float) -&gt; bool:
     snapshot = self._drone.take_snapshot(dt)
     logger.debug(<span class="c">"Snapshot: %s"</span>, snapshot)
@@ -169,9 +168,11 @@
 
 <!-- ======================================================= 2 -->
 <section class="stop" id="s2">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">02</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 26)"><rect class="bp-project" x="-18" y="-14" width="36" height="28"/><path class="bp-project bp-thin" d="M-12,-7 H4 M-12,0 H4 M-12,7 H4"/><path class="bp-project bp-check" pathLength="1" d="M8,-1 L11,2 L16,-4"/></g></svg><h2>The Pre-check</h2></div>
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">02</text><path class="bp-num-rule" d="M0,16 H16"/><path class="bp-line" d="M28,12 V7 H35 M61,7 H68 V12 M68,39 V44 H61 M35,44 H28 V39"/><circle class="bp-fill-firmware" cx="34" cy="16" r="1.8"/><path class="bp-firmware" d="M39,16 H60"/><circle class="bp-fill-firmware" cx="34" cy="25" r="1.8"/><path class="bp-firmware" d="M39,25 H54"/><circle class="bp-fill-firmware" cx="34" cy="34" r="1.8"/><path class="bp-firmware" d="M39,34 H62"/><path class="bp-project bp-scan" d="M26,9 H70"/></svg><h2>The Pre-check</h2></div>
   <p class="lede">The <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> reads the <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and lists every reason it isn't safe to fly on it. An empty list is a pass. One reason is enough to fail: the <span class="term" tabindex="0" data-term="Failsafe">failsafe</span> lands the drone and the flight is over.</p>
   <p>It checks four things. Each value it needs must be there and fresh. The battery must not be low twice in a row. The drone must not report a crash or a tumble. And while the drone <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, the <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> must show the drone can still see the floor. The calculator follows the code's rules in the code's order.</p>
+  <p>Every value in the snapshot is a <span class="term" tabindex="0" data-term="Stamped value">stamped value</span>: it carries the time it arrived. A value older than its age limit is a <span class="term" tabindex="0" data-term="Stale value">stale value</span>, and the safety layer treats it like no value at all. It can't fly on a position that may be from a second ago.</p>
+  <p>Every reading has the same age limit, <code>STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span> (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0081-one-age-limit-for-every-reading.md">ADR-0081</a>). The battery voltage is the one exception: it streams once a second, so its limit is <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="BATTERY_STALE_AFTER">3&nbsp;s</span>. A value at exactly its limit is still fresh. A value that isn't finite, a NaN or an infinity, counts as missing too (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md">ADR-0110</a>). The adapter can't produce one, but the <span class="term" tabindex="0" data-term="Mock adapter">mock adapter</span> or a <span class="term" tabindex="0" data-term="Simulator">simulator</span> can.</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Pick an example, or set the inputs yourself, and see whether the pre-check passes and which rules fail it. It lists every failure, not just the first.</p>
@@ -224,14 +225,76 @@
           <li data-rule="age">Every value it needs is there and fresh: the position estimate, the drone status and the down range within <code>STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span>, and the battery voltage within <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="BATTERY_STALE_AFTER">3&nbsp;s</span>. Otherwise it <b>fails</b>.</li>
           <li data-rule="battery">The latest battery reading is below the <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span>, <span class="from-code" tabindex="0" data-const="LOW_BATTERY_VOLTAGE">3.2&nbsp;V</span>, and so was the one before it, or there's none before it: it <b>fails</b>.</li>
           <li data-rule="status">The drone reports a crash, or that it has tumbled: it <b>fails</b>.</li>
-          <li data-rule="flow">The drone may be flying, outside the initial climb, and the velocity uncertainty isn't under the limit for its height (section 5): it <b>fails</b>.</li>
+          <li data-rule="flow">The drone may be flying, outside the initial climb, and the velocity uncertainty isn't under the limit for its height (section 4): it <b>fails</b>.</li>
         </ol>
         <span class="label">Why, as the safety layer logs it</span>
         <p class="readout" id="pc-reasons"></p>
       </div>
     </div>
-    <figcaption>The same rules as <code>safety_pre_check</code>, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L107-L147">safety_layer.py 107-147</a>). The calculator leaves out values that aren't finite, which section 3 covers. Tests: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L253-L256">every failure is reported</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L148-L164">fresh at the limit, stale past it</a>.</figcaption>
+    <figcaption>The same rules as <code>safety_pre_check</code>, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L107-L147">safety_layer.py 107-147</a>). The calculator leaves out values that aren't finite, which the missing-value table below covers. Tests: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L253-L256">every failure is reported</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L148-L164">fresh at the limit, stale past it</a>.</figcaption>
   </figure>
+
+  <details class="more">
+    <summary><span class="kind">The table</span>Which checks need which values</summary>
+    <div class="body">
+      <p>The <span class="term" tabindex="0" data-term="Missing-value table">missing-value table</span> writes this down in one place. It's a test: each row changes one value of a good <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and checks what the pre-check and a take-off request do. A snapshot field with no row and no listed reason fails it, so a new value can't be added without someone deciding what its absence means.</p>
+      <figure class="fig">
+        <p class="interact"><b>How to interact</b>Pick what's wrong with the value: missing, stale or not finite. Each row changes that one value in an otherwise good snapshot.</p>
+        <div class="split">
+          <div class="panel">
+            <div class="controls" id="mvt" role="group" aria-label="What's wrong with the value">
+              <button type="button" class="btn tab mvt" data-case="missing" aria-pressed="true">Missing</button>
+              <button type="button" class="btn tab mvt" data-case="stale" aria-pressed="false">Stale</button>
+              <button type="button" class="btn tab mvt" data-case="nf" aria-pressed="false">Not finite</button>
+            </div>
+            <div class="mvt-card" data-for="missing">
+              <table class="ages"><thead><tr><th>The value, missing</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
+                <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
+                <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+              </tbody></table>
+            </div>
+            <div class="mvt-card" data-for="stale" hidden>
+              <table class="ages"><thead><tr><th>The value, stale</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
+                <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
+                <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+              </tbody></table>
+            </div>
+            <div class="mvt-card" data-for="nf" hidden>
+              <table class="ages"><thead><tr><th>The value, not finite</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
+                <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
+                <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
+                <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td colspan="3">Can't be: its flags are true or false</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="panel">
+            <span class="label">Reading the table</span>
+            <p>The pre-check checks the <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> only while the drone <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, so on the floor its absence passes (section 4). It never checks the velocity estimate, but a take-off request does, because the velocity estimate can go stale while the position estimate stays fresh (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0101-the-safety-layers-answer-to-a-take-off-request-checks-the-velocity-estimates-age.md">ADR-0101</a>).</p>
+            <p>The five range readings other than the down range don't matter to either check: neither reads them.</p>
+            <p>With the latest battery reading low, the reading before it decides (section 3). Its age isn't checked, so a stale earlier reading that wasn't low passes. A take-off is refused on the low latest reading alone.</p>
+          </div>
+        </div>
+        <figcaption>Hand-copied from the test's table (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_missing_value_table.py#L59-L96">test_missing_value_table.py, the table</a>). The test that checks each row: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_missing_value_table.py#L177-L189">test_missing_value_table.py 177-189</a>.</figcaption>
+      </figure>
+    </div>
+  </details>
 
   <details class="more">
     <summary><span class="kind">The code</span>The pre-check, a function of the snapshot</summary>
@@ -288,71 +351,6 @@
       <div class="links"><a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0025-safety-pre-check-and-command-slots.md">ADR-0025</a><a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0030-minimal-safety-layer-for-first-flight.md">ADR-0030</a></div>
     </div>
   </details>
-</section>
-
-<!-- ======================================================= 3 -->
-<section class="stop" id="s3">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">03</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 26)"><circle class="bp-project" cx="0" cy="0" r="13"/><path class="bp-project" d="M0,0 V-8 M0,0 H6"/><path class="bp-firmware bp-blink" d="M-15,15 L15,-15"/></g></svg><h2>Stale or Missing</h2></div>
-  <p class="lede">Every value in the <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> is a <span class="term" tabindex="0" data-term="Stamped value">stamped value</span>: it carries the time it arrived. A value older than its age limit is a <span class="term" tabindex="0" data-term="Stale value">stale value</span>, and the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> treats it like no value at all. It can't fly on a position that may be from a second ago.</p>
-  <p>Every reading has the same age limit, <code>STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="STALE_AFTER">0.25&nbsp;s</span> (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0081-one-age-limit-for-every-reading.md">ADR-0081</a>). The battery voltage is the one exception: it streams once a second, so its limit is <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="BATTERY_STALE_AFTER">3&nbsp;s</span>. A value at exactly its limit is still fresh. A value that isn't finite, a NaN or an infinity, counts as missing too (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md">ADR-0110</a>). The adapter can't produce one, but the <span class="term" tabindex="0" data-term="Mock adapter">mock adapter</span> or a <span class="term" tabindex="0" data-term="Simulator">simulator</span> can.</p>
-  <p>Which checks need which values is written down in one place, the <span class="term" tabindex="0" data-term="Missing-value table">missing-value table</span>. It's a test: each row changes one value of a good snapshot and checks what the pre-check and a take-off request do. A snapshot field with no row and no listed reason fails it, so a new value can't be added without someone deciding what its absence means.</p>
-
-  <figure class="fig">
-    <p class="interact"><b>How to interact</b>Pick what's wrong with the value: missing, stale or not finite. Each row changes that one value in an otherwise good snapshot.</p>
-    <div class="split">
-      <div class="panel">
-        <div class="controls" id="mvt" role="group" aria-label="What's wrong with the value">
-          <button type="button" class="btn tab mvt" data-case="missing" aria-pressed="true">Missing</button>
-          <button type="button" class="btn tab mvt" data-case="stale" aria-pressed="false">Stale</button>
-          <button type="button" class="btn tab mvt" data-case="nf" aria-pressed="false">Not finite</button>
-        </div>
-        <div class="mvt-card" data-for="missing">
-          <table class="ages"><thead><tr><th>The value, missing</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
-            <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
-            <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-          </tbody></table>
-        </div>
-        <div class="mvt-card" data-for="stale" hidden>
-          <table class="ages"><thead><tr><th>The value, stale</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
-            <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
-            <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-          </tbody></table>
-        </div>
-        <div class="mvt-card" data-for="nf" hidden>
-          <table class="ages"><thead><tr><th>The value, not finite</th><th>Pre-check on the floor</th><th>Pre-check in flight</th><th>Take-off request</th></tr></thead><tbody>
-            <tr><td>Position estimate</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Velocity estimate</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Velocity uncertainty">Velocity uncertainty</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Down range</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>Each other range reading</td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">passes</span></td><td><span class="state-chip fresh">approved</span></td></tr>
-            <tr><td>Battery voltage</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td>The battery reading before, with the latest low</td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">fails</span></td><td><span class="state-chip stale">refused</span></td></tr>
-            <tr><td><span class="term" tabindex="0" data-term="Drone status">Drone status</span></td><td colspan="3">Can't be: its flags are true or false</td></tr>
-          </tbody></table>
-        </div>
-      </div>
-      <div class="panel">
-        <span class="label">Reading the table</span>
-        <p>The pre-check checks the velocity uncertainty only while the drone may be flying, so on the floor its absence passes (section 5). It never checks the velocity estimate, but a take-off request does, because the velocity estimate can go stale while the position estimate stays fresh (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0101-the-safety-layers-answer-to-a-take-off-request-checks-the-velocity-estimates-age.md">ADR-0101</a>).</p>
-        <p>The five range readings other than the down range don't matter to either check: neither reads them.</p>
-        <p>With the latest battery reading low, the reading before it decides (section 4). Its age isn't checked, so a stale earlier reading that wasn't low passes. A take-off is refused on the low latest reading alone.</p>
-      </div>
-    </div>
-    <figcaption>Hand-copied from the test's table (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_missing_value_table.py#L59-L96">test_missing_value_table.py, the table</a>). The test that checks each row: <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_missing_value_table.py#L177-L189">test_missing_value_table.py 177-189</a>.</figcaption>
-  </figure>
-
   <details class="more why">
     <summary><span class="kind">Why it's built this way</span>Why count a value that isn't finite as missing?</summary>
     <div class="body">
@@ -379,9 +377,9 @@
   </details>
 </section>
 
-<!-- ======================================================= 4 -->
-<section class="stop" id="s4">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">04</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 27)"><rect class="bp-project" x="-18" y="-9" width="32" height="18"/><path class="bp-project" d="M14,-4 H18 V4 H14"/><rect class="bp-fill-project bp-wave1" x="-15" y="-6" width="7" height="12"/><rect class="bp-fill-project bp-wave2" x="-6" y="-6" width="7" height="12"/></g></svg><h2>The Battery</h2></div>
+<!-- ======================================================= 3 -->
+<section class="stop" id="s3">
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">03</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 27)"><rect class="bp-firmware" x="-18" y="-9" width="32" height="18"/><path class="bp-firmware" d="M14,-4 H18 V4 H14"/><rect class="bp-batt-level" x="-15" y="-6" width="26" height="12"/><path class="bp-critical bp-dashed" d="M-6,-12 V12"/></g></svg><h2>The Battery</h2></div>
   <p class="lede">Two limits, one for each end of a flight. The <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span>, <span class="from-code" tabindex="0" data-const="LOW_BATTERY_VOLTAGE">3.2&nbsp;V</span>, lands a flying drone. The <span class="term" tabindex="0" data-term="Take-off limit">take-off limit</span>, <span class="from-code" tabindex="0" data-formula="take-off-battery-voltage">3.62&nbsp;V</span>, refuses a take-off from the floor. The gap between them is room for the <span class="term" tabindex="0" data-term="Sag">sag</span>: the voltage drops as soon as the motors draw current.</p>
   <p>The battery voltage arrives once a second. A single reading under the low-battery limit isn't enough to land: the pre-check fails only when the latest two readings are both under it (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0069-low-battery-needs-two-readings-in-a-row.md">ADR-0069</a>). Just after connecting, with one reading only, that reading decides alone.</p>
 
@@ -429,9 +427,9 @@
   <p>In First flight 4's Hover, the drone hovered for 60 s from 3.76 V at rest. The reading sat at about 3.25 to 3.28 V for most of the hover, and reached 3.20 V as the landing began. One reading was enough then, before <a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0069-low-battery-needs-two-readings-in-a-row.md">ADR-0069</a>, and the safety layer logged "Safety pre-check failed: battery at 3.20 V (land below 3.20 V). Landing." Back on the floor the battery read 3.61 V at rest: just under the take-off limit, so another take-off would have been refused (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/field-testing/field-tests/2026-11-12-first-flight-4-hover.md">the test log</a>).</p>
 </section>
 
-<!-- ======================================================= 5 -->
-<section class="stop" id="s5">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">05</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 20)"><path class="bp-project" d="M-14,0 H14 M-8,0 V-3 H8 V0"/><path class="bp-project bp-dotted" d="M-4,3 L-12,22 M4,3 L12,22"/><path class="bp-hatch" d="M-18,23 H18"/></g></svg><h2>Flow in Flight</h2></div>
+<!-- ======================================================= 4 -->
+<section class="stop" id="s4">
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">04</text><path class="bp-num-rule" d="M0,16 H16"/><clipPath id="bp-clip-floor"><rect x="22" y="30" width="56" height="14"/></clipPath><g clip-path="url(#bp-clip-floor)"><path class="bp-line bp-floor-slide" d="M14,34 H90 M10,40 H90"/></g><rect class="bp-firmware bp-dashed" x="41" y="30" width="14" height="13"/><path class="bp-firmware bp-dotted" d="M48,22 V29"/><g transform="translate(48 14)"><g class="bp-firmware "><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g></svg><h2>Flow in Flight</h2></div>
   <p class="lede">The <span class="term" tabindex="0" data-term="Flow deck">Flow deck</span>'s camera looks down and measures how fast the floor slides past. That's the only thing that tells the <span class="term" tabindex="0" data-term="Estimator">estimator</span> the drone's horizontal speed. Its <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> says how much the estimator trusts that speed, and it climbs when the camera loses the floor, in dim light or too high.</p>
   <p>Without <span class="term" tabindex="0" data-term="Flow">flow</span>, the estimated speed runs away, and the controller chases it, so the drone really moves (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0054-a-fresh-estimate-for-every-take-off.md">ADR-0054</a>). So while the drone <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, the pre-check fails when the velocity uncertainty isn't under a limit. The limit grows with height, because good flow still gets less certain higher up (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0064-in-flight-flow-limit-grows-with-height.md">ADR-0064</a>).</p>
 
@@ -492,9 +490,9 @@
   <p>The limit used to be a fixed <span class="from-code" tabindex="0" data-const="FLOW_VELOCITY_UNCERTAINTY">0.03&nbsp;m/s</span>. In First flight 3's Take-off speeds, flight 5, the drone climbed to 0.5 m with good image quality, and about a second into the hover the pre-check failed: "velocity uncertainty 0.031 m/s in flight". The safety layer landed it. The flow was fine, but the uncertainty grows with height, and a fixed limit fits one height. At 0.5 m today's limit is 0.05 m/s, so that reading passes (<a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/field-testing/field-tests/2026-11-09-first-flight-3-take-off-speeds.md">the test log</a>, <a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/decisions/0064-in-flight-flow-limit-grows-with-height.md">ADR-0064</a>).</p>
 </section>
 
-<!-- ======================================================= 6 -->
-<section class="stop" id="s6">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">06</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 27)"><path class="bp-project" d="M-20,-10 H-4 V-2 H-20 Z M4,2 H20 V10 H4 Z"/><path class="bp-project bp-thin bp-nudge" d="M-4,-6 H2 M-2,-8 L2,-6 L-2,-4"/><path class="bp-project bp-check" pathLength="1" d="M8,6 L11,9 L16,3"/></g></svg><h2>Judging Requests</h2></div>
+<!-- ======================================================= 5 -->
+<section class="stop" id="s5">
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">05</text><path class="bp-num-rule" d="M0,16 H16"/><path class="bp-line bp-dotted" d="M22,34 H76"/><g class="bp-verdict-ok"><rect class="bp-project" x="-8" y="-6" width="16" height="12"/><path class="bp-project bp-verdict-check" pathLength="1" d="M-5,0 L-2,3 L4,-3"/></g><g class="bp-verdict-no"><rect class="bp-project" x="-8" y="-6" width="16" height="12"/><path class="bp-critical bp-verdict-x" d="M-3,-3 L3,3 M3,-3 L-3,3"/></g></svg><h2>Judging Requests</h2></div>
   <p class="lede">A <span class="term" tabindex="0" data-term="Behavior">behavior</span> asks for one thing at a time, and the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> answers at once with a <span class="term" tabindex="0" data-term="Verdict">verdict</span>: approved, or refused with a reason. Each kind of <span class="term" tabindex="0" data-term="Command request">command request</span> has its own rule, judged against the <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span>. Most are short. The <span class="term" tabindex="0" data-term="Take-off rule">take-off rule</span> is the longest, because a take-off is the one moment the drone leaves the floor on data that may have gone wrong while it sat there.</p>
 
   <figure class="fig">
@@ -596,7 +594,7 @@
         <p class="readout" id="to-reason"></p>
       </div>
     </div>
-    <figcaption>The same rules as <code>judge</code> and the functions it calls for a take-off, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L240-L253">the battery</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L256-L266">the floor</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L269-L316">the estimate</a>). "After a long hover" uses the 3.61 V First flight 4's battery read at rest after its 60 s hover (section 4).</figcaption>
+    <figcaption>The same rules as <code>judge</code> and the functions it calls for a take-off, in the same order (<a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L240-L253">the battery</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L256-L266">the floor</a>, <a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/safety/safety_layer.py#L269-L316">the estimate</a>). "After a long hover" uses the 3.61 V First flight 4's battery read at rest after its 60 s hover (section 3).</figcaption>
   </figure>
 
   <details class="more why">
@@ -625,9 +623,9 @@
   </details>
 </section>
 
-<!-- ======================================================= 7 -->
-<section class="stop" id="s7">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">07</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 27)"><rect class="bp-project" x="-22" y="-10" width="18" height="20"/><rect class="bp-project" x="4" y="-10" width="18" height="20"/><rect class="bp-fill-project bp-hop" x="-17" y="-4" width="8" height="8"/><rect class="bp-fill-project bp-hop" x="9" y="-4" width="8" height="8"/></g></svg><h2>Command Slots</h2></div>
+<!-- ======================================================= 6 -->
+<section class="stop" id="s6">
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">06</text><path class="bp-num-rule" d="M0,16 H16"/><rect class="bp-project" x="22" y="8" width="12" height="12"/><rect class="bp-project" x="22" y="26" width="12" height="12"/><path class="bp-fill-project bp-slot-cmd" d="M25,11 h6 v6 h-6 z"/><path class="bp-fill-project bp-slot-cmd" d="M25,29 h6 v6 h-6 z"/><path class="bp-line bp-dotted" d="M36,14 H60 M36,32 H60"/><g transform="translate(68 23)"><g class="bp-firmware "><path d="M-4,-4 L4,4 M4,-4 L-4,4"/><circle cx="-5" cy="-5" r="3.4"/><circle cx="5" cy="-5" r="3.4"/><circle cx="-5" cy="5" r="3.4"/><circle cx="5" cy="5" r="3.4"/><g transform="translate(-5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 -5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(-5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g><g transform="translate(5 5)"><path class="bp-rotor" d="M-2.4,0 H2.4"/></g></g></g></svg><h2>Command Slots</h2></div>
   <p class="lede">An approved request isn't sent at once. It waits in its <span class="term" tabindex="0" data-term="Command slot">command slot</span> until the end of the <span class="term" tabindex="0" data-term="Tick">tick</span>: one slot for movement, one for the buzzer. A slot holds one request, so a later approved request in the same slot and tick replaces the earlier one, and the earlier one is never sent.</p>
   <p>A replacement is usually a behavior changing its mind, but it can be a bug, so the safety layer logs a warning. Only one per <span class="term" tabindex="0" data-term="Streak">streak</span>: a behavior that replaces a request every tick gets one warning, not twenty a second. Every replacement is still logged at debug level, and the recording keeps each one as a <span class="term" tabindex="0" data-term="Replaced request">replaced request</span>.</p>
 
@@ -689,9 +687,9 @@
   </details>
 </section>
 
-<!-- ======================================================= 8 -->
-<section class="stop" id="s8">
-  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">08</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 22)"><path class="bp-project" d="M-14,-4 H14 M-8,-4 V-7 H8 V-4"/><path class="bp-project bp-land" pathLength="1" d="M0,0 V14"/><path class="bp-hatch" d="M-18,19 H18"/></g></svg><h2>The Flight End</h2></div>
+<!-- ======================================================= 7 -->
+<section class="stop" id="s7">
+  <div class="stop-head"><svg class="blueprint stop-image" viewBox="0 0 80 46" aria-hidden="true"><text class="bp-num" x="0" y="11">07</text><path class="bp-num-rule" d="M0,16 H16"/><g transform="translate(48 22)"><path class="bp-project" d="M-14,-4 H14 M-8,-4 V-7 H8 V-4"/><path class="bp-project bp-land" pathLength="1" d="M0,0 V14"/><path class="bp-hatch" d="M-18,19 H18"/></g></svg><h2>The Flight End</h2></div>
   <p class="lede">Once something says the flight is over, the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> sets the <span class="term" tabindex="0" data-term="Flight end">flight end</span>. The <span class="term" tabindex="0" data-term="Failsafe">failsafe</span>'s land takes the movement slot, every later request is refused, and the flight never resumes. The <span class="term" tabindex="0" data-term="Tick loop">tick loop</span> keeps ticking while the adapter flies the landing, and the run ends once the drone is down.</p>
 
   <figure class="fig">
@@ -710,7 +708,7 @@
       <div class="panel" id="end-info" aria-live="polite">
         <div class="end-card" data-for="pre-check">
           <span class="label">Flight end · failsafe</span><h3>The safety pre-check failed</h3>
-          <p>Sections 2 to 5. The first failure lands the drone, whatever the <span class="term" tabindex="0" data-term="Drone status">drone status</span> says, even with no status at all: the adapter decides whether there's anything to land. Only the pre-check can set this reason, so a log that says the pre-check failed always means it did.</p>
+          <p>Sections 2 to 4. The first failure lands the drone, whatever the <span class="term" tabindex="0" data-term="Drone status">drone status</span> says, even with no status at all: the adapter decides whether there's anything to land. Only the pre-check can set this reason, so a log that says the pre-check failed always means it did.</p>
           <div class="links"><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L630-L637">The test, no status</a><a class="src" href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/tests/safety/test_safety_layer.py#L705-L711">The test, only the pre-check</a></div>
         </div>
         <div class="end-card" data-for="stop" hidden>
