@@ -144,7 +144,7 @@ main, .foot-inner {
 .stop { padding-block: 3.2rem 1rem; border-bottom: 1px solid var(--line); }
 .stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1.1rem; align-items: center; max-width: var(--measure); }
 .stop .lede, .prose { max-width: var(--measure); }
-.stop .lede { font-size: 1.12rem; margin: 1rem 0 0.6rem; }
+.stop .lede { margin: 1rem 0 0.6rem; }
 .prose p, .stop > p { max-width: var(--measure); }
 
 /* --- Figures ----------------------------------------------------------- */
@@ -789,3 +789,4 @@ rect { rx: 0; ry: 0; }
 @keyframes bp-flight-tick { 0%, 0.5% { stroke-opacity: 0.3; } 1.5%, 45% { stroke-opacity: 1; } 46%, 100% { stroke-opacity: 0.3; } }
 @keyframes bp-flight-end-mark { 0%, 78.4% { opacity: 0; } 79.4%, 97% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bp-flight-battery { 0% { transform: scaleX(1); fill: var(--own-project); } 42.5%, 50% { transform: scaleX(0.55); fill: var(--own-project); } 72.9% { fill: var(--own-project); } 75.9% { fill: var(--caution); } 78.9%, 97% { transform: scaleX(0.25); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
+#vu-chart { cursor: crosshair; }

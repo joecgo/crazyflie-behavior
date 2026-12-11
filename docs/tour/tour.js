@@ -1192,6 +1192,30 @@
       unc.value = String(e.unc);
       setRadio(root, "vu-known", e.known);
     }, render, "ff3");
+    // Click or drag in the chart to set the height and the velocity uncertainty there.
+    function setFromPointer(event) {
+      const m = svg.getScreenCTM();
+      if (!m) return;
+      const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(m.inverse());
+      const h = Math.min(HMAX, Math.max(0, ((p.x - X0) / (X1 - X0)) * HMAX));
+      const u = Math.min(UMAX, Math.max(0, ((Y0 - p.y) / (Y0 - Y1)) * UMAX));
+      height.value = String(Math.round(h * 100) / 100);
+      unc.value = String(Math.round(u * 1000) / 1000);
+      setRadio(root, "vu-known", "known");
+      height.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    let dragging = false;
+    svg.addEventListener("pointerdown", function (event) {
+      dragging = true;
+      svg.setPointerCapture(event.pointerId);
+      setFromPointer(event);
+    });
+    svg.addEventListener("pointermove", function (event) {
+      if (dragging) setFromPointer(event);
+    });
+    ["pointerup", "pointercancel"].forEach(function (type) {
+      svg.addEventListener(type, function () { dragging = false; });
+    });
   }
 
   // Section 6: the take-off rule, as judge() and the functions it calls give the verdict
@@ -1323,7 +1347,6 @@
     setupSelect("#reading .reading", "data-reading", ".reading-card");
     setupSelect("#cmd .cmd", "data-cmd", ".cmd-card");
     setupSelect("#tickorder .mod", "data-tk", ".tk-card");
-    setupSelect("#mvt .mvt", "data-case", ".mvt-card");
     setupSelect("#reqs .mod", "data-req", ".req-card");
     setupSelect("#ends .mod", "data-end", ".end-card");
     setupNext("#reading .reading", "data-reading", "data-reading-next");
