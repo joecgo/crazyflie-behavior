@@ -754,3 +754,13 @@ rect { rx: 0; ry: 0; }
 @keyframes bp-verdict-x { 0%, 62% { opacity: 0; } 66%, 100% { opacity: 1; } }
 @keyframes bp-slot-cmd { 0%, 50% { transform: translateX(0); opacity: 1; } 75% { transform: translateX(38px); opacity: 1; } 80% { transform: translateX(40px); opacity: 0; } 81% { transform: translateX(0); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
 @keyframes bp-batt-level { 0% { transform: scaleX(1); fill: var(--own-project); } 35% { fill: var(--own-project); } 45% { fill: var(--caution); } 60% { transform: scaleX(0.3); fill: var(--caution); } 64%, 90% { transform: scaleX(0.3); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
+.blueprint .bp-reason { stroke: var(--blueprint); stroke-opacity: 0.6; }
+.blueprint .bp-end-drone { transform-box: view-box; transform-origin: 0 0; transform: translate(64px, 33px); }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint .bp-reason { animation: bp-reason 9s linear infinite; }
+  .blueprint .bp-reason-2 { animation-delay: 3s; }
+  .blueprint .bp-reason-3 { animation-delay: 6s; }
+  .blueprint .bp-end-drone { animation: bp-end-drone 3s ease-in-out infinite; }
+}
+@keyframes bp-reason { 0%, 33% { stroke: var(--critical); stroke-opacity: 1; } 34%, 100% { stroke: var(--blueprint); stroke-opacity: 0.6; } }
+@keyframes bp-end-drone { 0%, 20% { transform: translate(64px, 14px); } 70%, 100% { transform: translate(64px, 33px); } }
