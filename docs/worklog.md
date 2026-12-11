@@ -37,6 +37,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-10 | ~2 | Airworthy | **Project tour: chapter 2, the safety layer.** Drafted chapter 2 in pull request #43 (ADR-0096): its section images and a two-flight hero picked from options, the pre-check sections merged (seven in all), and Joe's review notes applied (one static missing-value table, a clickable flow-limit chart, plainer NaN note). Linked from the overview and chapter 1, merged and copied to joecgo.com/crazyflie-project-tour. |
 | 2026-12-09 | ~3 | Airworthy | **ADR-0114's project review; ADR-0115.** Ran the max review of the link close's time limit (17 findings, 16 fixed), added `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT` and the glossary's *Abandoned call*, and wrote a bench probe of the Crazyradio's USB calls (backlog #193, #185). Opened and closed pull request #41; closed #40. Built ADR-0115's phase 1 (start-up logs the tuning values) and opened pull request #42; walked through it, put each value on its own log line, and moved phase 3 (per-run overrides) up next. |
 | 2026-12-08 | ~3 | Airworthy | **The limit helper; ADR-0114; reviews.** Decided and built ADR-0113 (limit tests take their cases from one helper) and swept safety code's time limits. At night, decided and built ADR-0114 (the link close's 5 s time limit). Scoped the rest of *Airworthy*; tour chapter 2 left it, unscheduled. Closed pull requests #37, #38 and #39 and opened #40. |
 | 2026-12-07 | ~2 | Airworthy | **#158 finished; the test rules.** The rest of the adapter tests moved to the shared cflib fake and `adapter.py`'s test-only forwards went (ADR-0106, ADR-0107 built). Decided ADR-0108 (new tests come from an approved list) and ADR-0109 (boundary checks for safety code only; no bug-planting tool). Closed pull request #36 and opened #37. |
@@ -196,5 +197,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~67.75 |
-| **Total** | **~147.5** |
+| Airworthy | ~69.75 |
+| **Total** | **~149.5** |
