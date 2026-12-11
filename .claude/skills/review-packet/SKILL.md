@@ -44,7 +44,8 @@ the packet: say so, as step 1 does, and let the user choose.
 ## Steps
 
 1. **The findings.** Read `docs/review-queue.md`: "Project reviews" says
-   what has been reviewed, and "Findings" what was found. If a report on the
+   what has been reviewed, "Findings" what was found, and "Explain-backs"
+   which questions are waiting. If a report on the
    range is also in this conversation (its `ReportFindings` call), use its
    fuller wording.
    - If the listed reviews cover the range, its findings are section 5. If
@@ -82,6 +83,9 @@ the packet: say so, as step 1 does, and let the user choose.
       words on why it counted. Use only glossary terms, and put no answers in
       the packet or the comments. At most two parts each, in concrete words,
       with the code it needs quoted in it (`CLAUDE.local.md`'s Teaching mode).
+      Then every question in the queue's "Explain-backs", even one from
+      before the range, with its number and code as written. If one already
+      covers a change, don't write a second.
 4. **The comments.** Draft one per finding in `docs/review-queue.md` (and
    any from this range's project review not in it yet), and one per decision
    with a `file:line`, each at its line in the pull request's last commit.
@@ -103,7 +107,9 @@ the packet: say so, as step 1 does, and let the user choose.
    `side: "RIGHT"`, `body`. Write the JSON to the scratchpad. Then check
    each comment's `path` and `line` in the pull request's comments. If the
    pull request isn't open yet, post them right after it's opened. Once the
-   comments check out, empty all three lists in `docs/review-queue.md`.
+   comments check out, empty all four lists in `docs/review-queue.md`,
+   keeping the "The next one is" line. The explain-backs' notes stay in
+   `drafts/explain-back-notes.md` until each is answered.
 5. **Hand it over.** Give the user the packet's path and the pull request's
    link. The pull request's description names the packet. Committing,
    pushing and opening the pull request follow `REVIEW.md` ("My reviews"),
