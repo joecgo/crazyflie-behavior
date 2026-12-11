@@ -771,6 +771,7 @@ rect { rx: 0; ry: 0; }
 .blueprint .bp-flight-1-drone { offset-path: path('M70,196 L130,90 H340 L400,196'); }
 .blueprint .bp-flight-2-drone { offset-path: path('M70,196 L130,90 H250 L290,196'); }
 .blueprint .bp-flight-2-drone, .blueprint .bp-flight-2, .blueprint .bp-flight-2-label { opacity: 0; }
+.blueprint .bp-flight-land { stroke-dasharray: 5 4; }
 .blueprint .bp-flight-battery { fill: var(--own-project); stroke: none; transform-box: fill-box; transform-origin: left center; }
 .blueprint .bp-flight-label { fill: var(--ink-2); stroke: none; font: 600 13px var(--font-display); letter-spacing: 0.04em; text-anchor: middle; }
 @media (prefers-reduced-motion: no-preference) {
@@ -779,7 +780,7 @@ rect { rx: 0; ry: 0; }
   .blueprint .bp-flight-1, .blueprint .bp-flight-1-label { animation: bp-flight-first 14s linear infinite; }
   .blueprint .bp-flight-2, .blueprint .bp-flight-2-label { animation: bp-flight-second 14s linear infinite; }
   .blueprint .bp-flight-tick { stroke-opacity: 0.3; animation: bp-flight-tick 14s linear infinite; }
-  .blueprint .bp-flight-end-mark { animation: bp-flight-end-mark 14s linear infinite; }
+  .blueprint .bp-flight-end-mark, .blueprint .bp-flight-land { animation: bp-flight-end-mark 14s linear infinite; }
   .blueprint .bp-flight-battery { animation: bp-flight-battery 14s linear infinite; }
 }
 @keyframes bp-flight-1-drone { 0% { offset-distance: 0%; opacity: 1; } 42.5% { offset-distance: 100%; } 47% { opacity: 1; } 50%, 100% { offset-distance: 100%; opacity: 0; } }
