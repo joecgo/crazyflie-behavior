@@ -720,7 +720,6 @@ rect { rx: 0; ry: 0; }
 .slot-log .lvl.info { color: var(--good); }
 
 /* Chapter 2's section images. Each moves a little, on a loop; none moves for a reader who prefers reduced motion. */
-28923
 .blueprint .bp-critical { stroke: var(--critical); }
 .blueprint .bp-batt-level { fill: var(--own-project); stroke: none; }
 .blueprint .bp-floor-slide { stroke-width: 1.6; stroke-dasharray: 0.1 5; stroke-opacity: 0.8; }
