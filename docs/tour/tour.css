@@ -144,7 +144,7 @@ main, .foot-inner {
 .stop { padding-block: 3.2rem 1rem; border-bottom: 1px solid var(--line); }
 .stop-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1.1rem; align-items: center; max-width: var(--measure); }
 .stop .lede, .prose { max-width: var(--measure); }
-.stop .lede { font-size: 1.12rem; margin: 1rem 0 0.6rem; }
+.stop .lede { margin: 1rem 0 0.6rem; }
 .prose p, .stop > p { max-width: var(--measure); }
 
 /* --- Figures ----------------------------------------------------------- */
@@ -699,3 +699,94 @@ rect { rx: 0; ry: 0; }
 .ll-card .log { font: 0.8rem var(--font-mono); color: var(--ink-2); display: block; margin-top: 0.2rem; overflow-wrap: anywhere; }
 /* Section 8's drop-down of what the lost-link test guards against: one column inside the drop-down's width */
 .kinds.ll-risks { grid-template-columns: 1fr; }
+/* Chapter 2: the battery readings strip and the command slots */
+.batt-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.3rem; margin-top: 0.4rem; }
+@media (max-width: 600px) { .batt-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.batt-cell { font: inherit; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line-2); border-top: 3px solid var(--good); padding: 0.4rem 0.2rem; cursor: pointer; display: grid; gap: 0.15rem; text-align: center; }
+.batt-cell .t { font: 0.72rem var(--font-mono); color: var(--ink-3); }
+.batt-cell b { font: 600 0.82rem var(--font-mono); color: var(--ink); }
+.batt-cell.low { border-top-color: var(--caution); }
+.batt-cell.fail { border-color: var(--critical); border-top-color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
+.batt-cell.after { opacity: 0.45; }
+.legend i.batt-ok { background: var(--good); }
+.legend i.batt-low { background: var(--caution); }
+.legend i.batt-fail { background: var(--critical); }
+.slot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem; margin: 0.4rem 0 0.9rem; }
+.slot { border: 1px solid var(--line-2); background: var(--panel-2); padding: 0.6rem 0.7rem; display: grid; gap: 0.3rem; }
+.slot code { font: 0.9rem var(--font-mono); color: var(--ink); }
+.slot-log { font: 0.82rem/1.45 var(--font-mono); color: var(--ink-2); padding-left: 1.6rem; margin: 0.3rem 0 0; min-height: 3em; overflow-wrap: anywhere; }
+.slot-log .lvl { display: inline-block; min-width: 4.8rem; font-weight: 600; color: var(--ink-3); }
+.slot-log .lvl.warning { color: var(--caution); }
+.slot-log .lvl.info { color: var(--good); }
+
+/* Chapter 2's section images. Each moves a little, on a loop; none moves for a reader who prefers reduced motion. */
+.blueprint .bp-critical { stroke: var(--critical); }
+.blueprint .bp-batt-level { fill: var(--own-project); stroke: none; }
+.blueprint .bp-floor-slide { stroke-width: 1.6; stroke-dasharray: 0.1 5; stroke-opacity: 0.8; }
+.blueprint :is(.bp-verdict-ok, .bp-verdict-no) { transform-box: view-box; transform-origin: 0 0; }
+.blueprint .bp-verdict-ok { transform: translate(36px, 22px); }
+.blueprint .bp-verdict-no { transform: translate(62px, 22px); }
+.blueprint .bp-batt-level { transform-box: fill-box; transform-origin: center; }
+.blueprint .bp-batt-level { transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint :is(.bp-gate-check, .bp-verdict-check) { stroke-dasharray: 1; }
+  .blueprint .bp-gate-dot { animation: bp-gate-dot 3s ease-in-out infinite; }
+  .blueprint .bp-gate-shield { animation: bp-gate-shield 3s ease-in-out infinite; }
+  .blueprint .bp-gate-check { animation: bp-gate-check 3s ease-out infinite; }
+  .blueprint .bp-scan { animation: bp-scan 1.8s ease-in-out infinite alternate; }
+  .blueprint .bp-floor-slide { animation: bp-floor-slide 0.8s linear infinite; }
+  .blueprint .bp-verdict-ok { animation: bp-verdict-ok 4s ease-in-out infinite; }
+  .blueprint .bp-verdict-check { animation: bp-verdict-check 4s ease-out infinite; }
+  .blueprint .bp-verdict-no { animation: bp-verdict-no 4s ease-in-out infinite; }
+  .blueprint .bp-verdict-x { animation: bp-verdict-x 4s linear infinite; }
+  .blueprint .bp-slot-cmd { animation: bp-slot-cmd 2.4s ease-in-out infinite; }
+  .blueprint .bp-batt-level { animation: bp-batt-level 4s ease-in-out infinite; }
+}
+@keyframes bp-gate-dot { 0% { transform: translateX(0); opacity: 0; } 8% { opacity: 1; } 40%, 52% { transform: translateX(18px); } 88% { transform: translateX(40px); opacity: 1; } 100% { transform: translateX(42px); opacity: 0; } }
+@keyframes bp-gate-shield { 0%, 35%, 75%, 100% { opacity: 0.55; } 46% { opacity: 1; } }
+@keyframes bp-gate-check { 0%, 40% { stroke-dashoffset: 1.01; } 55%, 85% { stroke-dashoffset: 0; } 95%, 100% { stroke-dashoffset: 1.01; } }
+@keyframes bp-scan { from { transform: translateY(0); } to { transform: translateY(33px); } }
+@keyframes bp-floor-slide { to { stroke-dashoffset: 5.1; } }
+@keyframes bp-verdict-ok { 0% { transform: translate(20px, 22px); opacity: 0; } 10%, 42% { transform: translate(48px, 22px); opacity: 1; } 50%, 100% { transform: translate(48px, 22px); opacity: 0; } }
+@keyframes bp-verdict-check { 0%, 12% { stroke-dashoffset: 1.01; } 22%, 100% { stroke-dashoffset: 0; } }
+@keyframes bp-verdict-no { 0%, 50% { transform: translate(20px, 22px); opacity: 0; } 60%, 76% { transform: translate(48px, 22px); opacity: 1; } 95%, 100% { transform: translate(48px, 40px); opacity: 0; } }
+@keyframes bp-verdict-x { 0%, 62% { opacity: 0; } 66%, 100% { opacity: 1; } }
+@keyframes bp-slot-cmd { 0%, 50% { transform: translateX(0); opacity: 1; } 75% { transform: translateX(38px); opacity: 1; } 80% { transform: translateX(40px); opacity: 0; } 81% { transform: translateX(0); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+@keyframes bp-batt-level { 0% { transform: scaleX(1); fill: var(--own-project); } 35% { fill: var(--own-project); } 45% { fill: var(--caution); } 60% { transform: scaleX(0.3); fill: var(--caution); } 64%, 90% { transform: scaleX(0.3); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
+.blueprint .bp-reason { stroke: var(--blueprint); stroke-opacity: 0.6; }
+.blueprint .bp-end-drone { transform-box: view-box; transform-origin: 0 0; transform: translate(64px, 33px); }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint .bp-reason { animation: bp-reason 9s linear infinite; }
+  .blueprint .bp-reason-2 { animation-delay: 3s; }
+  .blueprint .bp-reason-3 { animation-delay: 6s; }
+  .blueprint .bp-end-drone { animation: bp-end-drone 3s ease-in-out infinite; }
+}
+@keyframes bp-reason { 0%, 33% { stroke: var(--critical); stroke-opacity: 1; } 34%, 100% { stroke: var(--blueprint); stroke-opacity: 0.6; } }
+@keyframes bp-end-drone { 0%, 20% { transform: translate(64px, 14px); } 70%, 100% { transform: translate(64px, 33px); } }
+
+/* Chapter 2's hero: flight 1 flies the whole plan; flight 2 takes off on the same battery and the layer lands it early. */
+.blueprint .bp-flight-band { stroke: var(--own-project); stroke-opacity: 0.12; stroke-width: 26px !important; stroke-linejoin: round; }
+.blueprint .bp-flight-1-drone, .blueprint .bp-flight-2-drone { offset-rotate: 0deg; offset-distance: 50%; }
+.blueprint .bp-flight-1-drone { offset-path: path('M70,196 L130,90 H340 L400,196'); }
+.blueprint .bp-flight-2-drone { offset-path: path('M70,196 L130,90 H250 L290,196'); }
+.blueprint .bp-flight-2-drone, .blueprint .bp-flight-2, .blueprint .bp-flight-2-label { opacity: 0; }
+.blueprint .bp-flight-land { stroke-dasharray: 5 4; }
+.blueprint .bp-flight-battery { fill: var(--own-project); stroke: none; transform-box: fill-box; transform-origin: left center; }
+.blueprint .bp-flight-label { fill: var(--ink-2); stroke: none; font: 600 13px var(--font-display); letter-spacing: 0.04em; text-anchor: middle; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint .bp-flight-1-drone { animation: bp-flight-1-drone 14s linear infinite; }
+  .blueprint .bp-flight-2-drone { animation: bp-flight-2-drone 14s linear infinite; }
+  .blueprint .bp-flight-1, .blueprint .bp-flight-1-label { animation: bp-flight-first 14s linear infinite; }
+  .blueprint .bp-flight-2, .blueprint .bp-flight-2-label { animation: bp-flight-second 14s linear infinite; }
+  .blueprint .bp-flight-tick { stroke-opacity: 0.3; animation: bp-flight-tick 14s linear infinite; }
+  .blueprint .bp-flight-end-mark, .blueprint .bp-flight-land { animation: bp-flight-end-mark 14s linear infinite; }
+  .blueprint .bp-flight-battery { animation: bp-flight-battery 14s linear infinite; }
+}
+@keyframes bp-flight-1-drone { 0% { offset-distance: 0%; opacity: 1; } 42.5% { offset-distance: 100%; } 47% { opacity: 1; } 50%, 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes bp-flight-2-drone { 0%, 50% { offset-distance: 0%; opacity: 0; } 51% { opacity: 1; } 92.5% { offset-distance: 100%; } 97% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes bp-flight-first { 0%, 48% { opacity: 1; } 50%, 98% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bp-flight-second { 0%, 48% { opacity: 0; } 50%, 98% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-flight-tick { 0%, 0.5% { stroke-opacity: 0.3; } 1.5%, 45% { stroke-opacity: 1; } 46%, 100% { stroke-opacity: 0.3; } }
+@keyframes bp-flight-end-mark { 0%, 78.4% { opacity: 0; } 79.4%, 97% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bp-flight-battery { 0% { transform: scaleX(1); fill: var(--own-project); } 42.5%, 50% { transform: scaleX(0.55); fill: var(--own-project); } 72.9% { fill: var(--own-project); } 75.9% { fill: var(--caution); } 78.9%, 97% { transform: scaleX(0.25); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
+#vu-chart { cursor: crosshair; }

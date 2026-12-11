@@ -961,6 +961,380 @@
     });
   }
 
+  // --- Chapter 2, the safety layer ---------------------------------------------------------
+  // Each calculator follows the safety layer's rules in its code's order, with its numbers from the page.
+  // The examples' inputs are chosen to show a rule; they aren't flight data unless the page says so.
+  function formula(key) {
+    const found = NUMBERS.formulas[key];
+    if (!found) throw new Error("The page's tour-numbers has no formula " + key + ": add it to tools/tour_numbers.py");
+    return found.value;
+  }
+  function g(x) { return String(Number(x.toFixed(6))); }
+  function checkedIn(root, name) { return root.querySelector('input[name="' + name + '"]:checked').value; }
+  function setRadio(root, name, v) { root.querySelector('input[name="' + name + '"][value="' + v + '"]').checked = true; }
+  function presetsOf(root, examples, apply, render, first) {
+    const buttons = root.querySelectorAll("[data-preset]");
+    function press(key) {
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-preset") === key)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        const key = b.getAttribute("data-preset");
+        apply(examples[key]);
+        press(key);
+        render();
+      });
+    });
+    root.addEventListener("input", function (event) {
+      if (event.target.matches("input")) { press(null); render(); }
+    });
+    apply(examples[first]);
+    press(first);
+    render();
+  }
+  function lightRules(listId, on) {
+    document.querySelectorAll("#" + listId + " li").forEach(function (li) {
+      li.classList.toggle("on", on.indexOf(li.getAttribute("data-rule")) >= 0);
+    });
+  }
+  // The in-flight velocity uncertainty limit at a height, or at an unknown height (null).
+  function flowLimit(height) {
+    const floor = value("FLOW_VELOCITY_UNCERTAINTY");
+    if (height === null) return floor;
+    return Math.min(value("MAX_VELOCITY_UNCERTAINTY_LIMIT"), Math.max(floor, value("VELOCITY_UNCERTAINTY_LIMIT_PER_METER") * height));
+  }
+
+  // Section 2: the safety pre-check, as safety_pre_check() lists its reasons
+  const PC_EXAMPLES = {
+    hover: { where: "flight", quiet: "none", age: 0.1, volts: 3.6, prev: "ok", status: "ok", height: 0.5, unc: 0.02 },
+    quiet: { where: "flight", quiet: "status", age: 0.6, volts: 3.6, prev: "ok", status: "ok", height: 0.5, unc: 0.02 },
+    dip: { where: "climb", quiet: "none", age: 0.1, volts: 3.1, prev: "ok", status: "ok", height: 0.1, unc: 0.05 },
+    low: { where: "flight", quiet: "none", age: 0.1, volts: 3.15, prev: "low", status: "ok", height: 0.5, unc: 0.02 },
+    dark: { where: "flight", quiet: "none", age: 0.1, volts: 3.6, prev: "ok", status: "ok", height: 0.5, unc: 0.09 },
+    floor: { where: "floor", quiet: "none", age: 0.1, volts: 3.9, prev: "ok", status: "ok", height: 0, unc: 0.12 },
+  };
+  function setupPreCheck() {
+    const root = document.getElementById("pc");
+    if (!root) return;
+    const input = {};
+    ["age", "volts", "height", "unc"].forEach(function (k) { input[k] = document.getElementById("pc-" + k); });
+    const out = {};
+    ["age", "volts", "height", "unc"].forEach(function (k) { out[k] = document.getElementById("pc-" + k + "-out"); });
+    const answer = document.getElementById("pc-answer");
+    const reasons = document.getElementById("pc-reasons");
+    const NAMES = { position: "position estimate", status: "drone status", down: "down range", battery: "battery voltage" };
+    function render() {
+      const where = checkedIn(root, "pc-where");
+      const quiet = checkedIn(root, "pc-quiet");
+      const age = parseFloat(input.age.value);
+      const volts = parseFloat(input.volts.value);
+      const height = parseFloat(input.height.value);
+      const unc = parseFloat(input.unc.value);
+      const prev = checkedIn(root, "pc-prev");
+      const status = checkedIn(root, "pc-status");
+      const low = value("LOW_BATTERY_VOLTAGE");
+      input.age.disabled = quiet === "none";
+      input.height.disabled = where !== "flight";
+      input.unc.disabled = where !== "flight";
+      out.age.textContent = quiet === "none" ? "—" : fmt(age) + " s";
+      out.volts.textContent = fmt(volts) + " V";
+      out.height.textContent = fmt(height) + " m";
+      out.unc.textContent = fmt(unc, 3) + " m/s";
+      const failures = [];
+      const on = [];
+      if (quiet !== "none") {
+        const limit = value(quiet === "battery" ? "BATTERY_STALE_AFTER" : "STALE_AFTER");
+        if (age > limit) {
+          failures.push(NAMES[quiet] + " is " + fmt(age) + " s old (stale after " + g(limit) + " s)");
+          on.push("age");
+        }
+      }
+      if (volts < low && prev !== "ok") {
+        failures.push("battery at " + fmt(volts) + " V (land below " + fmt(low) + " V)");
+        on.push("battery");
+      }
+      if (status === "crashed") { failures.push("the drone reports a crash"); on.push("status"); }
+      if (status === "tumbled") { failures.push("the drone reports it has tumbled"); on.push("status"); }
+      if (where === "flight") {
+        const known = !(quiet === "position" && age > value("STALE_AFTER"));
+        const limit = flowLimit(known ? height : null);
+        if (!(unc < limit)) {
+          failures.push("velocity uncertainty " + fmt(unc, 3) + " m/s in flight, must be under " + g(limit) + " at " + (known ? fmt(height) + " m" : "an unknown height") + ": no flow");
+          on.push("flow");
+        }
+      }
+      answer.textContent = failures.length ? "Fails, " + failures.length + (failures.length === 1 ? " reason" : " reasons") : "Passes";
+      reasons.textContent = failures.length ? "Safety pre-check failed: " + failures.join("; ") + ". Landing." : "Nothing logged: the behavior may run this tick.";
+      lightRules("pc-rules", on);
+    }
+    function apply(e) {
+      setRadio(root, "pc-where", e.where);
+      setRadio(root, "pc-quiet", e.quiet);
+      setRadio(root, "pc-prev", e.prev);
+      setRadio(root, "pc-status", e.status);
+      input.age.value = String(e.age);
+      input.volts.value = String(e.volts);
+      input.height.value = String(e.height);
+      input.unc.value = String(e.unc);
+    }
+    presetsOf(root, PC_EXAMPLES, apply, render, "hover");
+  }
+
+  // Section 4: the low-battery limit's two readings in a row, one reading a second
+  const BATT_EXAMPLES = { dip: [1], down: [6, 7, 8, 9], first: [0] };
+  function setupBattery() {
+    const root = document.getElementById("batt");
+    if (!root) return;
+    const strip = document.getElementById("batt-strip");
+    const answer = document.getElementById("batt-answer");
+    const low = value("LOW_BATTERY_VOLTAGE");
+    let lows = [];
+    const cells = [];
+    for (let i = 0; i < 10; i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "batt-cell";
+      b.addEventListener("click", function () {
+        lows[i] = !lows[i];
+        root.querySelectorAll("[data-preset]").forEach(function (p) { p.setAttribute("aria-pressed", "false"); });
+        render();
+      });
+      strip.appendChild(b);
+      cells.push(b);
+    }
+    function render() {
+      let fail = -1;
+      for (let i = 0; i < 10 && fail < 0; i++) if (lows[i] && (i === 0 || lows[i - 1])) fail = i;
+      cells.forEach(function (b, i) {
+        const v = lows[i] ? low - 0.05 : low + 0.08;
+        b.textContent = "";
+        const t = document.createElement("span");
+        t.className = "t";
+        t.textContent = i + " s";
+        const volts = document.createElement("b");
+        volts.textContent = fmt(v) + " V";
+        b.append(t, volts);
+        b.classList.toggle("low", lows[i]);
+        b.classList.toggle("fail", i === fail);
+        b.classList.toggle("after", fail >= 0 && i > fail);
+        b.setAttribute("aria-pressed", String(!!lows[i]));
+        b.setAttribute("aria-label", i + " s, " + fmt(v) + " V" + (i === fail ? ", the pre-check fails" : ""));
+      });
+      if (fail === 0) answer.textContent = "Fails at 0 s: the first reading has none before it, so it decides alone. The drone lands.";
+      else if (fail > 0) answer.textContent = "Fails at " + fail + " s: two readings in a row below " + fmt(low) + " V. The drone lands.";
+      else if (lows.some(Boolean)) answer.textContent = "Passes every reading: a low reading alone, with a good one before it, doesn't fail it.";
+      else answer.textContent = "Passes every reading.";
+    }
+    presetsOf(root, BATT_EXAMPLES, function (picked) {
+      lows = [];
+      for (let i = 0; i < 10; i++) lows.push(picked.indexOf(i) >= 0);
+    }, render, "dip");
+  }
+
+  // Section 5: the in-flight velocity uncertainty limit against height
+  const VU_EXAMPLES = {
+    low: { height: 0.2, unc: 0.02, known: "known" },
+    ff3: { height: 0.5, unc: 0.031, known: "known" },
+    dark: { height: 0.5, unc: 0.09, known: "known" },
+    unknown: { height: 0.5, unc: 0.031, known: "unknown" },
+  };
+  function setupFlowLimit() {
+    const root = document.getElementById("vu");
+    const svg = document.getElementById("vu-chart");
+    if (!root || !svg) return;
+    const height = document.getElementById("vu-height");
+    const unc = document.getElementById("vu-unc");
+    const answer = document.getElementById("vu-answer");
+    const note = document.getElementById("vu-note");
+    const X0 = 56, X1 = 404, Y0 = 220, Y1 = 16, HMAX = 1.5, UMAX = 0.15;
+    function x(h) { return X0 + (h / HMAX) * (X1 - X0); }
+    function y(u) { return Y0 - (u / UMAX) * (Y0 - Y1); }
+    [0, 0.05, 0.1, 0.15].forEach(function (u) {
+      el("line", { x1: X0, x2: X1, y1: y(u), y2: y(u), class: "grid-line" }, svg);
+      el("text", { x: X0 - 8, y: y(u) + 4, "text-anchor": "end", class: "axis-text" }, svg, g(u));
+    });
+    [0, 0.5, 1, 1.5].forEach(function (h) {
+      el("text", { x: x(h), y: Y0 + 16, "text-anchor": "middle", class: "axis-text" }, svg, g(h) + " m");
+    });
+    el("text", { x: X1, y: Y0 + 34, "text-anchor": "end", class: "axis-text" }, svg, "height");
+    el("text", { x: 4, y: Y1 - 4, class: "axis-text" }, svg, "m/s");
+    const points = [0, formula("velocity-uncertainty-limit-grows-from"), formula("velocity-uncertainty-limit-capped-from"), HMAX]
+      .map(function (h) { return x(h) + "," + y(flowLimit(h)); }).join(" ");
+    el("polyline", { points: points, fill: "none", style: "stroke: var(--accent); stroke-width: 2" }, svg);
+    const strict = el("line", { x1: X0, x2: X1, y1: y(flowLimit(null)), y2: y(flowLimit(null)), style: "stroke: var(--accent); stroke-dasharray: 4 4" }, svg);
+    const guide = el("line", { y1: Y0, class: "grid-line" }, svg);
+    const dot = el("circle", { r: 6 }, svg);
+    function render() {
+      const h = parseFloat(height.value);
+      const u = parseFloat(unc.value);
+      const known = checkedIn(root, "vu-known") === "known";
+      const limit = flowLimit(known ? h : null);
+      const passes = u < limit;
+      document.getElementById("vu-height-out").textContent = fmt(h) + " m";
+      document.getElementById("vu-unc-out").textContent = fmt(u, 3) + " m/s";
+      strict.style.display = known ? "none" : "";
+      guide.setAttribute("x1", x(h));
+      guide.setAttribute("x2", x(h));
+      guide.setAttribute("y2", y(u));
+      dot.setAttribute("cx", x(h));
+      dot.setAttribute("cy", y(Math.min(u, UMAX)));
+      dot.style.fill = passes ? "var(--good)" : "var(--critical)";
+      answer.textContent = (passes ? "Passes: " : "Fails: ") + fmt(u, 3) + (passes ? " is under " : " isn't under ") + g(limit) + " m/s";
+      const fixed = value("FLOW_VELOCITY_UNCERTAINTY");
+      note.textContent = !known
+        ? "The height isn't known, so the strictest limit applies, " + g(fixed) + " m/s, whatever the drone's real height."
+        : passes && !(u < fixed)
+          ? "With the old fixed limit of " + g(fixed) + " m/s, this reading would have landed the drone."
+          : "The limit at " + fmt(h) + " m is " + g(limit) + " m/s.";
+    }
+    presetsOf(root, VU_EXAMPLES, function (e) {
+      height.value = String(e.height);
+      unc.value = String(e.unc);
+      setRadio(root, "vu-known", e.known);
+    }, render, "ff3");
+    // Click or drag in the chart to set the height and the velocity uncertainty there.
+    function setFromPointer(event) {
+      const m = svg.getScreenCTM();
+      if (!m) return;
+      const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(m.inverse());
+      const h = Math.min(HMAX, Math.max(0, ((p.x - X0) / (X1 - X0)) * HMAX));
+      const u = Math.min(UMAX, Math.max(0, ((Y0 - p.y) / (Y0 - Y1)) * UMAX));
+      height.value = String(Math.round(h * 100) / 100);
+      unc.value = String(Math.round(u * 1000) / 1000);
+      setRadio(root, "vu-known", "known");
+      height.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    let dragging = false;
+    svg.addEventListener("pointerdown", function (event) {
+      dragging = true;
+      svg.setPointerCapture(event.pointerId);
+      setFromPointer(event);
+    });
+    svg.addEventListener("pointermove", function (event) {
+      if (dragging) setFromPointer(event);
+    });
+    ["pointerup", "pointercancel"].forEach(function (type) {
+      svg.addEventListener(type, function () { dragging = false; });
+    });
+  }
+
+  // Section 6: the take-off rule, as judge() and the functions it calls give the verdict
+  const TO_EXAMPLES = {
+    ready: { status: "armed", volts: 3.9, down: 0.02, unc: 0.01, speed: 0, dist: 0.01 },
+    landed: { status: "flying", volts: 3.7, down: 0.02, unc: 0.01, speed: 0, dist: 0.02 },
+    flat: { status: "armed", volts: 3.61, down: 0.02, unc: 0.01, speed: 0, dist: 0.01 },
+    moving: { status: "armed", volts: 3.9, down: 0.02, unc: 0.01, speed: 0.08, dist: 0.02 },
+    moved: { status: "armed", volts: 3.9, down: 0.02, unc: 0.01, speed: 0, dist: 0.2 },
+    dark: { status: "armed", volts: 3.9, down: 0.02, unc: 0.12, speed: 0.1, dist: 0.25 },
+  };
+  function setupTakeOff() {
+    const root = document.getElementById("to");
+    if (!root) return;
+    const keys = ["volts", "down", "unc", "speed", "dist"];
+    const input = {};
+    keys.forEach(function (k) { input[k] = document.getElementById("to-" + k); });
+    const answer = document.getElementById("to-answer");
+    const reason = document.getElementById("to-reason");
+    function verdict(s) {
+      if (s.status === "unarmed") return [1, "the drone isn't armed"];
+      if (s.status === "flying") return [1, "the drone is already flying"];
+      const takeOff = formula("take-off-battery-voltage");
+      if (s.volts < takeOff) return [2, "battery at " + fmt(s.volts) + " V (take off from " + fmt(takeOff) + " V)"];
+      const floor = value("TOUCHDOWN_DOWN_RANGE");
+      if (!(s.down <= floor)) return [3, "the down range doesn't read the floor: " + fmt(s.down, 3) + " m (floor up to " + g(floor) + ")"];
+      if (s.unc >= value("FLOW_VELOCITY_UNCERTAINTY")) return [5, null];
+      const maxSpeed = value("FLOOR_MAX_SPEED");
+      if (!(s.speed < maxSpeed)) return [6, "the estimate is moving on the floor: " + fmt(s.speed, 3) + " m/s, must be under " + g(maxSpeed)];
+      const maxDistance = value("TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT");
+      if (!(s.dist <= maxDistance)) return [7, "the estimate is " + fmt(s.dist, 3) + " m from the reset point, must be within " + g(maxDistance) + ": request an estimate reset"];
+      return [8, null];
+    }
+    function render() {
+      const s = { status: checkedIn(root, "to-status") };
+      keys.forEach(function (k) { s[k] = parseFloat(input[k].value); });
+      document.getElementById("to-volts-out").textContent = fmt(s.volts) + " V";
+      document.getElementById("to-down-out").textContent = fmt(s.down, 3) + " m";
+      document.getElementById("to-unc-out").textContent = fmt(s.unc, 3) + " m/s";
+      document.getElementById("to-speed-out").textContent = fmt(s.speed, 3) + " m/s";
+      document.getElementById("to-dist-out").textContent = fmt(s.dist, 3) + " m";
+      const result = verdict(s);
+      const approved = result[1] === null;
+      answer.textContent = (approved ? "Approved" : "Refused") + ", by rule " + result[0];
+      reason.textContent = approved
+        ? result[0] === 5 ? "No reason: with no flow, the initial climb checks the flow once it's above the floor." : "No reason: approved."
+        : result[1];
+      lightRules("to-rules", [String(result[0])]);
+    }
+    presetsOf(root, TO_EXAMPLES, function (e) {
+      setRadio(root, "to-status", e.status);
+      keys.forEach(function (k) { input[k].value = String(e[k]); });
+    }, render, "ready");
+  }
+
+  // Section 7: the command slots in one tick, with the warning once per streak
+  function setupSlots() {
+    const root = document.getElementById("slots");
+    if (!root) return;
+    const log = document.getElementById("slot-log");
+    let tick = 1;
+    let reset = false;
+    const slots = {
+      movement: { request: null, replacedThisTick: false, replacedLastTick: false },
+      buzzer: { request: null, replacedThisTick: false, replacedLastTick: false },
+    };
+    function line(level, message) {
+      const li = document.createElement("li");
+      const lv = document.createElement("span");
+      lv.className = "lvl " + level.toLowerCase();
+      lv.textContent = level;
+      li.append(lv, document.createTextNode("tick " + tick + ": " + message));
+      log.prepend(li);
+      while (log.children.length > 14) log.lastElementChild.remove();
+    }
+    function show() {
+      document.getElementById("slot-movement").textContent = slots.movement.request || "empty";
+      document.getElementById("slot-buzzer").textContent = slots.buzzer.request || "empty";
+      document.getElementById("slot-reset").textContent = reset ? "ResetEstimate()" : "none";
+    }
+    root.querySelectorAll("[data-ask]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const request = button.getAttribute("data-ask");
+        const name = button.getAttribute("data-slot");
+        if (name === "reset") {
+          reset = true;
+        } else {
+          const slot = slots[name];
+          const replaced = slot.request;
+          slot.request = request;
+          if (replaced) {
+            line("DEBUG", request + " replaces " + replaced + " in the " + name + " slot");
+            if (!(slot.replacedThisTick || slot.replacedLastTick)) {
+              line("WARNING", "Two " + name + " requests in one tick: " + request + " replaces " + replaced + ". Warned once per streak; every replacement is logged at debug level.");
+            }
+            slot.replacedThisTick = true;
+          }
+        }
+        show();
+      });
+    });
+    document.getElementById("slots-send").addEventListener("click", function () {
+      let sent = false;
+      ["movement", "buzzer"].forEach(function (name) {
+        const slot = slots[name];
+        if (slot.request) { line("INFO", "Sending " + slot.request); sent = true; }
+        slot.request = null;
+        slot.replacedLastTick = slot.replacedThisTick;
+        slot.replacedThisTick = false;
+      });
+      if (reset) { line("INFO", "Sending ResetEstimate()"); sent = true; }
+      reset = false;
+      if (!sent) line("INFO", "nothing to send");
+      tick += 1;
+      show();
+    });
+    show();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     setupLinks();
     setupTerms();
@@ -972,6 +1346,9 @@
     setupSelect("#trip .trip", "data-trip", ".trip-card");
     setupSelect("#reading .reading", "data-reading", ".reading-card");
     setupSelect("#cmd .cmd", "data-cmd", ".cmd-card");
+    setupSelect("#tickorder .mod", "data-tk", ".tk-card");
+    setupSelect("#reqs .mod", "data-req", ".req-card");
+    setupSelect("#ends .mod", "data-end", ".end-card");
     setupNext("#reading .reading", "data-reading", "data-reading-next");
     setupNext("#cmd .cmd", "data-cmd", "data-cmd-next");
     setupTree();
@@ -983,6 +1360,11 @@
     setupHeroTick();
     setupAssembly();
     setupLinkLoss();
+    setupPreCheck();
+    setupBattery();
+    setupFlowLimit();
+    setupTakeOff();
+    setupSlots();
   });
 
   // Chapter 1's assembly drawing: the parts drop into their slots in turn, play their own pictures while seated,
