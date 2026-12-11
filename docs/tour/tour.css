@@ -771,7 +771,7 @@ rect { rx: 0; ry: 0; }
 .blueprint .bp-flight-1-drone { offset-path: path('M70,196 L130,90 H340 L400,196'); }
 .blueprint .bp-flight-2-drone { offset-path: path('M70,196 L130,90 H250 L290,196'); }
 .blueprint .bp-flight-2-drone, .blueprint .bp-flight-2, .blueprint .bp-flight-2-label { opacity: 0; }
-.blueprint .bp-flight-land { stroke-dasharray: 5 4; }
+.blueprint .bp-flight-land { stroke-width: 2.6; stroke-dasharray: 8 5; }
 .blueprint .bp-flight-battery { fill: var(--own-project); stroke: none; transform-box: fill-box; transform-origin: left center; }
 .blueprint .bp-flight-label { fill: var(--ink-2); stroke: none; font: 600 13px var(--font-display); letter-spacing: 0.04em; text-anchor: middle; }
 @media (prefers-reduced-motion: no-preference) {
