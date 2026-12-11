@@ -80,8 +80,8 @@ All four A.
   log their names stand alone: `FINAL_DESCENT_TIME_MARGIN`,
   `LANDING_APPROACH_BACKUP_TIME`, `CHARGE_MELODY_WAIT`,
   `TAKE_OFF_BLOCK_PERIOD_MS` and `RECENT_DOWN_RANGE_WINDOW`. The reader
-  refuses any format version but its own, and says which it found; whether it
-  should read older ones stays open (#150).
+  refuses any format version but its own, and says which it found
+  ([ADR-0034](0034-recorded-flights-as-json-lines.md), amended 2026-12-11).
 
 ## Failure modes
 

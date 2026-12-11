@@ -593,8 +593,8 @@ def _read_text(path: Path) -> str:
 
 
 def read_recording(path: Path) -> Recording:
-    """Read a recording back, plain or compressed. Raises ValueError for any format version but `FORMAT_VERSION`,
-    a bad line, or a damaged compressed file.
+    """Read a recording back, plain or compressed. Raises ValueError for any format version but `FORMAT_VERSION`
+    (ADR-0034), a bad line, or a damaged compressed file.
 
     A plain file's final line that isn't whole JSON was cut off, by a crash or a failed write, and is left out. A
     compressed file that was cut off is refused whole.
@@ -606,7 +606,6 @@ def read_recording(path: Path) -> Recording:
     if first.get("kind") != "header":
         raise ValueError(f"A recording starts with its header: {path}")
     format_version = _decode_int(first.get("format_version"))
-    # TODO: decide whether an older version is read, converted or refused (backlog #150).
     if format_version != FORMAT_VERSION:
         raise ValueError(f"Format version {format_version} isn't the one this code reads ({FORMAT_VERSION}): {path}")
     header = decode_header(first)

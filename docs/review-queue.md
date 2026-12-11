@@ -16,6 +16,7 @@ left unticked or skipped), or Claude's detail.
 
 - 2026-12-09, [ADR-0115](decisions/0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md), `src/crazyflie_behavior/programs/start_up.py:164`: the log gives each tuning value its own line under its group's name (my call).
 - 2026-12-09, [ADR-0115](decisions/0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md): phase 3 (per-run overrides) comes next after phase 2, with its own ADR once I've approved phases 1 and 2 (my call).
+- 2026-12-11, [ADR-0034](decisions/0034-recorded-flights-as-json-lines.md), `src/crazyflie_behavior/recording/encoding.py:609`: a reader refuses any recording format version but its own; amended there rather than in a new ADR, a one-time exception (my call).
 
 ## Project reviews
 
