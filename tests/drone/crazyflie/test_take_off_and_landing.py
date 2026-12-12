@@ -211,3 +211,17 @@ def test_without_a_position_estimate_the_landing_approach_waits_a_backup_past_th
     else:
         commands.send_level_setpoint.assert_not_called()
     assert ("hasn't reached the final descent height" in caplog.text) == is_past_the_limit
+
+
+def test_cancelling_a_landing_keeps_an_initial_climb(take_off_and_landing: TakeOffAndLanding) -> None:
+    # The adapter ignores its commands during the initial climb before any cancels a landing, so only this test
+    # reaches it (ADR-0117).
+    take_off_and_landing.cancel_landing()
+
+    assert take_off_and_landing.is_in_initial_climb
+
+
+def test_outside_a_landing_approach_it_has_no_landing_approach_end_time(
+    take_off_and_landing: TakeOffAndLanding,
+) -> None:
+    assert take_off_and_landing.landing_approach_ends_at is None  # in the initial climb

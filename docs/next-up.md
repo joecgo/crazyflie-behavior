@@ -8,15 +8,20 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-09 (Pacific)
-- **Last commit:** the tuning values' log lines and ADR-0115's phase 3
-  change, after `2665656` (review queue emptied into pull request #42).
-  Uncommitted: nothing.
-- **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
-  #170). Chapter 3 (the tick) is in the next milestone.
+- **Date:** 2026-12-12 (Pacific)
+- **Last commit:** the records of ADR-0117's review, after `415e72c`
+  (ADR-0117 built, with the project review's fixes). Uncommitted: nothing.
+- **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
+  and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
+  the next milestone.
 
 ## Done last
 
+- **ADR-0117 built and reviewed** (high, not max, Joe's call; six findings,
+  all fixed): take-off and landing holds its phase in one field, one frozen
+  object per phase; the touchdown detector stays a field;
+  `landing_approach_ends_at` for the tests. Glossary *Take-off and landing
+  phase*.
 - **ADR-0115's phase 2 and ADR-0116 built and reviewed** (high, 5 findings,
   all fixed): tuning groups are frozen dataclasses beside their owners,
   passed in; `--set GROUP.NAME=VALUE` overrides a value within its override
@@ -45,17 +50,20 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Joe's review of everything after `86745ef` (branch `review/2026-12-11`):
+Joe's review of everything after `86745ef`, pull request #46:
 ADR-0115's phase 2 and ADR-0116, built and reviewed (high, not max, Joe's
 call; five findings, all fixed; no fresh-context read), the recording
 reader's format version refusal, and tour chapter 2. Its packet is
 `drafts/review-packets/2026-12-11.md`.
 
+Joe's review of everything after `e9e8733` (branch `review/2026-12-12`):
+ADR-0117, built and reviewed (high, not max; six findings, all fixed; no
+fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
+
 ## Next three
 
-1. One state object per take-off and landing phase (#160), before the mock
-   runs the real take-off and landing code (#159, needs an ADR; it also
-   answers #64 and #122).
+1. The mock runs the real take-off and landing code (#159, needs an ADR;
+   it also answers #64 and #122).
 
 2. Section 4's unenforced import rules (#183).
 
@@ -85,7 +93,8 @@ Also in Airworthy, order not set:
 
 ## Last reviewed
 
-`dab4b21`, pull request #41 (ADR-0114), closed 2026-12-09. The next code
-review covers everything after it.
+`86745ef`, pull request #42 (ADR-0115's phase 1), closed 2026-12-11. The
+next code review covers everything after it.
 
-Review queue: 5 decisions, 0 findings, 1 explain-back (E55) waiting (`docs/review-queue.md`).
+Review queue: 3 decisions and 6 findings (all fixed) waiting
+(`docs/review-queue.md`).

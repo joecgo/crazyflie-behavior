@@ -222,7 +222,9 @@ def go_to_duration(fake_cflib: FakeCflib) -> float:
 
 def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: BoundedSimClock) -> None:
     adapter.land()
-    clock.sleep_until(adapter._take_off_and_landing._landing_approach_ends_at)
+    ends_at = adapter._take_off_and_landing.landing_approach_ends_at
+    assert ends_at is not None
+    clock.sleep_until(ends_at)
 
 
 # --- The landing approach -------------------------------------------------------------
@@ -480,7 +482,8 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.land()
-    approach_ends_at = adapter._take_off_and_landing._landing_approach_ends_at
+    approach_ends_at = adapter._take_off_and_landing.landing_approach_ends_at
+    assert approach_ends_at is not None
     tick_for(adapter, clock, fake_cflib, approach_ends_at - clock.now() - TICK, 0.9)
     tick(adapter, clock, fake_cflib, 0.1)  # an outlier, as the final descent starts
     final_descent_starts = clock.now()

@@ -85,7 +85,7 @@ of it:
    thread visible.
 4. **It has its own state and invariants.** If the rest of the file touches
    that state through only a few calls, it is already a separate thing. The
-   `_LandingPhase` state machine looks like this.
+   take-off and landing phase (`_Phase`) looks like this.
 5. **It changes for a different reason.** A cflib or firmware update changes
    the link and log-block code, while a field test changes landing tuning.
 
