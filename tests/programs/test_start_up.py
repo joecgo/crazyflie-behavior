@@ -13,11 +13,13 @@ import threading
 import warnings
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TextIO
 
 import pytest
+from tests.default_tuning import SAFETY_TUNING, TICK_TUNING, MockAdapterWithDefaults
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
@@ -35,12 +37,12 @@ from crazyflie_behavior.programs.start_up import (
     run_tick_loop,
     take_off_log_description,
 )
+from crazyflie_behavior.programs.tuning_values import RunTuning, SharedTuning
 from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     LastLine,
     RecordedError,
     Recording,
-    TuningGroup,
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder
@@ -55,7 +57,7 @@ a broken stop path fails its test instead of hanging it."""
 def run_without_keyboard_interrupt(drone: MockAdapter, tick_step: TickStep, clock: SimClock, log_file: TextIO) -> None:
     """Run the tick loop; a KeyboardInterrupt fails the test instead of stopping pytest."""
     try:
-        run_tick_loop(drone, tick_step, clock, log_file)
+        run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
     except KeyboardInterrupt:
         pytest.fail("The interrupt signal raised KeyboardInterrupt instead of making a stop request")
 
@@ -292,7 +294,7 @@ class FailingTickStep(TickStep):
         raise RuntimeError("the tick step broke")
 
 
-class InterruptSignalWhileConnectingDrone(MockAdapter):
+class InterruptSignalWhileConnectingDrone(MockAdapterWithDefaults):
     """A mock drone that gets the interrupt signal while it connects."""
 
     def connect(self) -> None:
@@ -300,7 +302,7 @@ class InterruptSignalWhileConnectingDrone(MockAdapter):
         signal.raise_signal(signal.SIGINT)
 
 
-class InterruptSignalTwiceWhileConnectingDrone(MockAdapter):
+class InterruptSignalTwiceWhileConnectingDrone(MockAdapterWithDefaults):
     """A mock drone that gets the interrupt signal while it connects, and again during the cleanup."""
 
     def connect(self) -> None:
@@ -313,7 +315,7 @@ class InterruptSignalTwiceWhileConnectingDrone(MockAdapter):
         self.command_log.append("cleanup finished")
 
 
-class InterruptSignalDuringLandingDrone(MockAdapter):
+class InterruptSignalDuringLandingDrone(MockAdapterWithDefaults):
     """A mock drone that gets the interrupt signal while it lands."""
 
     def disconnect(self) -> None:
@@ -324,10 +326,10 @@ class InterruptSignalDuringLandingDrone(MockAdapter):
 
 def test_the_drone_is_connected_for_the_ticks_and_disconnected_after(log_file: TextIO, sim_clock: SimClock) -> None:
     clock = sim_clock
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     tick_step = CountingTickStep(3)
 
-    run_tick_loop(drone, tick_step, clock, log_file)
+    run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
 
     assert tick_step.ticks_run == 3
     assert drone.command_log == ["connect", "disconnect"]
@@ -335,10 +337,10 @@ def test_the_drone_is_connected_for_the_ticks_and_disconnected_after(log_file: T
 
 def test_the_drone_is_disconnected_even_when_a_tick_raises(log_file: TextIO, sim_clock: SimClock) -> None:
     clock = sim_clock
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
 
     with pytest.raises(RuntimeError, match="the tick step broke"):
-        run_tick_loop(drone, FailingTickStep(), clock, log_file)
+        run_tick_loop(drone, FailingTickStep(), clock, log_file, TICK_TUNING.hang_timeout)
 
     assert drone.command_log == ["connect", "disconnect"]
 
@@ -350,7 +352,7 @@ def test_the_interrupt_signal_once_connected_is_a_stop_request_for_the_tick_step
     clock = sim_clock
     tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_on_ticks=(1,))
 
-    run_without_keyboard_interrupt(MockAdapter(clock), tick_step, clock, log_file)
+    run_without_keyboard_interrupt(MockAdapterWithDefaults(clock), tick_step, clock, log_file)
 
     assert tick_step.stop_requests == [2]
     assert tick_step.ticks_run == 3  # the tick step ended the run on its next tick
@@ -379,7 +381,7 @@ def test_the_interrupt_signal_while_the_end_of_a_run_is_logged_is_ignored(
     tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_on_ticks=(0,))
 
     with interrupt_signal_when_logged("made the stop request"):
-        run_without_keyboard_interrupt(MockAdapter(clock), tick_step, clock, log_file)
+        run_without_keyboard_interrupt(MockAdapterWithDefaults(clock), tick_step, clock, log_file)
 
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
@@ -393,7 +395,7 @@ def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnec
 
     # Nothing is flying yet, so the interrupt signal stops the program as Python normally does.
     with pytest.raises(KeyboardInterrupt):
-        run_tick_loop(drone, tick_step, clock, log_file)
+        run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
 
     assert tick_step.ticks_run == 0
     assert drone.command_log == ["connect", "disconnect"]
@@ -407,7 +409,7 @@ def test_a_second_interrupt_signal_while_connecting_doesnt_cut_the_cleanup_short
     drone = InterruptSignalTwiceWhileConnectingDrone(clock)
 
     with pytest.raises(KeyboardInterrupt):
-        run_tick_loop(drone, CountingTickStep(GIVE_UP_AFTER_TICKS), clock, log_file)
+        run_tick_loop(drone, CountingTickStep(GIVE_UP_AFTER_TICKS), clock, log_file, TICK_TUNING.hang_timeout)
 
     assert drone.command_log[-1] == "cleanup finished"
 
@@ -416,7 +418,7 @@ def test_the_previous_interrupt_signal_handler_is_back_after_a_run(log_file: Tex
     handler_before = signal.getsignal(signal.SIGINT)
     clock = sim_clock
 
-    run_tick_loop(MockAdapter(clock), CountingTickStep(1), clock, log_file)
+    run_tick_loop(MockAdapterWithDefaults(clock), CountingTickStep(1), clock, log_file, TICK_TUNING.hang_timeout)
 
     assert signal.getsignal(signal.SIGINT) is handler_before
 
@@ -427,17 +429,17 @@ def test_the_previous_interrupt_signal_handler_is_back_after_a_run(log_file: Tex
 def test_the_mock_adapter_is_the_default_and_the_crazyflie_needs_the_flag(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    assert isinstance(make_drone(use_crazyflie=False, clock=clock), MockAdapter)
-    assert isinstance(make_drone(use_crazyflie=True, clock=clock), CrazyflieAdapter)
+    assert isinstance(make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedTuning()), MockAdapter)
+    assert isinstance(make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning()), CrazyflieAdapter)
 
 
 def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    mock_drone = make_drone(use_crazyflie=False, clock=clock, take_over_flight=True)
+    mock_drone = make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedTuning(), take_over_flight=True)
     mock_drone.connect()
     mock_status = mock_drone.take_snapshot(0.0).drone_status
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, take_over_flight=True)
+    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning(), take_over_flight=True)
 
     assert mock_status is not None
     assert mock_status.value.is_flying
@@ -445,14 +447,14 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock:
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
 
-TEST_TUNING = (
-    TuningGroup("safety", (("low_battery_voltage", 3.2), ("battery_sag_voltage", 0.4))),
-    TuningGroup("tick", (("hang_timeout", 1.0),)),
-)
+TEST_TUNING = RunTuning(replace(SharedTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
+"""The default tuning groups, but for one value, so a test can tell the run's values from the defaults."""
 
 
 def run_test_program(clock: SimClock, tick_step: TickStep) -> int:
-    return run_program("test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock, TEST_TUNING)
+    return run_program(
+        "test", "Test program, the mock adapter", MockAdapterWithDefaults(clock), tick_step, clock, TEST_TUNING
+    )
 
 
 def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
@@ -472,8 +474,12 @@ def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
 
     [log_text] = log_before_connecting
     assert re.search(r"Code version \S+ \((clean|not clean|unknown)\), Python 3\.\d+\.\d+, cflib \S+", log_text)
-    assert "Tuning values, safety:\n    low_battery_voltage = 3.2\n    battery_sag_voltage = 0.4\n" in log_text
-    assert "Tuning values, tick:\n    hang_timeout = 1.0\n" in log_text
+    safety_lines = (
+        "Tuning values, safety:\n"
+        "    battery_stale_after = 3.0\n    low_battery_voltage = 3.2\n    battery_sag_voltage = 0.4\n"
+    )
+    assert safety_lines in log_text
+    assert "Tuning values, tick:\n    flight_end_time_limit = 60.0\n    hang_timeout = 1.0\n" in log_text
     console = capsys.readouterr().err
     assert "Code version" in console
     assert "Tuning values" not in console
@@ -549,9 +555,11 @@ def test_an_error_ends_a_program_with_exit_code_1_and_goes_to_the_log(
 def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    mock_drone = make_drone(use_crazyflie=False, clock=clock, is_take_off_log_enabled=True)
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, is_take_off_log_enabled=True)
-    default = make_drone(use_crazyflie=True, clock=clock)
+    mock_drone = make_drone(
+        use_crazyflie=False, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True
+    )
+    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True)
+    default = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning())
 
     assert isinstance(mock_drone, MockAdapter)  # it has no take-off block
     assert isinstance(crazyflie, CrazyflieAdapter)
@@ -571,7 +579,13 @@ def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_
 def run_recorded_test_program(clock: SimClock, tick_step: TickStep) -> int:
     recorder = Recorder("mock", ["--test-argument"])
     return run_program(
-        "test", "Test program, the mock adapter", MockAdapter(clock), tick_step, clock, TEST_TUNING, recorder
+        "test",
+        "Test program, the mock adapter",
+        MockAdapterWithDefaults(clock),
+        tick_step,
+        clock,
+        TEST_TUNING,
+        recorder,
     )
 
 

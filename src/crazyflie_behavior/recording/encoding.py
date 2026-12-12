@@ -59,7 +59,7 @@ class CodeVersion:
 
 
 @dataclass(frozen=True, slots=True)
-class TuningGroup:
+class TuningGroupRecord:
     """One group of tuning values, as a run logs and records them (ADR-0115)."""
 
     name: str
@@ -79,7 +79,7 @@ class RecordingHeader:
     """The adapter the run used: "crazyflie" or "mock"."""
     arguments: tuple[str, ...]
     """The program's command-line arguments, as given. With a clean tree, the commit and these fix every setting."""
-    tuning: tuple[TuningGroup, ...]
+    tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
 
 
@@ -476,13 +476,13 @@ def decode_header(value: object) -> RecordingHeader:
     )
 
 
-def _encode_tuning_group(group: TuningGroup) -> Json:
+def _encode_tuning_group(group: TuningGroupRecord) -> Json:
     return {"name": group.name, "values": [[name, _encode_tuning_value(value)] for name, value in group.values]}
 
 
-def _decode_tuning_group(value: object) -> TuningGroup:
+def _decode_tuning_group(value: object) -> TuningGroupRecord:
     fields = _fields(value, "name", "values")
-    return TuningGroup(
+    return TuningGroupRecord(
         _decode_str(fields["name"]), tuple(_decode_named_value(pair) for pair in _decode_list(fields["values"]))
     )
 

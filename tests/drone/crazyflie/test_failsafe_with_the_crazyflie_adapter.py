@@ -12,18 +12,18 @@ import struct
 from typing import Any
 
 import pytest
+from tests.default_tuning import (
+    SAFETY_TUNING,
+    TAKE_OFF_AND_LANDING_TUNING,
+    crazyflie_adapter_with_defaults,
+    safety_layer_with_defaults,
+)
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
-)
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TAKE_OFF_STATUS_GRACE
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE, SafetyLayer
+from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -32,9 +32,9 @@ ON_THE_FLOOR = DroneStatus(
 )
 FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
 TICK = 0.05
-CLIMBING_HEIGHT = FINAL_DESCENT_HEIGHT - 0.05
+CLIMBING_HEIGHT = TAKE_OFF_AND_LANDING_TUNING.final_descent_height - 0.05
 """Meters: below the final descent height, so the tick's update keeps the initial climb going."""
-PAST_THE_GRACE = TAKE_OFF_STATUS_GRACE + 0.2
+PAST_THE_GRACE = TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + 0.2
 """Seconds from the take-off: past its grace, with the failing tick still inside the initial climb's time limit, so the
 update doesn't land before the failsafe does (`fail_the_pre_check_and_send` checks)."""
 
@@ -46,7 +46,7 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 
 def adapter_after_a_take_off(clock: SimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
     """Connected, updated once, then taken off. The calls a test checks start at the take-off."""
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     update_from_a_new_snapshot(adapter)
     fake_cflib.mark_calls()
@@ -75,7 +75,7 @@ def level_setpoints(fake_cflib: FakeCflib) -> list[float]:
 def fail_the_pre_check_and_send(adapter: CrazyflieAdapter, clock: SimClock) -> SafetyLayer:
     """One tick, in the tick's order, with no behaviors: the snapshot, the pre-check, the update, the send. Checks that
     the update kept the initial climb going: had it landed on its own, a test would pass without the failsafe."""
-    safety_layer = SafetyLayer(adapter)
+    safety_layer = safety_layer_with_defaults(adapter)
     clock.advance(TICK)
     snapshot = adapter.take_snapshot(TICK)
     safety_layer.pre_check(snapshot)
@@ -90,16 +90,16 @@ def test_the_failsafe_lands_during_the_take_off_grace_period_though_the_status_s
     clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter = adapter_after_a_take_off(clock, fake_cflib)
-    report_everything(fake_cflib, ON_THE_FLOOR, battery_voltage=LOW_BATTERY_VOLTAGE - 0.1)
+    report_everything(fake_cflib, ON_THE_FLOOR, battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.1)
 
     safety_layer = fail_the_pre_check_and_send(adapter, clock)
 
     assert safety_layer.pre_check_has_failed
     # The climb's setpoints, from the take-off and the update, then the final descent's.
     assert level_setpoints(fake_cflib) == [
-        pytest.approx(INITIAL_CLIMB_SPEED),
-        pytest.approx(INITIAL_CLIMB_SPEED),
-        pytest.approx(-FINAL_DESCENT_SPEED),
+        pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),
+        pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),
+        pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed),
     ]
     assert not sent_since_mark(fake_cflib, "cf.high_level_commander.stop")  # the motors keep running until touchdown
 
@@ -109,7 +109,7 @@ def test_the_failsafe_on_a_drone_that_never_flew_just_stops_the_motors(
 ) -> None:
     adapter = adapter_after_a_take_off(clock, fake_cflib)
     clock.advance(PAST_THE_GRACE)  # the take-off never took effect
-    report_everything(fake_cflib, ON_THE_FLOOR, battery_voltage=LOW_BATTERY_VOLTAGE - 0.1)
+    report_everything(fake_cflib, ON_THE_FLOOR, battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.1)
 
     fail_the_pre_check_and_send(adapter, clock)
 
@@ -120,9 +120,11 @@ def test_the_failsafe_on_a_drone_that_never_flew_just_stops_the_motors(
 def test_the_failsafe_lands_a_flying_drone(clock: StreamingSimClock, fake_cflib: FakeCflib) -> None:
     adapter = adapter_after_a_take_off(clock, fake_cflib)
     clock.advance(PAST_THE_GRACE)
-    report_everything(fake_cflib, FLYING, battery_voltage=LOW_BATTERY_VOLTAGE - 0.1)
+    report_everything(fake_cflib, FLYING, battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.1)
 
     fail_the_pre_check_and_send(adapter, clock)
 
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-FINAL_DESCENT_SPEED)  # the final descent
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(
+        -TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
+    )  # the final descent
     assert not sent_since_mark(fake_cflib, "cf.high_level_commander.stop")

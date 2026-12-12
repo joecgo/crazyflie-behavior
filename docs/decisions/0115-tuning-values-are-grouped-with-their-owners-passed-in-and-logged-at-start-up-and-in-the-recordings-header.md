@@ -1,6 +1,6 @@
 # 0115: Tuning values are grouped with their owners, passed in, and logged at start-up and in the recording's header
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0116](0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md): phases 2 and 3 are one change, and phase 3's ADR came before I'd approved phase 2. Amended 2026-12-11 (my call, in place rather than a new ADR): no check of a group's values when it's built
 - **Date:** 2026-12-09
 - **Origin:** AI recommendation accepted, for all four parts (C7 of the
   2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
@@ -82,12 +82,27 @@ All four A.
   `TAKE_OFF_BLOCK_PERIOD_MS` and `RECENT_DOWN_RANGE_WINDOW`. The reader
   refuses any format version but its own, and says which it found
   ([ADR-0034](0034-recorded-flights-as-json-lines.md), amended 2026-12-11).
+- **Settled before phase 2 (2026-12-11, my choices):** the adapter's four
+  groups go in a new `drone/crazyflie/adapter_tuning.py`, which the mock
+  imports instead of `bad_flow_zone.py`. The `tick` group goes in
+  `loop/tick_step.py`, and the hang watchdog takes its time limit as a
+  number, so `loop/tick_loop.py` still imports only the clock. Every group
+  inherits a base class in a new top-level `tuning.py`, which carries its
+  name, and the recording's record becomes `TuningGroupRecord`. The seven
+  shared groups travel together as one `SharedTuning`, and each constructor
+  takes only the groups it uses. Separate file names, so I can tell them
+  apart in conversation.
+- **Amended 2026-12-11 (my call):** a group doesn't check its values when
+  it's built. Defaults are code that's reviewed, so they're trusted; a
+  `--set` value is checked against its override range (ADR-0116). I first
+  approved the check without understanding it.
 
 ## Failure modes
 
-- **Inputs:** a group checks its values when it's built (finite, in range),
-  so a bad default fails at start-up, before connecting. A program can't
-  forget to pass a group, because the parameter is required.
+- **Inputs:** a program can't forget to pass a group, because the parameter
+  is required. **Risk I accepted:** a bad default (zero, negative, not
+  finite) isn't caught at start-up; it fails where it's used, which can be
+  mid-flight.
 - **Backups:** the shared limits are one object, so the safety layer and the
   adapter can't disagree on `STALE_AFTER` or the touchdown range.
 - **Never:** phase 2 changes a value. Phase 1's dump of today's values is

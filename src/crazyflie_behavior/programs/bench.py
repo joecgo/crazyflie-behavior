@@ -21,17 +21,19 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.log_helpers import yes_or_no
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
+    add_set_option,
     add_take_off_log_option,
     make_drone,
     make_recorder,
     run_program,
     take_off_log_description,
+    tuning_for_run,
 )
-from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.safety_layer import SafetyEvents
 from crazyflie_behavior.snapshot import RangeReading, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock, RealClock
+from crazyflie_behavior.tuning import TuningGroup
 
 # Not __name__: run as a program, this module is called __main__, which is
 # outside the project's loggers and would lose the debug lines.
@@ -39,6 +41,8 @@ logger = logging.getLogger("crazyflie_behavior.programs.bench")
 
 SUMMARY_PERIOD = 1.0
 """Seconds between snapshot summaries on the console."""
+OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = ()
+"""The bench program has no tuning groups of its own (ADR-0115)."""
 
 
 class BenchTickStep(TickStep):
@@ -136,19 +140,21 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         help="use the real Crazyflie instead of the mock adapter",
     )
     add_take_off_log_option(parser)
+    add_set_option(parser)
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
+    tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    drone = make_drone(use_crazyflie, clock, is_take_off_log_enabled=is_take_off_log_enabled)
+    drone = make_drone(use_crazyflie, clock, tuning.shared, is_take_off_log_enabled=is_take_off_log_enabled)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     description = f"Bench program, {adapter_name}"
     if is_take_off_log_enabled:
         description += take_off_log_description(use_crazyflie)
     tick_step = BenchTickStep(drone, recorder)
-    return run_program("bench", description, drone, tick_step, clock, shared_tuning_groups(), recorder)
+    return run_program("bench", description, drone, tick_step, clock, tuning, recorder)
 
 
 if __name__ == "__main__":

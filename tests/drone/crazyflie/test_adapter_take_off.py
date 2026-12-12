@@ -13,35 +13,24 @@ import logging
 import math
 import struct
 from collections.abc import Callable
+from dataclasses import replace
 from unittest.mock import call
 
 import pytest
+from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_with_defaults
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
-from crazyflie_behavior.drone.crazyflie.adapter import LOW_LIGHT_IMAGE_QUALITY, TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
-    INITIAL_CLIMB_TIME_LIMIT,
-)
+from crazyflie_behavior.drone.crazyflie.adapter import TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, alt_hold_packet_data
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
-    LANDING_APPROACH_SPEED,
-    TAKE_OFF_HEIGHT_SPEED,
-    TAKE_OFF_STATUS_GRACE,
-)
-from crazyflie_behavior.drone.crazyflie.touchdown import TOUCHDOWN_HOLD
-from crazyflie_behavior.drone.interface import STALE_AFTER
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
 TICK = 0.05
-CLIMB_STEP = INITIAL_CLIMB_SPEED * TICK
+CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
 """Meters climbed per tick."""
 WORK_TIME = 0.02
 """Seconds of a tick's work time before its commands: an age taken from the clock then would be this much older."""
@@ -75,9 +64,17 @@ def clock(fake_cflib: FakeCflib) -> BoundedSimClock:
 
 
 @pytest.fixture
-def adapter(clock: BoundedSimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
+def take_off_and_landing_tuning() -> TakeOffAndLandingTuning:
+    """The adapter's take-off and landing group. A test that needs another value parametrizes this fixture."""
+    return TAKE_OFF_AND_LANDING_TUNING
+
+
+@pytest.fixture
+def adapter(
+    clock: BoundedSimClock, fake_cflib: FakeCflib, take_off_and_landing_tuning: TakeOffAndLandingTuning
+) -> CrazyflieAdapter:
     """A connected adapter after its first tick's update, on the floor. The calls a test checks start here."""
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock, take_off_and_landing_tuning=take_off_and_landing_tuning)
     adapter.connect()
     update_from_a_new_snapshot(adapter)
     fake_cflib.mark_calls()
@@ -117,7 +114,7 @@ def climb_tick(
         fake_cflib,
         status=FLYING,
         position=Vector3(x, -0.25, height),
-        velocity=Vector3(horizontal_speed, 0.0, INITIAL_CLIMB_SPEED),
+        velocity=Vector3(horizontal_speed, 0.0, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),
     )
     send_down_range(fake_cflib, height if down is None else down, velocity_uncertainty=velocity_uncertainty)
     adapter.update_take_off_and_landing(adapter.take_snapshot(clock.now() - last_tick))
@@ -169,7 +166,7 @@ def test_take_off_starts_the_initial_climb_with_one_level_setpoint_at_once(
     assert fake_cflib.call_names_since_mark() == ["cf.send_packet"]  # no high-level take-off
     packet = fake_cflib.link.cf.send_packet.call_args.args[0]
     assert (packet.port, packet.channel) == (0x07, 0)  # cflib's COMMANDER_GENERIC port, the setpoint channel
-    assert bytes(packet.data) == alt_hold_packet_data(INITIAL_CLIMB_SPEED)
+    assert bytes(packet.data) == alt_hold_packet_data(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
 
 
 def test_each_tick_of_the_initial_climb_sends_one_level_setpoint_up(
@@ -180,7 +177,7 @@ def test_each_tick_of_the_initial_climb_sends_one_level_setpoint_up(
     for tick in range(1, 6):
         climb_tick(adapter, clock, fake_cflib, tick * CLIMB_STEP)
 
-    assert level_setpoints(fake_cflib) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 6
+    assert level_setpoints(fake_cflib) == [pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)] * 6
     assert fake_cflib.call_names_since_mark() == ["cf.send_packet"] * 6
 
 
@@ -204,16 +201,24 @@ def test_the_climb_hands_over_at_the_final_descent_height_last_setpoint_then_go_
 
     heights = climb_until_handed_over(adapter, clock, fake_cflib)
 
-    assert heights[-1] >= FINAL_DESCENT_HEIGHT > heights[-2]  # not before the down range reached it
+    assert (
+        heights[-1] >= TAKE_OFF_AND_LANDING_TUNING.final_descent_height > heights[-2]
+    )  # not before the down range reached it
     assert len(level_setpoints(fake_cflib)) == 1 + len(heights)  # the take-off's, then one per tick, hand-over too
     assert fake_cflib.call_names_since_mark()[-3:] == [
         "cf.send_packet",
         "cf.high_level_commander.go_to",
         "cf.commander.send_notify_setpoint_stop",
     ]
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(INITIAL_CLIMB_SPEED)
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
     assert go_to_calls(fake_cflib) == [
-        call(0.5, -0.25, 1.0, DEFAULT_YAW_RAD, pytest.approx((1.0 - heights[-1]) / TAKE_OFF_HEIGHT_SPEED))
+        call(
+            0.5,
+            -0.25,
+            1.0,
+            DEFAULT_YAW_RAD,
+            pytest.approx((1.0 - heights[-1]) / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed),
+        )
     ]
 
 
@@ -243,7 +248,13 @@ def test_the_climb_to_the_take_off_height_holds_the_current_x_and_y_not_the_take
     assert (x, y) == (pytest.approx(0.5 + 0.01 * tick), -0.25)
 
 
-@pytest.mark.parametrize(("down", "hands_over"), [(FINAL_DESCENT_HEIGHT, True), (FINAL_DESCENT_HEIGHT - 0.001, False)])
+@pytest.mark.parametrize(
+    ("down", "hands_over"),
+    [
+        (TAKE_OFF_AND_LANDING_TUNING.final_descent_height, True),
+        (TAKE_OFF_AND_LANDING_TUNING.final_descent_height - 0.001, False),
+    ],
+)
 def test_the_climb_hands_over_at_a_down_range_at_or_above_the_final_descent_height(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, down: float, hands_over: bool
 ) -> None:
@@ -270,7 +281,7 @@ def test_the_initial_climb_logs_its_speed(adapter: CrazyflieAdapter, caplog: pyt
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.take_off(1.0)
 
-    assert f"Initial climb at {INITIAL_CLIMB_SPEED:g} m/s." in caplog.text
+    assert f"Initial climb at {TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed:g} m/s." in caplog.text
 
 
 def test_a_climb_that_never_reaches_the_final_descent_height_lands_level_at_its_time_limit(
@@ -282,8 +293,10 @@ def test_a_climb_that_never_reaches_the_final_descent_height_lands_level_at_its_
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         climb_until_it_lands(fake_cflib, lambda _: climb_tick(adapter, clock, fake_cflib, 0.08))
 
-    assert clock.now() - take_off_sent_at == pytest.approx(INITIAL_CLIMB_TIME_LIMIT)
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-FINAL_DESCENT_SPEED)  # the final descent
+    assert clock.now() - take_off_sent_at == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit)
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(
+        -TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
+    )  # the final descent
     assert any("initial climb hasn't ended" in record.getMessage() for record in caplog.records)
 
 
@@ -298,7 +311,7 @@ def test_a_climb_without_a_fresh_down_range_distance_lands_at_its_time_limit(
         if not adapter._take_off_and_landing.is_in_initial_climb:
             break
 
-    assert clock.now() - take_off_sent_at == pytest.approx(INITIAL_CLIMB_TIME_LIMIT)
+    assert clock.now() - take_off_sent_at == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit)
     # The high-level final descent, since there's no fresh down range distance (ADR-0019).
     assert fake_cflib.link.cf.high_level_commander.go_to.call_args.kwargs == {"relative": True, "linear": True}
 
@@ -310,9 +323,11 @@ def test_a_climb_lands_at_exactly_its_time_limit(
     adapter.take_off(1.0)
     sent_at = clock.now()
 
-    climb_tick(adapter, clock, fake_cflib, 0.08, at=sent_at + INITIAL_CLIMB_TIME_LIMIT)
+    climb_tick(adapter, clock, fake_cflib, 0.08, at=sent_at + TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit)
 
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-FINAL_DESCENT_SPEED)  # the final descent
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(
+        -TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
+    )  # the final descent
 
 
 def test_a_climb_keeps_climbing_one_tick_before_its_time_limit(
@@ -322,9 +337,11 @@ def test_a_climb_keeps_climbing_one_tick_before_its_time_limit(
     adapter.take_off(1.0)
     sent_at = clock.now()
 
-    climb_tick(adapter, clock, fake_cflib, 0.08, at=sent_at + INITIAL_CLIMB_TIME_LIMIT - TICK)
+    climb_tick(
+        adapter, clock, fake_cflib, 0.08, at=sent_at + TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit - TICK
+    )
 
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(INITIAL_CLIMB_SPEED)
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
 
 
 def test_a_fast_speed_estimate_at_the_final_descent_height_hands_over(
@@ -333,7 +350,7 @@ def test_a_fast_speed_estimate_at_the_final_descent_height_hands_over(
     # Only the velocity uncertainty is checked there, not the speed (ADR-0077, option A).
     adapter.take_off(1.0)
 
-    climb_tick(adapter, clock, fake_cflib, FINAL_DESCENT_HEIGHT, horizontal_speed=1.0)
+    climb_tick(adapter, clock, fake_cflib, TAKE_OFF_AND_LANDING_TUNING.final_descent_height, horizontal_speed=1.0)
 
     assert len(go_to_calls(fake_cflib)) == 1
 
@@ -351,7 +368,7 @@ def test_land_during_the_initial_climb_starts_the_level_final_descent_from_there
     adapter.land()
     climb_tick(adapter, clock, fake_cflib, 2 * CLIMB_STEP)
 
-    assert level_setpoints(fake_cflib)[-2:] == [pytest.approx(-FINAL_DESCENT_SPEED)] * 2
+    assert level_setpoints(fake_cflib)[-2:] == [pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)] * 2
     assert go_to_calls(fake_cflib) == []  # no landing approach
 
 
@@ -369,7 +386,7 @@ def test_land_during_the_initial_climb_without_a_fresh_down_range_distance_hands
         "cf.commander.send_notify_setpoint_stop",
     ]
     # The take-off's, the tick's, then the hand-over's last one.
-    assert level_setpoints(fake_cflib) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 3
+    assert level_setpoints(fake_cflib) == [pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)] * 3
     assert fake_cflib.link.cf.high_level_commander.go_to.call_args.kwargs == {"relative": True, "linear": True}
 
 
@@ -383,7 +400,7 @@ def test_land_right_after_a_take_off_lands_before_the_status_shows_flying(
 
     adapter.land()
 
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-FINAL_DESCENT_SPEED)
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
     assert motor_stops(fake_cflib) == 0
 
 
@@ -391,14 +408,14 @@ def test_land_during_a_climb_that_never_left_the_floor_just_stops_the_motors(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.take_off(1.0)
-    clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
+    clock.advance(TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + TICK)
     send_state(fake_cflib, status=ON_THE_FLOOR)  # fresh, and says on the floor
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
     # The take-off's and the update's: no final descent.
-    assert level_setpoints(fake_cflib) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
+    assert level_setpoints(fake_cflib) == [pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)] * 2
     assert motor_stops(fake_cflib) == 1
 
 
@@ -407,14 +424,14 @@ def test_land_at_exactly_the_end_of_the_take_off_grace_on_a_status_that_says_on_
 ) -> None:
     skip_to_a_whole_second(adapter, clock)
     adapter.take_off(1.0)
-    clock.sleep_until(clock.now() + TAKE_OFF_STATUS_GRACE)
+    clock.sleep_until(clock.now() + TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace)
     send_state(fake_cflib, status=ON_THE_FLOOR)
     update_from_a_new_snapshot(adapter)
 
     adapter.land()
 
     # The take-off's and the update's: no final descent.
-    assert level_setpoints(fake_cflib) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
+    assert level_setpoints(fake_cflib) == [pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)] * 2
     assert motor_stops(fake_cflib) == 1
 
 
@@ -423,7 +440,7 @@ def test_land_one_tick_before_the_end_of_the_take_off_grace_lands(
 ) -> None:
     skip_to_a_whole_second(adapter, clock)
     adapter.take_off(1.0)
-    clock.sleep_until(clock.now() + TAKE_OFF_STATUS_GRACE - TICK)
+    clock.sleep_until(clock.now() + TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace - TICK)
     # Under the final descent height, so the landing skips the landing approach.
     send_down_range(fake_cflib, 0.02)
     send_state(fake_cflib, status=ON_THE_FLOOR)
@@ -431,7 +448,7 @@ def test_land_one_tick_before_the_end_of_the_take_off_grace_lands(
 
     adapter.land()
 
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-FINAL_DESCENT_SPEED)
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
     assert motor_stops(fake_cflib) == 0
 
 
@@ -440,14 +457,16 @@ def test_land_during_a_climb_with_touchdown_already_confirmed_stops_the_motors_a
 ) -> None:
     # The motors spin, the status says flying, but the drone hasn't left the floor.
     adapter.take_off(1.0)
-    for _ in range(round(TOUCHDOWN_HOLD / TICK) + 1):
+    for _ in range(round(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold / TICK) + 1):
         climb_tick(adapter, clock, fake_cflib, 0.02)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.land()
 
     assert motor_stops(fake_cflib) == 1
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(INITIAL_CLIMB_SPEED)  # no final descent setpoint
+    assert level_setpoints(fake_cflib)[-1] == pytest.approx(
+        TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed
+    )  # no final descent setpoint
     assert any("Touchdown confirmed" in record.getMessage() for record in caplog.records)
 
 
@@ -472,7 +491,7 @@ def test_shutdown_after_a_take_off_that_never_flew_stops_the_motors_without_land
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.take_off(1.0)
-    clock.advance(TAKE_OFF_STATUS_GRACE + TICK)
+    clock.advance(TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + TICK)
     send_state(fake_cflib, status=ON_THE_FLOOR)
 
     adapter.disconnect()
@@ -480,7 +499,7 @@ def test_shutdown_after_a_take_off_that_never_flew_stops_the_motors_without_land
     assert go_to_calls(fake_cflib) == []
     # The take-off's, and the update's on the first pass of the landing at disconnect, which lands after it as a tick
     # would.
-    assert level_setpoints(fake_cflib) == [pytest.approx(INITIAL_CLIMB_SPEED)] * 2
+    assert level_setpoints(fake_cflib) == [pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)] * 2
     assert motor_stops(fake_cflib) == 1
     assert len(fake_cflib.calls_since_mark("close_link")) == 1
 
@@ -526,16 +545,24 @@ def test_a_take_off_while_flying_above_the_bad_flow_zone_is_a_high_level_climb(
 
     assert fake_cflib.call_names_since_mark() == ["cf.high_level_commander.go_to"]
     assert go_to_calls(fake_cflib) == [
-        call(0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / TAKE_OFF_HEIGHT_SPEED))
+        call(0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed))
     ]
 
 
+SLOW_TAKE_OFF_HEIGHT_SPEED = (
+    min(TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed) / 2
+)
+"""Meters per second, unlike every other speed: a move at it reads the take-off height's own value (ADR-0099)."""
+
+
+@pytest.mark.parametrize(
+    "take_off_and_landing_tuning",
+    [replace(TAKE_OFF_AND_LANDING_TUNING, take_off_height_speed=SLOW_TAKE_OFF_HEIGHT_SPEED)],
+)
 def test_a_take_off_while_flying_moves_at_its_own_speed(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
-    # A speed unlike every other shows the move to a take-off height reads its own constant (ADR-0099).
-    speed = min(LANDING_APPROACH_SPEED, FINAL_DESCENT_SPEED) / 2
-    monkeypatch.setattr(take_off_and_landing_module, "TAKE_OFF_HEIGHT_SPEED", speed)
+    speed = SLOW_TAKE_OFF_HEIGHT_SPEED
     fly_at_1_m_after_the_hand_over(adapter, clock, fake_cflib)
 
     adapter.take_off(1.5)
@@ -567,7 +594,9 @@ def test_a_climb_without_flow_at_the_final_descent_height_lands_there(
             ),
         )
 
-    assert tick * CLIMB_STEP >= FINAL_DESCENT_HEIGHT > (tick - 1) * CLIMB_STEP  # the first tick at or above it
+    assert (
+        tick * CLIMB_STEP >= TAKE_OFF_AND_LANDING_TUNING.final_descent_height > (tick - 1) * CLIMB_STEP
+    )  # the first tick at or above it
     assert go_to_calls(fake_cflib) == []
     assert any("No flow at the end of the initial climb" in record.getMessage() for record in caplog.records)
 
@@ -578,11 +607,11 @@ def test_a_velocity_uncertainty_at_its_age_limit_without_flow_logs_no_flow_not_i
     # Still fresh at exactly its age limit (ADR-0081), so the warning is about the missing flow.
     adapter.take_off(1.0)
     skip_to_a_whole_second(adapter, clock)
-    send_down_range(fake_cflib, FINAL_DESCENT_HEIGHT, velocity_uncertainty=NO_FLOW)
-    clock.advance(STALE_AFTER)
+    send_down_range(fake_cflib, TAKE_OFF_AND_LANDING_TUNING.final_descent_height, velocity_uncertainty=NO_FLOW)
+    clock.advance(READING_LIMITS.stale_after)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
-        adapter.update_take_off_and_landing(adapter.take_snapshot(STALE_AFTER))
+        adapter.update_take_off_and_landing(adapter.take_snapshot(READING_LIMITS.stale_after))
 
     assert "No flow at the end of the initial climb" in caplog.text
     assert "s old at the end of the initial climb" not in caplog.text
@@ -601,7 +630,7 @@ def test_no_flow_below_the_final_descent_height_doesnt_stop_the_climb(
             clock,
             fake_cflib,
             height,
-            velocity_uncertainty=NO_FLOW if height < FINAL_DESCENT_HEIGHT else 0.01,
+            velocity_uncertainty=NO_FLOW if height < TAKE_OFF_AND_LANDING_TUNING.final_descent_height else 0.01,
         )
         if not adapter._take_off_and_landing.is_in_initial_climb:
             break
@@ -628,7 +657,13 @@ def send_image_quality(fake_cflib: FakeCflib, quality: int) -> None:
     fake_cflib.send("diagnostic", {**fake_cflib.samples["diagnostic"], "motion.squal": float(quality)})
 
 
-@pytest.mark.parametrize(("quality", "warns"), [(LOW_LIGHT_IMAGE_QUALITY - 1, True), (LOW_LIGHT_IMAGE_QUALITY, False)])
+@pytest.mark.parametrize(
+    ("quality", "warns"),
+    [
+        (TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality - 1, True),
+        (TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality, False),
+    ],
+)
 def test_a_take_off_warns_of_low_light_under_the_image_quality_limit(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, quality: int, warns: bool
 ) -> None:
@@ -645,7 +680,7 @@ def test_a_take_off_with_no_recent_image_quality_warns_it_is_unknown(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     send_image_quality(fake_cflib, 100)
-    clock.advance(STALE_AFTER + TICK)  # one tick past its age limit (ADR-0081)
+    clock.advance(READING_LIMITS.stale_after + TICK)  # one tick past its age limit (ADR-0081)
     update_from_a_new_snapshot(adapter)
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
@@ -659,8 +694,8 @@ def test_a_take_off_with_an_image_quality_at_its_age_limit_gives_no_warning(
 ) -> None:
     # Still fresh at exactly its age limit (ADR-0081).
     skip_to_a_whole_second(adapter, clock)
-    send_image_quality(fake_cflib, LOW_LIGHT_IMAGE_QUALITY)
-    clock.advance(STALE_AFTER)
+    send_image_quality(fake_cflib, TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality)
+    clock.advance(READING_LIMITS.stale_after)
     update_from_a_new_snapshot(adapter)
     clock.advance(WORK_TIME)  # the tick's work time: the age is still taken at the snapshot's time (ADR-0104)
 

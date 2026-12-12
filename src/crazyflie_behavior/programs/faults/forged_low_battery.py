@@ -14,37 +14,47 @@ unreachable from a game program or a behavior, and never on by default.
 """
 
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from enum import Enum
+from typing import ClassVar
 
-from crazyflie_behavior.behaviors.failsafe_test import is_at_take_off_height
+from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning, is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.programs.faults.fault_drone import FaultDrone
-from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE
+from crazyflie_behavior.safety.safety_layer import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
+from crazyflie_behavior.tuning import TuningGroup, overridable
 
 logger = logging.getLogger(__name__)
 
-HOVER_DURATION_BEFORE_FAULT = 3.0
-"""Seconds the drone hovers at the take-off height before the battery voltage is forged."""
-FORGED_BATTERY_VOLTAGE = LOW_BATTERY_VOLTAGE - 0.2
-"""Volts. Below the safety pre-check's limit."""
-CLIMB_FAULT_DOWN_RANGE = 0.05
-"""Meters: the climb trigger needs the down range at least this far (ADR-0049, ADR-0057). The reading dips
-to 0.000-0.003 m at spin-up, so the floor itself never counts."""
-CLIMB_FAULT_READINGS = 2
-"""Down range readings in a row that must be at least `CLIMB_FAULT_DOWN_RANGE`, so one bad sample doesn't
-fire it. Counted by reading, not by snapshot: a late reading can show up in two snapshots."""
+
+@dataclass(frozen=True, slots=True)
+class ForgedLowBatteryTuning(TuningGroup):
+    """The forged low battery's tuning values (ADR-0115)."""
+
+    NAME: ClassVar[str] = "forged_low_battery"
+
+    hover_duration_before_fault: float = overridable(3.0, lowest=0.0, unit="s")
+    """Seconds the drone hovers at the take-off height before the battery voltage is forged. Its override range
+    has no maximum: a wait past the failsafe test's `hover_time_limit` fails the test, which lands normally."""
+    forged_battery_voltage: float = SafetyTuning().low_battery_voltage - 0.2
+    """Volts. Below the safety pre-check's limit, by default the safety tuning's default."""
+    climb_fault_down_range: float = 0.05
+    """Meters: the climb trigger needs the down range at least this far (ADR-0049, ADR-0057). The reading dips
+    to 0.000-0.003 m at spin-up, so the floor itself never counts."""
+    climb_fault_readings: int = 2
+    """Down range readings in a row that must be at least `climb_fault_down_range`, so one bad sample doesn't
+    fire it. Counted by reading, not by snapshot: a late reading can show up in two snapshots."""
 
 
 class FaultTrigger(Enum):
     """When the fault is injected (ADR-0049)."""
 
     CLIMB = "climb"
-    """During the take-off's climb: the down range at least `CLIMB_FAULT_DOWN_RANGE`,
-    `CLIMB_FAULT_READINGS` in a row (Failsafe low)."""
+    """During the take-off's climb: the down range at least `climb_fault_down_range`,
+    `climb_fault_readings` in a row (Failsafe low)."""
     HOVER = "hover"
-    """After hovering at the take-off height for `HOVER_DURATION_BEFORE_FAULT` (Failsafe high)."""
+    """After hovering at the take-off height for `hover_duration_before_fault` (Failsafe high)."""
 
 
 class ForgedLowBatteryDrone(FaultDrone):
@@ -53,21 +63,22 @@ class ForgedLowBatteryDrone(FaultDrone):
     def __init__(
         self,
         drone: DroneInterface,
-        trigger: FaultTrigger = FaultTrigger.HOVER,
-        hover_duration_before_fault: float | None = None,
+        trigger: FaultTrigger,
+        *,
+        tuning: ForgedLowBatteryTuning,
+        failsafe_test_tuning: FailsafeTestTuning,
     ) -> None:
-        """`trigger`: when the fault is injected. `hover_duration_before_fault`: seconds, used
-        by the hover trigger; None means `HOVER_DURATION_BEFORE_FAULT`."""
+        """`trigger`: when the fault is injected. `failsafe_test_tuning`: the failsafe test's, for when the drone
+        counts as hovering at the take-off height."""
         super().__init__(drone)
         self._trigger = trigger
+        self._tuning = tuning
+        self._failsafe_test_tuning = failsafe_test_tuning
         self._clear_of_floor_readings = 0
-        """How many down range readings in a row have been at least `CLIMB_FAULT_DOWN_RANGE`, while flying."""
+        """How many down range readings in a row have been at least `climb_fault_down_range`, while flying."""
         self._last_down_range_arrival: float | None = None
         """The arrival time of the last down range reading counted, so a repeated one isn't counted twice."""
         self._has_climb_fault_started = False
-        self._hover_duration_before_fault = (
-            HOVER_DURATION_BEFORE_FAULT if hover_duration_before_fault is None else hover_duration_before_fault
-        )
         self._take_off_height: float | None = None
         """The height of the latest take-off sent."""
         self._hover_started_at: float | None = None
@@ -92,10 +103,11 @@ class ForgedLowBatteryDrone(FaultDrone):
         # The snapshot is frozen: this is a copy with the battery readings replaced, keeping the real
         # timestamps. Both are forged, so the pre-check fails at once (ADR-0069).
         previous = snapshot.previous_battery_voltage
+        forged_voltage = self._tuning.forged_battery_voltage
         return replace(
             snapshot,
-            battery_voltage=replace(battery_voltage, value=FORGED_BATTERY_VOLTAGE),
-            previous_battery_voltage=None if previous is None else replace(previous, value=FORGED_BATTERY_VOLTAGE),
+            battery_voltage=replace(battery_voltage, value=forged_voltage),
+            previous_battery_voltage=None if previous is None else replace(previous, value=forged_voltage),
         )
 
     def take_off(self, height: float) -> None:
@@ -111,7 +123,7 @@ class ForgedLowBatteryDrone(FaultDrone):
             self._hover_started_at = snapshot.time
         return (
             self._hover_started_at is not None
-            and snapshot.time - self._hover_started_at >= self._hover_duration_before_fault
+            and snapshot.time - self._hover_started_at >= self._tuning.hover_duration_before_fault
         )
 
     def _update_climb_trigger(self, snapshot: Snapshot) -> None:
@@ -128,10 +140,10 @@ class ForgedLowBatteryDrone(FaultDrone):
             and down is not None
             and down.value.status is RangeStatus.DISTANCE
             and down.value.distance is not None
-            and down.value.distance >= CLIMB_FAULT_DOWN_RANGE
+            and down.value.distance >= self._tuning.climb_fault_down_range
         )
         self._clear_of_floor_readings = self._clear_of_floor_readings + 1 if is_clear_of_floor else 0
-        if self._clear_of_floor_readings >= CLIMB_FAULT_READINGS:
+        if self._clear_of_floor_readings >= self._tuning.climb_fault_readings:
             self._has_climb_fault_started = True
 
     def _is_hovering(self, snapshot: Snapshot) -> bool:
@@ -139,4 +151,7 @@ class ForgedLowBatteryDrone(FaultDrone):
         position = snapshot.position_estimate
         if self._take_off_height is None or status is None or position is None:
             return False
-        return status.value.is_flying and is_at_take_off_height(position.value.z, self._take_off_height)
+        height_tolerance = self._failsafe_test_tuning.height_tolerance
+        return status.value.is_flying and is_at_take_off_height(
+            position.value.z, self._take_off_height, height_tolerance
+        )

@@ -47,11 +47,12 @@ request through the safety layer to the drone. Nothing skips a step.
 | `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`. All frozen (ADR-0018). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
+| `tuning.py` | `TuningGroup`, the base of every tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116). Each group is a frozen dataclass beside the code that uses it, built once at start-up and passed in. |
 | `log_helpers.py` | Helpers for log messages: `yes_or_no` puts a value into words (ADR-0100), and `Streak` tells when a repeating condition is new, for a line once per streak (ADR-0111). |
-| `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and the limits the safety layer and the adapters share. |
+| `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and `ReadingLimits`, the tuning group the safety layer and the adapters share (ADR-0115). |
 | `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |
-| `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). Crazyflie-only concepts stop here (ADR-0006). |
+| `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). The adapter's tuning groups are in `adapter_tuning.py` (ADR-0115). Crazyflie-only concepts stop here (ADR-0006). |
 | `drone/mock_adapter.py` | A fake drone with no physics, behind the same interface and the same buffer (ADR-0010, ADR-0011, ADR-0052). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
 | `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
@@ -59,7 +60,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/tick_step.py` | The order of one tick. |
 | `recording/` | A recording's format and reading it back (`encoding.py`), and the recorder (`recorder.py`): one JSON Lines file per run, written on the tick's thread. An error stops the recording, never the flight (ADR-0034, ADR-0087, ADR-0088). |
-| `programs/` | Putting it together: the clock, the drone, the safety layer, the behavior and the loop; logging; the interrupt signal; exit codes (ADR-0028). `faults/` holds the fault drones, for the test programs a fitness function lists (ADR-0041, ADR-0112). |
+| `programs/` | Putting it together: the clock, the drone, the safety layer, the behavior and the loop; the run's tuning groups, after any `--set` tuning overrides, logged and recorded (ADR-0115, ADR-0116); logging; the interrupt signal; exit codes (ADR-0028). `faults/` holds the fault drones, for the test programs a fitness function lists (ADR-0041, ADR-0112). |
 | `tools/` (repository root) | Standalone scripts that may use cflib. `src/` never imports them (ADR-0002). |
 | `analysis/` (repository root) | Scripts whose numbers or charts a committed doc cites. They read committed recordings only. `src/` never imports them, and they never import cflib (ADR-0092). |
 
@@ -118,17 +119,17 @@ layer, then the drone, then the shared values.
 
 | Module | May import, from the project |
 |---|---|
-| `geometry.py`, `log_helpers.py` (ADR-0100), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105) | nothing |
+| `geometry.py`, `log_helpers.py` (ADR-0100), `tuning.py` (ADR-0115), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105) | nothing |
 | `snapshot.py`, `safety/requests.py` | `geometry` |
-| `drone/interface.py` | `geometry`, `snapshot` |
+| `drone/interface.py` | `geometry`, `snapshot`, `tuning` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
 | `drone/crazyflie/` | the four rows above, its own modules, and cflib |
-| `drone/mock_adapter.py` | the same four rows, and `drone/crazyflie/bad_flow_zone.py` for the numbers it mimics |
-| `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface` |
-| `behaviors/` | `safety.requests`, `snapshot`, `geometry`, other behaviors |
+| `drone/mock_adapter.py` | the same four rows, and `drone/crazyflie/adapter_tuning.py` for the numbers it mimics |
+| `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
+| `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors |
 | `recording/` | `snapshot`, `geometry`, `safety` |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
-| `loop/tick_step.py` | `loop.tick_loop`, `behaviors.behavior`, `safety.safety_layer`, `drone.interface`, `recording` |
+| `loop/tick_step.py` | `loop.tick_loop`, `behaviors.behavior`, `safety.safety_layer`, `drone.interface`, `recording`, `tuning` |
 | `programs/` | anything in `src/` |
 
 Forbidden:
@@ -165,7 +166,7 @@ Forbidden:
 - **Tick rate:** 20 Hz, `TICK_RATE` (ADR-0023). Each due time is the previous
   one plus a tick period. After an overrun the next tick starts at once, and
   missed ticks are never caught up (ADR-0024).
-- **Hangs:** a tick longer than `HANG_TIMEOUT` writes every thread's stack
+- **Hangs:** a tick longer than the tick group's `hang_timeout` writes every thread's stack
   trace to the log. It only reports (ADR-0026, backlog #26).
 - **Telemetry periods** are matched to their sources: the state block and the
   down range faster than a tick, the Multi-ranger at the firmware's 10 Hz,
@@ -258,7 +259,7 @@ the repository until they're decided. Module names are working names.
 |---|---|---|
 | A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open |
 | Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are open |
-| Tuning values are grouped, passed in, and logged with every run. | Where constants live | An ADR |
+| Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
 | The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | An ADR |
 
 During a refactor, structure moves only toward this table, and only for a row

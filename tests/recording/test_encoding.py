@@ -20,7 +20,7 @@ from crazyflie_behavior.recording.encoding import (
     Recording,
     RecordingHeader,
     RequestAndVerdict,
-    TuningGroup,
+    TuningGroupRecord,
     decode_float,
     decode_header,
     decode_last_line,
@@ -173,7 +173,7 @@ HEADER = RecordingHeader(
     "hover",
     "mock",
     ("--chirp",),
-    (TuningGroup("safety", (("low_battery_voltage", 3.2),)),),
+    (TuningGroupRecord("safety", (("low_battery_voltage", 3.2),)),),
 )
 HEADER_LINE = as_line(encode_header(HEADER))
 TICK_LINE = as_line(encode_tick(full_tick()))
@@ -380,8 +380,8 @@ GOLDEN_HEADER = RecordingHeader(
     adapter="crazyflie",
     arguments=("--crazyflie", "--hover-seconds", "2.5"),
     tuning=(
-        TuningGroup("safety", (("low_battery_voltage", 3.2), ("battery_stale_after", 3.0))),
-        TuningGroup("drone_profile", (("thrust_base", 43_000),)),
+        TuningGroupRecord("safety", (("low_battery_voltage", 3.2), ("battery_stale_after", 3.0))),
+        TuningGroupRecord("drone_profile", (("thrust_base", 43_000),)),
     ),
 )
 """Its tuning values include a whole-number float and an integer, so a change in how either is written shows."""

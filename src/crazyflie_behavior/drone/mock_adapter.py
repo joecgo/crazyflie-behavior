@@ -4,14 +4,14 @@ It answers commands instantly with no physics: `move_to` teleports, and
 `set_velocity` moves the drone exactly. It writes its made-up telemetry
 through the same `TelemetryBuffer` as every other adapter.
 
-It mocks the Crazyflie adapter, so it uses that adapter's numbers for the
-bad-flow zone (ADR-0048, ADR-0055, ADR-0077). A take-off climbs level at
-`INITIAL_CLIMB_SPEED` to the final descent height. There, with flow, it
+It mocks the Crazyflie adapter, so it uses that adapter's take-off and landing
+group for the bad-flow zone (ADR-0048, ADR-0055, ADR-0077, ADR-0115). A take-off
+climbs level at `initial_climb_speed` to the final descent height. There, with flow, it
 teleports to its height; without flow it lands, as the Crazyflie adapter does.
 A test can darken the floor with `set_dark_floor` (no flow below a height) or
 cut the flow with `cut_flow`: the velocity uncertainty is then high (ADR-0054).
 A landing teleports down to the final descent height, then descends level at
-`FINAL_DESCENT_SPEED` to the floor. During those level parts it ignores every
+`final_descent_speed` to the floor. During those level parts it ignores every
 command but land and the motor stops, as the Crazyflie adapter does (ADR-0056).
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, for
@@ -50,11 +50,7 @@ those (ADR-0083).
 import logging
 import math
 
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
-)
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE, after_first_snapshot
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
@@ -90,11 +86,16 @@ and the drone drops."""
 class MockAdapter(DroneInterface):
     """A fake drone that does exactly what it's told, instantly."""
 
-    def __init__(self, clock: Clock, *, take_over_flight: bool = False) -> None:
-        """`take_over_flight`: the rescue landing's setting (ADR-0038). `connect()` then finds the
+    def __init__(
+        self, clock: Clock, *, take_off_and_landing_tuning: TakeOffAndLandingTuning, take_over_flight: bool = False
+    ) -> None:
+        """`take_off_and_landing_tuning`: the run's, which the Crazyflie adapter would have (ADR-0115).
+
+        `take_over_flight`: the rescue landing's setting (ADR-0038). `connect()` then finds the
         drone armed and hovering at `TAKEN_OVER_HEIGHT`, as if a program had been lost with it
         in the air, so the rescue landing has something to land."""
         self._clock = clock
+        self._tuning = take_off_and_landing_tuning
         self._take_over_flight = take_over_flight
         self._telemetry = TelemetryBuffer(clock)
         # Names of the commands received, in order, for tests to check.
@@ -226,14 +227,15 @@ class MockAdapter(DroneInterface):
     def take_off(self, height: float) -> None:
         sent_at = self._time_for_commands()
         self.command_log.append("take_off")
-        if height <= FINAL_DESCENT_HEIGHT:
+        final_descent_height = self._tuning.final_descent_height
+        if height <= final_descent_height:
             raise ValueError(
-                f"Take-off height must be above the final descent height, {FINAL_DESCENT_HEIGHT:g} m: {height}"
+                f"Take-off height must be above the final descent height, {final_descent_height:g} m: {height}"
             )
         if self._is_armed and not self._is_flying:
             self._is_flying = True
             self._climb_height = height
-            self._start_level_part(INITIAL_CLIMB_SPEED, sent_at)
+            self._start_level_part(self._tuning.initial_climb_speed, sent_at)
 
     @after_first_snapshot
     def land(self) -> None:
@@ -319,7 +321,7 @@ class MockAdapter(DroneInterface):
         self._apply_setpoint_timeout(snapshot.time)
         if self._is_flying:
             self._position = self._position + self._velocity * snapshot.dt
-        if self._climb_height is not None and self._position.z >= FINAL_DESCENT_HEIGHT:
+        if self._climb_height is not None and self._position.z >= self._tuning.final_descent_height:
             if self._has_flow():
                 # The initial climb is over: the high-level climb to the height, teleported.
                 self._position = Vector3(self._position.x, self._position.y, self._climb_height)
@@ -370,10 +372,11 @@ class MockAdapter(DroneInterface):
         """`sent_at`: when its first level setpoint goes out."""
         # The landing approach, teleported. During the initial climb the final descent starts from
         # where the drone is, at most the final descent height (ADR-0049).
-        self._position = Vector3(self._position.x, self._position.y, min(self._position.z, FINAL_DESCENT_HEIGHT))
+        height = min(self._position.z, self._tuning.final_descent_height)
+        self._position = Vector3(self._position.x, self._position.y, height)
         self._climb_height = None
         self._is_in_final_descent = True
-        self._start_level_part(-FINAL_DESCENT_SPEED, sent_at)
+        self._start_level_part(-self._tuning.final_descent_speed, sent_at)
 
     def _has_flow(self) -> bool:
         return not self._is_flow_cut and self._position.z >= self._dark_floor_height

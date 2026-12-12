@@ -18,10 +18,6 @@ from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
 logger = logging.getLogger(__name__)
 
-HANG_TIMEOUT = 1.0
-"""Seconds a tick may run before the hang watchdog reports it (ADR-0026). Well
-below the firmware's ~2 s setpoint timeout, so the report comes before a drop."""
-
 
 class TickStep(ABC):
     """What one tick does, in a fixed order. The tick loop calls it once per tick."""
@@ -51,10 +47,10 @@ class HangWatchdog:
     It writes every thread's stack trace to `file`, the run's log file, and
     only reports: acting on a hang is backlog #26. It uses `faulthandler`,
     which runs in C, so it works even when Python itself is stuck. It counts
-    real time, not the injected clock.
+    real time, not the injected clock. `timeout` is the tick tuning's `hang_timeout` (ADR-0115).
     """
 
-    def __init__(self, file: TextIO, timeout: float = HANG_TIMEOUT) -> None:
+    def __init__(self, file: TextIO, timeout: float) -> None:
         if timeout <= 0.0:
             raise ValueError(f"The hang timeout must be positive: {timeout}")
         # faulthandler writes to the operating system's file descriptor, so

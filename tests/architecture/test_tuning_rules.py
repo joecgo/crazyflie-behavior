@@ -1,22 +1,23 @@
-"""Fitness functions for ADR-0115: a constant with a number in it is a tuning value a run logs, or is listed.
+"""Fitness functions for ADR-0115: a tuning value is a field of a tuning group, never a module constant, and every
+tuning group is built by a run, so its values are logged and recorded.
 
-The constants are read from the source files. The tuning values' names come from calling the programs' own
-functions. A module-level constant with a number written in its value must have its name, in lower case, in a
-tuning group, or be in NOT_TUNING_VALUES with the reason. One computed only from other constants isn't checked:
+The constants are read from the source files. A module-level constant with a number written in its value must be
+in NOT_TUNING_VALUES with the reason it isn't a tuning value. One computed only from other constants isn't checked:
 they are.
 """
 
 import ast
+import importlib
+import pkgutil
 import re
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
-from crazyflie_behavior.behaviors.hover_test import TAKE_OFF_HEIGHT
-from crazyflie_behavior.programs.failsafe import FAILSAFE_TAKE_OFF_HEIGHT, failsafe_tuning_groups
-from crazyflie_behavior.programs.hover import hover_test_tuning_group
-from crazyflie_behavior.programs.rescue_landing import rescue_landing_tuning_group
-from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
+import crazyflie_behavior
+from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.tuning import TuningGroup
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
@@ -62,19 +63,6 @@ NOT_TUNING_VALUES: dict[str, str] = {
 }
 """Number constants that aren't tuning values, as "path::NAME": why."""
 
-SHARED_NAMES = {"HEIGHT_TOLERANCE": ["behaviors/failsafe_test.py", "behaviors/hover_test.py"]}
-"""Tuning values' names that more than one file uses. Each file's constant is in its own program's tuning group."""
-
-
-def tuning_value_names() -> set[str]:
-    groups = (
-        *shared_tuning_groups(),
-        hover_test_tuning_group(TAKE_OFF_HEIGHT),
-        *failsafe_tuning_groups(FAILSAFE_TAKE_OFF_HEIGHT),
-        rescue_landing_tuning_group(),
-    )
-    return {name for group in groups for name, _ in group.values}
-
 
 def has_a_number(value: ast.expr) -> bool:
     return any(
@@ -101,30 +89,14 @@ def number_constants(root: Path = PACKAGE_ROOT) -> list[str]:
     return found
 
 
-def test_every_number_constant_is_a_tuning_value_or_listed() -> None:
-    names = tuning_value_names()
-    unlogged = [
-        constant
-        for constant in number_constants()
-        if constant not in NOT_TUNING_VALUES and constant.split("::")[1].lstrip("_").lower() not in names
-    ]
+def test_every_number_constant_is_listed_as_not_a_tuning_value() -> None:
+    unlisted = [constant for constant in number_constants() if constant not in NOT_TUNING_VALUES]
 
-    assert unlogged == [], "add each to a shared or a program's own tuning group, or to NOT_TUNING_VALUES with why"
-
-
-def test_no_two_files_share_a_tuning_values_name() -> None:
-    """The rule above goes by name, so a second file's constant would pass it without being logged."""
-    paths_by_name: dict[str, list[str]] = {}
-    for constant in number_constants():
-        if constant not in NOT_TUNING_VALUES:
-            path, name = constant.split("::")
-            paths_by_name.setdefault(name.lstrip("_"), []).append(path)
-
-    assert {name: paths for name, paths in paths_by_name.items() if len(paths) > 1} == SHARED_NAMES
+    assert unlisted == [], "make each a field of a tuning group, or add it to NOT_TUNING_VALUES with why"
 
 
 def test_the_constant_scanner_sees_a_real_constant() -> None:
-    assert "safety/safety_layer.py::LOW_BATTERY_VOLTAGE" in number_constants()
+    assert "timing/tick_rate.py::TICK_RATE" in number_constants()
 
 
 @pytest.mark.parametrize(
@@ -138,3 +110,32 @@ def test_the_constant_scanner_sees_every_form_of_a_constant(source: str, tmp_pat
     [constant] = number_constants(tmp_path)
 
     assert constant.removeprefix("module.py::").lstrip("_") == "LIMIT"
+
+
+def every_module() -> list[ModuleType]:
+    """Every module under src/crazyflie_behavior, imported."""
+    return [
+        importlib.import_module(module.name)
+        for module in pkgutil.walk_packages(crazyflie_behavior.__path__, prefix="crazyflie_behavior.")
+    ]
+
+
+def test_every_tuning_group_is_in_a_run() -> None:
+    """In the shared groups or a program's own: a group no run builds is never logged, recorded or set."""
+    modules = every_module()
+    every_group = {
+        value
+        for module in modules
+        for value in vars(module).values()
+        if isinstance(value, type)
+        and issubclass(value, TuningGroup)
+        and value is not TuningGroup
+        and value.__module__ == module.__name__
+    }
+    own_groups: tuple[TuningGroup, ...] = tuple(
+        group for module in modules for group in getattr(module, "OWN_TUNING_DEFAULTS", ())
+    )
+    in_a_run = {type(group) for group in (*SharedTuning().groups(), *own_groups)}
+
+    assert every_group, "the scan found no tuning group"
+    assert every_group - in_a_run == set()

@@ -1,94 +1,136 @@
-"""The tuning values every run logs at start-up and keeps in its recording's header (ADR-0115).
-
-Each run has these shared tuning groups, and its program's own groups if it has any. A value's name is its
-constant's name in lower case.
-
-TODO: each group is read from module constants until the packages that use them hold them as dataclasses
-(ADR-0115's phase 2, backlog #194).
+"""The tuning groups a run builds once at start-up, logs, records and passes down, after its tuning overrides
+(ADR-0115, ADR-0116).
 """
 
-from crazyflie_behavior.drone import interface
-from crazyflie_behavior.drone.crazyflie import adapter, bad_flow_zone, link, log_blocks, take_off_and_landing, touchdown
-from crazyflie_behavior.loop import tick_loop, tick_step
-from crazyflie_behavior.recording.encoding import TuningGroup
-from crazyflie_behavior.safety import safety_layer
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass, field, fields, replace
+
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
+    DroneProfile,
+    LinkTuning,
+    LogPeriods,
+    TakeOffAndLandingTuning,
+)
+from crazyflie_behavior.drone.interface import ReadingLimits
+from crazyflie_behavior.loop.tick_step import TickTuning
+from crazyflie_behavior.recording.encoding import TuningGroupRecord
+from crazyflie_behavior.safety.safety_layer import SafetyTuning
+from crazyflie_behavior.tuning import TuningGroup, override_range, tuning_values
 
 
-def shared_tuning_groups() -> tuple[TuningGroup, ...]:
-    """The tuning groups every run logs, whichever adapter and program it uses."""
-    return (
-        TuningGroup(
-            "reading_limits",
-            (
-                ("stale_after", interface.STALE_AFTER),
-                ("touchdown_down_range", interface.TOUCHDOWN_DOWN_RANGE),
-                ("flow_velocity_uncertainty", interface.FLOW_VELOCITY_UNCERTAINTY),
-                ("floor_max_speed", interface.FLOOR_MAX_SPEED),
-            ),
-        ),
-        TuningGroup(
-            "safety",
-            (
-                ("battery_stale_after", safety_layer.BATTERY_STALE_AFTER),
-                ("low_battery_voltage", safety_layer.LOW_BATTERY_VOLTAGE),
-                ("battery_sag_voltage", safety_layer.BATTERY_SAG_VOLTAGE),
-                ("take_off_max_distance_from_reset_point", safety_layer.TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT),
-                ("velocity_uncertainty_limit_per_meter", safety_layer.VELOCITY_UNCERTAINTY_LIMIT_PER_METER),
-                ("max_velocity_uncertainty_limit", safety_layer.MAX_VELOCITY_UNCERTAINTY_LIMIT),
-            ),
-        ),
-        TuningGroup(
-            "take_off_and_landing",
-            (
-                ("initial_climb_speed", bad_flow_zone.INITIAL_CLIMB_SPEED),
-                ("final_descent_speed", bad_flow_zone.FINAL_DESCENT_SPEED),
-                ("final_descent_height", bad_flow_zone.FINAL_DESCENT_HEIGHT),
-                ("initial_climb_time_limit", bad_flow_zone.INITIAL_CLIMB_TIME_LIMIT),
-                ("landing_approach_aim_below", take_off_and_landing.LANDING_APPROACH_AIM_BELOW),
-                ("landing_approach_backup_time", take_off_and_landing.LANDING_APPROACH_BACKUP_TIME),
-                ("landing_approach_speed", take_off_and_landing.LANDING_APPROACH_SPEED),
-                ("take_off_height_speed", take_off_and_landing.TAKE_OFF_HEIGHT_SPEED),
-                ("hover_settle_duration", take_off_and_landing.HOVER_SETTLE_DURATION),
-                ("min_move_duration", take_off_and_landing.MIN_MOVE_DURATION),
-                ("take_off_status_grace", take_off_and_landing.TAKE_OFF_STATUS_GRACE),
-                ("touchdown_hold", touchdown.TOUCHDOWN_HOLD),
-                ("recent_down_range_window", touchdown.RECENT_DOWN_RANGE_WINDOW),
-                ("final_descent_time_margin", touchdown.FINAL_DESCENT_TIME_MARGIN),
-                ("height_if_unknown", touchdown.HEIGHT_IF_UNKNOWN),
-                ("last_resort_landing_speed", adapter.LAST_RESORT_LANDING_SPEED),
-                ("low_light_image_quality", adapter.LOW_LIGHT_IMAGE_QUALITY),
-            ),
-        ),
-        TuningGroup(
-            "link",
-            (
-                ("open_link_time_limit", link.OPEN_LINK_TIME_LIMIT),
-                ("parameters_time_limit", link.PARAMETERS_TIME_LIMIT),
-                ("close_link_time_limit", link.CLOSE_LINK_TIME_LIMIT),
-                ("telemetry_wait_time_limit", adapter.TELEMETRY_WAIT_TIME_LIMIT),
-                ("not_flying_time_limit", adapter.NOT_FLYING_TIME_LIMIT),
-                ("wait_after_silence", adapter.WAIT_AFTER_SILENCE),
-            ),
-        ),
-        TuningGroup(
-            "log_periods",
-            (
-                ("state_period_ms", log_blocks.STATE_PERIOD_MS),
-                ("down_range_period_ms", log_blocks.DOWN_RANGE_PERIOD_MS),
-                ("multiranger_period_ms", log_blocks.MULTIRANGER_PERIOD_MS),
-                ("battery_period_ms", log_blocks.BATTERY_PERIOD_MS),
-                ("diagnostic_period_ms", log_blocks.DIAGNOSTIC_PERIOD_MS),
-                ("controller_period_ms", log_blocks.CONTROLLER_PERIOD_MS),
-                ("take_off_block_period_ms", log_blocks.TAKE_OFF_BLOCK_PERIOD_MS),
-                ("take_off_block_duration", log_blocks.TAKE_OFF_BLOCK_DURATION),
-            ),
-        ),
-        TuningGroup("drone_profile", (("thrust_base", link.THRUST_BASE),)),
-        TuningGroup(
-            "tick",
-            (
-                ("flight_end_time_limit", tick_step.FLIGHT_END_TIME_LIMIT),
-                ("hang_timeout", tick_loop.HANG_TIMEOUT),
-            ),
-        ),
+@dataclass(frozen=True, slots=True)
+class SharedTuning:
+    """The tuning groups every run has, whichever adapter and program it uses. Each is built once, so the safety
+    layer and the adapter get the same reading limits."""
+
+    reading_limits: ReadingLimits = field(default_factory=ReadingLimits)
+    safety: SafetyTuning = field(default_factory=SafetyTuning)
+    take_off_and_landing: TakeOffAndLandingTuning = field(default_factory=TakeOffAndLandingTuning)
+    link: LinkTuning = field(default_factory=LinkTuning)
+    log_periods: LogPeriods = field(default_factory=LogPeriods)
+    drone_profile: DroneProfile = field(default_factory=DroneProfile)
+    tick: TickTuning = field(default_factory=TickTuning)
+
+    def groups(self) -> tuple[TuningGroup, ...]:
+        """In the order the log lists them."""
+        return (
+            self.reading_limits,
+            self.safety,
+            self.take_off_and_landing,
+            self.link,
+            self.log_periods,
+            self.drone_profile,
+            self.tick,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TuningOverride:
+    """A tuning value set for one run with `--set`, and its default (ADR-0116)."""
+
+    group: str
+    name: str
+    value: float | int
+    default: float | int
+
+
+@dataclass(frozen=True, slots=True)
+class RunTuning:
+    """A run's tuning groups, after its tuning overrides: the shared ones, then its program's own."""
+
+    shared: SharedTuning
+    own: tuple[TuningGroup, ...]
+    overrides: tuple[TuningOverride, ...] = ()
+
+    def groups(self) -> tuple[TuningGroup, ...]:
+        return (*self.shared.groups(), *self.own)
+
+    def own_group[G: TuningGroup](self, kind: type[G]) -> G:
+        """The program's own group of this kind. Raises LookupError if the run has none: a bug in the program."""
+        for group in self.own:
+            if isinstance(group, kind):
+                return group
+        raise LookupError(f"This run has no {kind.NAME} tuning group")
+
+    def records(self) -> tuple[TuningGroupRecord, ...]:
+        """The groups as the recording's header keeps them."""
+        return tuple(TuningGroupRecord(group.NAME, tuning_values(group)) for group in self.groups())
+
+    def override_of(self, group: str, name: str) -> TuningOverride | None:
+        """The tuning override of `group.name`, if this run has one."""
+        return next((o for o in self.overrides if (o.group, o.name) == (group, name)), None)
+
+
+def tuning_with_overrides(
+    shared: SharedTuning, own: tuple[TuningGroup, ...], set_arguments: Sequence[str]
+) -> RunTuning:
+    """The run's tuning: `shared` and `own` with each `--set GROUP.NAME=VALUE` applied (ADR-0116).
+
+    Raises ValueError with the reason for the first one refused: no such group or value, no override range,
+    a value that isn't a finite number or is outside the range, or the same value set twice.
+    """
+    groups = (*shared.groups(), *own)
+    groups_by_name = {group.NAME: group for group in groups}
+    if len(groups_by_name) != len(groups):
+        raise RuntimeError(f"Two tuning groups share a name: {[group.NAME for group in groups]}")  # a bug
+    overrides: list[TuningOverride] = []
+    for argument in set_arguments:
+        override = _tuning_override(argument, groups_by_name)
+        if any((o.group, o.name) == (override.group, override.name) for o in overrides):
+            raise ValueError(f"{override.group}.{override.name} is set twice")
+        overrides.append(override)
+        group = groups_by_name[override.group]
+        groups_by_name[override.group] = replace(group, **{override.name: override.value})
+    overridden_shared = replace(
+        shared,
+        **{value_field.name: groups_by_name[getattr(shared, value_field.name).NAME] for value_field in fields(shared)},
     )
+    return RunTuning(overridden_shared, tuple(groups_by_name[group.NAME] for group in own), tuple(overrides))
+
+
+def _tuning_override(argument: str, groups_by_name: dict[str, TuningGroup]) -> TuningOverride:
+    """One `--set` argument as a tuning override, or ValueError with why it's refused (ADR-0116)."""
+    target, equals, value_text = argument.partition("=")
+    group_name, dot, name = target.partition(".")
+    if not (equals and dot and group_name and name and value_text):
+        raise ValueError(f"expected GROUP.NAME=VALUE: {argument}")
+    group = groups_by_name.get(group_name)
+    if group is None:
+        raise ValueError(f"no tuning group is named {group_name}")
+    try:
+        value_range = override_range(group, name)
+    except KeyError:
+        raise ValueError(f"{group_name} has no tuning value named {name}") from None
+    if value_range is None:
+        raise ValueError(f"{group_name}.{name} has no override range, so it can't be set for one run")
+    default: float | int = getattr(group, name)
+    try:
+        value = int(value_text) if isinstance(default, int) else float(value_text)
+    except ValueError:
+        raise ValueError(f"{group_name}.{name} must be a number: {value_text}") from None
+    if not math.isfinite(value):
+        raise ValueError(f"{group_name}.{name} must be finite: {value_text}")
+    if value not in value_range:
+        raise ValueError(f"{group_name}.{name} must be {value_range}: {value_text}")
+    return TuningOverride(group_name, name, value, default)

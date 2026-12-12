@@ -15,24 +15,11 @@ import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import DroneProfile, LinkTuning
 from crazyflie_behavior.drone.crazyflie.time_limit import run_with_time_limit
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
-
-# Time limits for connecting (ADR-0029) and closing (ADR-0114). VERIFY at the bench, and measure (backlog #25).
-OPEN_LINK_TIME_LIMIT = 15.0
-"""Seconds to open the link and get the drone's variable lists. A first connect,
-with nothing cached, downloads more."""
-PARAMETERS_TIME_LIMIT = 10.0
-"""Seconds to read the parameter values."""
-CLOSE_LINK_TIME_LIMIT = 5.0
-"""Seconds for cflib's `close_link()`, whose wait a link lost during the close can leave with no end; ADR-0114 says
-how it adds up. Closing only the radio link has no time limit (backlog #193)."""
-
-THRUST_BASE = 43_000
-"""Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's
-motor outputs."""
 
 _THRUST_BASE_PARAMETER = "posCtlPid.thrustBase"
 
@@ -44,16 +31,27 @@ class CrazyflieLink:
     _are_drivers_initialized: ClassVar[bool] = False
     """On the class, not each link: `connect()` builds a new link, and cflib's driver list is one for the program."""
 
-    def __init__(self, clock: Clock, uri: str, cache_directory: str, *, take_over_flight: bool) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        uri: str,
+        cache_directory: str,
+        *,
+        take_over_flight: bool,
+        link_tuning: LinkTuning,
+        drone_profile: DroneProfile,
+    ) -> None:
         """`take_over_flight`: leave the thrust base as it is, since the drone may be flying (ADR-0061)."""
         self._clock = clock
+        self._link_tuning = link_tuning
+        self._drone_profile = drone_profile
         self._uri = uri
         self._cache_directory = cache_directory
         self._take_over_flight = take_over_flight
         self._sync_crazyflie: SyncCrazyflie | None = None
         self._is_thrust_base_confirmed = False
-        """The drone's latest report of its thrust base was THRUST_BASE (ADR-0061). Written on cflib's
-        receive thread."""
+        """The drone's latest report of its thrust base was the drone profile's `thrust_base` (ADR-0061). Written on
+        cflib's receive thread."""
         self._lost_link_message: str | None = None
         """cflib's message for a lost link (ADR-0084). Written on whichever thread cflib reports it from."""
         self._is_lost_link_raised = False
@@ -97,7 +95,7 @@ class CrazyflieLink:
         run_with_time_limit(
             "Opening the link",
             sync_crazyflie.open_link,  # raises if it can't connect
-            OPEN_LINK_TIME_LIMIT,
+            self._link_tuning.open_link_time_limit,
             advice="Check the Crazyflie is switched on, charged and in range.",
             clock=self._clock,
             # Stop a connection still under way, without cflib's zero-thrust
@@ -108,7 +106,7 @@ class CrazyflieLink:
         run_with_time_limit(
             "Reading the parameters",
             sync_crazyflie.wait_for_params,
-            PARAMETERS_TIME_LIMIT,
+            self._link_tuning.parameters_time_limit,
             advice="The link may have dropped: check the Crazyflie is still switched on.",
             clock=self._clock,
         )
@@ -139,7 +137,7 @@ class CrazyflieLink:
                         "Closing the link",
                         # A link lost during the close can leave its wait with no end.
                         self._sync_crazyflie.close_link,
-                        CLOSE_LINK_TIME_LIMIT,
+                        self._link_tuning.close_link_time_limit,
                         advice="Abandoned: the drone is on the floor, and the Crazyradio is freed when the program "
                         "exits.",
                         clock=self._clock,
@@ -190,7 +188,8 @@ class CrazyflieLink:
         return False
 
     def write_thrust_base(self) -> None:
-        """Write THRUST_BASE and log what the drone reports back, unless taking over a flight (ADR-0061)."""
+        """Write the drone profile's `thrust_base` and log what the drone reports back, unless taking over a flight
+        (ADR-0061)."""
         if self._take_over_flight:
             # The drone may be flying: a new base would change its thrust at once.
             logger.info("Thrust base left as it is: the drone may be flying.")
@@ -199,7 +198,7 @@ class CrazyflieLink:
         group, name = _THRUST_BASE_PARAMETER.split(".")
         param.add_update_callback(group=group, name=name, cb=self._on_thrust_base_reported)
         try:
-            param.set_value(_THRUST_BASE_PARAMETER, THRUST_BASE)
+            param.set_value(_THRUST_BASE_PARAMETER, self._drone_profile.thrust_base)
         except (KeyError, AttributeError):
             # cflib raises these for a parameter the firmware lacks or can't write, and once the link is
             # lost. The take-off warns and flies on without it.
@@ -209,11 +208,12 @@ class CrazyflieLink:
     def _on_thrust_base_reported(self, name: str, value: str) -> None:
         # cflib calls this on its receive thread, inside its parameter writer: an exception here would block
         # every later parameter write. So the value is compared as text, never parsed.
-        self._is_thrust_base_confirmed = value == str(THRUST_BASE)
+        thrust_base = self._drone_profile.thrust_base
+        self._is_thrust_base_confirmed = value == str(thrust_base)
         if self._is_thrust_base_confirmed:
             logger.info("Thrust base confirmed: the drone reports %s.", value)
         else:
-            logger.warning("Thrust base not confirmed: the drone reports %s, not %d.", value, THRUST_BASE)
+            logger.warning("Thrust base not confirmed: the drone reports %s, not %d.", value, thrust_base)
 
     def raise_if_lost(self) -> None:
         """Raise after a lost link, so the run ends with an error (ADR-0084)."""

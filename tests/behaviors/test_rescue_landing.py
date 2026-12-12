@@ -4,9 +4,10 @@ import logging
 from dataclasses import replace
 
 import pytest
+from tests.default_tuning import RESCUE_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 
-from crazyflie_behavior.behaviors.rescue_landing import LANDING_TIME_LIMIT, RescueLanding
+from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import CommandRequest, Land, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -52,7 +53,7 @@ def snapshot(time: float, status: DroneStatus) -> Snapshot:
 
 def test_it_requests_the_landing_once_then_waits_while_the_drone_reports_flying() -> None:
     safety_layer = SafetyLayerStandIn()
-    rescue_landing = RescueLanding()
+    rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 
     assert not rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
     assert not rescue_landing.tick(snapshot(0.05, FLYING), safety_layer)
@@ -63,7 +64,7 @@ def test_it_requests_the_landing_once_then_waits_while_the_drone_reports_flying(
 
 def test_it_is_done_once_the_drone_no_longer_reports_flying(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn()
-    rescue_landing = RescueLanding()
+    rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
     rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
     with caplog.at_level(logging.INFO):
@@ -76,7 +77,7 @@ def test_it_is_done_once_the_drone_no_longer_reports_flying(caplog: pytest.LogCa
 
 def test_a_refused_landing_ends_it_with_an_error_naming_the_reason(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="the flight is over")
-    rescue_landing = RescueLanding()
+    rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 
     with caplog.at_level(logging.ERROR):
         is_done = rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
@@ -87,12 +88,14 @@ def test_a_refused_landing_ends_it_with_an_error_naming_the_reason(caplog: pytes
     assert safety_layer.requests == [Land()]  # it doesn't ask again
 
 
-@pytest.mark.parametrize(("time", "is_past_the_limit"), limit_cases_in_seconds(LANDING_TIME_LIMIT))
+@pytest.mark.parametrize(
+    ("time", "is_past_the_limit"), limit_cases_in_seconds(RESCUE_LANDING_TUNING.landing_time_limit)
+)
 def test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit(
     time: float, is_past_the_limit: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     safety_layer = SafetyLayerStandIn()
-    rescue_landing = RescueLanding()
+    rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
     rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
     with caplog.at_level(logging.ERROR):
@@ -107,4 +110,4 @@ def test_a_tick_without_a_drone_status_is_a_bug_the_safety_pre_check_rules_out()
     no_status = replace(snapshot(0.0, FLYING), drone_status=None)
 
     with pytest.raises(RuntimeError, match="without a drone status"):
-        RescueLanding().tick(no_status, SafetyLayerStandIn())
+        RescueLanding(RESCUE_LANDING_TUNING).tick(no_status, SafetyLayerStandIn())

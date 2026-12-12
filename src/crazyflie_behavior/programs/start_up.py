@@ -22,14 +22,16 @@ from types import FrameType, TracebackType
 from typing import Any, Self, TextIO
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION, TAKE_OFF_BLOCK_PERIOD_MS
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.programs.console_output import console_output
-from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroup
+from crazyflie_behavior.programs.tuning_values import RunTuning, SharedTuning, tuning_with_overrides
+from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroupRecord
 from crazyflie_behavior.recording.recorder import Recorder, read_code_version
 from crazyflie_behavior.timing.clock import Clock
+from crazyflie_behavior.tuning import TuningGroup, tuning_values
 
 logger = logging.getLogger(__name__)
 
@@ -62,33 +64,69 @@ _SignalHandler = Callable[[int, FrameType | None], Any] | int | signal.Handlers 
 def make_drone(
     use_crazyflie: bool,
     clock: Clock,
+    shared_tuning: SharedTuning,
     *,
     take_over_flight: bool = False,
     is_take_off_log_enabled: bool = False,
 ) -> DroneInterface:
-    """The real Crazyflie only when asked for, otherwise the mock adapter (ADR-0028).
+    """The real Crazyflie only when asked for, otherwise the mock adapter (ADR-0028), each with the run's shared
+    tuning groups (ADR-0115).
 
     `take_over_flight` is for the rescue landing program only (ADR-0038). With `is_take_off_log_enabled`, the
     Crazyflie adapter runs its take-off block (ADR-0063), which the mock adapter doesn't have.
     """
     if use_crazyflie:
         return CrazyflieAdapter(
-            clock, take_over_flight=take_over_flight, is_take_off_log_enabled=is_take_off_log_enabled
+            clock,
+            reading_limits=shared_tuning.reading_limits,
+            take_off_and_landing_tuning=shared_tuning.take_off_and_landing,
+            link_tuning=shared_tuning.link,
+            log_periods=shared_tuning.log_periods,
+            drone_profile=shared_tuning.drone_profile,
+            take_over_flight=take_over_flight,
+            is_take_off_log_enabled=is_take_off_log_enabled,
         )
-    return MockAdapter(clock, take_over_flight=take_over_flight)
+    return MockAdapter(
+        clock, take_off_and_landing_tuning=shared_tuning.take_off_and_landing, take_over_flight=take_over_flight
+    )
 
 
 def add_take_off_log_option(parser: argparse.ArgumentParser) -> None:
     """`--take-off-log`, for the hover, failsafe and bench programs (ADR-0063, ADR-0065)."""
+    log_periods = LogPeriods()  # the defaults: help comes before any tuning override
     parser.add_argument(
         "--take-off-log",
         action="store_true",
         dest="is_take_off_log_enabled",
         help=(
-            f"run the take-off block: attitude and motor power to the log file every {TAKE_OFF_BLOCK_PERIOD_MS} ms, "
-            f"for {TAKE_OFF_BLOCK_DURATION:g} s from connecting and from each take-off (the Crazyflie only)"
+            "run the take-off block: attitude and motor power to the log file every "
+            f"{log_periods.take_off_block_period_ms} ms, for {log_periods.take_off_block_duration:g} s from "
+            "connecting and from each take-off (the Crazyflie only)"
         ),
     )
+
+
+def add_set_option(parser: argparse.ArgumentParser) -> None:
+    """`--set GROUP.NAME=VALUE`, for every program: a tuning override, repeatable (ADR-0116)."""
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        dest="tuning_overrides",
+        metavar="GROUP.NAME=VALUE",
+        help="set a tuning value for this run, within its override range; repeat for more than one",
+    )
+
+
+def tuning_for_run(
+    parser: argparse.ArgumentParser, set_arguments: list[str], own: tuple[TuningGroup, ...]
+) -> RunTuning:
+    """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
+    connecting (ADR-0116)."""
+    try:
+        return tuning_with_overrides(SharedTuning(), own, set_arguments)
+    except ValueError as error:
+        parser.error(f"--set: {error}")
 
 
 def take_off_log_description(use_crazyflie: bool) -> str:
@@ -112,7 +150,7 @@ def run_program(
     drone: DroneInterface,
     tick_step: TickStep,
     clock: Clock,
-    tuning: tuple[TuningGroup, ...],
+    tuning: RunTuning,
     recorder: Recorder | None = None,
 ) -> int:
     """Run a program: its log and its recording, then the tick loop between connecting and disconnecting.
@@ -123,15 +161,22 @@ def run_program(
     Every error goes to the log with its stack trace (ADR-0020).
     The recording, if `recorder` is given, has its log file's name (ADR-0088). Before connecting, the log gets
     the code version, the Python and cflib versions and the `tuning` values, which the recording keeps too
-    (ADR-0115).
+    (ADR-0115). The hang watchdog takes its time limit from `tuning`'s tick group.
     """
     with logging_for_run(program_name) as log_file, quick_edit_off():
         try:
             logger.info("%s", description)
             code_version = read_code_version()
             log_versions_and_tuning(code_version, tuning)
-            with _recording(recorder, program_name, log_file, code_version, tuning):
-                run_tick_loop(drone, tick_step, clock, log_file, None if recorder is None else recorder.write_tick)
+            with _recording(recorder, program_name, log_file, code_version, tuning.records()):
+                run_tick_loop(
+                    drone,
+                    tick_step,
+                    clock,
+                    log_file,
+                    tuning.shared.tick.hang_timeout,
+                    None if recorder is None else recorder.write_tick,
+                )
         except KeyboardInterrupt as interrupt:
             if interrupt.__context__ is not None:
                 # The interrupt signal came while an error was being handled: log that error too (ADR-0020).
@@ -148,8 +193,9 @@ def run_program(
     return EXIT_OK
 
 
-def log_versions_and_tuning(code_version: CodeVersion, tuning: tuple[TuningGroup, ...]) -> None:
+def log_versions_and_tuning(code_version: CodeVersion, tuning: RunTuning) -> None:
     """Log which code and libraries run, and every tuning value, one per line under its group's name (ADR-0115).
+    A tuning override shows its default too (ADR-0116).
 
     The tuning values go to the log file only: they'd fill the console.
     """
@@ -161,9 +207,15 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: tuple[TuningGroup
         platform.python_version(),
         _cflib_version(),
     )
-    for group in tuning:
-        lines = "\n".join(f"    {name} = {value!r}" for name, value in group.values)
-        logger.debug("Tuning values, %s:\n%s", group.name, lines)
+    for group in tuning.groups():
+        lines = "\n".join(_tuning_value_line(tuning, group, name, value) for name, value in tuning_values(group))
+        logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
+
+
+def _tuning_value_line(tuning: RunTuning, group: TuningGroup, name: str, value: float | int) -> str:
+    override = tuning.override_of(group.NAME, name)
+    marker = "" if override is None else f" (default {override.default!r})"
+    return f"    {name} = {value!r}{marker}"
 
 
 def _cflib_version() -> str:
@@ -179,7 +231,7 @@ def _recording(
     program_name: str,
     log_file: TextIO,
     code_version: CodeVersion,
-    tuning: tuple[TuningGroup, ...],
+    tuning: tuple[TuningGroupRecord, ...],
 ) -> Generator[None]:
     """Start the recorder, and have it write the last line however the run ends (ADR-0087, ADR-0088)."""
     if recorder is None:
@@ -374,6 +426,7 @@ def run_tick_loop(
     tick_step: TickStep,
     clock: Clock,
     log_file: TextIO,
+    hang_timeout: float,
     on_tick_measured: Callable[[float, float], None] | None = None,
 ) -> None:
     """Connect, run the tick loop until it's done, then disconnect (ADR-0026).
@@ -391,7 +444,7 @@ def run_tick_loop(
 
     `on_tick_measured` gets each tick's lateness and work time, for the recorder (ADR-0088).
     """
-    tick_loop = TickLoop(clock, tick_step, HangWatchdog(log_file), on_tick_measured=on_tick_measured)
+    tick_loop = TickLoop(clock, tick_step, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
     with _InterruptSignalHandler(tick_loop) as interrupt_signal_handler:
         try:
             drone.connect()

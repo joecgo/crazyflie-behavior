@@ -21,7 +21,7 @@ from crazyflie_behavior.recording.encoding import (
     RecordedTick,
     RecordingHeader,
     RequestAndVerdict,
-    TuningGroup,
+    TuningGroupRecord,
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder, code_version_from_git_status, read_code_version
@@ -58,7 +58,7 @@ def snapshot_at(time: float) -> Snapshot:
     )
 
 
-TUNING = (TuningGroup("safety", (("low_battery_voltage", 3.2),)),)
+TUNING = (TuningGroupRecord("safety", (("low_battery_voltage", 3.2),)),)
 
 
 def started_recorder(path: Path) -> Recorder:
