@@ -45,7 +45,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Joe's review of everything after `86745ef` (branch `review/2026-12-11`):
+Joe's review of everything after `86745ef`, pull request #46:
 ADR-0115's phase 2 and ADR-0116, built and reviewed (high, not max, Joe's
 call; five findings, all fixed; no fresh-context read), the recording
 reader's format version refusal, and tour chapter 2. Its packet is
