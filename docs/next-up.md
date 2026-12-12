@@ -17,6 +17,10 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
+- **ADR-0115's phase 2 and ADR-0116 built and reviewed** (high, 5 findings,
+  all fixed): tuning groups are frozen dataclasses beside their owners,
+  passed in; `--set GROUP.NAME=VALUE` overrides a value within its override
+  range, with its unit in a refusal. The tour's numbers after phase 2: #198.
 - **Walked through ADR-0115 with Joe.** The log now gives each tuning value
   its own line. Phase 3 (per-run overrides) is next after phase 2, with its
   own ADR; ideas to vet are in `drafts/phase-3-ideas.md`.
@@ -41,26 +45,19 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Joe's review of pull request #42: `dab4b21` to `86745ef`, ADR-0115's phase 1
-and the Crazyradio unplug probe, which no project review has covered. Its
-packet is `drafts/review-packets/2026-12-09-2.md`. The log's new one-value-per-line
-format came after it. Phase 3's ADR waits for Joe's approval of phases 1 and 2.
+Joe's review of everything after `86745ef` (branch `review/2026-12-11`):
+ADR-0115's phase 2 and ADR-0116, built and reviewed (high, not max, Joe's
+call; five findings, all fixed; no fresh-context read), the recording
+reader's format version refusal, and tour chapter 2. Its packet is
+`drafts/review-packets/2026-12-11.md`.
 
 ## Next three
 
-1. C7 phase 2: build the rest of ADR-0115 (#194). Phase 1 is built
-   (2026-12-09): start-up logs the versions and tuning values,
-   the header keeps them (format version 2), and the dump of today's values
-   is committed. Phase 2 groups the values as dataclasses with their owners,
-   passed in; the dump test must pass, then goes; project review at max.
-   Opus, high; max for the review.
-
-2. Phase 3's ADR, per-run overrides of tuning values (#195), once Joe has
-   approved phases 1 and 2. Field testing will need it soon.
-
-3. One state object per take-off and landing phase (#160), before the mock
+1. One state object per take-off and landing phase (#160), before the mock
    runs the real take-off and landing code (#159, needs an ADR; it also
    answers #64 and #122).
+
+2. Section 4's unenforced import rules (#183).
 
 ## The next milestone
 
@@ -73,7 +70,6 @@ format came after it. Phase 3's ADR waits for Joe's approval of phases 1 and 2.
 
 After "Next three", in this order:
 
-- Section 4's unenforced import rules (#183).
 - The regression flights (#185), once, at the end, with the rescue landing
   flown on hardware (part of #105), and the Crazyradio unplug bench test
   (#193). Passing them reaches Airworthy. Their debrief checks the recordings
@@ -92,4 +88,4 @@ Also in Airworthy, order not set:
 `dab4b21`, pull request #41 (ADR-0114), closed 2026-12-09. The next code
 review covers everything after it.
 
-Review queue: 2 decisions, 0 findings waiting (`docs/review-queue.md`).
+Review queue: 5 decisions, 0 findings, 1 explain-back (E55) waiting (`docs/review-queue.md`).
