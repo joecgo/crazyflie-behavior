@@ -59,7 +59,7 @@ class CodeVersion:
 
 
 @dataclass(frozen=True, slots=True)
-class TuningGroup:
+class TuningGroupRecord:
     """One group of tuning values, as a run logs and records them (ADR-0115)."""
 
     name: str
@@ -79,7 +79,7 @@ class RecordingHeader:
     """The adapter the run used: "crazyflie" or "mock"."""
     arguments: tuple[str, ...]
     """The program's command-line arguments, as given. With a clean tree, the commit and these fix every setting."""
-    tuning: tuple[TuningGroup, ...]
+    tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
 
 
@@ -476,13 +476,13 @@ def decode_header(value: object) -> RecordingHeader:
     )
 
 
-def _encode_tuning_group(group: TuningGroup) -> Json:
+def _encode_tuning_group(group: TuningGroupRecord) -> Json:
     return {"name": group.name, "values": [[name, _encode_tuning_value(value)] for name, value in group.values]}
 
 
-def _decode_tuning_group(value: object) -> TuningGroup:
+def _decode_tuning_group(value: object) -> TuningGroupRecord:
     fields = _fields(value, "name", "values")
-    return TuningGroup(
+    return TuningGroupRecord(
         _decode_str(fields["name"]), tuple(_decode_named_value(pair) for pair in _decode_list(fields["values"]))
     )
 
@@ -593,8 +593,8 @@ def _read_text(path: Path) -> str:
 
 
 def read_recording(path: Path) -> Recording:
-    """Read a recording back, plain or compressed. Raises ValueError for any format version but `FORMAT_VERSION`,
-    a bad line, or a damaged compressed file.
+    """Read a recording back, plain or compressed. Raises ValueError for any format version but `FORMAT_VERSION`
+    (ADR-0034), a bad line, or a damaged compressed file.
 
     A plain file's final line that isn't whole JSON was cut off, by a crash or a failed write, and is left out. A
     compressed file that was cut off is refused whole.
@@ -606,7 +606,6 @@ def read_recording(path: Path) -> Recording:
     if first.get("kind") != "header":
         raise ValueError(f"A recording starts with its header: {path}")
     format_version = _decode_int(first.get("format_version"))
-    # TODO: decide whether an older version is read, converted or refused (backlog #150).
     if format_version != FORMAT_VERSION:
         raise ValueError(f"Format version {format_version} isn't the one this code reads ({FORMAT_VERSION}): {path}")
     header = decode_header(first)

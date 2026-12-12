@@ -8,11 +8,13 @@ import time
 from pathlib import Path
 
 import pytest
+from tests.default_tuning import MockAdapterWithDefaults
 
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import bench as bench_module
 from crazyflie_behavior.programs.bench import BenchTickStep, main, snapshot_summary
+from crazyflie_behavior.programs.tuning_values import SharedTuning
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, RangeReadings, Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -24,7 +26,7 @@ GIVE_UP_AFTER_TICKS = 100
 
 
 def connected_mock(clock: SimClock) -> MockAdapter:
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     return drone
 
@@ -79,7 +81,7 @@ def test_a_stop_request_makes_the_next_bench_tick_report_done_with_nothing_sent(
     assert drone.command_log == ["connect"]
 
 
-class UpdateRecordingMock(MockAdapter):
+class UpdateRecordingMock(MockAdapterWithDefaults):
     def __init__(self, clock: SimClock) -> None:
         super().__init__(clock)
         self.updated_with: list[Snapshot] = []
@@ -207,7 +209,7 @@ def test_the_bench_program_runs_with_the_mock_adapter_until_the_interrupt_signal
     assert "Tick loop summary: ticks: 4" in log_text  # the stop request ends the run on the next tick
 
 
-class LinkLostOnTheThirdTickMockAdapter(MockAdapter):
+class LinkLostOnTheThirdTickMockAdapter(MockAdapterWithDefaults):
     """A mock drone that loses its link on the floor, at its third tick (ADR-0084)."""
 
     def __init__(self, clock: Clock) -> None:
@@ -226,7 +228,9 @@ def test_a_link_lost_on_the_floor_ends_the_run_at_once_with_1_and_says_the_drone
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
+    def make_mock_adapter(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+    ) -> DroneInterface:
         return LinkLostOnTheThirdTickMockAdapter(clock)
 
     monkeypatch.setattr(bench_module, "make_drone", make_mock_adapter)
@@ -247,9 +251,11 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     take_off_logs: list[bool] = []
     descriptions: list[str] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, is_take_off_log_enabled: bool) -> DroneInterface:
+    def make_mock_adapter(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+    ) -> DroneInterface:
         take_off_logs.append(is_take_off_log_enabled)
-        return MockAdapter(clock)
+        return MockAdapterWithDefaults(clock)
 
     def record_the_description(program_name: str, description: str, *_rest: object) -> int:
         descriptions.append(description)

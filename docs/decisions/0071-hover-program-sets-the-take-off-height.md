@@ -1,6 +1,6 @@
 # 0071: The hover program sets the take-off height, 0.4-1.0 m
 
-- **Status:** Accepted. Closes backlog #94.
+- **Status:** Accepted. Closes backlog #94. Amended by [ADR-0116](0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md): `--take-off-height` became `--set hover_test.take_off_height`; the range stays. Amended 2026-12-11 (my call, in place): the failsafe test's take-off height gets the same 0.4-1.0 m override range, so the failsafe program flies 0.5 m unless `--set` says otherwise
 - **Date:** 2026-11-13
 - **Origin:** Mixed. 5 s hovers at several heights: mine. The flag, its range and the unchanged time limit: AI recommendations accepted.
 

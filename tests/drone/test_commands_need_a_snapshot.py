@@ -9,11 +9,10 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 import pytest
+from tests.default_tuning import MockAdapterWithDefaults, crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -48,7 +47,7 @@ class Connected(NamedTuple):
 
 def connected_crazyflie_adapter(fake_cflib: FakeCflib) -> Connected:
     """Connected on the shared fake cflib, which records every call."""
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0))
     adapter.connect()
     fake_cflib.mark_calls()
     return Connected(adapter, fake_cflib.call_names_since_mark, "cf.supervisor.send_emergency_stop")
@@ -56,7 +55,7 @@ def connected_crazyflie_adapter(fake_cflib: FakeCflib) -> Connected:
 
 def connected_mock_adapter(_: FakeCflib) -> Connected:
     """The fake cflib goes unused: the mock adapter has no cflib."""
-    drone = MockAdapter(SimClock(start=10.0))
+    drone = MockAdapterWithDefaults(SimClock(start=10.0))
     drone.connect()
     drone.command_log.clear()
     return Connected(drone, lambda: list(drone.command_log), "emergency_stop")

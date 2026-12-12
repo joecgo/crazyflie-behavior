@@ -1,8 +1,8 @@
 # 0034: A recording is one JSON Lines file per run; chosen ones are committed compressed
 
-- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it.
+- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it. Amended 2026-12-11: a reader refuses any format version but its own (see "Amendment, 2026-12-11"). Closes backlog #150.
 - **Date:** 2026-11-01
-- **Origin:** AI recommendation accepted.
+- **Origin:** AI recommendation accepted. On 2026-12-11, refusing older versions, and recording it as an amendment here: mine.
 
 ## Context
 
@@ -42,10 +42,17 @@ Option B, with a git-ignored folder.
 ## Consequences
 
 - **Pitfall: the format version.** A replay test reads recordings made by
-  older code, so every format change must bump the version. What a reader
-  does with an old version is decided with the first replay test.
+  older code, so every format change must bump the version. A reader refuses
+  an old version (amended 2026-12-11).
 - Writing the recording joins the logging question: it must never block the
   tick (ADR-0026, [ADR-0035](0035-console-output-on-a-background-thread.md)).
 - `.gitignore` changes to ignore `recordings/` but allow the committed,
   compressed ones.
 - Glossary: *Recording* added. Backlog #11 is closed.
+
+## Amendment, 2026-12-11
+
+- **A reader refuses any format version but its own,** and names the one it
+  found.
+- **An old recording is converted only if a replay test needs it,** the same
+  pattern as ADR-0087's old logs.

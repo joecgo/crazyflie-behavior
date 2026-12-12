@@ -1,35 +1,18 @@
 """The hover test (ADR-0030, ADR-0053), with hand-built snapshots and a stand-in for the safety layer."""
 
 import logging
-import math
 from dataclasses import replace
 from typing import NamedTuple
 
 import pytest
+from tests.default_tuning import HOVER_TEST_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
-from crazyflie_behavior.behaviors.hover_test import (
-    ARM_TIME_LIMIT,
-    CHARGE,
-    CHARGE_MELODY_WAIT,
-    CHIRP_PERIOD,
-    FLOOR_CHIRP_WAIT,
-    HEIGHT_TOLERANCE,
-    LANDED_CHIRP_DELAY,
-    MAX_TAKE_OFF_HEIGHT,
-    MIN_TAKE_OFF_HEIGHT,
-    SILENCE_HOLD,
-    TAKE_OFF_HEIGHT,
-    TAKE_OFF_TIME_LIMIT,
-    HoverTest,
-    check_take_off_height,
-    note_pitch,
-)
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT, INITIAL_CLIMB_TIME_LIMIT
+from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, note_pitch
 from crazyflie_behavior.drone.crazyflie.conversions import move_duration
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import MIN_MOVE_DURATION, TAKE_OFF_HEIGHT_SPEED
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
+from crazyflie_behavior.tuning import override_range
 
 HOVER_DURATION = 2.0
 
@@ -77,10 +60,10 @@ def snapshot(time: float, status: DroneStatus, height: float = 0.0) -> Snapshot:
 
 def hovering_test(safety_layer: SafetyLayerStandIn) -> HoverTest:
     """A hover test that armed at 0 s, took off at 0.25 s and reached the height at 0.5 s."""
-    hover_test = HoverTest(HOVER_DURATION)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)
-    hover_test.tick(snapshot(0.5, FLYING, TAKE_OFF_HEIGHT), safety_layer)
+    hover_test.tick(snapshot(0.5, FLYING, HOVER_TEST_TUNING.take_off_height), safety_layer)
     return hover_test
 
 
@@ -91,14 +74,14 @@ def errors_in(caplog: pytest.LogCaptureFixture) -> list[str]:
 def test_it_asks_to_arm_first() -> None:
     safety_layer = SafetyLayerStandIn()
 
-    HoverTest().tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    HoverTest(HOVER_TEST_TUNING).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert safety_layer.requests == [Arm()]
 
 
 def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest()
+    hover_test = HoverTest(HOVER_TEST_TUNING)
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     hover_test.tick(snapshot(0.25, ON_THE_FLOOR), safety_layer)  # arming hasn't shown yet
@@ -106,16 +89,16 @@ def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
     hover_test.tick(snapshot(0.5, ARMED), safety_layer)
 
     assert requests_before_armed == [Arm()]
-    assert safety_layer.requests == [Arm(), TakeOff(TAKE_OFF_HEIGHT)]
+    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height)]
 
 
 def test_it_stops_if_the_drone_never_reports_armed(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest()
+    hover_test = HoverTest(HOVER_TEST_TUNING)
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
-    still_waiting = hover_test.tick(snapshot(ARM_TIME_LIMIT, ON_THE_FLOOR), safety_layer)
-    is_done = hover_test.tick(snapshot(ARM_TIME_LIMIT + 0.25, ON_THE_FLOOR), safety_layer)
+    still_waiting = hover_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit, ON_THE_FLOOR), safety_layer)
+    is_done = hover_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit + 0.25, ON_THE_FLOOR), safety_layer)
 
     assert not still_waiting
     assert is_done
@@ -125,7 +108,7 @@ def test_it_stops_if_the_drone_never_reports_armed(caplog: pytest.LogCaptureFixt
 
 def test_it_starts_hovering_once_close_to_the_take_off_height() -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(hover_duration=0.0)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)
 
@@ -134,17 +117,17 @@ def test_it_starts_hovering_once_close_to_the_take_off_height() -> None:
     requests_when_it_got_there = list(safety_layer.requests)
     hover_test.tick(snapshot(1.0, FLYING, height=0.5), safety_layer)
 
-    assert requests_when_it_got_there == [Arm(), TakeOff(TAKE_OFF_HEIGHT)]
+    assert requests_when_it_got_there == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height)]
     assert safety_layer.requests[-1] == Land()  # hovered for 0 s, so it lands
 
 
 @pytest.mark.parametrize(
     ("off_by", "counts_as_there"),
     [
-        (HEIGHT_TOLERANCE - 0.001, True),
-        (-HEIGHT_TOLERANCE + 0.001, True),
-        (HEIGHT_TOLERANCE + 0.001, False),
-        (-HEIGHT_TOLERANCE - 0.001, False),
+        (HOVER_TEST_TUNING.height_tolerance - 0.001, True),
+        (-HOVER_TEST_TUNING.height_tolerance + 0.001, True),
+        (HOVER_TEST_TUNING.height_tolerance + 0.001, False),
+        (-HOVER_TEST_TUNING.height_tolerance - 0.001, False),
     ],
     ids=["1 mm inside, above", "1 mm inside, below", "1 mm outside, above", "1 mm outside, below"],
 )
@@ -152,12 +135,12 @@ def test_within_the_height_tolerance_of_the_take_off_height_counts_as_there(
     off_by: float, counts_as_there: bool
 ) -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(hover_duration=0.0)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)
 
-    hover_test.tick(snapshot(0.5, FLYING, TAKE_OFF_HEIGHT + off_by), safety_layer)
-    hover_test.tick(snapshot(0.75, FLYING, TAKE_OFF_HEIGHT + off_by), safety_layer)
+    hover_test.tick(snapshot(0.5, FLYING, HOVER_TEST_TUNING.take_off_height + off_by), safety_layer)
+    hover_test.tick(snapshot(0.75, FLYING, HOVER_TEST_TUNING.take_off_height + off_by), safety_layer)
 
     # With a hover of 0 s, the tick after it counts as there lands.
     assert (safety_layer.requests[-1] == Land()) == counts_as_there
@@ -185,22 +168,22 @@ def test_it_is_done_once_the_drone_reports_it_landed() -> None:
 
     assert not still_landing
     assert is_done
-    assert safety_layer.requests == [Arm(), TakeOff(TAKE_OFF_HEIGHT), Land()]
+    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height), Land()]
 
 
 def test_it_has_failed_until_the_drone_may_no_longer_be_flying_after_its_own_landing() -> None:
     """The safety layer or a stop request ends the run without ticking it again: a hover cut short
     at any step has failed. The drone status says landed only later, so it isn't waited for (ADR-0062)."""
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(HOVER_DURATION)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
     has_failed_before_any_tick = hover_test.has_failed
     has_failed_after_each_tick: list[bool] = []
 
     for time, status, height, may_be_flying in [
         (0.0, ON_THE_FLOOR, 0.0, False),  # arms
         (0.25, ARMED, 0.0, False),  # takes off
-        (0.5, FLYING, TAKE_OFF_HEIGHT, True),  # hovers
-        (0.5 + HOVER_DURATION, FLYING, TAKE_OFF_HEIGHT, True),  # lands
+        (0.5, FLYING, HOVER_TEST_TUNING.take_off_height, True),  # hovers
+        (0.5 + HOVER_DURATION, FLYING, HOVER_TEST_TUNING.take_off_height, True),  # lands
         (2.75, FLYING, 0.25, True),  # still landing
         (3.0, FLYING, 0.0, False),  # touchdown: the motors are stopped, the status still says flying
     ]:
@@ -209,30 +192,32 @@ def test_it_has_failed_until_the_drone_may_no_longer_be_flying_after_its_own_lan
 
     assert has_failed_before_any_tick
     assert has_failed_after_each_tick == [True, True, True, True, True, False]
-    assert safety_layer.requests == [Arm(), TakeOff(TAKE_OFF_HEIGHT), Land()]
+    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height), Land()]
 
 
 def test_the_drone_may_no_longer_be_flying_before_its_own_landing_is_no_landing() -> None:
     """Only its own landing counts (ADR-0062)."""
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(HOVER_DURATION)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)  # arms
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)  # takes off
 
-    hover_test.tick(replace(snapshot(0.5, FLYING, TAKE_OFF_HEIGHT), may_be_flying=False), safety_layer)
+    hover_test.tick(
+        replace(snapshot(0.5, FLYING, HOVER_TEST_TUNING.take_off_height), may_be_flying=False), safety_layer
+    )
 
     assert hover_test.has_failed
-    assert safety_layer.requests == [Arm(), TakeOff(TAKE_OFF_HEIGHT)]
+    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height)]
 
 
 def test_a_take_off_that_does_not_reach_the_height_in_time_has_failed_even_once_landed() -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest()
+    hover_test = HoverTest(HOVER_TEST_TUNING)
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)  # take-off starts
-    hover_test.tick(snapshot(0.5 + TAKE_OFF_TIME_LIMIT, FLYING, 0.25), safety_layer)  # lands
+    hover_test.tick(snapshot(0.5 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25), safety_layer)  # lands
 
-    is_done = hover_test.tick(snapshot(0.75 + TAKE_OFF_TIME_LIMIT, ARMED, 0.0), safety_layer)
+    is_done = hover_test.tick(snapshot(0.75 + HOVER_TEST_TUNING.take_off_time_limit, ARMED, 0.0), safety_layer)
 
     assert is_done
     assert hover_test.has_failed
@@ -242,13 +227,13 @@ def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest()
+    hover_test = HoverTest(HOVER_TEST_TUNING)
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)  # take-off starts
 
-    hover_test.tick(snapshot(0.25 + TAKE_OFF_TIME_LIMIT, FLYING, 0.25), safety_layer)
+    hover_test.tick(snapshot(0.25 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25), safety_layer)
     requests_at_the_limit = list(safety_layer.requests)
-    hover_test.tick(snapshot(0.5 + TAKE_OFF_TIME_LIMIT, FLYING, 0.25), safety_layer)
+    hover_test.tick(snapshot(0.5 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25), safety_layer)
 
     assert Land() not in requests_at_the_limit
     assert safety_layer.requests[-1] == Land()
@@ -258,7 +243,7 @@ def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time(
 def test_a_refused_request_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="the drone is already flying")
 
-    is_done = HoverTest().tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    is_done = HoverTest(HOVER_TEST_TUNING).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert is_done
     assert errors_in(caplog) == ["Hover test failed: Arm() was refused: the drone is already flying"]
@@ -270,7 +255,7 @@ def test_a_tick_without_a_drone_status_or_position_is_a_bug(missing: str) -> Non
     incomplete = replace(snapshot(0.0, ON_THE_FLOOR), **{missing: None})
 
     with pytest.raises(RuntimeError, match="safety pre-check should rule this out"):
-        HoverTest().tick(incomplete, SafetyLayerStandIn())
+        HoverTest(HOVER_TEST_TUNING).tick(incomplete, SafetyLayerStandIn())
 
 
 def test_it_makes_each_request_once() -> None:
@@ -282,13 +267,7 @@ def test_it_makes_each_request_once() -> None:
         status, height = (FLYING, 0.5) if time < 3.0 else (ARMED, 0.0)
         hover_test.tick(snapshot(time, status, height), safety_layer)
 
-    assert safety_layer.requests == [Arm(), TakeOff(TAKE_OFF_HEIGHT), Land()]
-
-
-@pytest.mark.parametrize("hover_duration", [-1.0, math.nan, math.inf])
-def test_a_hover_duration_that_is_negative_or_endless_is_a_bug(hover_duration: float) -> None:
-    with pytest.raises(ValueError, match="Hover duration"):
-        HoverTest(hover_duration)
+    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height), Land()]
 
 
 # --- A set take-off height (ADR-0071) --------------------------------------------------
@@ -298,17 +277,21 @@ SET_HEIGHT = 1.0
 
 
 def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_highest_target() -> None:
+    take_off_height_range = override_range(HOVER_TEST_TUNING, "take_off_height")
+    assert take_off_height_range is not None
     # The initial climb's whole time limit, then the high-level climb from the final descent height (ADR-0077).
-    slowest = INITIAL_CLIMB_TIME_LIMIT + move_duration(
-        MAX_TAKE_OFF_HEIGHT - FINAL_DESCENT_HEIGHT, TAKE_OFF_HEIGHT_SPEED, MIN_MOVE_DURATION
+    slowest = TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit + move_duration(
+        take_off_height_range.highest - TAKE_OFF_AND_LANDING_TUNING.final_descent_height,
+        TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed,
+        TAKE_OFF_AND_LANDING_TUNING.min_move_duration,
     )
 
-    assert slowest < TAKE_OFF_TIME_LIMIT
+    assert slowest < HOVER_TEST_TUNING.take_off_time_limit
 
 
 def test_with_a_set_take_off_height_it_takes_off_to_that_height() -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(take_off_height=SET_HEIGHT)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, take_off_height=SET_HEIGHT))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)
@@ -318,11 +301,11 @@ def test_with_a_set_take_off_height_it_takes_off_to_that_height() -> None:
 
 def test_with_a_set_take_off_height_it_starts_hovering_only_close_to_that_height() -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(hover_duration=0.0, take_off_height=SET_HEIGHT)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0, take_off_height=SET_HEIGHT))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)
 
-    hover_test.tick(snapshot(0.5, FLYING, height=TAKE_OFF_HEIGHT), safety_layer)  # the default height
+    hover_test.tick(snapshot(0.5, FLYING, height=HOVER_TEST_TUNING.take_off_height), safety_layer)  # the default height
     hover_test.tick(snapshot(0.75, FLYING, height=SET_HEIGHT), safety_layer)
     requests_when_it_got_there = list(safety_layer.requests)
     hover_test.tick(snapshot(1.0, FLYING, height=SET_HEIGHT), safety_layer)
@@ -335,28 +318,16 @@ def test_with_a_set_take_off_height_the_time_limit_failure_names_that_height(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(take_off_height=SET_HEIGHT)
+    hover_test = HoverTest(replace(HOVER_TEST_TUNING, take_off_height=SET_HEIGHT))
     hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     hover_test.tick(snapshot(0.25, ARMED), safety_layer)  # take-off starts
 
-    hover_test.tick(snapshot(0.5 + TAKE_OFF_TIME_LIMIT, FLYING, TAKE_OFF_HEIGHT), safety_layer)
+    hover_test.tick(
+        snapshot(0.5 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, HOVER_TEST_TUNING.take_off_height), safety_layer
+    )
 
     assert safety_layer.requests[-1] == Land()
     assert errors_in(caplog) == ["Hover test failed: not at 1.00 m after 5 s (at 0.50 m). Landing."]
-
-
-@pytest.mark.parametrize("height", [MIN_TAKE_OFF_HEIGHT, TAKE_OFF_HEIGHT, MAX_TAKE_OFF_HEIGHT])
-def test_a_take_off_height_in_the_range_is_accepted(height: float) -> None:
-    check_take_off_height(height)
-    HoverTest(take_off_height=height)
-
-
-@pytest.mark.parametrize("height", [0.39, 1.01, 0.0, -0.5, math.nan, math.inf])
-def test_a_take_off_height_outside_the_range_is_refused(height: float) -> None:
-    with pytest.raises(ValueError, match=r"The take-off height must be 0\.4-1 m"):
-        check_take_off_height(height)
-    with pytest.raises(ValueError, match=r"The take-off height must be 0\.4-1 m"):
-        HoverTest(take_off_height=height)
 
 
 # --- With chirps (ADR-0053) -----------------------------------------------------------
@@ -434,56 +405,56 @@ def on_its_tick(time: float, due: float) -> bool:
 def test_with_chirps_it_chirps_on_the_floor_first() -> None:
     safety_layer = SafetyLayerStandIn()
 
-    HoverTest(chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    HoverTest(HOVER_TEST_TUNING, chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert safety_layer.requests == [Chirp()]
 
 
 def test_with_chirps_it_arms_once_the_floor_wait_is_over() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
 
-    flight.run(until=FLOOR_CHIRP_WAIT + 1.0)
+    flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
 
     assert flight.timeline[0] == TimedRequest(0.0, Chirp())
-    assert on_its_tick(flight.time_of(Arm()), due=FLOOR_CHIRP_WAIT)
+    assert on_its_tick(flight.time_of(Arm()), due=HOVER_TEST_TUNING.floor_chirp_wait)
 
 
 def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_status_says_landed() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
 
     flight.run(until=60.0)
 
-    take_off = flight.time_of(TakeOff(TAKE_OFF_HEIGHT))
+    take_off = flight.time_of(TakeOff(HOVER_TEST_TUNING.take_off_height))
     landed = flight.time_of(Land()) + TICK  # the stand-in drone's status says landed a tick after the request
     chirps_in_flight = [time for time in flight.times_of(Chirp()) if take_off <= time < landed]
     assert len(chirps_in_flight) == 2  # in 12 s of hover
     for number, time in enumerate(chirps_in_flight, start=1):
-        assert on_its_tick(time, due=take_off + number * CHIRP_PERIOD)
+        assert on_its_tick(time, due=take_off + number * HOVER_TEST_TUNING.chirp_period)
 
 
 def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flying() -> None:
     """The status lags a landing (glossary: Drone status)."""
-    flight = ScriptedFlight(HoverTest(hover_duration=0.0, chirp=True), landing_lag=8.0)
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True), landing_lag=8.0)
 
     flight.run(until=60.0)
 
-    take_off = flight.time_of(TakeOff(TAKE_OFF_HEIGHT))
+    take_off = flight.time_of(TakeOff(HOVER_TEST_TUNING.take_off_height))
     landed = flight.time_of(Land()) + TICK + 8.0
     chirps_in_flight = [time for time in flight.times_of(Chirp()) if take_off <= time < landed]
     assert len(chirps_in_flight) == 1
-    assert on_its_tick(chirps_in_flight[0], due=take_off + CHIRP_PERIOD)
+    assert on_its_tick(chirps_in_flight[0], due=take_off + HOVER_TEST_TUNING.chirp_period)
 
 
 def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
 
     flight.run(until=60.0)
 
     landed = flight.time_of(Land()) + TICK
     chirp_after_landing, *charge_notes, silence = [timed for timed in flight.buzzer_requests() if timed.time >= landed]
     assert chirp_after_landing.request == Chirp()
-    assert on_its_tick(chirp_after_landing.time, due=landed + LANDED_CHIRP_DELAY)
-    note_start = chirp_after_landing.time + CHARGE_MELODY_WAIT
+    assert on_its_tick(chirp_after_landing.time, due=landed + HOVER_TEST_TUNING.landed_chirp_delay)
+    note_start = chirp_after_landing.time + HOVER_TEST_TUNING.charge_melody_wait
     assert len(charge_notes) == len(CHARGE)
     for timed, note in zip(charge_notes, CHARGE, strict=True):
         assert timed.request == Tone(note_pitch(note.name, 4 + note.octaves_up))
@@ -494,17 +465,17 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
 
 
 def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
 
     flight.run(until=60.0)
 
     assert flight.done_at is not None
-    assert on_its_tick(flight.done_at, due=flight.time_of(Silence()) + SILENCE_HOLD)
+    assert on_its_tick(flight.done_at, due=flight.time_of(Silence()) + HOVER_TEST_TUNING.silence_hold)
     assert flight.timeline[-1].request == Silence()
 
 
 def test_with_chirps_a_full_run_passes() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
 
     flight.run(until=60.0)
 
@@ -513,8 +484,10 @@ def test_with_chirps_a_full_run_passes() -> None:
 
 
 def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog: pytest.LogCaptureFixture) -> None:
-    flight = ScriptedFlight(HoverTest(hover_duration=0.0, chirp=True))
-    after_landing = FLOOR_CHIRP_WAIT + LANDED_CHIRP_DELAY / 2  # landed, and the chirp after landing not yet due
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
+    after_landing = (
+        HOVER_TEST_TUNING.floor_chirp_wait + HOVER_TEST_TUNING.landed_chirp_delay / 2
+    )  # landed, and the chirp after landing not yet due
     flight.run(until=after_landing)
     passed_when_landed = not flight.hover_test.has_failed
 
@@ -536,10 +509,10 @@ def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
 
 
 def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time() -> None:
-    flight = ScriptedFlight(HoverTest(hover_duration=0.0, chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
     flight.run(until=60.0)
     first_note = flight.buzzer_requests()[-len(CHARGE) - 1]
-    replay = ScriptedFlight(HoverTest(hover_duration=0.0, chirp=True))
+    replay = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
     replay.run(until=first_note.time)
 
     replay.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
@@ -548,31 +521,31 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
 
 
 def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_instead_of_catching_up() -> None:
-    flight = ScriptedFlight(HoverTest(hover_duration=60.0, chirp=True))
-    flight.run(until=FLOOR_CHIRP_WAIT + 1.0)
-    take_off = flight.time_of(TakeOff(TAKE_OFF_HEIGHT))
-    late_tick = take_off + 2.5 * CHIRP_PERIOD  # two chirps late
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=60.0), chirp=True))
+    flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
+    take_off = flight.time_of(TakeOff(HOVER_TEST_TUNING.take_off_height))
+    late_tick = take_off + 2.5 * HOVER_TEST_TUNING.chirp_period  # two chirps late
 
     flight.tick(late_tick)
-    flight.run(start=late_tick + TICK, until=late_tick + 1.5 * CHIRP_PERIOD)
+    flight.run(start=late_tick + TICK, until=late_tick + 1.5 * HOVER_TEST_TUNING.chirp_period)
 
     chirps_after_the_gap = [time for time in flight.times_of(Chirp()) if time >= late_tick]
     assert len(chirps_after_the_gap) == 2
     assert chirps_after_the_gap[0] == late_tick
-    assert on_its_tick(chirps_after_the_gap[1], due=late_tick + CHIRP_PERIOD)
+    assert on_its_tick(chirps_after_the_gap[1], due=late_tick + HOVER_TEST_TUNING.chirp_period)
 
 
 def test_a_refused_chirp_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="made-up reason")
 
-    is_done = HoverTest(chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    is_done = HoverTest(HOVER_TEST_TUNING, chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert is_done
     assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up reason"]
 
 
 def test_without_chirps_it_never_asks_for_the_buzzer() -> None:
-    flight = ScriptedFlight(HoverTest(LONG_HOVER))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER)))
 
     flight.run(until=60.0)
 

@@ -21,7 +21,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
     sound_frequency_from_pitch,
     yaw_rate_deg_per_s,
 )
-from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
+from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.snapshot import Snapshot, Stamped
@@ -52,8 +52,9 @@ class CrazyflieCommands:
     Looks up the drone on every call: `connect()` replaces it after building this.
     """
 
-    def __init__(self, current_crazyflie: Callable[[], Crazyflie]) -> None:
+    def __init__(self, current_crazyflie: Callable[[], Crazyflie], *, reading_limits: ReadingLimits) -> None:
         self._current_crazyflie = current_crazyflie
+        self._reading_limits = reading_limits
         self._is_streaming = False
         """Low-level setpoints are being sent, velocity or level: a high-level command needs a hand-over."""
         self._level_vertical_speed: float | None = None
@@ -224,7 +225,8 @@ class CrazyflieCommands:
         p, v = position.value, velocity.value
         speed = math.hypot(v.x, v.y)
         # The comparison is false for NaN too: an estimate that isn't finite is implausible.
-        is_plausible = speed < FLOOR_MAX_SPEED
+        floor_max_speed = self._reading_limits.floor_max_speed
+        is_plausible = speed < floor_max_speed
         logger.log(
             logging.INFO if is_plausible else logging.WARNING,
             "Estimate reset. Before it: position (%.3f, %.3f, %.3f) m, velocity (%.3f, %.3f, %.3f) m/s%s",
@@ -234,7 +236,7 @@ class CrazyflieCommands:
             v.x,
             v.y,
             v.z,
-            "" if is_plausible else f": implausible on the floor, the speed must be under {FLOOR_MAX_SPEED:g} m/s",
+            "" if is_plausible else f": implausible on the floor, the speed must be under {floor_max_speed:g} m/s",
         )
 
 

@@ -25,7 +25,7 @@ from crazyflie_behavior.recording.encoding import (
     RecordedTick,
     RecordingHeader,
     RequestAndVerdict,
-    TuningGroup,
+    TuningGroupRecord,
     encode_header,
     encode_last_line,
     encode_tick,
@@ -115,7 +115,7 @@ class Recorder:
         """Whether lines still go to the file: from `start()` until `finish()` or an error."""
         return self._file is not None
 
-    def start(self, path: Path, program: str, code_version: CodeVersion, tuning: tuple[TuningGroup, ...]) -> None:
+    def start(self, path: Path, program: str, code_version: CodeVersion, tuning: tuple[TuningGroupRecord, ...]) -> None:
         """Create the recording at `path` and write its header."""
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

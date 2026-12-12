@@ -16,14 +16,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
+from tests.default_tuning import TICK_TUNING
 
 from crazyflie_behavior.drone.mock_adapter import SETPOINT_CUT_MOTORS_AFTER
-from crazyflie_behavior.loop.tick_loop import (
-    HANG_TIMEOUT,
-    HangWatchdog,
-    TickLoop,
-    TickStep,
-)
+from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.timing.clock import Clock, SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -450,7 +446,9 @@ def test_a_real_hang_watchdog_writes_nothing_when_ticks_finish_in_time(tmp_path:
     log_path = tmp_path / "run.log"
     clock = sim_clock
     with log_path.open("w") as log_file:
-        loop = make_loop(clock, ScriptedTickStep(clock, [0.125, 0.125]), HangWatchdog(log_file))
+        loop = make_loop(
+            clock, ScriptedTickStep(clock, [0.125, 0.125]), HangWatchdog(log_file, TICK_TUNING.hang_timeout)
+        )
 
         loop.run()
 
@@ -460,11 +458,11 @@ def test_a_real_hang_watchdog_writes_nothing_when_ticks_finish_in_time(tmp_path:
 def test_the_hang_watchdog_refuses_a_file_without_a_file_descriptor() -> None:
     # faulthandler writes to the operating system's file descriptor directly.
     with pytest.raises(ValueError, match="real file"):
-        HangWatchdog(io.StringIO())
+        HangWatchdog(io.StringIO(), TICK_TUNING.hang_timeout)
 
 
 def test_the_hang_timeout_reports_before_the_firmware_cuts_the_motors() -> None:
-    assert HANG_TIMEOUT < SETPOINT_CUT_MOTORS_AFTER
+    assert TICK_TUNING.hang_timeout < SETPOINT_CUT_MOTORS_AFTER
 
 
 def test_the_hang_timeout_must_be_positive() -> None:

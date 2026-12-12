@@ -90,7 +90,9 @@ def test_every_tour_page_matches_what_tools_tour_excerpts_writes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("page_name", "excerpts"), [("index.html", 42), ("adapter.html", 21)], ids=["overview", "chapter 1"]
+    ("page_name", "excerpts"),
+    [("index.html", 42), ("adapter.html", 21), ("safety.html", 7)],
+    ids=["overview", "chapter 1", "chapter 2"],
 )
 def test_each_page_shows_excerpts_from_the_pinned_commit(page_name: str, excerpts: int) -> None:
     """Guards the page test: a page with no excerpt marked would match whatever the script reads."""

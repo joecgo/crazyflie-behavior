@@ -21,6 +21,7 @@ from cflib.crazyflie.supervisor import (
     BIT_IS_TUMBLED,
 )
 
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.crazyflie.conversions import (
     battery_voltage_from_mv,
     drone_time_from_timestamp,
@@ -33,24 +34,6 @@ from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReadin
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
-
-# Telemetry periods (ADR-0023). The state block and the down range stream faster
-# than the 20 Hz tick, so a snapshot's latest value is at most about 20 ms old.
-STATE_PERIOD_MS = 20
-"""Position, velocity and drone status. The estimate itself updates at 100 Hz (ADR-0023)."""
-DOWN_RANGE_PERIOD_MS = 20
-"""The Flow deck reads the down range every 25 ms (ADR-0023)."""
-MULTIRANGER_PERIOD_MS = 100
-"""The firmware reads the Multi-ranger every 100 ms (ADR-0022); faster only repeats."""
-BATTERY_PERIOD_MS = 1000
-DIAGNOSTIC_PERIOD_MS = 100
-"""Attitude, motor power and flow quality, for the debug log only (ADR-0050)."""
-CONTROLLER_PERIOD_MS = 100
-"""The controller block, for the debug log only (ADR-0063)."""
-TAKE_OFF_BLOCK_PERIOD_MS = 10
-"""The take-off block, for the debug log only (ADR-0063)."""
-TAKE_OFF_BLOCK_DURATION = 2.0
-"""Seconds the take-off block runs from the first tick and from each take-off (ADR-0065, ADR-0104)."""
 
 _BATTERY_VARIABLE = "pm.vbat"
 """The battery voltage, which streams in a log block of its own."""
@@ -134,9 +117,17 @@ class LogBlocks:
     Looks up the drone on every call and keeps no reference to it (ADR-0093).
     """
 
-    def __init__(self, clock: Clock, current_crazyflie: Callable[[], Crazyflie], *, take_over_flight: bool) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        current_crazyflie: Callable[[], Crazyflie],
+        *,
+        take_over_flight: bool,
+        log_periods: LogPeriods,
+    ) -> None:
         """`take_over_flight`: skip the diagnostic and controller blocks (ADR-0067)."""
         self._clock = clock
+        self._log_periods = log_periods
         self._current_crazyflie = current_crazyflie
         self._take_over_flight = take_over_flight
         self._telemetry = TelemetryBuffer(clock)
@@ -177,17 +168,20 @@ class LogBlocks:
         self._telemetry = TelemetryBuffer(self._clock)
 
     def start_state_logging(self) -> None:
-        self._add_log_block("state", STATE_PERIOD_MS, list(_STATE_VARIABLES), self._on_state)
+        self._add_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)
 
     def start_remaining_logging(self, has_multiranger: bool) -> None:
-        self._add_log_block("battery", BATTERY_PERIOD_MS, [_BATTERY_VARIABLE], self._on_battery)
-        self._add_log_block("down", DOWN_RANGE_PERIOD_MS, list(_DOWN_VARIABLES), self._on_down_range)
+        periods = self._log_periods
+        self._add_log_block("battery", periods.battery_period_ms, [_BATTERY_VARIABLE], self._on_battery)
+        self._add_log_block("down", periods.down_range_period_ms, list(_DOWN_VARIABLES), self._on_down_range)
         # A take-over connects to a drone that may be flying: a missing debug-only variable mustn't fail it (ADR-0067).
         if not self._take_over_flight:
-            self._add_log_block("diagnostic", DIAGNOSTIC_PERIOD_MS, list(_DIAGNOSTIC_VARIABLES), self._on_diagnostic)
+            self._add_log_block(
+                "diagnostic", periods.diagnostic_period_ms, list(_DIAGNOSTIC_VARIABLES), self._on_diagnostic
+            )
             self._add_log_block(
                 "controller",
-                CONTROLLER_PERIOD_MS,
+                periods.controller_period_ms,
                 list(_CONTROLLER_VARIABLES),
                 self._on_controller,
                 fetch_as=_CONTROLLER_FETCH_AS,
@@ -195,7 +189,7 @@ class LogBlocks:
         if has_multiranger:
             self._add_log_block(
                 "multiranger",
-                MULTIRANGER_PERIOD_MS,
+                periods.multiranger_period_ms,
                 list(_MULTIRANGER_VARIABLES.values()),
                 self._on_multiranger,
             )
@@ -217,7 +211,7 @@ class LogBlocks:
         """At the end of connect. cflib starts it once the drone confirms the create, and its run counts from the first
         tick (ADR-0065, ADR-0104)."""
         self._take_off_block = self._add_log_block(
-            "take_off", TAKE_OFF_BLOCK_PERIOD_MS, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
+            "take_off", self._log_periods.take_off_block_period_ms, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
         )
         self._is_take_off_block_running = True
         self._take_off_block_stops_at = None
@@ -229,7 +223,7 @@ class LogBlocks:
         if not self._is_take_off_block_running:
             self._take_off_block.start()  # the drone kept the block from connect, so no create
             self._is_take_off_block_running = True
-        self._take_off_block_stops_at = snapshot.time + TAKE_OFF_BLOCK_DURATION
+        self._take_off_block_stops_at = snapshot.time + self._log_periods.take_off_block_duration
 
     def update_take_off_block(self, snapshot: Snapshot) -> None:
         """The take-off block's part of each tick (ADR-0065): the run that starts at connect counts from the first tick,
@@ -240,7 +234,7 @@ class LogBlocks:
             return
         stops_at = self._take_off_block_stops_at
         if stops_at is None:
-            stops_at = snapshot.time + TAKE_OFF_BLOCK_DURATION
+            stops_at = snapshot.time + self._log_periods.take_off_block_duration
             self._take_off_block_stops_at = stops_at
         if snapshot.time >= stops_at and block.started:
             self.stop_take_off_block()

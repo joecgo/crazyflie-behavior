@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from crazyflie_behavior.programs import bench, failsafe, hover, rescue_landing
-from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
+from crazyflie_behavior.programs.tuning_values import SharedTuning
 from crazyflie_behavior.recording.encoding import Recording, read_recording
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
-SHARED_GROUP_NAMES = [group.name for group in shared_tuning_groups()]
+SHARED_GROUP_NAMES = [group.NAME for group in SharedTuning().groups()]
 """The tuning groups every run records, before its program's own (ADR-0115)."""
 
 
@@ -23,7 +23,7 @@ def the_recording(tmp_path: Path) -> Recording:
 @pytest.mark.parametrize(
     ("main", "arguments", "program_name", "own_groups"),
     [
-        (hover.main, ["--hover-seconds", "0.1"], "hover", ["hover_test"]),
+        (hover.main, ["--set", "hover_test.hover_duration=0.1"], "hover", ["hover_test"]),
         (failsafe.main, ["--fault-at", "hover"], "failsafe", ["failsafe_test", "forged_low_battery"]),
         (rescue_landing.main, [], "rescue_landing", ["rescue_landing"]),
     ],
@@ -59,7 +59,7 @@ def test_the_hover_program_records_the_take_off_height_it_flew(
     """Not the default height (ADR-0115)."""
     monkeypatch.chdir(tmp_path)
 
-    hover.main(["--hover-seconds", "0.1", "--take-off-height", "0.8"], clock=sim_clock)
+    hover.main(["--set", "hover_test.hover_duration=0.1", "--set", "hover_test.take_off_height=0.8"], clock=sim_clock)
 
     [hover_group] = [group for group in the_recording(tmp_path).header.tuning if group.name == "hover_test"]
     assert dict(hover_group.values)["take_off_height"] == 0.8

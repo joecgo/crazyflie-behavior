@@ -36,6 +36,7 @@
       <div><dt>Drone</dt><dd>Crazyflie 2.1+, flown by a PC over a USB radio</dd></div>
       <div><dt>Code</dt><dd>Every link opens commit <code>255dc42</code></dd></div>
       <div><dt>Next</dt><dd><a href="adapter.html">Chapter 1, the Crazyflie adapter</a></dd></div>
+      <div><dt>Then</dt><dd><a href="safety.html">Chapter 2, the safety layer</a></dd></div>
     </dl>
     <figure class="sheet" aria-hidden="true">
       <svg class="blueprint hero-sketch" viewBox="0 20 480 210">
@@ -1185,7 +1186,7 @@ asks:          ask_safety_layer(TakeOff(height=0.5))</pre>
 </section>
 
 <section class="stop next-chapter">
-  <p class="prose">Next: <a href="adapter.html">chapter 1, the Crazyflie adapter</a>, the code where this project meets cflib.</p>
+  <p class="prose">Next: <a href="adapter.html">chapter 1, the Crazyflie adapter</a>, the code where this project meets cflib. Then <a href="safety.html">chapter 2, the safety layer</a>, the code between the decisions and the drone.</p>
 </section>
 
 </main>
@@ -1449,6 +1450,62 @@ asks:          ask_safety_layer(TakeOff(height=0.5))</pre>
    "description": "Seconds. The battery voltage streams once a second.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L60-L61",
    "label": "safety_layer.py 60"
+  },
+  "LOW_BATTERY_VOLTAGE": {
+   "value": 3.2,
+   "text": "3.2 V",
+   "code": "LOW_BATTERY_VOLTAGE = 3.2",
+   "description": "Volts. The low-battery limit: the safety pre-check fails below this.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L65-L66",
+   "label": "safety_layer.py 65"
+  },
+  "BATTERY_SAG_VOLTAGE": {
+   "value": 0.42,
+   "text": "0.42 V",
+   "code": "BATTERY_SAG_VOLTAGE = 0.42",
+   "description": "Volts. The sag value the take-off limit allows for.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L67-L68",
+   "label": "safety_layer.py 67"
+  },
+  "TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT = 0.05",
+   "description": "Meters: how far from the reset point (0, 0) the horizontal position estimate may be.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L74-L75",
+   "label": "safety_layer.py 74"
+  },
+  "VELOCITY_UNCERTAINTY_LIMIT_PER_METER": {
+   "value": 0.1,
+   "text": "0.1 m/s",
+   "code": "VELOCITY_UNCERTAINTY_LIMIT_PER_METER = 0.1",
+   "description": "Meters per second, per meter of height.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L79-L80",
+   "label": "safety_layer.py 79"
+  },
+  "MAX_VELOCITY_UNCERTAINTY_LIMIT": {
+   "value": 0.1,
+   "text": "0.1 m/s",
+   "code": "MAX_VELOCITY_UNCERTAINTY_LIMIT = 0.1",
+   "description": "Meters per second.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/safety/safety_layer.py#L81-L82",
+   "label": "safety_layer.py 81"
+  },
+  "FLOOR_MAX_SPEED": {
+   "value": 0.05,
+   "text": "0.05 m/s",
+   "code": "FLOOR_MAX_SPEED = 0.05",
+   "description": "Meters per second. A drone on the floor is still, so with flow arriving its horizontal speed estimate is under this (ADR-0054, ADR-0060).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/drone/interface.py#L31-L33",
+   "label": "interface.py 31"
+  },
+  "FLIGHT_END_TIME_LIMIT": {
+   "value": 60.0,
+   "text": "60 s",
+   "code": "FLIGHT_END_TIME_LIMIT = 60.0",
+   "description": "Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and `disconnect()` lands it.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/src/crazyflie_behavior/loop/tick_step.py#L15-L17",
+   "label": "tick_step.py 15"
   }
  },
  "formulas": {
@@ -1497,6 +1554,39 @@ asks:          ask_safety_layer(TakeOff(height=0.5))</pre>
     "VERTICAL_SPEED"
    ],
    "description": "The last-resort landing's fixed time: down from the most the drone could be above the floor, at the high-level vertical speed (ADR-0084)."
+  },
+  "take-off-battery-voltage": {
+   "value": 3.62,
+   "text": "3.62 V",
+   "formula": "LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE",
+   "worked": "3.2 V + 0.42 V",
+   "uses": [
+    "LOW_BATTERY_VOLTAGE",
+    "BATTERY_SAG_VOLTAGE"
+   ],
+   "description": "The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at once (ADR-0051)."
+  },
+  "velocity-uncertainty-limit-grows-from": {
+   "value": 0.3,
+   "text": "0.3 m",
+   "formula": "FLOW_VELOCITY_UNCERTAINTY / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+   "worked": "0.03 m/s / 0.1 m/s",
+   "uses": [
+    "FLOW_VELOCITY_UNCERTAINTY",
+    "VELOCITY_UNCERTAINTY_LIMIT_PER_METER"
+   ],
+   "description": "The height where the in-flight velocity uncertainty limit starts to grow: below it the limit is the flow threshold (ADR-0064)."
+  },
+  "velocity-uncertainty-limit-capped-from": {
+   "value": 1.0,
+   "text": "1 m",
+   "formula": "MAX_VELOCITY_UNCERTAINTY_LIMIT / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+   "worked": "0.1 m/s / 0.1 m/s",
+   "uses": [
+    "MAX_VELOCITY_UNCERTAINTY_LIMIT",
+    "VELOCITY_UNCERTAINTY_LIMIT_PER_METER"
+   ],
+   "description": "The height where the in-flight velocity uncertainty limit reaches its cap (ADR-0064)."
   }
  },
  "adrs": {
@@ -1506,8 +1596,10 @@ asks:          ask_safety_layer(TakeOff(height=0.5))</pre>
   "ADR-0031": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0031-connect-waits-for-first-telemetry.md",
   "ADR-0032": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0032-landing-with-a-go-to.md",
   "ADR-0048": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0048-level-through-the-bad-flow-zone.md",
+  "ADR-0051": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0051-battery-flight-limit-and-take-off-limit.md",
   "ADR-0054": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0054-a-fresh-estimate-for-every-take-off.md",
   "ADR-0058": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0058-release-setpoint-priority-after-motor-stop.md",
+  "ADR-0060": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0060-pre-check-flow-while-the-drone-may-be-flying.md",
   "ADR-0064": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0064-in-flight-flow-limit-grows-with-height.md",
   "ADR-0068": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0068-landing-approach-aims-below-the-final-descent-height.md",
   "ADR-0070": "https://github.com/joecgo/crazyflie-behavior/blob/255dc422f85b3cd8ceb059e7c1b5dca429075c0b/docs/decisions/0070-initial-climb-default-0-4-m-per-s.md",

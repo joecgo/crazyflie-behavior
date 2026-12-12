@@ -9,13 +9,21 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-09 (Pacific)
-- **Last commit:** ADR-0115's phase 1, after `8954e59` (five constants
-  renamed). Uncommitted: nothing.
+- **Last commit:** the tuning values' log lines and ADR-0115's phase 3
+  change, after `2665656` (review queue emptied into pull request #42).
+  Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is unscheduled (Joe, 2026-12-08;
   #170). Chapter 3 (the tick) is in the next milestone.
 
 ## Done last
 
+- **ADR-0115's phase 2 and ADR-0116 built and reviewed** (high, 5 findings,
+  all fixed): tuning groups are frozen dataclasses beside their owners,
+  passed in; `--set GROUP.NAME=VALUE` overrides a value within its override
+  range, with its unit in a refusal. The tour's numbers after phase 2: #198.
+- **Walked through ADR-0115 with Joe.** The log now gives each tuning value
+  its own line. Phase 3 (per-run overrides) is next after phase 2, with its
+  own ADR; ideas to vet are in `drafts/phase-3-ideas.md`.
 - **ADR-0115's phase 1 built and reviewed** (high, 18 findings, all fixed):
   start-up logs the versions, the log file gets the tuning values, and the
   header keeps them (format version 2). The hover program records the height
@@ -37,21 +45,19 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Nothing.
+Joe's review of everything after `86745ef` (branch `review/2026-12-11`):
+ADR-0115's phase 2 and ADR-0116, built and reviewed (high, not max, Joe's
+call; five findings, all fixed; no fresh-context read), the recording
+reader's format version refusal, and tour chapter 2. Its packet is
+`drafts/review-packets/2026-12-11.md`.
 
 ## Next three
 
-1. C7 phase 2: build the rest of ADR-0115 (#194). Phase 1 is built
-   (2026-12-09): start-up logs the versions and tuning values,
-   the header keeps them (format version 2), and the dump of today's values
-   is committed. Phase 2 groups the values as dataclasses with their owners,
-   passed in; the dump test must pass, then goes; project review at max.
-   Phase 3 waits (#195). Opus, high; max for the review.
+1. One state object per take-off and landing phase (#160), before the mock
+   runs the real take-off and landing code (#159, needs an ADR; it also
+   answers #64 and #122).
 
-2. One state object per take-off and landing phase (#160), before #159.
-
-3. The mock runs the real take-off and landing code (#159, needs an ADR). It
-   also answers #64 and #122.
+2. Section 4's unenforced import rules (#183).
 
 ## The next milestone
 
@@ -64,7 +70,6 @@ Nothing.
 
 After "Next three", in this order:
 
-- Section 4's unenforced import rules (#183).
 - The regression flights (#185), once, at the end, with the rescue landing
   flown on hardware (part of #105), and the Crazyradio unplug bench test
   (#193). Passing them reaches Airworthy. Their debrief checks the recordings
@@ -78,106 +83,9 @@ Also in Airworthy, order not set:
 - The reason ADR-0102 gives, and its comment in `connect()` (#187).
 - ADR-0113's two untested spots (#190).
 
-## Explain-backs waiting
-
-- **E45** (ADR-0108's duplicate check, 2026-12-07): you add a test for the
-  safety layer to `tests/safety/test_safety_layer.py` and plant the bug the
-  approved list names for it. Which tests do you run with the plant in, and
-  what result means the new test gets dropped or folded into another?
-
-- **E46** (ADR-0110's floor check, 2026-12-07): the take-off rule's floor
-  check was `if down.value.distance > TOUCHDOWN_DOWN_RANGE:` (refuse: not
-  on the floor) and is now `if not down.value.distance <= TOUCHDOWN_DOWN_RANGE:`.
-  What does each do with a NaN distance, and why?
-
-- **E47** (ADR-0111's `Streak`, 2026-12-07): in the adapter,
-
-  ```python
-  # hover():
-  if not may_be_flying:
-      if self._ignored_hover_streak.starts():  # true only the first time in a streak
-          logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
-      return
-  self._ignored_hover_streak.end()  # this hover goes through
-  # take_off(), once the take-off is sent:
-  self._ignored_hover_streak.end()
-  ```
-
-  Three hovers on the floor, a take-off and a landing with no hover between,
-  then two hovers on the floor: how many "Hover ignored" lines? And how many
-  if `take_off()` didn't call `end()`?
-
-- **E48** (ADR-0112's `FaultDrone`, 2026-12-07): the fitness function "only the safety layer sends
-  commands" flags a file outside `safety/` and `drone/` that calls a command such as
-  `self._drone.arm()` or `drone.land()`. Someone writes this inside a game program:
-
-  ```python
-  class SneakyDrone(FaultDrone):  # FaultDrone passes every call on to self._drone
-      def take_snapshot(self, dt: float) -> Snapshot:
-          snapshot = self._drone.take_snapshot(dt)
-          return replace(snapshot, battery_voltage=None)  # forges a missing battery
-  ```
-
-  Does that fitness function flag it, and why? Which rule in ADR-0112 catches it instead?
-
-- **E49** (ADR-0113's time step, 2026-12-08): the rescue landing gives up with
-  `if now - self._landing_requested_at > LANDING_TIME_LIMIT:` (30 s). Its test ticks at 30.0 s
-  (not given up) and 30.05 s (given up). Someone changes the line to
-  `> LANDING_TIME_LIMIT + 0.04`. Does the test fail? And what does the helper's "just over"
-  case, at 30.01 s, do with that change?
-
-- **E50** (ADR-0114's close time limit, 2026-12-08): with the drone on the floor, `link.py`
-  will close the link like this:
-
-  ```python
-  try:
-      run_with_time_limit(  # the close on a helper thread; past the limit, raises TimeoutError
-          "Closing the link", self._sync_crazyflie.close_link, CLOSE_LINK_TIME_LIMIT, ...
-      )  # no on_abandon
-  except TimeoutError:
-      logger.warning(...)
-  # close_radio_link_only() calls crazyflie.link.close(): cflib joins its radio thread, no time limit
-  ```
-
-  Why must a close past its limit not be followed by `close_radio_link_only()`? And why
-  `except TimeoutError`, not `except Exception`?
-
-- **E51** (the test clocks' `pytest.fail`, 2026-12-08): a test clock fails the test from its `sleep_until`
-  when a wait never ends. In `connect()`:
-
-  ```python
-  try:
-      ...  # the waits, which sleep on the test's clock
-  except Exception:
-      self._close_link()
-      self._raise_if_lost_while_connecting()  # after a lost link: raises ConnectionError
-      raise
-  except BaseException:
-      self._close_link()
-      raise
-  ```
-
-  After a lost link, which error does the test see when the clock raises `AssertionError`, and which
-  when it calls `pytest.fail()` (it raises a `BaseException` that isn't an `Exception`)? Why does that
-  matter for a test that expects the lost link's error?
-
-- **E52** (ADR-0115's required parameter, 2026-12-09): two ways to write the
-  safety layer's constructor once tuning values are passed in:
-
-  ```python
-  def __init__(self, drone: DroneInterface, tuning: SafetyTuning) -> None:                  # 1: required
-  def __init__(self, drone: DroneInterface, tuning: SafetyTuning = SafetyTuning()) -> None: # 2: a default
-  ```
-
-  Start-up logs the tuning values it built. What can go wrong with version 2 that version 1
-  prevents? And why do the safety layer and the adapter get one `ReadingLimits` object
-  (which holds `stale_after`), not one each?
-
-The next one is E53.
-
 ## Last reviewed
 
 `dab4b21`, pull request #41 (ADR-0114), closed 2026-12-09. The next code
 review covers everything after it.
 
-Review queue: empty (`docs/review-queue.md`).
+Review queue: 5 decisions, 0 findings, 1 explain-back (E55) waiting (`docs/review-queue.md`).

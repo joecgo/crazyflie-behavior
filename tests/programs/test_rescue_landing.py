@@ -8,11 +8,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.default_tuning import MockAdapterWithDefaults
 
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import rescue_landing as rescue_landing_program
 from crazyflie_behavior.programs.rescue_landing import main
+from crazyflie_behavior.programs.tuning_values import SharedTuning
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
 
@@ -44,8 +46,10 @@ def test_the_rescue_landing_program_lands_before_disconnecting(
     monkeypatch.chdir(tmp_path)
     drones: list[MockAdapter] = []
 
-    def make_mock_adapter(use_crazyflie: bool, clock: Clock, *, take_over_flight: bool = False) -> DroneInterface:
-        drones.append(MockAdapter(clock, take_over_flight=take_over_flight))
+    def make_mock_adapter(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+    ) -> DroneInterface:
+        drones.append(MockAdapterWithDefaults(clock, take_over_flight=take_over_flight))
         return drones[-1]
 
     monkeypatch.setattr(rescue_landing_program, "make_drone", make_mock_adapter)
@@ -69,7 +73,7 @@ def test_the_rescue_landing_program_runs_as_a_program(tmp_path: Path) -> None:
     assert "Done." in the_log_file_text(tmp_path / "logs")
 
 
-class UnlandableMockAdapter(MockAdapter):
+class UnlandableMockAdapter(MockAdapterWithDefaults):
     """A mock drone that ignores land requests, so it keeps reporting flying."""
 
     def land(self) -> None:
@@ -81,7 +85,9 @@ def test_a_rescue_that_fails_exits_with_1_though_the_program_itself_ran_fine(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def make_unlandable_drone(use_crazyflie: bool, clock: Clock, *, take_over_flight: bool = False) -> DroneInterface:
+    def make_unlandable_drone(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+    ) -> DroneInterface:
         assert take_over_flight
         return UnlandableMockAdapter(clock, take_over_flight=True)
 

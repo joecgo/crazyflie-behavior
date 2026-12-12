@@ -94,13 +94,15 @@ if one is worth suggesting.
    ahead of the week.
 6. **The next-up brief** (`docs/next-up.md`). Rewrite it whole, in the shape
    below, in about 40 lines. It's a snapshot, not a log: drop what's no
-   longer true, but keep each explain-back until it's answered, however old.
+   longer true, but keep each explain-back already in it until it's
+   answered, however old.
    It holds no list of decisions: build choices are asked at the end of the
    task they come from (working rule 8), and an open question that outlives
-   the work session becomes a backlog row. Add any explain-back
-   this work session owes and didn't ask (`CLAUDE.local.md`, "Deferred
-   explain-backs"), with its notes. A line saying something is built needs its code and test
-   (working rule 3). Outside "Done last", `#N` means a backlog row, so write
+   the work session becomes a backlog row. Any explain-back this work
+   session owes and didn't ask goes in `docs/review-queue.md`
+   ("Explain-backs"), not the brief, with its notes (`CLAUDE.local.md`,
+   "Deferred explain-backs"). A line saying something is built needs its
+   code and test (working rule 3). Outside "Done last", `#N` means a backlog row, so write
    "pull request #N" for a pull request. Then make its commit, if step 4's list was approved,
    and ask whether to push. Once the user has answered everything, say in a
    sentence what the first of "Next three" is and why it's next, its model
@@ -145,10 +147,13 @@ The project's state on one page, read first by a fresh work session.
 
 ## Explain-backs waiting
 
+<Only the questions already here; new ones go in the review queue. Drop the
+section once none are left.>
+
 Answer by number, such as "E1: ...", in any work session. Claude grades
 from `drafts/explain-back-notes.md`; don't open it first.
 
-- **E1.** <The question, using only terms Joe knows.>
+- **E1.** <The question, as it was.>
 
 ## Last reviewed
 

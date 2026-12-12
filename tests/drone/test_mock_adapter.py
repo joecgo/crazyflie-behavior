@@ -1,13 +1,13 @@
 import math
 
 import pytest
-
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
+from tests.default_tuning import (
+    READING_LIMITS,
+    TAKE_OFF_AND_LANDING_TUNING,
+    MockAdapterWithDefaults,
+    safety_layer_with_defaults,
 )
-from crazyflie_behavior.drone.interface import FLOW_VELOCITY_UNCERTAINTY
+
 from crazyflie_behavior.drone.mock_adapter import (
     FLOOR_DOWN_RANGE,
     SETPOINT_CUT_MOTORS_AFTER,
@@ -16,7 +16,6 @@ from crazyflie_behavior.drone.mock_adapter import (
     MockAdapter,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import (
     DroneStatus,
     RangeDirection,
@@ -27,9 +26,9 @@ from crazyflie_behavior.snapshot import (
 from crazyflie_behavior.timing.clock import SimClock
 
 TICK = 0.05
-CLIMB_STEP = INITIAL_CLIMB_SPEED * TICK
+CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
 """Meters climbed per tick in the initial climb."""
-DESCENT_STEP = FINAL_DESCENT_SPEED * TICK
+DESCENT_STEP = TAKE_OFF_AND_LANDING_TUNING.final_descent_speed * TICK
 """Meters descended per tick in the final descent."""
 
 
@@ -76,7 +75,7 @@ def skip_to_a_whole_second(clock: SimClock) -> None:
 
 def flying_drone(clock: SimClock, height: float = 0.5) -> MockAdapter:
     """A drone that took off and has reached `height`."""
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -104,14 +103,14 @@ def tick_until_landed(drone: MockAdapter, clock: SimClock) -> list[float]:
 
 def test_take_off_climbs_level_to_the_final_descent_height_then_is_at_its_height() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
 
     drone.take_off(0.8)
     heights: list[float] = []
-    while not heights or heights[-1] < FINAL_DESCENT_HEIGHT:
+    while not heights or heights[-1] < TAKE_OFF_AND_LANDING_TUNING.final_descent_height:
         if len(heights) > 100:
             pytest.fail("the initial climb never ended")
         tick(drone, clock)
@@ -123,9 +122,9 @@ def test_take_off_climbs_level_to_the_final_descent_height_then_is_at_its_height
     assert position_of(snapshot_now(drone)).x == 0.0
 
 
-@pytest.mark.parametrize("height", [0.0, 0.1, FINAL_DESCENT_HEIGHT])
+@pytest.mark.parametrize("height", [0.0, 0.1, TAKE_OFF_AND_LANDING_TUNING.final_descent_height])
 def test_take_off_to_the_final_descent_height_or_below_is_a_bug(height: float) -> None:
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -136,7 +135,7 @@ def test_take_off_to_the_final_descent_height_or_below_is_a_bug(height: float) -
 
 def test_take_off_is_ignored_while_disarmed_like_real_hardware() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
 
@@ -148,7 +147,7 @@ def test_take_off_is_ignored_while_disarmed_like_real_hardware() -> None:
 
 def test_commands_during_the_initial_climb_are_ignored() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -166,7 +165,7 @@ def test_commands_during_the_initial_climb_are_ignored() -> None:
 def test_an_initial_climb_without_updates_for_too_long_drops_the_drone() -> None:
     # The level setpoints stopped: the firmware cuts the motors (ADR-0048).
     clock = SimClock(start=0.0)
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -180,7 +179,7 @@ def test_an_initial_climb_without_updates_for_too_long_drops_the_drone() -> None
 
 def test_an_initial_climb_without_updates_for_exactly_the_wait_before_the_motors_cut_still_flies() -> None:
     clock = SimClock(start=0.0)
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -201,27 +200,30 @@ def test_land_teleports_to_the_final_descent_height_then_descends_level_to_the_f
     drone.land()
     heights = tick_until_landed(drone, clock)
 
-    assert heights[0] == pytest.approx(FINAL_DESCENT_HEIGHT - DESCENT_STEP)
-    assert heights[:-1] == [pytest.approx(FINAL_DESCENT_HEIGHT - n * DESCENT_STEP) for n in range(1, len(heights))]
+    assert heights[0] == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - DESCENT_STEP)
+    assert heights[:-1] == [
+        pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - n * DESCENT_STEP)
+        for n in range(1, len(heights))
+    ]
     assert heights[-1] == 0.0
 
 
 def test_after_a_take_over_the_landing_descends_from_the_final_descent_height() -> None:
     # A taken-over flight lands from the same final descent height as every other landing (ADR-0077).
     clock = SimClock()
-    drone = MockAdapter(clock, take_over_flight=True)
+    drone = MockAdapterWithDefaults(clock, take_over_flight=True)
     drone.connect()
     update_from_a_new_snapshot(drone)
 
     drone.land()
     tick(drone, clock)
 
-    assert height_now(drone) == pytest.approx(FINAL_DESCENT_HEIGHT - DESCENT_STEP)
+    assert height_now(drone) == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - DESCENT_STEP)
 
 
 def test_land_during_the_initial_climb_descends_level_from_where_it_is() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -249,7 +251,9 @@ def test_commands_during_the_final_descent_are_ignored() -> None:
     drone.land()
     tick(drone, clock)
 
-    assert xyz(position_of(snapshot_now(drone))) == pytest.approx((0.0, 0.0, FINAL_DESCENT_HEIGHT - 2 * DESCENT_STEP))
+    assert xyz(position_of(snapshot_now(drone))) == pytest.approx(
+        (0.0, 0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_height - 2 * DESCENT_STEP)
+    )
 
 
 def test_disconnecting_finishes_a_landing_at_once() -> None:
@@ -381,7 +385,7 @@ def test_a_level_setpoint_is_stamped_with_its_ticks_snapshot_time(is_flow_cut: b
     if is_flow_cut:
         drone.cut_flow()
     drone.take_off(0.8)
-    while is_flow_cut and height_now(drone) + CLIMB_STEP < FINAL_DESCENT_HEIGHT:
+    while is_flow_cut and height_now(drone) + CLIMB_STEP < TAKE_OFF_AND_LANDING_TUNING.final_descent_height:
         tick(drone, clock)
     # The climb's level setpoint for this tick, or without flow the final descent's first.
     stamped_at = update_after_the_work_time(drone, clock).time
@@ -433,7 +437,7 @@ def test_move_to_rejects_a_non_positive_duration_as_a_bug() -> None:
 
 def test_the_mock_can_arm_only_on_the_floor_while_disarmed_and_never_locks() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     on_the_floor = status_of(snapshot_now(drone))
@@ -538,7 +542,7 @@ def fly_then_fail(drone: MockAdapter) -> None:
 
 def test_leaving_the_with_block_lands_even_when_code_raises() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
 
     with pytest.raises(RuntimeError, match="behavior bug"):
         fly_then_fail(drone)
@@ -550,7 +554,7 @@ def test_leaving_the_with_block_lands_even_when_code_raises() -> None:
 def test_after_connect_every_telemetry_value_has_arrived() -> None:
     # The drone interface's promise (ADR-0031): the first snapshot has nothing missing.
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
 
     drone.connect()
     snapshot = snapshot_now(drone)
@@ -573,7 +577,7 @@ def test_after_connect_every_telemetry_value_has_arrived() -> None:
 
 def test_taking_over_a_flight_finds_the_drone_armed_and_hovering() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock, take_over_flight=True)
+    drone = MockAdapterWithDefaults(clock, take_over_flight=True)
 
     drone.connect()
     snapshot = snapshot_now(drone)
@@ -585,7 +589,7 @@ def test_taking_over_a_flight_finds_the_drone_armed_and_hovering() -> None:
 
 def test_a_taken_over_drone_can_be_landed() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock, take_over_flight=True)
+    drone = MockAdapterWithDefaults(clock, take_over_flight=True)
     drone.connect()
     update_from_a_new_snapshot(drone)
 
@@ -596,7 +600,7 @@ def test_a_taken_over_drone_can_be_landed() -> None:
 
 def test_without_the_take_over_setting_a_connected_drone_is_on_the_floor() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
 
     drone.connect()
 
@@ -613,7 +617,7 @@ def down_range_of(snapshot: Snapshot) -> float | None:
 
 def test_on_the_floor_the_down_range_reads_the_floor_reading() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
 
     assert down_range_of(snapshot_now(drone)) == FLOOR_DOWN_RANGE
@@ -666,7 +670,7 @@ def test_the_down_range_never_reads_less_than_the_floor_reading() -> None:
 
 def test_a_down_range_a_test_sets_stays_as_set_whatever_the_height() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.set_range_reading(RangeDirection.DOWN, RangeReading.invalid())
@@ -691,7 +695,7 @@ def test_setting_another_direction_leaves_the_down_range_following_the_height() 
 
 def test_a_taken_over_flight_reads_its_height_below() -> None:
     clock = SimClock()
-    drone = MockAdapter(clock, take_over_flight=True)
+    drone = MockAdapterWithDefaults(clock, take_over_flight=True)
 
     drone.connect()
 
@@ -707,7 +711,7 @@ def test_the_floor_reading_is_a_distance_the_real_drone_reads_at_rest() -> None:
 
 
 def test_buzzer_commands_are_recorded_with_each_tones_pitch() -> None:
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     update_from_a_new_snapshot(drone)
 
@@ -722,7 +726,7 @@ def test_buzzer_commands_are_recorded_with_each_tones_pitch() -> None:
 
 @pytest.mark.parametrize("pitch", [0.0, -440.0, math.nan, math.inf])
 def test_a_tone_pitch_that_isnt_positive_is_a_bug(pitch: float) -> None:
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     update_from_a_new_snapshot(drone)
 
     with pytest.raises(ValueError, match="pitch"):
@@ -734,7 +738,7 @@ def test_a_tone_pitch_that_isnt_positive_is_a_bug(pitch: float) -> None:
 def test_a_buzzer_command_reaches_the_fake_buzzer_on_the_next_tick() -> None:
     # A parameter write takes a while to reach the drone (ADR-0083).
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
 
@@ -750,7 +754,7 @@ def test_a_buzzer_command_reaches_the_fake_buzzer_on_the_next_tick() -> None:
 def test_a_chirp_or_a_silence_leaves_no_tone_playing(command: str) -> None:
     # A chirp stops by itself (ADR-0053).
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.play_tone(440.0)
@@ -765,7 +769,7 @@ def test_a_chirp_or_a_silence_leaves_no_tone_playing(command: str) -> None:
 def test_disconnect_silences_a_tone_left_on_even_one_sent_just_before() -> None:
     # The Crazyflie adapter's silence at shutdown, with its wait (ADR-0083, ADR-0085).
     clock = SimClock()
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.play_tone(440.0)
@@ -813,7 +817,7 @@ def test_after_a_lost_link_in_flight_disconnect_leaves_the_drone_flying_and_says
 def test_a_link_lost_on_the_floor_since_the_last_snapshot_makes_disconnect_raise_and_says_the_drone_wasnt_flying(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     drone.lose_link()
 
@@ -825,7 +829,7 @@ def test_a_link_lost_on_the_floor_since_the_last_snapshot_makes_disconnect_raise
 
 def test_connecting_again_drops_the_snapshot_as_the_crazyflie_adapter_does() -> None:
     """Commands raise again until the new connection's first update (ADR-0104)."""
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.disconnect()
@@ -849,7 +853,7 @@ def test_connecting_while_connected_raises_as_the_crazyflie_adapter_does(is_link
 
 
 def test_a_lost_link_drops_buzzer_commands_still_on_their_way() -> None:
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.play_tone(440.0)
@@ -863,7 +867,7 @@ def test_a_lost_link_drops_buzzer_commands_still_on_their_way() -> None:
 
 def test_a_link_lost_after_the_ticks_snapshot_drops_buzzer_commands_still_on_their_way() -> None:
     # The rest of the tick still runs after such a loss, the update included (ADR-0086).
-    drone = MockAdapter(SimClock())
+    drone = MockAdapterWithDefaults(SimClock())
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.play_tone(440.0)
@@ -885,7 +889,7 @@ def uncertainty_now(drone: MockAdapter) -> float:
 
 
 def armed_drone(clock: SimClock) -> MockAdapter:
-    drone = MockAdapter(clock)
+    drone = MockAdapterWithDefaults(clock)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -910,7 +914,7 @@ def test_over_a_dark_floor_the_velocity_uncertainty_is_high_below_its_height() -
 
     drone.set_dark_floor(0.2)
 
-    assert lit < FLOW_VELOCITY_UNCERTAINTY < uncertainty_now(drone)
+    assert lit < READING_LIMITS.flow_velocity_uncertainty < uncertainty_now(drone)
 
 
 def test_a_climb_whose_flow_arrives_exactly_where_it_ends_hands_over() -> None:
@@ -918,8 +922,8 @@ def test_a_climb_whose_flow_arrives_exactly_where_it_ends_hands_over() -> None:
     drone = armed_drone(clock)
     # The height the climb ends at, summed tick by tick as the mock moves.
     end_height = 0.0
-    while end_height < FINAL_DESCENT_HEIGHT:
-        end_height += INITIAL_CLIMB_SPEED * TICK
+    while end_height < TAKE_OFF_AND_LANDING_TUNING.final_descent_height:
+        end_height += TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
     drone.set_dark_floor(end_height)
 
     drone.take_off(0.8)
@@ -928,7 +932,9 @@ def test_a_climb_whose_flow_arrives_exactly_where_it_ends_hands_over() -> None:
     assert heights[-1] == pytest.approx(0.8)
 
 
-@pytest.mark.parametrize("dark_floor_height", [FINAL_DESCENT_HEIGHT + 0.05, None], ids=["dark floor", "flow cut"])
+@pytest.mark.parametrize(
+    "dark_floor_height", [TAKE_OFF_AND_LANDING_TUNING.final_descent_height + 0.05, None], ids=["dark floor", "flow cut"]
+)
 def test_a_climb_without_flow_at_the_final_descent_height_lands_there(dark_floor_height: float | None) -> None:
     clock = SimClock()
     drone = armed_drone(clock)
@@ -940,7 +946,7 @@ def test_a_climb_without_flow_at_the_final_descent_height_lands_there(dark_floor
     drone.take_off(0.8)
     heights = climb(drone, clock) + tick_until_landed(drone, clock)
 
-    assert max(heights) == pytest.approx(FINAL_DESCENT_HEIGHT, abs=CLIMB_STEP)
+    assert max(heights) == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height, abs=CLIMB_STEP)
     assert not status_of(snapshot_now(drone)).is_flying
 
 
@@ -961,7 +967,7 @@ def test_the_snapshot_says_may_be_flying_from_the_take_off_to_touchdown() -> Non
 def test_a_flow_cut_in_flight_fails_the_pre_check_so_the_failsafe_lands() -> None:
     clock = SimClock()
     drone = flying_drone(clock)
-    safety_layer = SafetyLayer(drone)
+    safety_layer = safety_layer_with_defaults(drone)
 
     drone.cut_flow()
     tick(drone, clock)

@@ -94,11 +94,13 @@ the program shut down cleanly; without it, Stop ended the program outright.
 ```powershell
 .venv\Scripts\python -m crazyflie_behavior.programs.hover
 .venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie
-.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --hover-seconds 60
+.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=60
 ```
 
 It runs the hover test once, for the Hover field test: arm, take off to 0.5 m,
-hover (10 s unless `--hover-seconds` says otherwise), land. Without
+hover 10 s, land. `--set` changes a tuning value for one run, within its
+override range, such as the hover duration above
+([ADR-0116](docs/decisions/0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md)). Without
 `--crazyflie` it flies the mock adapter. Every command goes through the
 safety layer, whose pre-check lands the drone on stale data, a low battery or
 a crash ([ADR-0030](docs/decisions/0030-minimal-safety-layer-for-first-flight.md)).

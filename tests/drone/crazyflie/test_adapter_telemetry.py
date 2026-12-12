@@ -12,6 +12,7 @@ import math
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
+from tests.default_tuning import crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
@@ -76,7 +77,7 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 
 @pytest.fixture
 def adapter(clock: StreamingSimClock) -> CrazyflieAdapter:
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     return adapter
 
@@ -154,7 +155,7 @@ def test_dropped_estimates_are_warned_once_per_streak(
 
 def test_drone_status_is_unknown_until_the_first_state_arrives(clock: StreamingSimClock) -> None:
     # Unknown is None, never a made-up "all flags false". Only before connecting: connect() waits for the status.
-    assert snapshot_of(CrazyflieAdapter(clock)).drone_status is None
+    assert snapshot_of(crazyflie_adapter_with_defaults(clock)).drone_status is None
 
 
 def test_the_state_block_fits_in_one_log_block() -> None:
@@ -211,7 +212,7 @@ def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
 def test_a_take_off_block_sample_is_one_debug_line_and_never_telemetry(
     fake_cflib: FakeCflib, clock: StreamingSimClock, caplog: pytest.LogCaptureFixture
 ) -> None:
-    adapter = CrazyflieAdapter(clock, is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(clock, is_take_off_log_enabled=True)
     adapter.connect()
     sample = {
         "stateEstimate.roll": 0.42,
@@ -275,7 +276,7 @@ def test_the_down_range_arrives_in_meters(adapter: CrazyflieAdapter, fake_cflib:
 
 def test_each_multi_ranger_direction_reads_its_own_variable(fake_cflib: FakeCflib, clock: StreamingSimClock) -> None:
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     sample = {
         "range.front": 100.0,

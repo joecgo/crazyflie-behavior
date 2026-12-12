@@ -11,8 +11,8 @@ Each tick, the tick step calls it in this order (ADR-0025):
 The tick step also sets the flight end, for a stop request or a behavior done
 while the drone may be flying (ADR-0083).
 
-The pre-check and the judging are plain functions of the snapshot. Only the
-SafetyLayer holds state: what it sends, the flight end, and which warnings it
+The pre-check and the judging are plain functions of the snapshot and the
+limits. Only the SafetyLayer holds state: what it sends, the flight end, and which warnings it
 has already given.
 
 TODO: the operator's "land now" and "hover" commands aren't built yet (ADR-0027).
@@ -26,15 +26,9 @@ import logging
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import NamedTuple
+from typing import ClassVar, NamedTuple
 
-from crazyflie_behavior.drone.interface import (
-    FLOOR_MAX_SPEED,
-    FLOW_VELOCITY_UNCERTAINTY,
-    STALE_AFTER,
-    TOUCHDOWN_DOWN_RANGE,
-    DroneInterface,
-)
+from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
 from crazyflie_behavior.safety.requests import (
     Arm,
     BuzzerRequest,
@@ -52,32 +46,39 @@ from crazyflie_behavior.safety.requests import (
     Verdict,
 )
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
+from crazyflie_behavior.tuning import TuningGroup
 
 logger = logging.getLogger(__name__)
 
-# Every other value's age limit is STALE_AFTER, in the drone interface (ADR-0081).
-BATTERY_STALE_AFTER = 3.0
-"""Seconds. The battery voltage streams once a second."""
 
-# Battery limits (ADR-0051). TODO: revisit after the first flight down to the limit (backlog #57).
-LOW_BATTERY_VOLTAGE = 3.2
-"""Volts. The low-battery limit: the safety pre-check fails below this."""
-BATTERY_SAG_VOLTAGE = 0.42
-"""Volts. The sag value the take-off limit allows for."""
-TAKE_OFF_BATTERY_VOLTAGE = LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE
-"""Volts. The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at once."""
+@dataclass(frozen=True, slots=True)
+class SafetyTuning(TuningGroup):
+    """The safety layer's limits (ADR-0115). The ones it shares with the adapters are in `ReadingLimits`."""
 
-# The estimate check on a take-off request, with flow arriving (ADR-0054).
-# Its speed limit is FLOOR_MAX_SPEED, shared with the adapter (ADR-0060).
-TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT = 0.05
-"""Meters: how far from the reset point (0, 0) the horizontal position estimate may be."""
+    NAME: ClassVar[str] = "safety"
 
-# The in-flight check's velocity uncertainty limit grows with height (ADR-0064), from
-# FLOW_VELOCITY_UNCERTAINTY up to a cap.
-VELOCITY_UNCERTAINTY_LIMIT_PER_METER = 0.1
-"""Meters per second, per meter of height."""
-MAX_VELOCITY_UNCERTAINTY_LIMIT = 0.1
-"""Meters per second."""
+    battery_stale_after: float = 3.0
+    """Seconds. The battery voltage streams once a second. Every other value's age limit is the reading
+    limits' `stale_after` (ADR-0081)."""
+    # Battery limits (ADR-0051). TODO: revisit after the first flight down to the limit (backlog #57).
+    low_battery_voltage: float = 3.2
+    """Volts. The low-battery limit: the safety pre-check fails below this."""
+    battery_sag_voltage: float = 0.42
+    """Volts. The sag value the take-off limit allows for."""
+    take_off_max_distance_from_reset_point: float = 0.05
+    """Meters: on a take-off request with flow arriving, how far from the reset point (0, 0) the horizontal
+    position estimate may be (ADR-0054). Its speed limit is the reading limits' `floor_max_speed` (ADR-0060)."""
+    velocity_uncertainty_limit_per_meter: float = 0.1
+    """Meters per second, per meter of height: the in-flight check's velocity uncertainty limit grows with
+    height from the reading limits' `flow_velocity_uncertainty` up to a cap (ADR-0064)."""
+    max_velocity_uncertainty_limit: float = 0.1
+    """Meters per second: that cap."""
+
+    @property
+    def take_off_battery_voltage(self) -> float:
+        """Volts. The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety
+        pre-check at once."""
+        return self.low_battery_voltage + self.battery_sag_voltage
 
 
 class _CheckedValue(NamedTuple):
@@ -89,22 +90,23 @@ class _CheckedValue(NamedTuple):
     """Seconds."""
 
 
-def _checked_values(snapshot: Snapshot) -> list[_CheckedValue]:
+def _checked_values(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[_CheckedValue]:
+    stale_after = reading_limits.stale_after
     return [
-        _CheckedValue("position estimate", snapshot.position_estimate, STALE_AFTER),
-        _CheckedValue("drone status", snapshot.drone_status, STALE_AFTER),
-        _CheckedValue("down range", snapshot.range_readings.down, STALE_AFTER),
-        _CheckedValue("battery voltage", snapshot.battery_voltage, BATTERY_STALE_AFTER),
+        _CheckedValue("position estimate", snapshot.position_estimate, stale_after),
+        _CheckedValue("drone status", snapshot.drone_status, stale_after),
+        _CheckedValue("down range", snapshot.range_readings.down, stale_after),
+        _CheckedValue("battery voltage", snapshot.battery_voltage, safety.battery_stale_after),
     ]
 
 
-def _was_previous_battery_reading_low(previous: Stamped[float] | None) -> bool:
+def _was_previous_battery_reading_low(previous: Stamped[float] | None, safety: SafetyTuning) -> bool:
     """For the low-battery limit's two readings in a row (ADR-0069). Missing or not finite counts as low,
     so the latest reading decides alone."""
-    return previous is None or not math.isfinite(previous.value) or previous.value < LOW_BATTERY_VOLTAGE
+    return previous is None or not math.isfinite(previous.value) or previous.value < safety.low_battery_voltage
 
 
-def safety_pre_check(snapshot: Snapshot) -> list[str]:
+def safety_pre_check(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[str]:
     """The safety pre-check (ADR-0025): why it isn't safe to fly on this snapshot.
 
     An empty list means it passed. Ages count from the snapshot's time (ADR-0046).
@@ -112,7 +114,7 @@ def safety_pre_check(snapshot: Snapshot) -> list[str]:
     now = snapshot.time
     failures = [
         failure
-        for failure in [_staleness(checked, now) for checked in _checked_values(snapshot)]
+        for failure in [_staleness(checked, now) for checked in _checked_values(snapshot, safety, reading_limits)]
         if failure is not None
     ]
     # A value that isn't finite (NaN or infinite) counts as missing (ADR-0030).
@@ -128,10 +130,10 @@ def safety_pre_check(snapshot: Snapshot) -> list[str]:
         failures.append(f"battery voltage isn't finite: {battery.value} V")
     elif (
         battery is not None
-        and battery.value < LOW_BATTERY_VOLTAGE
-        and _was_previous_battery_reading_low(snapshot.previous_battery_voltage)
+        and battery.value < safety.low_battery_voltage
+        and _was_previous_battery_reading_low(snapshot.previous_battery_voltage, safety)
     ):
-        failures.append(f"battery at {battery.value:.2f} V (land below {LOW_BATTERY_VOLTAGE:.2f} V)")
+        failures.append(f"battery at {battery.value:.2f} V (land below {safety.low_battery_voltage:.2f} V)")
     status = snapshot.drone_status
     if status is not None and status.value.is_crashed:
         failures.append("the drone reports a crash")
@@ -141,22 +143,24 @@ def safety_pre_check(snapshot: Snapshot) -> list[str]:
     # By "may be flying", not the drone status, which says flying for 2 s after the motors stop.
     # The initial climb checks the flow itself, at its end (ADR-0054, ADR-0060, ADR-0077).
     if snapshot.may_be_flying and not snapshot.is_in_initial_climb:
-        failure = _velocity_uncertainty_failure(snapshot)
+        failure = _velocity_uncertainty_failure(snapshot, safety, reading_limits)
         if failure is not None:
             failures.append(failure)
     return failures
 
 
-def _velocity_uncertainty_failure(snapshot: Snapshot) -> str | None:
+def _velocity_uncertainty_failure(
+    snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits
+) -> str | None:
     uncertainty = snapshot.velocity_uncertainty
-    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, STALE_AFTER), snapshot.time)
+    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, reading_limits.stale_after), snapshot.time)
     if stale is not None or uncertainty is None:
         return stale
     # Not finite counts as missing (ADR-0110): -inf would pass the limit below.
     if not math.isfinite(uncertainty.value):
         return f"velocity uncertainty isn't finite: {uncertainty.value} m/s"
-    height = _known_height(snapshot)
-    limit = in_flight_velocity_uncertainty_limit(height)
+    height = _known_height(snapshot, reading_limits)
+    limit = in_flight_velocity_uncertainty_limit(height, safety, reading_limits)
     if not uncertainty.value < limit:
         at_height = "an unknown height" if height is None else f"{height:.2f} m"
         return (
@@ -166,21 +170,23 @@ def _velocity_uncertainty_failure(snapshot: Snapshot) -> str | None:
     return None
 
 
-def in_flight_velocity_uncertainty_limit(height: float | None) -> float:
+def in_flight_velocity_uncertainty_limit(
+    height: float | None, safety: SafetyTuning, reading_limits: ReadingLimits
+) -> float:
     """Meters per second: in flight, the velocity uncertainty must be under this at `height` meters (ADR-0064).
 
     An unknown height (None, or not finite) gets the strictest limit.
     """
     if height is None or not math.isfinite(height):
-        return FLOW_VELOCITY_UNCERTAINTY
-    grown = VELOCITY_UNCERTAINTY_LIMIT_PER_METER * height
-    return min(MAX_VELOCITY_UNCERTAINTY_LIMIT, max(FLOW_VELOCITY_UNCERTAINTY, grown))
+        return reading_limits.flow_velocity_uncertainty
+    grown = safety.velocity_uncertainty_limit_per_meter * height
+    return min(safety.max_velocity_uncertainty_limit, max(reading_limits.flow_velocity_uncertainty, grown))
 
 
-def _known_height(snapshot: Snapshot) -> float | None:
+def _known_height(snapshot: Snapshot, reading_limits: ReadingLimits) -> float | None:
     """Meters: the position estimate's height, or None if it's missing, stale or not finite."""
     position = snapshot.position_estimate
-    stale = _staleness(_CheckedValue("position estimate", position, STALE_AFTER), snapshot.time)
+    stale = _staleness(_CheckedValue("position estimate", position, reading_limits.stale_after), snapshot.time)
     if position is None or stale is not None or not math.isfinite(position.value.z):
         return None
     return position.value.z
@@ -195,7 +201,9 @@ def _staleness(checked: _CheckedValue, now: float) -> str | None:
     return None
 
 
-def judge(command_request: CommandRequest, snapshot: Snapshot) -> Verdict:
+def judge(
+    command_request: CommandRequest, snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits
+) -> Verdict:
     """Approve or refuse a behavior's command request (ADR-0030, ADR-0039, ADR-0051, ADR-0053).
 
     Arm is judged on the drone status, and take off on the drone status, the
@@ -224,20 +232,20 @@ def judge(command_request: CommandRequest, snapshot: Snapshot) -> Verdict:
                 return Verdict.refused("the drone isn't armed")
             if status.value.is_flying:
                 return Verdict.refused("the drone is already flying")
-            battery_verdict = _judge_take_off_battery(snapshot)
+            battery_verdict = _judge_take_off_battery(snapshot, safety)
             if not battery_verdict.is_approved:
                 return battery_verdict
-            return _judge_take_off_estimate(snapshot)
+            return _judge_take_off_estimate(snapshot, safety, reading_limits)
         case ResetEstimate():
             if status.value.is_flying:
                 return Verdict.refused("an estimate reset is never sent in flight")
-            return _judge_on_the_floor(snapshot) or Verdict.approved()
+            return _judge_on_the_floor(snapshot, reading_limits) or Verdict.approved()
         case SetVelocity() | MoveTo():
             # TODO: refused until the speed envelope exists (backlog #30).
             return Verdict.refused("steering mode and fast mode wait for the speed envelope (backlog #30)")
 
 
-def _judge_take_off_battery(snapshot: Snapshot) -> Verdict:
+def _judge_take_off_battery(snapshot: Snapshot, safety: SafetyTuning) -> Verdict:
     # Judged here, on a reading from before the motors spin, and not in the
     # pre-check by drone status: the status still says "not flying" just after
     # a take-off, so the pre-check would hold the voltage, sag included, to the
@@ -248,38 +256,41 @@ def _judge_take_off_battery(snapshot: Snapshot) -> Verdict:
     # A value that isn't finite counts as missing (ADR-0030).
     if not math.isfinite(battery.value):
         return Verdict.refused(f"battery voltage isn't finite: {battery.value} V")
-    if battery.value < TAKE_OFF_BATTERY_VOLTAGE:
-        return Verdict.refused(f"battery at {battery.value:.2f} V (take off from {TAKE_OFF_BATTERY_VOLTAGE:.2f} V)")
+    take_off_battery_voltage = safety.take_off_battery_voltage
+    if battery.value < take_off_battery_voltage:
+        return Verdict.refused(f"battery at {battery.value:.2f} V (take off from {take_off_battery_voltage:.2f} V)")
     return Verdict.approved()
 
 
-def _judge_on_the_floor(snapshot: Snapshot) -> Verdict | None:
+def _judge_on_the_floor(snapshot: Snapshot, reading_limits: ReadingLimits) -> Verdict | None:
     """A refusal unless the down range reads the floor (ADR-0054)."""
     down = snapshot.range_readings.down
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return Verdict.refused("the down range doesn't read the floor: no distance")
     # False for NaN too, so a distance that isn't finite doesn't read the floor (ADR-0110).
-    if not down.value.distance <= TOUCHDOWN_DOWN_RANGE:
+    touchdown_down_range = reading_limits.touchdown_down_range
+    if not down.value.distance <= touchdown_down_range:
         return Verdict.refused(
-            f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {TOUCHDOWN_DOWN_RANGE:g})"
+            f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {touchdown_down_range:g})"
         )
     return None
 
 
-def _judge_take_off_estimate(snapshot: Snapshot) -> Verdict:
+def _judge_take_off_estimate(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> Verdict:
     """On the floor, with a fresh, finite velocity uncertainty and velocity estimate (ADR-0101, ADR-0110).
 
     With flow arriving, the position and velocity estimates must also show the drone still, at the reset
     point (ADR-0054). Without flow, the take-off goes ahead: the initial climb checks the flow at the final
     descent height (ADR-0077).
     """
-    floor_refusal = _judge_on_the_floor(snapshot)
+    floor_refusal = _judge_on_the_floor(snapshot, reading_limits)
     if floor_refusal is not None:
         return floor_refusal
     uncertainty = snapshot.velocity_uncertainty
     if uncertainty is None:
         return Verdict.refused("no velocity uncertainty yet")
-    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, STALE_AFTER), snapshot.time)
+    stale_after = reading_limits.stale_after
+    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, stale_after), snapshot.time)
     if stale is not None:
         return Verdict.refused(stale)
     # Not finite counts as missing (ADR-0110): +inf would pass as no flow, -inf as flow.
@@ -290,28 +301,30 @@ def _judge_take_off_estimate(snapshot: Snapshot) -> Verdict:
     velocity = snapshot.velocity_estimate
     if velocity is None:
         return Verdict.refused("no velocity estimate yet")
-    stale = _staleness(_CheckedValue("velocity estimate", velocity, STALE_AFTER), snapshot.time)
+    stale = _staleness(_CheckedValue("velocity estimate", velocity, stale_after), snapshot.time)
     if stale is not None:
         return Verdict.refused(stale)
     if not velocity.value.is_finite():
         v = velocity.value
         return Verdict.refused(f"velocity estimate isn't finite: ({v.x:.2f}, {v.y:.2f}, {v.z:.2f}) m/s")
-    if uncertainty.value >= FLOW_VELOCITY_UNCERTAINTY:
+    if uncertainty.value >= reading_limits.flow_velocity_uncertainty:
         return Verdict.approved()  # no flow: nothing to check the estimate against
     position = snapshot.position_estimate
     if position is None:
         return Verdict.refused("no position estimate yet")
     speed = math.hypot(velocity.value.x, velocity.value.y)
     # The comparisons are false for NaN too.
-    if not speed < FLOOR_MAX_SPEED:
+    floor_max_speed = reading_limits.floor_max_speed
+    if not speed < floor_max_speed:
         return Verdict.refused(
-            f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {FLOOR_MAX_SPEED:g}"
+            f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {floor_max_speed:g}"
         )
     distance = math.hypot(position.value.x, position.value.y)
-    if not distance <= TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT:
+    max_distance = safety.take_off_max_distance_from_reset_point
+    if not distance <= max_distance:
         return Verdict.refused(
             f"the estimate is {distance:.3f} m from the reset point, "
-            f"must be within {TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT:g}: request an estimate reset"
+            f"must be within {max_distance:g}: request an estimate reset"
         )
     return Verdict.approved()
 
@@ -392,8 +405,11 @@ class SafetyLayer:
     later request is refused (ADR-0083).
     """
 
-    def __init__(self, drone: DroneInterface) -> None:
+    def __init__(self, drone: DroneInterface, *, safety: SafetyTuning, reading_limits: ReadingLimits) -> None:
+        """`reading_limits` is the same object the adapter has (ADR-0115)."""
         self._drone = drone
+        self._safety = safety
+        self._reading_limits = reading_limits
         self._snapshot: Snapshot | None = None
         """This tick's snapshot: requests are judged against it."""
         self._movement_slot = _CommandSlot[MovementRequest]("movement")
@@ -448,7 +464,7 @@ class SafetyLayer:
         self._replaced_requests = []
         if self._flight_end_reason is not None:
             return False
-        failures = safety_pre_check(snapshot)
+        failures = safety_pre_check(snapshot, self._safety, self._reading_limits)
         if not failures:
             return True
         self._pre_check_failures = tuple(failures)
@@ -469,7 +485,7 @@ class SafetyLayer:
         elif self._snapshot is None:
             verdict = Verdict.refused("no safety pre-check yet")
         else:
-            verdict = judge(command_request, self._snapshot)
+            verdict = judge(command_request, self._snapshot, self._safety, self._reading_limits)
         if not verdict.is_approved:
             logger.debug("Refused %s: %s", command_request, verdict.reason)
         elif isinstance(command_request, ResetEstimate):

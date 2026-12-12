@@ -10,11 +10,16 @@ from dataclasses import fields, replace
 from typing import Literal, NamedTuple, cast
 
 import pytest
+from tests.default_tuning import (
+    READING_LIMITS,
+    SAFETY_TUNING,
+    MockAdapterWithDefaults,
+    safety_layer_with_defaults,
+)
 
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import TakeOff
-from crazyflie_behavior.safety.safety_layer import LOW_BATTERY_VOLTAGE, SafetyLayer, safety_pre_check
+from crazyflie_behavior.safety.safety_layer import safety_pre_check
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -24,7 +29,7 @@ STALE_AGE = 10.0
 """Seconds: older than every age limit."""
 CHARGED = 4.0
 """Volts."""
-LOW = LOW_BATTERY_VOLTAGE - 0.1
+LOW = SAFETY_TUNING.low_battery_voltage - 0.1
 """Volts: under the low-battery limit."""
 
 ARMED = DroneStatus(is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
@@ -178,12 +183,12 @@ def test_every_snapshot_value_is_in_the_missing_value_table() -> None:
 def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: Row) -> None:
     on_the_floor = with_one_value_changed(good_snapshot(is_flying=False, battery_voltage=row.battery_voltage), row)
     in_flight = with_one_value_changed(good_snapshot(is_flying=True, battery_voltage=row.battery_voltage), row)
-    safety_layer = SafetyLayer(MockAdapter(SimClock()))
+    safety_layer = safety_layer_with_defaults(MockAdapterWithDefaults(SimClock()))
     safety_layer.pre_check(on_the_floor)
     take_off = safety_layer.request(TakeOff(1.0))
 
     assert (
-        "fails" if safety_pre_check(on_the_floor) else "passes",
-        "fails" if safety_pre_check(in_flight) else "passes",
+        "fails" if safety_pre_check(on_the_floor, SAFETY_TUNING, READING_LIMITS) else "passes",
+        "fails" if safety_pre_check(in_flight, SAFETY_TUNING, READING_LIMITS) else "passes",
         "approved" if take_off.is_approved else "refused",
     ) == (row.pre_check_on_the_floor, row.pre_check_in_flight, row.take_off)

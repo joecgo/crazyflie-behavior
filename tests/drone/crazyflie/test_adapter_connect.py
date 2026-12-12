@@ -10,11 +10,20 @@ import threading
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_AUTO_ARMED, BIT_IS_FLYING
+from tests.default_tuning import (
+    DRONE_PROFILE,
+    LINK_TUNING,
+    LOG_PERIODS,
+    READING_LIMITS,
+    TAKE_OFF_AND_LANDING_TUNING,
+    crazyflie_adapter_with_defaults,
+)
 from tests.drone.crazyflie.adapter_test_helpers import update_from_a_new_snapshot
 from tests.fake_cflib import (
     FIRST_SAMPLES,
@@ -28,13 +37,9 @@ from tests.fake_cflib import (
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
-from crazyflie_behavior.drone.crazyflie.link import CLOSE_LINK_TIME_LIMIT, THRUST_BASE
-from crazyflie_behavior.drone.crazyflie.log_blocks import TAKE_OFF_BLOCK_DURATION
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import LANDING_APPROACH_AIM_BELOW, LANDING_APPROACH_SPEED
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
-from crazyflie_behavior.drone.interface import FLOOR_MAX_SPEED
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import RangeStatus
 from crazyflie_behavior.timing.clock import RealClock, SimClock
@@ -50,7 +55,7 @@ def assert_only_the_radio_link_closed(fake_cflib: FakeCflib) -> None:
 
 @pytest.fixture
 def adapter(fake_cflib: FakeCflib) -> CrazyflieAdapter:
-    return CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0))
+    return crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0))
 
 
 def test_connecting_resets_the_estimate_and_starts_telemetry(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
@@ -101,7 +106,7 @@ def test_connecting_while_a_link_is_open_raises_and_leaves_that_link_alone(
 def test_connecting_opens_the_link_to_the_uri_with_the_cache_directory(fake_cflib: FakeCflib) -> None:
     clock = StreamingSimClock(fake_cflib, start=10.0)
 
-    CrazyflieAdapter(clock, uri="radio://0/90/2M/E7E7E7E7E8", cache_directory="./test-cache").connect()
+    crazyflie_adapter_with_defaults(clock, uri="radio://0/90/2M/E7E7E7E7E8", cache_directory="./test-cache").connect()
 
     fake_cflib.crazyflie_class.assert_called_once_with(rw_cache="./test-cache")
     fake_cflib.sync_crazyflie_class.assert_called_once_with(
@@ -211,7 +216,7 @@ def test_connecting_again_warns_again_about_an_ignored_estimate_reset(
     fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The once-per-streak warning starts over with each connection."""
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0))
     caplog.set_level(logging.WARNING, logger=adapter_module.__package__)
     adapter.connect()
     update_from_a_new_snapshot(adapter)
@@ -259,7 +264,9 @@ def test_the_diagnostic_block_carries_the_battery_voltage(adapter: CrazyflieAdap
 
 def test_log_periods_are_ones_the_firmware_accepts(fake_cflib: FakeCflib) -> None:
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)  # every block
+    adapter = crazyflie_adapter_with_defaults(
+        StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True
+    )  # every block
 
     adapter.connect()
 
@@ -346,36 +353,32 @@ def interrupt_signal_step() -> Generator[BlockingStep]:
     step.release.set()
 
 
-@pytest.fixture
-def short_time_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("OPEN_LINK_TIME_LIMIT", "PARAMETERS_TIME_LIMIT"):
-        monkeypatch.setattr(link_module, name, 0.2)
+SHORT_TIME_LIMITS = replace(LINK_TUNING, open_link_time_limit=0.2, parameters_time_limit=0.2)
+"""Short enough that a test waits them out in real time."""
 
 
-def real_time_adapter() -> CrazyflieAdapter:
+def real_time_adapter(link_tuning: LinkTuning = LINK_TUNING) -> CrazyflieAdapter:
     # Time limits count on the injected clock, and a stuck step needs real time to pass.
-    return CrazyflieAdapter(RealClock())
+    return crazyflie_adapter_with_defaults(RealClock(), link_tuning=link_tuning)
 
 
-@pytest.mark.usefixtures("short_time_limits")
 def test_opening_the_link_has_a_time_limit_then_stops_the_connection_under_way_without_a_setpoint(
     fake_cflib: FakeCflib, blocking_step: BlockingStep
 ) -> None:
     fake_cflib.link.open_link.side_effect = blocking_step
 
     with pytest.raises(TimeoutError, match=r"Opening the link took longer than 0\.2 s\. Check the"):
-        real_time_adapter().connect()
+        real_time_adapter(SHORT_TIME_LIMITS).connect()
 
     assert_only_the_radio_link_closed(fake_cflib)
 
 
-@pytest.mark.usefixtures("short_time_limits")
 def test_the_time_limit_itself_stops_the_connection_under_way_before_connect_cleans_up(
     fake_cflib: FakeCflib, blocking_step: BlockingStep, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # connect()'s cleanup closes only the radio link too: this checks that the time limit closed it first.
     fake_cflib.link.open_link.side_effect = blocking_step
-    adapter = real_time_adapter()
+    adapter = real_time_adapter(SHORT_TIME_LIMITS)
     radio_link_closes_at_the_cleanup: list[int] = []
     close_link = adapter._close_link
 
@@ -392,14 +395,13 @@ def test_the_time_limit_itself_stops_the_connection_under_way_before_connect_cle
     assert_only_the_radio_link_closed(fake_cflib)
 
 
-@pytest.mark.usefixtures("short_time_limits")
 def test_reading_the_parameters_has_a_time_limit_then_closes_only_the_radio_link(
     fake_cflib: FakeCflib, blocking_step: BlockingStep
 ) -> None:
     fake_cflib.link.wait_for_params.side_effect = blocking_step
 
     with pytest.raises(TimeoutError, match=r"Reading the parameters took longer than 0\.2 s"):
-        real_time_adapter().connect()
+        real_time_adapter(SHORT_TIME_LIMITS).connect()
 
     assert_only_the_radio_link_closed(fake_cflib)
 
@@ -409,7 +411,7 @@ def test_connecting_resets_the_estimate_without_waiting_for_it_to_settle(fake_cf
     # The velocity uncertainty never settles, as on a dark floor (ADR-0054).
     fake_cflib.samples["down"]["kalman.varPX"] = 1.0
 
-    CrazyflieAdapter(clock).connect()
+    crazyflie_adapter_with_defaults(clock).connect()
 
     assert fake_cflib.reset_count == 1
     assert clock.now() - 10.0 <= WAIT_SLICE  # one wait for the first telemetry after the reset, no more
@@ -435,7 +437,8 @@ def test_the_estimate_reset_logs_the_estimate_it_erases(
 
 
 @pytest.mark.parametrize(
-    ("speed", "level"), [(FLOOR_MAX_SPEED * 0.99, logging.INFO), (FLOOR_MAX_SPEED, logging.WARNING)]
+    ("speed", "level"),
+    [(READING_LIMITS.floor_max_speed * 0.99, logging.INFO), (READING_LIMITS.floor_max_speed, logging.WARNING)],
 )
 def test_the_estimate_reset_warns_unless_the_estimate_it_erases_was_under_the_floor_speed_limit(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, speed: float, level: int
@@ -494,8 +497,8 @@ def test_any_failing_setup_step_closes_the_link(adapter: CrazyflieAdapter, fake_
 
 
 ABANDONED_LINK_CLOSE_WARNING = (
-    f"Closing the link took longer than {CLOSE_LINK_TIME_LIMIT:g} s. Abandoned: the drone is on the floor, and the "
-    "Crazyradio is freed when the program exits."
+    f"Closing the link took longer than {LINK_TUNING.close_link_time_limit:g} s. Abandoned: the drone is on the floor, "
+    "and the Crazyradio is freed when the program exits."
 )
 
 
@@ -528,7 +531,7 @@ def test_a_link_close_past_its_time_limit_ends_disconnect_with_a_warning_and_no_
     fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     clock = StreamingSimClock(fake_cflib, start=10.0)
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
 
     with (
@@ -638,7 +641,7 @@ def test_a_value_that_never_arrives_has_a_time_limit_then_closes_the_link(
     fake_cflib: FakeCflib,
 ) -> None:
     fake_cflib.silent_blocks.add("battery")
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
 
     with pytest.raises(TimeoutError, match=r"Still missing: battery voltage\. Check"):
         adapter.connect()
@@ -679,7 +682,7 @@ def test_connecting_again_waits_for_new_telemetry_not_the_last_connections(
 
 def test_connecting_again_drops_a_landing_left_from_the_last_connection(fake_cflib: FakeCflib) -> None:
     clock = StreamingSimClock(fake_cflib, start=10.0)
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     update_from_a_new_snapshot(adapter)
     adapter.take_off(0.5)
@@ -734,7 +737,7 @@ def test_a_status_that_never_arrives_is_a_time_limit_error_that_closes_only_the_
     fake_cflib: FakeCflib,
 ) -> None:
     fake_cflib.silent_blocks.add("state")
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
 
     with pytest.raises(TimeoutError, match=r"Waiting for the drone's status took longer than 3 s\. Check"):
         adapter.connect()
@@ -747,7 +750,7 @@ def test_a_drone_on_the_floor_is_connected_and_a_later_failure_closes_the_link_n
     fake_cflib: FakeCflib,
 ) -> None:
     fake_cflib.silent_blocks.add("battery")
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
 
     with pytest.raises(TimeoutError, match="Still missing: battery voltage"):
         adapter.connect()
@@ -772,7 +775,7 @@ def test_telemetry_from_before_the_estimate_reset_is_not_used(adapter: Crazyflie
 
 @pytest.fixture
 def taking_over_adapter(fake_cflib: FakeCflib) -> CrazyflieAdapter:
-    return CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True)
+    return crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True)
 
 
 def test_taking_over_accepts_a_flying_drone_and_never_resets_its_estimate(
@@ -824,7 +827,7 @@ def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
     fake_cflib.samples["down"]["range.zrange"] = 600.0
     taking_over_adapter.connect()
     update_from_a_new_snapshot(taking_over_adapter)
-    aim = FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW
+    aim = TAKE_OFF_AND_LANDING_TUNING.final_descent_height - TAKE_OFF_AND_LANDING_TUNING.landing_approach_aim_below
 
     taking_over_adapter.land()
 
@@ -834,7 +837,7 @@ def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
         0.0,
         pytest.approx(aim),
         DEFAULT_YAW_RAD,
-        pytest.approx((0.6 - aim) / LANDING_APPROACH_SPEED),
+        pytest.approx((0.6 - aim) / TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed),
     )
     commander.stop.assert_not_called()
 
@@ -915,7 +918,7 @@ def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_may_
 def test_a_failure_while_connecting_to_take_over_closes_only_the_radio_link(fake_cflib: FakeCflib) -> None:
     fake_cflib.silent_blocks.add("battery")
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
 
     with pytest.raises(TimeoutError, match="Still missing: battery voltage"):
         adapter.connect()
@@ -930,7 +933,7 @@ def test_taking_over_a_drone_with_no_finite_estimate_points_to_the_emergency_sto
     # A flying drone with a NaN estimate can't follow our landings, which are position commands (ADR-0045).
     fake_cflib.samples["state"][estimate_variable] = math.nan
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
 
     with pytest.raises(
         TimeoutError, match=r"estimate\. If the drone is in the air, it can't land under control.*emergency_stop\.py"
@@ -944,7 +947,7 @@ def test_a_normal_connect_with_no_finite_estimate_does_not_point_to_the_emergenc
     # A normal connect has already refused a flying drone, so this one is on the floor: only a take-over
     # points to the emergency stop (ADR-0045).
     fake_cflib.samples["state"]["stateEstimate.z"] = math.nan
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
 
     with pytest.raises(TimeoutError, match="Still missing: position estimate") as error:
         adapter.connect()
@@ -955,7 +958,7 @@ def test_a_normal_connect_with_no_finite_estimate_does_not_point_to_the_emergenc
 def test_a_take_over_that_misses_other_telemetry_says_to_check_the_crazyflie_is_in_range(fake_cflib: FakeCflib) -> None:
     fake_cflib.silent_blocks.add("battery")
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
+    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0), take_over_flight=True)
 
     with pytest.raises(TimeoutError, match="Check the Crazyflie is in range") as error:
         adapter.connect()
@@ -998,7 +1001,7 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
             # The first clock reading after the battery block starts. Simulated time doesn't move between
             # then and the start of the wait, so it is the wait's start time.
             self._wait_started_at = now
-        elif now >= self._wait_started_at + adapter_module.TELEMETRY_WAIT_TIME_LIMIT:
+        elif now >= self._wait_started_at + LINK_TUNING.telemetry_wait_time_limit:
             self._has_arrived = True  # set first: the write reads the clock too
             self._arrive(self.adapter)
         return now
@@ -1009,7 +1012,7 @@ def test_the_time_limit_message_names_what_was_missing_when_the_wait_ran_out(fak
     clock = ValueArrivesAtTheDeadlineClock(
         fake_cflib, 10.0, lambda adapter: adapter._log_blocks.telemetry.write_battery_voltage(4.0, drone_time=None)
     )
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     clock.adapter = adapter
 
     with pytest.raises(TimeoutError, match=r"Still missing: battery voltage\. "):
@@ -1029,7 +1032,7 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
         10.0,
         lambda adapter: adapter._log_blocks.telemetry.write_position_estimate(Vector3(0.0, 0.0, 0.3), None),
     )
-    adapter = CrazyflieAdapter(clock, take_over_flight=True)
+    adapter = crazyflie_adapter_with_defaults(clock, take_over_flight=True)
     clock.adapter = adapter
 
     with pytest.raises(TimeoutError, match=r"Still missing: position estimate\. If the drone is in the air"):
@@ -1045,7 +1048,7 @@ def test_connecting_again_waits_for_a_new_status_not_the_last_connections(
     adapter.connect()
     adapter.disconnect()
     fake_cflib.silent_blocks.add("state")
-    second_adapter = CrazyflieAdapter(BoundedSimClock(fake_cflib, start=10.0))
+    second_adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
     second_adapter._log_blocks._latest_status_flags = 0  # as if left from an earlier connection
 
     with pytest.raises(TimeoutError, match="Waiting for the drone's status"):
@@ -1078,7 +1081,7 @@ def take_off_logs(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -
 def test_connecting_writes_the_thrust_base(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     adapter.connect()
 
-    assert thrust_base_writes(fake_cflib) == [f"write thrust base {THRUST_BASE}"]
+    assert thrust_base_writes(fake_cflib) == [f"write thrust base {DRONE_PROFILE.thrust_base}"]
 
 
 def test_a_flying_drone_is_refused_without_a_thrust_base_write(
@@ -1109,14 +1112,14 @@ def test_taking_over_leaves_the_thrust_base_as_it_is(
     ("value", "level", "message"),
     [
         (
-            str(THRUST_BASE),
+            str(DRONE_PROFILE.thrust_base),
             logging.INFO,
-            f"Thrust base confirmed: the drone reports {THRUST_BASE}.",
+            f"Thrust base confirmed: the drone reports {DRONE_PROFILE.thrust_base}.",
         ),
         (
             "36000",
             logging.WARNING,
-            f"Thrust base not confirmed: the drone reports 36000, not {THRUST_BASE}.",
+            f"Thrust base not confirmed: the drone reports 36000, not {DRONE_PROFILE.thrust_base}.",
         ),
     ],
     ids=["the written value", "another value"],
@@ -1161,7 +1164,8 @@ def test_a_take_off_warns_when_the_drone_has_not_confirmed_the_thrust_base(
 def test_a_report_of_the_old_thrust_base_is_not_a_confirmation(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, reports_the_write: bool
 ) -> None:
-    """Only the latest report counts, and only THRUST_BASE confirms: a parameter read can report the old value."""
+    """Only the latest report counts, and only the drone profile's thrust base confirms: a parameter read can report
+    the old value."""
     fake_cflib.reports_written_values = reports_the_write
     adapter.connect()
     fake_cflib.report_parameter("posCtlPid.thrustBase", "36000")
@@ -1246,7 +1250,7 @@ def test_connect_does_not_wait_for_the_controller_block(adapter: CrazyflieAdapte
 def test_only_the_controller_block_fetches_its_variables_as_fp16(fake_cflib: FakeCflib) -> None:
     """10 floats in 20 bytes (ADR-0063); every other variable comes as the type the drone stores."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
 
     adapter.connect()
 
@@ -1258,7 +1262,7 @@ def test_only_the_controller_block_fetches_its_variables_as_fp16(fake_cflib: Fak
 def test_with_every_block_the_drones_limits_hold(fake_cflib: FakeCflib) -> None:
     """The firmware takes up to 16 log blocks and 128 variables, and cflib raises past either."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
 
     adapter.connect()
 
@@ -1281,11 +1285,11 @@ def connected_with_the_take_off_log(fake_cflib: FakeCflib) -> tuple[CrazyflieAda
     """A connected adapter with the take-off log after its first tick, its clock, and when the take-off block's run from
     connect ends: it counts from the first tick (ADR-0065, ADR-0104)."""
     clock = StreamingSimClock(fake_cflib, start=10.0)
-    adapter = CrazyflieAdapter(clock, is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(clock, is_take_off_log_enabled=True)
     adapter.connect()
     first_tick_at = clock.now() + FIRST_TICK_AFTER_CONNECT
     tick_at(adapter, clock, first_tick_at)
-    return adapter, clock, first_tick_at + TAKE_OFF_BLOCK_DURATION
+    return adapter, clock, first_tick_at + LOG_PERIODS.take_off_block_duration
 
 
 def take_off_block_events(fake_cflib: FakeCflib) -> list[str]:
@@ -1297,7 +1301,7 @@ def test_with_the_take_off_log_the_take_off_block_is_created_last_in_connect(
 ) -> None:
     """After the wait for the first telemetry, so it starts just before the first tick, which its run counts from
     (ADR-0065, ADR-0104)."""
-    adapter = CrazyflieAdapter(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), is_take_off_log_enabled=True)
     wait_for_first_telemetry = adapter._wait_for_first_telemetry
 
     def recorded_wait() -> None:
@@ -1375,9 +1379,9 @@ def test_a_take_off_after_the_run_starts_the_take_off_block_again_after_its_own_
 
     adapter.take_off(0.5)
     events_of_the_take_off = fake_cflib.events[-2:]
-    tick_at(adapter, clock, take_off_time + TAKE_OFF_BLOCK_DURATION - TICK)
+    tick_at(adapter, clock, take_off_time + LOG_PERIODS.take_off_block_duration - TICK)
     events_before_the_end = take_off_block_events(fake_cflib)
-    tick_at(adapter, clock, take_off_time + TAKE_OFF_BLOCK_DURATION)
+    tick_at(adapter, clock, take_off_time + LOG_PERIODS.take_off_block_duration)
 
     assert events_of_the_take_off == ["send packet", "start take_off"]
     assert events_before_the_end == ["start take_off", "stop take_off", "start take_off"]
@@ -1393,7 +1397,7 @@ def test_disconnecting_stops_the_take_off_block_before_its_landing(fake_cflib: F
     fake_cflib.samples["down"]["range.zrange"] = 400.0
     if not is_confirmed:
         fake_cflib.silent_blocks.add("take_off")
-    adapter = CrazyflieAdapter(
+    adapter = crazyflie_adapter_with_defaults(
         StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True, is_take_off_log_enabled=True
     )
     adapter.connect()
@@ -1440,7 +1444,7 @@ def test_a_lost_link_is_logged_once_as_an_error_and_the_next_call_raises(
 def adapter_with_every_block(fake_cflib: FakeCflib, clock: SimClock) -> CrazyflieAdapter:
     """An adapter whose connect makes every cflib call it can: with the Multi-ranger's block and the take-off block."""
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
-    return CrazyflieAdapter(clock, is_take_off_log_enabled=True)
+    return crazyflie_adapter_with_defaults(clock, is_take_off_log_enabled=True)
 
 
 def described_call(name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> str:

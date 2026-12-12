@@ -1,38 +1,50 @@
-"""Every program's tuning values (ADR-0115), checked against a committed copy.
+"""A run's tuning after its `--set` tuning overrides (ADR-0116)."""
 
-TODO: remove this file and the copy once the tuning values are dataclasses (ADR-0115's phase 2, backlog #194).
-Until then they show that the move changed no value.
-"""
+import re
+from dataclasses import dataclass, replace
 
-import json
-from pathlib import Path
+import pytest
+from tests.default_tuning import HOVER_TEST_TUNING
 
-from crazyflie_behavior.behaviors.hover_test import TAKE_OFF_HEIGHT
-from crazyflie_behavior.programs.failsafe import FAILSAFE_TAKE_OFF_HEIGHT, failsafe_tuning_groups
-from crazyflie_behavior.programs.hover import hover_test_tuning_group
-from crazyflie_behavior.programs.rescue_landing import rescue_landing_tuning_group
-from crazyflie_behavior.programs.tuning_values import shared_tuning_groups
-from crazyflie_behavior.recording.encoding import TuningGroup
-
-DUMP = Path(__file__).parent / "tuning_values_before_phase_2.json"
-"""Every tuning value before the move, one object per tuning group."""
+from crazyflie_behavior.programs.tuning_values import SharedTuning, TuningOverride, tuning_with_overrides
+from crazyflie_behavior.safety.safety_layer import SafetyTuning
+from crazyflie_behavior.tuning import overridable
 
 
-def every_tuning_group() -> tuple[TuningGroup, ...]:
-    return (
-        *shared_tuning_groups(),
-        hover_test_tuning_group(TAKE_OFF_HEIGHT),
-        *failsafe_tuning_groups(FAILSAFE_TAKE_OFF_HEIGHT),
-        rescue_landing_tuning_group(),
+@pytest.mark.parametrize(
+    ("arguments", "reason"),
+    [
+        (["hover_test.take_off_height"], "expected GROUP.NAME=VALUE"),
+        (["take_off_height=0.8"], "expected GROUP.NAME=VALUE"),
+        (["hover.take_off_height=0.8"], "no tuning group is named hover"),
+        (["hover_test.height=0.8"], "hover_test has no tuning value named height"),
+        (["hover_test.height_tolerance=0.1"], "hover_test.height_tolerance has no override range"),
+        (["hover_test.take_off_height=high"], "hover_test.take_off_height must be a number: high"),
+        (
+            ["hover_test.take_off_height=0.8", "hover_test.take_off_height=0.6"],
+            "hover_test.take_off_height is set twice",
+        ),
+    ],
+    ids=["no value", "no group", "unknown group", "unknown value", "no override range", "not a number", "set twice"],
+)
+def test_a_set_argument_is_refused_with_its_reason(arguments: list[str], reason: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(reason)):
+        tuning_with_overrides(SharedTuning(), (HOVER_TEST_TUNING,), arguments)
+
+
+@dataclass(frozen=True, slots=True)
+class SafetyTuningWithARange(SafetyTuning):
+    """The safety group with a range on one value: no shared value has one yet."""
+
+    low_battery_voltage: float = overridable(SafetyTuning().low_battery_voltage, lowest=3.0, highest=3.4, unit="V")
+
+
+def test_a_set_shared_value_reaches_its_group_and_keeps_its_default() -> None:
+    shared = replace(SharedTuning(), safety=SafetyTuningWithARange())
+
+    tuning = tuning_with_overrides(shared, (), ["safety.low_battery_voltage=3.3"])
+
+    assert tuning.shared.safety.low_battery_voltage == 3.3
+    assert tuning.overrides == (
+        TuningOverride("safety", "low_battery_voltage", 3.3, SafetyTuning().low_battery_voltage),
     )
-
-
-def json_text(values_by_group: object) -> str:
-    """As text, 43000 and 43000.0 differ. Compared as numbers, they're equal."""
-    return json.dumps(values_by_group, indent=2, sort_keys=True)
-
-
-def test_the_tuning_values_match_the_committed_dump() -> None:
-    values_by_group = {group.name: dict(group.values) for group in every_tuning_group()}
-
-    assert json_text(values_by_group) == json_text(json.loads(DUMP.read_bytes()))

@@ -2,7 +2,7 @@
 
 Use it with `pytest.mark.parametrize`, with each case's value and whether the limit is crossed there:
 
-    @pytest.mark.parametrize(("time", "is_crossed"), limit_cases_in_seconds(LANDING_TIME_LIMIT))
+    @pytest.mark.parametrize(("time", "is_crossed"), limit_cases_in_seconds(RESCUE_LANDING_TUNING.landing_time_limit))
 
 The cases are exact only when the test's clock starts at 0.0: a sum such as `0.25 + LIMIT` can round onto or off
 the limit.

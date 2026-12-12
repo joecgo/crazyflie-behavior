@@ -19,10 +19,10 @@ from unittest.mock import NonCallableMock
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_FLYING
+from tests.default_tuning import TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_SPEED, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.timing.clock import SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -176,7 +176,7 @@ def fly_until(adapter: CrazyflieAdapter, flight: ScriptedFlight, is_done: Callab
 def take_off(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
     adapter.take_off(TAKE_OFF_HEIGHT)
     flight.drone.is_flying = True
-    flight.drone.move(TAKE_OFF_HEIGHT, INITIAL_CLIMB_SPEED)
+    flight.drone.move(TAKE_OFF_HEIGHT, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
 
 
 def take_off_and_hover(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
@@ -194,13 +194,13 @@ def take_off_and_hover(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> Non
 
 def land_and_wait_for_the_motor_stop(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
     adapter.land()
-    flight.drone.move(0.0, FINAL_DESCENT_SPEED)
+    flight.drone.move(0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
     fly_until(adapter, flight, lambda: not flight.drone.is_flying)
 
 
 def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     # The take-off log is on, so the take-off block's runs from connect and from the take-off are in it (ADR-0065).
-    adapter = CrazyflieAdapter(flight.clock, is_take_off_log_enabled=True)
+    adapter = crazyflie_adapter_with_defaults(flight.clock, is_take_off_log_enabled=True)
     adapter.connect()
     take_off_and_hover(adapter, flight)
     land_and_wait_for_the_motor_stop(adapter, flight)
@@ -211,7 +211,7 @@ def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: Scripted
 def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     flight.drone.place(TAKE_OVER_HEIGHT)
     flight.drone.is_flying = True
-    adapter = CrazyflieAdapter(flight.clock, take_over_flight=True)
+    adapter = crazyflie_adapter_with_defaults(flight.clock, take_over_flight=True)
     adapter.connect()
     tick(adapter, flight)
     land_and_wait_for_the_motor_stop(adapter, flight)

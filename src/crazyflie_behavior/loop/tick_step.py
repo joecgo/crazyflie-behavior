@@ -1,6 +1,8 @@
 """The tick step for flying (ADR-0026, ADR-0055): snapshot, safety pre-check, take-off and landing, behavior, send."""
 
 import logging
+from dataclasses import dataclass
+from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.drone.interface import DroneInterface
@@ -8,12 +10,24 @@ from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.requests import CommandRequest, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyLayer
+from crazyflie_behavior.tuning import TuningGroup
 
 logger = logging.getLogger(__name__)
 
-FLIGHT_END_TIME_LIMIT = 60.0
-"""Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and
-`disconnect()` lands it (ADR-0083)."""
+
+@dataclass(frozen=True, slots=True)
+class TickTuning(TuningGroup):
+    """The tick's time limits (ADR-0115). The tick loop takes `hang_timeout` as a number: it imports only the
+    clock (ADR-0026)."""
+
+    NAME: ClassVar[str] = "tick"
+
+    flight_end_time_limit: float = 60.0
+    """Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and
+    `disconnect()` lands it (ADR-0083)."""
+    hang_timeout: float = 1.0
+    """Seconds a tick may run before the hang watchdog reports it (ADR-0026). Well
+    below the firmware's ~2 s setpoint timeout, so the report comes before a drop."""
 
 
 class BehaviorTickStep(TickStep):
@@ -38,9 +52,15 @@ class BehaviorTickStep(TickStep):
     """
 
     def __init__(
-        self, drone: DroneInterface, safety_layer: SafetyLayer, behavior: Behavior, recorder: Recorder | None = None
+        self,
+        drone: DroneInterface,
+        safety_layer: SafetyLayer,
+        behavior: Behavior,
+        tick_tuning: TickTuning,
+        recorder: Recorder | None = None,
     ) -> None:
         self._drone = drone
+        self._tick_tuning = tick_tuning
         self._safety_layer = safety_layer
         self._behavior = behavior
         self._recorder = recorder
@@ -86,11 +106,11 @@ class BehaviorTickStep(TickStep):
         return verdict
 
     def _check_the_flight_end_time_limit(self, snapshot_time: float) -> None:
-        """Raises once `FLIGHT_END_TIME_LIMIT` has passed. The first call starts it."""
+        """Raises once `flight_end_time_limit` has passed. The first call starts it."""
         if self._flight_ended_at is None:
             self._flight_ended_at = snapshot_time
-        if snapshot_time - self._flight_ended_at >= FLIGHT_END_TIME_LIMIT:
+        time_limit = self._tick_tuning.flight_end_time_limit
+        if snapshot_time - self._flight_ended_at >= time_limit:
             raise TimeoutError(
-                f"The drone may still be flying {FLIGHT_END_TIME_LIMIT:g} s after the flight end: "
-                "landing it while disconnecting."
+                f"The drone may still be flying {time_limit:g} s after the flight end: landing it while disconnecting."
             )

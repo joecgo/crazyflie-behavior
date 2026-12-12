@@ -73,17 +73,17 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 8 | 15 |
 | environment | 4 | 25 |
-| communication | 29 | 116 |
+| communication | 30 | 116 |
 | testing | 3 | 55 |
 | process | 12 | 76 |
-| **Total** | **69** | **348** |
+| **Total** | **70** | **348** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 95 |
-| how-I-work | 65 |
+| how-I-work | 66 |
 | records-ahead-of-code | 50 |
 | weak-test | 45 |
 | vocabulary | 38 |
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-418 | 2026-12-11 | A choice dialog asked me to approve two glossary rows it didn't show | communication | how-I-work | working rule 12, widened from code to any text a question asks about (my call, 2026-12-11) |
 | M-417 | 2026-12-09 | The hover program recorded the default take-off height, not the one it flew | design | message-misstates-outcome | `test_the_hover_program_records_the_take_off_height_it_flew` |
 | M-416 | 2026-12-09 | ADR-0115's tests could pass without checking what they claimed | testing | weak-test | REVIEW.md Q-32, which caught it; three new tests in `test_tuning_rules.py`, and the check compares JSON text |
 | M-415 | 2026-12-09 | A format change refused old recordings with an error that read like damage | design | message-misstates-outcome | the older case of `test_a_recording_with_another_format_version_is_refused` |
@@ -534,6 +535,15 @@ times so far).
 ---
 
 ## Mistakes I had to point out
+
+### M-418, 2026-12-11: A choice dialog asked me to approve two glossary rows it didn't show
+
+- **What happened:** deciding ADR-0116, Claude wrote the proposed *Override range* and *Tuning override* rows in its message, then asked "Add the two glossary rows as written?" in a choice dialog with only "Yes, as written" and "Change them". The dialog hides the text before it, so I was asked to approve rows I couldn't see. The tool's own instructions say each question must stand on its own.
+- **Caught at:** my answer to the dialog, the same work session.
+- **Kind:** communication.
+- **Pattern:** how-I-work.
+- **Guard:** working rule 12, widened from code to any text a question asks about (my call, 2026-12-11).
+- **Takeaway:** a choice dialog is read alone; whatever it asks about goes inside it. Not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-403, 2026-12-08: A planted wait with no end hung the test run, and stopping it left the plant in `adapter.py`
 

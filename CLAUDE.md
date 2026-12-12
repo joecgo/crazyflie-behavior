@@ -172,9 +172,9 @@ number, so renumbering means updating those guards.
     its tests.
 11. An edit script reads and writes bytes (or opens with `newline=""`), never
     `read_text`/`write_text`: the repository keeps LF and Windows writes CRLF.
-12. A choice dialog about code shows each option as the code it would be (in
-    the option's preview), and says when a file or name it mentions doesn't
-    exist yet.
+12. A choice dialog shows each option as the code or exact text it would be
+    (in the option's preview), and says when a file or name it mentions
+    doesn't exist yet.
 
 ## Shared language
 

@@ -12,44 +12,17 @@ from collections.abc import Callable
 from enum import Enum
 from typing import Protocol
 
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import (
-    FINAL_DESCENT_HEIGHT,
-    FINAL_DESCENT_SPEED,
-    INITIAL_CLIMB_SPEED,
-    INITIAL_CLIMB_TIME_LIMIT,
-    has_fresh_flow,
-)
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
+from crazyflie_behavior.drone.crazyflie.bad_flow_zone import has_fresh_flow
 from crazyflie_behavior.drone.crazyflie.conversions import move_duration
-from crazyflie_behavior.drone.crazyflie.touchdown import (
-    HEIGHT_IF_UNKNOWN,
-    TouchdownDetector,
-    final_descent_deadline,
-    fresh_down_distance,
-)
+from crazyflie_behavior.drone.crazyflie.touchdown import TouchdownDetector, final_descent_deadline, fresh_down_distance
 from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE
-from crazyflie_behavior.drone.interface import STALE_AFTER
+from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
-
-LANDING_APPROACH_AIM_BELOW = 0.05
-"""How far below the final descent height the landing approach aims, in meters (ADR-0068)."""
-LANDING_APPROACH_BACKUP_TIME = 1.0
-"""Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if
-the down range hasn't started it (ADR-0068)."""
-LANDING_APPROACH_SPEED = 0.3
-"""Meters per second: down in the landing approach's high-level move (ADR-0099)."""
-TAKE_OFF_HEIGHT_SPEED = 0.3
-"""Meters per second: the high-level move to a take-off height, up or down (ADR-0099)."""
-HOVER_SETTLE_DURATION = 1.0
-"""Seconds to settle into a hover."""
-MIN_MOVE_DURATION = 0.5
-"""Seconds. The shortest move ever requested from the high-level commander."""
-TAKE_OFF_STATUS_GRACE = 1.0
-"""Seconds after a take-off is sent during which the drone may be flying before its
-status shows it (ADR-0032). VERIFY at the bench."""
 
 
 class _LandingPhase(Enum):
@@ -84,8 +57,12 @@ class TakeOffAndLanding:
     Keeps the snapshot each `update` hands it, and every command decides from that one (ADR-0104).
     """
 
-    def __init__(self, commands: FlightCommands) -> None:
+    def __init__(
+        self, commands: FlightCommands, *, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+    ) -> None:
         self._commands = commands
+        self._reading_limits = reading_limits
+        self._tuning = tuning
         self._snapshot: Snapshot | None = None
         """The snapshot the latest `update()` handed over (ADR-0104). It's frozen, so keeping it copies nothing."""
         self._is_airborne = False
@@ -106,7 +83,7 @@ class TakeOffAndLanding:
         """Meaningful while FINAL_DESCENT: level on the down range, or the high-level descent."""
         self._final_descent_deadline = 0.0
         """When the final descent must be over. Meaningful while FINAL_DESCENT."""
-        self._touchdown_detector = TouchdownDetector()
+        self._touchdown_detector = TouchdownDetector(reading_limits, tuning)
 
     # --- What the adapter reads ---------------------------------------------
 
@@ -156,7 +133,7 @@ class TakeOffAndLanding:
           sent to a drone already down only runs the motors until touchdown is
           confirmed, while stopping the motors of a flying drone drops it.
         - Otherwise (a fresh status says not flying), still flying for
-          `TAKE_OFF_STATUS_GRACE` after the take-off was sent, because the
+          `take_off_status_grace` after the take-off was sent, because the
           status shows a take-off only after a short delay. A take-off sent
           earlier in the same tick counts too.
         """
@@ -165,9 +142,9 @@ class TakeOffAndLanding:
         if snapshot is None:
             return True
         status = snapshot.drone_status
-        if status is None or status.is_stale(snapshot.time, STALE_AFTER) or status.value.is_flying:
+        if status is None or status.is_stale(snapshot.time, self._reading_limits.stale_after) or status.value.is_flying:
             return True
-        return snapshot.time - self._take_off_sent_at < TAKE_OFF_STATUS_GRACE
+        return snapshot.time - self._take_off_sent_at < self._tuning.take_off_status_grace
 
     # --- Commands -----------------------------------------------------------
 
@@ -266,10 +243,10 @@ class TakeOffAndLanding:
         position_estimate = snapshot.position_estimate
         if position_estimate is None:
             # No estimate yet, which connect() rules out (ADR-0031): hold where it is.
-            self._commands.go_to_relative(Vector3.ZERO, HOVER_SETTLE_DURATION)
+            self._commands.go_to_relative(Vector3.ZERO, self._tuning.hover_settle_duration)
             return
         here = position_estimate.value
-        duration = move_duration(height - here.z, TAKE_OFF_HEIGHT_SPEED, MIN_MOVE_DURATION)
+        duration = move_duration(height - here.z, self._tuning.take_off_height_speed, self._tuning.min_move_duration)
         self._commands.go_to(Vector3(here.x, here.y, height), duration)
 
     def _start_initial_climb(self, height: float) -> None:
@@ -279,24 +256,25 @@ class TakeOffAndLanding:
         self._ignored_command_streak.end()  # a new crossing: a new streak
         self._take_off_height = height
         # A landing during the climb sets its final descent's time limit from these readings (ADR-0049).
-        self._touchdown_detector = TouchdownDetector()
-        logger.info("Initial climb at %g m/s.", INITIAL_CLIMB_SPEED)
-        self._commands.send_level_setpoint(INITIAL_CLIMB_SPEED)
+        self._touchdown_detector = TouchdownDetector(self._reading_limits, self._tuning)
+        logger.info("Initial climb at %g m/s.", self._tuning.initial_climb_speed)
+        self._commands.send_level_setpoint(self._tuning.initial_climb_speed)
 
     def _update_initial_climb(self, snapshot: Snapshot) -> None:
         self._touchdown_detector.observe(snapshot)
-        if snapshot.time - self._take_off_sent_at >= INITIAL_CLIMB_TIME_LIMIT:
-            logger.warning("The initial climb hasn't ended %g s after the take-off. Landing.", INITIAL_CLIMB_TIME_LIMIT)
+        time_limit = self._tuning.initial_climb_time_limit
+        if snapshot.time - self._take_off_sent_at >= time_limit:
+            logger.warning("The initial climb hasn't ended %g s after the take-off. Landing.", time_limit)
             self.land()
             return
-        down = fresh_down_distance(snapshot)
-        if down is None or down.value < FINAL_DESCENT_HEIGHT:
-            self._commands.send_level_setpoint(INITIAL_CLIMB_SPEED)
-        elif has_fresh_flow(snapshot):
+        down = fresh_down_distance(snapshot, self._reading_limits)
+        if down is None or down.value < self._tuning.final_descent_height:
+            self._commands.send_level_setpoint(self._tuning.initial_climb_speed)
+        elif has_fresh_flow(snapshot, self._reading_limits):
             self._end_initial_climb(snapshot, down.value)
         else:
             uncertainty = snapshot.velocity_uncertainty
-            if uncertainty is not None and uncertainty.is_stale(snapshot.time, STALE_AFTER):
+            if uncertainty is not None and uncertainty.is_stale(snapshot.time, self._reading_limits.stale_after):
                 # An old reading may be a telemetry stall, not darkness.
                 logger.warning(
                     "The velocity uncertainty is %.2f s old at the end of the initial climb. Landing.",
@@ -321,27 +299,28 @@ class TakeOffAndLanding:
 
     def _start_landing_approach(self, snapshot: Snapshot) -> None:
         """A high-level move aimed below the final descent height, or the final descent at once if already there."""
-        self._touchdown_detector = TouchdownDetector()
-        down = fresh_down_distance(snapshot)
-        if down is not None and down.value <= FINAL_DESCENT_HEIGHT:
+        self._touchdown_detector = TouchdownDetector(self._reading_limits, self._tuning)
+        down = fresh_down_distance(snapshot, self._reading_limits)
+        if down is not None and down.value <= self._tuning.final_descent_height:
             self._start_final_descent(snapshot)
             return
         # A go_to, not the firmware's landing, which switches the motors off when it
         # ends, even above the floor (ADR-0032).
+        tuning = self._tuning
         position_estimate = snapshot.position_estimate
         if position_estimate is None:
             # No estimate yet: straight down from the commander's own position, until the
             # down range reaches the final descent height.
-            duration = move_duration(HEIGHT_IF_UNKNOWN, LANDING_APPROACH_SPEED, MIN_MOVE_DURATION)
-            self._commands.go_to_relative(Vector3(0.0, 0.0, -HEIGHT_IF_UNKNOWN), duration)
+            duration = move_duration(tuning.height_if_unknown, tuning.landing_approach_speed, tuning.min_move_duration)
+            self._commands.go_to_relative(Vector3(0.0, 0.0, -tuning.height_if_unknown), duration)
         else:
             here = position_estimate.value
-            height = min(here.z, FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW)
-            duration = move_duration(here.z - height, LANDING_APPROACH_SPEED, MIN_MOVE_DURATION)
+            height = min(here.z, tuning.final_descent_height - tuning.landing_approach_aim_below)
+            duration = move_duration(here.z - height, tuning.landing_approach_speed, tuning.min_move_duration)
             self._commands.go_to(Vector3(here.x, here.y, height), duration)
         # The drone trails the `go_to`, so the down range, not the `go_to`'s end, should start
         # the final descent (ADR-0068).
-        self._landing_approach_ends_at = snapshot.time + duration + LANDING_APPROACH_BACKUP_TIME
+        self._landing_approach_ends_at = snapshot.time + duration + tuning.landing_approach_backup_time
         self._landing_phase = _LandingPhase.LANDING_APPROACH
 
     def _update_landing(self, snapshot: Snapshot) -> None:
@@ -353,14 +332,14 @@ class TakeOffAndLanding:
         self._touchdown_detector.observe(snapshot)
         match self._landing_phase:
             case _LandingPhase.LANDING_APPROACH:
-                down = fresh_down_distance(snapshot)
-                if down is not None and down.value <= FINAL_DESCENT_HEIGHT:
+                down = fresh_down_distance(snapshot, self._reading_limits)
+                if down is not None and down.value <= self._tuning.final_descent_height:
                     self._start_final_descent(snapshot)
                 elif snapshot.time >= self._landing_approach_ends_at:
                     logger.warning(
                         "The down range hasn't reached the final descent height %g s after the "
                         "landing approach's go_to ended. Starting the final descent.",
-                        LANDING_APPROACH_BACKUP_TIME,
+                        self._tuning.landing_approach_backup_time,
                     )
                     self._start_final_descent(snapshot)
             case _LandingPhase.FINAL_DESCENT:
@@ -374,7 +353,7 @@ class TakeOffAndLanding:
                     )
                     self.stop_motors()
                 elif self._is_final_descent_level:
-                    self._commands.send_level_setpoint(-FINAL_DESCENT_SPEED)
+                    self._commands.send_level_setpoint(-self._tuning.final_descent_speed)
 
     def _start_final_descent(self, snapshot: Snapshot) -> None:
         """Level with a fresh down range distance, else one high-level move down (ADR-0019, ADR-0048, ADR-0099)."""
@@ -384,19 +363,20 @@ class TakeOffAndLanding:
             return
         self._landing_phase = _LandingPhase.FINAL_DESCENT
         self._ignored_command_streak.end()  # a new crossing: a new streak
-        down = fresh_down_distance(snapshot)
+        down = fresh_down_distance(snapshot, self._reading_limits)
         heights = [self._touchdown_detector.highest_recent_distance(), None if down is None else down.value]
         highest = max((height for height in heights if height is not None), default=None)
         # Both final descents go at one speed (ADR-0099), so they share one time limit.
-        self._final_descent_deadline = final_descent_deadline(snapshot.time, highest, FINAL_DESCENT_SPEED)
+        self._final_descent_deadline = final_descent_deadline(snapshot.time, highest, self._tuning)
         if down is not None:
             self._is_final_descent_level = True
             logger.info("Final descent: level, from %.3f m by the down range.", down.value)
-            self._commands.send_level_setpoint(-FINAL_DESCENT_SPEED)
+            self._commands.send_level_setpoint(-self._tuning.final_descent_speed)
             return
         self._is_final_descent_level = False
         logger.warning("Final descent without a fresh down range distance: one high-level move down.")
         # One high-level move straight down until the time limit, past the floor if need be. Unlike streamed
         # setpoints, it keeps going if ticks stop (ADR-0011).
         duration = self._final_descent_deadline - snapshot.time
-        self._commands.go_to_relative(Vector3(0.0, 0.0, -FINAL_DESCENT_SPEED * duration), duration, linear=True)
+        offset = Vector3(0.0, 0.0, -self._tuning.final_descent_speed * duration)
+        self._commands.go_to_relative(offset, duration, linear=True)

@@ -10,18 +10,13 @@ import math
 from unittest.mock import call
 
 import pytest
+from tests.default_tuning import TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_with_defaults
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import FINAL_DESCENT_HEIGHT, INITIAL_CLIMB_SPEED
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
-    HOVER_SETTLE_DURATION,
-    MIN_MOVE_DURATION,
-    TAKE_OFF_STATUS_GRACE,
-)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
@@ -34,7 +29,7 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 @pytest.fixture
 def adapter(clock: StreamingSimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
     """A connected adapter after its first tick's update, on the floor. The calls a test checks start here."""
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     update_from_a_new_snapshot(adapter)
     fake_cflib.mark_calls()
@@ -61,19 +56,19 @@ def fly_above_the_bad_flow_zone(adapter: CrazyflieAdapter, clock: StreamingSimCl
         if height > 1.0:
             pytest.fail("the initial climb never handed over")
         clock.advance(TICK)
-        height += INITIAL_CLIMB_SPEED * TICK
+        height += TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
         send_state(
             fake_cflib,
             status=FLYING,
             position=Vector3(0.5, -0.25, height),
-            velocity=Vector3(0.0, 0.0, INITIAL_CLIMB_SPEED),
+            velocity=Vector3(0.0, 0.0, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),
         )
         send_down_range(fake_cflib, height)  # with the fake's velocity uncertainty, 0.01
         adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
     fake_cflib.mark_calls()
 
 
-@pytest.mark.parametrize("height", [0.0, 0.1, FINAL_DESCENT_HEIGHT])
+@pytest.mark.parametrize("height", [0.0, 0.1, TAKE_OFF_AND_LANDING_TUNING.final_descent_height])
 def test_take_off_to_the_final_descent_height_or_below_is_a_bug_and_sends_nothing(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, height: float
 ) -> None:
@@ -86,7 +81,7 @@ def test_take_off_to_the_final_descent_height_or_below_is_a_bug_and_sends_nothin
 def test_take_off_to_just_above_the_final_descent_height_starts_the_initial_climb(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    adapter.take_off(FINAL_DESCENT_HEIGHT + 0.01)
+    adapter.take_off(TAKE_OFF_AND_LANDING_TUNING.final_descent_height + 0.01)
 
     assert fake_cflib.call_names_since_mark() == ["cf.send_packet"]
 
@@ -97,7 +92,7 @@ def test_move_to_never_asks_for_a_move_shorter_than_the_minimum(
     adapter.move_to(Vector3(1.0, 0.0, 0.5), duration=0.1)
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
-        call(1.0, 0.0, 0.5, DEFAULT_YAW_RAD, MIN_MOVE_DURATION)
+        call(1.0, 0.0, 0.5, DEFAULT_YAW_RAD, TAKE_OFF_AND_LANDING_TUNING.min_move_duration)
     ]
 
 
@@ -115,7 +110,15 @@ def test_hover_is_a_relative_zero_go_to(
     adapter.hover()
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
-        call(0.0, 0.0, 0.0, DEFAULT_YAW_RAD, HOVER_SETTLE_DURATION, relative=True, linear=False)
+        call(
+            0.0,
+            0.0,
+            0.0,
+            DEFAULT_YAW_RAD,
+            TAKE_OFF_AND_LANDING_TUNING.hover_settle_duration,
+            relative=True,
+            linear=False,
+        )
     ]
 
 
@@ -144,7 +147,9 @@ def test_hover_after_a_take_off_that_never_flew_does_nothing(
     adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.take_off(1.0)
-    clock.advance(TAKE_OFF_STATUS_GRACE + 0.2)  # inside the initial climb's time limit, so the update doesn't land
+    clock.advance(
+        TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + 0.2
+    )  # inside the initial climb's time limit, so the update doesn't land
     send_state(fake_cflib, status=ON_THE_FLOOR)  # fresh, and says on the floor
     update_from_a_new_snapshot(adapter)
     fake_cflib.mark_calls()
@@ -190,7 +195,7 @@ def test_a_hover_that_goes_through_ends_the_streak_of_ignored_ones(
     # After the rescue landing takes over a flight, no take-off is ever sent, so a hover that goes
     # through is the only thing that can end a streak of ignored ones (ADR-0038, ADR-0039).
     fly_above_the_bad_flow_zone(adapter, clock, fake_cflib)
-    clock.advance(TAKE_OFF_STATUS_GRACE + 0.5)
+    clock.advance(TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + 0.5)
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         send_state(fake_cflib, status=ON_THE_FLOOR)
         update_from_a_new_snapshot(adapter)
@@ -335,7 +340,7 @@ def test_emergency_stop_cuts_the_motors_and_cancels_a_landing(
 
 
 def test_commands_before_connect_say_so(clock: StreamingSimClock) -> None:
-    adapter = CrazyflieAdapter(clock)
+    adapter = crazyflie_adapter_with_defaults(clock)
     update_from_a_new_snapshot(adapter)  # so the command gets as far as the link
 
     with pytest.raises(RuntimeError, match="Not connected"):

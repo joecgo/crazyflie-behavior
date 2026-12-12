@@ -1,6 +1,6 @@
 # 0115: Tuning values are grouped with their owners, passed in, and logged at start-up and in the recording's header
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0116](0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md): phases 2 and 3 are one change, and phase 3's ADR came before I'd approved phase 2. Amended 2026-12-11 (my call, in place rather than a new ADR): no check of a group's values when it's built
 - **Date:** 2026-12-09
 - **Origin:** AI recommendation accepted, for all four parts (C7 of the
   2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
@@ -12,7 +12,7 @@
 Tuning constants are spread across many modules, and no run logs the values
 it flew with. Only the recording's header has the commit, and the text log
 doesn't. [ADR-0088](0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md)
-left the values out of the header because a clean commit fixes them. It
+left the values out of the header because a clean commit determines them. It
 accepted that a flight from a dirty tree can't be tied to exact values. Tests
 change values by patching module constants (16 places), and the safety layer
 and the adapter share four limits through `drone/interface.py`.
@@ -54,8 +54,10 @@ All four A.
   as `EXIT_OK` and `GIT_TIME_LIMIT`), `TICK_RATE` and the mock's simulated
   world stay module constants. A fitness function fails on any module
   constant in `src/` that is neither in a group nor on a short list of facts.
-- **Phase 3,** per-run overrides, comes only when something needs it. No
-  configuration files before then.
+- **Phase 3,** per-run overrides, comes next after phase 2, because field
+  testing will need it soon (Joe, 2026-12-09; first decided as "only when
+  something needs it"). It gets its own ADR, planned after Joe has approved
+  phases 1 and 2.
 - **Settled before phase 1 (2026-12-09, Joe's choices):** groups by job:
   seven shared ones, `reading_limits`, `safety`, `take_off_and_landing`,
   `link`, `log_periods`, `drone_profile` and `tick`, and each program's own
@@ -78,14 +80,29 @@ All four A.
   log their names stand alone: `FINAL_DESCENT_TIME_MARGIN`,
   `LANDING_APPROACH_BACKUP_TIME`, `CHARGE_MELODY_WAIT`,
   `TAKE_OFF_BLOCK_PERIOD_MS` and `RECENT_DOWN_RANGE_WINDOW`. The reader
-  refuses any format version but its own, and says which it found; whether it
-  should read older ones stays open (#150).
+  refuses any format version but its own, and says which it found
+  ([ADR-0034](0034-recorded-flights-as-json-lines.md), amended 2026-12-11).
+- **Settled before phase 2 (2026-12-11, my choices):** the adapter's four
+  groups go in a new `drone/crazyflie/adapter_tuning.py`, which the mock
+  imports instead of `bad_flow_zone.py`. The `tick` group goes in
+  `loop/tick_step.py`, and the hang watchdog takes its time limit as a
+  number, so `loop/tick_loop.py` still imports only the clock. Every group
+  inherits a base class in a new top-level `tuning.py`, which carries its
+  name, and the recording's record becomes `TuningGroupRecord`. The seven
+  shared groups travel together as one `SharedTuning`, and each constructor
+  takes only the groups it uses. Separate file names, so I can tell them
+  apart in conversation.
+- **Amended 2026-12-11 (my call):** a group doesn't check its values when
+  it's built. Defaults are code that's reviewed, so they're trusted; a
+  `--set` value is checked against its override range (ADR-0116). I first
+  approved the check without understanding it.
 
 ## Failure modes
 
-- **Inputs:** a group checks its values when it's built (finite, in range),
-  so a bad default fails at start-up, before connecting. A program can't
-  forget to pass a group, because the parameter is required.
+- **Inputs:** a program can't forget to pass a group, because the parameter
+  is required. **Risk I accepted:** a bad default (zero, negative, not
+  finite) isn't caught at start-up; it fails where it's used, which can be
+  mid-flight.
 - **Backups:** the shared limits are one object, so the safety layer and the
   adapter can't disagree on `STALE_AFTER` or the touchdown range.
 - **Never:** phase 2 changes a value. Phase 1's dump of today's values is
@@ -102,6 +119,6 @@ All four A.
   group.
 - `ARCHITECTURE.md`'s target row for tuning values changes when this is
   built.
-- Backlog: #147 is answered; #194 builds this, and #195 holds phase 3.
+- Backlog: #147 is answered; #194 builds this, and #195 holds phase 3's ADR.
 - Glossary: *Tuning value* and *Tuning group* added, and *Recording*'s header
   lists the tuning values.

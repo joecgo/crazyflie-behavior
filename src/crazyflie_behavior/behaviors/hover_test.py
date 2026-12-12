@@ -1,14 +1,14 @@
 """The hover test (ADR-0030): the behavior for the Hover field test.
 
-Arm, take off (to `TAKE_OFF_HEIGHT` unless set, ADR-0071), hover, land, then report done. Each step
+Arm, take off (to its tuning's `take_off_height`, ADR-0071), hover, land, then report done. Each step
 waits until the snapshot shows it happened, because commands take effect after
 they're sent (latency), and the waits for arming and taking off have time limits.
 
 With chirps (ADR-0053), to see how the buzzer drains the battery: chirp on the
-floor and wait `FLOOR_CHIRP_WAIT` before arming; chirp every `CHIRP_PERIOD`
+floor and wait `floor_chirp_wait` before arming; chirp every `chirp_period`
 from the take-off request until the drone status says landed; chirp
-`LANDED_CHIRP_DELAY` after that, wait `CHARGE_MELODY_WAIT`, play "Charge" one note
-per tick as each is due, then silence; done `SILENCE_HOLD` later, so the
+`landed_chirp_delay` after that, wait `charge_melody_wait`, play "Charge" one note
+per tick as each is due, then silence; done `silence_hold` later, so the
 silence reaches the drone before the link closes.
 
 Failure rule (ADR-0033): the first refused request ends the test, since it
@@ -25,44 +25,50 @@ import logging
 import math
 from bisect import bisect_right
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
 from itertools import accumulate
-from typing import NamedTuple
+from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.tuning import TuningGroup, overridable
 
 logger = logging.getLogger(__name__)
 
-TAKE_OFF_HEIGHT = 0.5
-"""Meters: the default, as the Hover field test asks."""
-MIN_TAKE_OFF_HEIGHT = 0.4
-"""Meters: the lowest take-off height the hover test accepts (ADR-0071)."""
-MAX_TAKE_OFF_HEIGHT = 1.0
-"""Meters: the highest take-off height the hover test accepts (ADR-0071)."""
-DEFAULT_HOVER_DURATION = 10.0
-"""Seconds."""
 
-HEIGHT_TOLERANCE = 0.1
-"""Meters. This close to the take-off height counts as there."""
-ARM_TIME_LIMIT = 2.0
-"""Seconds for the drone status to show armed."""
-TAKE_OFF_TIME_LIMIT = 5.0
-"""Seconds to reach the take-off height. It leaves room for the worst case to MAX_TAKE_OFF_HEIGHT:
-the initial climb's time limit, then the high-level climb."""
+@dataclass(frozen=True, slots=True)
+class HoverTestTuning(TuningGroup):
+    """The hover test's tuning values (ADR-0115)."""
 
-# The chirp schedule (ADR-0053).
-FLOOR_CHIRP_WAIT = 5.0
-"""Seconds from the chirp on the floor to arming."""
-CHIRP_PERIOD = 5.0
-"""Seconds between chirps in flight, counted from the take-off request."""
-LANDED_CHIRP_DELAY = 1.0
-"""Seconds from the drone status saying landed to the chirp after landing."""
-CHARGE_MELODY_WAIT = 5.0
-"""Seconds from the chirp after landing to "Charge"."""
-SILENCE_HOLD = 1.0
-"""Seconds from the silence to done: cflib drops writes still waiting when the link closes."""
+    NAME: ClassVar[str] = "hover_test"
+
+    take_off_height: float = overridable(0.5, lowest=0.4, highest=1.0, unit="m")
+    """Meters: the height the run takes off to and hovers at. The default is the Hover field test's. Its override
+    range is ADR-0071's, which `take_off_time_limit` is sized for."""
+    hover_duration: float = overridable(10.0, lowest=0.0, unit="s")
+    """Seconds of hovering at the take-off height. Its override range has no maximum: a long hover ends at the
+    low-battery limit (ADR-0116)."""
+    height_tolerance: float = 0.1
+    """Meters. This close to the take-off height counts as there."""
+    arm_time_limit: float = 2.0
+    """Seconds for the drone status to show armed."""
+    take_off_time_limit: float = 5.0
+    """Seconds to reach the take-off height. It leaves room for the worst case to the highest take-off height
+    its override range allows: the initial climb's time limit, then the high-level climb."""
+
+    # The chirp schedule (ADR-0053).
+    floor_chirp_wait: float = 5.0
+    """Seconds from the chirp on the floor to arming."""
+    chirp_period: float = 5.0
+    """Seconds between chirps in flight, counted from the take-off request."""
+    landed_chirp_delay: float = 1.0
+    """Seconds from the drone status saying landed to the chirp after landing."""
+    charge_melody_wait: float = 5.0
+    """Seconds from the chirp after landing to "Charge"."""
+    silence_hold: float = 1.0
+    """Seconds from the silence to done: cflib drops writes still waiting when the link closes."""
 
 
 class Note(NamedTuple):
@@ -123,34 +129,18 @@ class _Step(Enum):
 
 
 _IN_FLIGHT_STEPS = {_Step.TAKING_OFF, _Step.HOVERING, _Step.LANDING}
-"""The steps that chirp every `CHIRP_PERIOD`: from the take-off request until the drone status says landed."""
-
-
-def check_take_off_height(height: float) -> None:
-    """Raises ValueError unless the height is in the accepted range (ADR-0071)."""
-    if not MIN_TAKE_OFF_HEIGHT <= height <= MAX_TAKE_OFF_HEIGHT:
-        low, high = MIN_TAKE_OFF_HEIGHT, MAX_TAKE_OFF_HEIGHT
-        raise ValueError(f"The take-off height must be {low:g}-{high:g} m: {height}")
+"""The steps that chirp every `chirp_period`: from the take-off request until the drone status says landed."""
 
 
 class HoverTest(Behavior):
     """Arm, take off, hover, land, then report done. Optionally with chirps."""
 
-    def __init__(
-        self,
-        hover_duration: float = DEFAULT_HOVER_DURATION,
-        *,
-        take_off_height: float = TAKE_OFF_HEIGHT,
-        chirp: bool = False,
-    ) -> None:
-        """`hover_duration`: seconds to hover once at the take-off height. `take_off_height`:
-        meters (ADR-0071). `chirp`: chirp on the floor, in flight and after landing, then play
-        "Charge" (ADR-0053). Raises ValueError for a duration or height out of range."""
-        if not (math.isfinite(hover_duration) and hover_duration >= 0.0):
-            raise ValueError(f"Hover duration must be zero or more seconds: {hover_duration}")
-        check_take_off_height(take_off_height)
-        self._hover_duration = hover_duration
-        self._take_off_height = take_off_height
+    def __init__(self, tuning: HoverTestTuning, *, chirp: bool = False) -> None:
+        """`tuning`: the run's, its take-off height and hover duration among them. `chirp`: chirp on the floor, in
+        flight and after landing, then play "Charge" (ADR-0053)."""
+        self._tuning = tuning
+        self._hover_duration = tuning.hover_duration
+        self._take_off_height = tuning.take_off_height
         self._chirps = chirp
         self._step = _Step.FLOOR_CHIRP if chirp else _Step.START
         self._step_started_at = 0.0
@@ -184,10 +174,10 @@ class HoverTest(Behavior):
         match self._step:
             case _Step.FLOOR_CHIRP:
                 if self._ask(ask_safety_layer, Chirp(), now):
-                    logger.info("Hover test: chirp on the floor. Arming in %g s", FLOOR_CHIRP_WAIT)
+                    logger.info("Hover test: chirp on the floor. Arming in %g s", self._tuning.floor_chirp_wait)
                     self._start_step(_Step.AFTER_FLOOR_CHIRP, now)
             case _Step.AFTER_FLOOR_CHIRP:
-                if time_in_step >= FLOOR_CHIRP_WAIT:
+                if time_in_step >= self._tuning.floor_chirp_wait:
                     self._arm(ask_safety_layer, now)
             case _Step.START:
                 self._arm(ask_safety_layer, now)
@@ -196,16 +186,16 @@ class HoverTest(Behavior):
                     if self._ask(ask_safety_layer, TakeOff(self._take_off_height), now):
                         logger.info("Hover test: armed. Taking off to %.2f m", self._take_off_height)
                         self._start_step(_Step.TAKING_OFF, now)
-                        self._next_chirp_at = now + CHIRP_PERIOD
-                elif time_in_step > ARM_TIME_LIMIT:
-                    self._fail(f"the drone didn't report armed within {ARM_TIME_LIMIT:g} s", now)
+                        self._next_chirp_at = now + self._tuning.chirp_period
+                elif time_in_step > self._tuning.arm_time_limit:
+                    self._fail(f"the drone didn't report armed within {self._tuning.arm_time_limit:g} s", now)
             case _Step.TAKING_OFF:
-                if abs(height - self._take_off_height) <= HEIGHT_TOLERANCE:
+                if abs(height - self._take_off_height) <= self._tuning.height_tolerance:
                     logger.info("Hover test: at %.2f m. Hovering for %g s", height, self._hover_duration)
                     self._start_step(_Step.HOVERING, now)
-                elif time_in_step > TAKE_OFF_TIME_LIMIT:
+                elif time_in_step > self._tuning.take_off_time_limit:
                     self._fail(
-                        f"not at {self._take_off_height:.2f} m after {TAKE_OFF_TIME_LIMIT:g} s "
+                        f"not at {self._take_off_height:.2f} m after {self._tuning.take_off_time_limit:g} s "
                         f"(at {height:.2f} m). Landing.",
                         now,
                     )
@@ -219,24 +209,24 @@ class HoverTest(Behavior):
                     self._has_landed = True
                 if not status.value.is_flying:
                     if self._chirps:
-                        logger.info("Hover test: landed. Chirping in %g s", LANDED_CHIRP_DELAY)
+                        logger.info("Hover test: landed. Chirping in %g s", self._tuning.landed_chirp_delay)
                         self._start_step(_Step.LANDED, now)
                     else:
                         logger.info("Hover test: landed. Done.")
                         self._start_step(_Step.DONE, now)
             case _Step.LANDED:
-                if time_in_step >= LANDED_CHIRP_DELAY and self._ask(ask_safety_layer, Chirp(), now):
-                    logger.info('Hover test: chirp after landing. "Charge" in %g s', CHARGE_MELODY_WAIT)
+                if time_in_step >= self._tuning.landed_chirp_delay and self._ask(ask_safety_layer, Chirp(), now):
+                    logger.info('Hover test: chirp after landing. "Charge" in %g s', self._tuning.charge_melody_wait)
                     self._start_step(_Step.AFTER_LANDED_CHIRP, now)
             case _Step.AFTER_LANDED_CHIRP:
-                if time_in_step >= CHARGE_MELODY_WAIT:
+                if time_in_step >= self._tuning.charge_melody_wait:
                     logger.info('Hover test: playing "Charge"')
                     self._start_step(_Step.CHARGE, now)
                     self._play_charge(ask_safety_layer, now, time_in_charge=0.0)
             case _Step.CHARGE:
                 self._play_charge(ask_safety_layer, now, time_in_step)
             case _Step.SILENCED:
-                if time_in_step >= SILENCE_HOLD:
+                if time_in_step >= self._tuning.silence_hold:
                     logger.info("Hover test: done.")
                     self._start_step(_Step.DONE, now)
             case _Step.DONE:
@@ -257,9 +247,9 @@ class HoverTest(Behavior):
     def _chirp_in_flight(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
         if self._ask(ask_safety_layer, Chirp(), now):
             # On the period's beat, unless a long gap between ticks has already passed the next one.
-            self._next_chirp_at += CHIRP_PERIOD
+            self._next_chirp_at += self._tuning.chirp_period
             if self._next_chirp_at <= now:
-                self._next_chirp_at = now + CHIRP_PERIOD
+                self._next_chirp_at = now + self._tuning.chirp_period
 
     def _play_charge(
         self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float, time_in_charge: float

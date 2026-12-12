@@ -17,7 +17,9 @@ from tools.tour_numbers import (
     FormulaSpec,
     TourNumbers,
     TourNumbersError,
+    assigned_names,
     count_lines,
+    formula_names,
     load_numbers,
     pinned_commit,
     read_constant,
@@ -181,6 +183,30 @@ def test_a_constant_may_be_arithmetic_on_literals() -> None:
 def test_a_constant_the_tour_cant_read_raises(source: str) -> None:
     with pytest.raises(TourNumbersError):
         read_constant(source, ConstantSpec("SPEED", "src/module.py", "m/s"))
+
+
+def test_the_names_a_module_assigns_are_read_at_its_top_level_only() -> None:
+    source = "SPEED = 0.4\nPERIOD_MS: int = 20\nif True:\n    HIDDEN = 1\n"
+
+    assert assigned_names(source) == {"SPEED", "PERIOD_MS"}
+
+
+def test_a_formulas_names_are_read_once_each_in_order() -> None:
+    spec = FormulaSpec("sum", "SPEED + PERIOD_MS * SPEED", "m/s", "A sum.")
+
+    assert formula_names(spec) == ("SPEED", "PERIOD_MS")
+
+
+def test_a_constant_the_code_doesnt_have_at_a_pages_commit_is_left_out_and_showing_it_raises() -> None:
+    """Chapter 2 is pinned after constants chapter 1 shows were renamed (LINK_TIME_LIMIT, FINAL_DESCENT_MARGIN):
+    its numbers still load, without them and the formulas using them."""
+    numbers = load_numbers(pinned_commit((TOUR_ROOT / "safety.html").read_text(encoding="utf-8")))
+
+    assert "LOW_BATTERY_VOLTAGE" in numbers.constants
+    assert "LINK_TIME_LIMIT" not in numbers.constants
+    assert "deadline-at-final-descent-height" not in numbers.formulas
+    with pytest.raises(TourNumbersError):
+        render_page(fake_page('<span data-const="LINK_TIME_LIMIT">?</span>'), numbers)
 
 
 def test_a_formula_is_worked_out_from_the_constants() -> None:
