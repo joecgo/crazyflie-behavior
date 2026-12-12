@@ -73,10 +73,10 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 8 | 15 |
 | environment | 4 | 25 |
-| communication | 30 | 116 |
+| communication | 30 | 117 |
 | testing | 3 | 55 |
-| process | 12 | 76 |
-| **Total** | **70** | **348** |
+| process | 12 | 78 |
+| **Total** | **70** | **351** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -84,9 +84,9 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 95 |
 | how-I-work | 66 |
-| records-ahead-of-code | 50 |
+| records-ahead-of-code | 52 |
 | weak-test | 45 |
-| vocabulary | 38 |
+| vocabulary | 39 |
 | environment | 25 |
 | safety-judgment | 21 |
 | recommendation | 20 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-421 | 2026-12-12 | ADR-0117's new wording needed the author's context | communication | vocabulary | REVIEW.md Q-38 and Q-40, which caught it |
+| M-420 | 2026-12-12 | Backlog #180 missed the tour's excerpt of a method ADR-0117 removed | process | records-ahead-of-code | REVIEW.md Q-35, which caught it |
+| M-419 | 2026-12-12 | The next-up brief said nothing was uncommitted while listing uncommitted work | process | records-ahead-of-code | none cheap: the brief's own "Keep it current" rule, and `/wrap-up` rewrites the page |
 | M-418 | 2026-12-11 | A choice dialog asked me to approve two glossary rows it didn't show | communication | how-I-work | working rule 12, widened from code to any text a question asks about (my call, 2026-12-11) |
 | M-417 | 2026-12-09 | The hover program recorded the default take-off height, not the one it flew | design | message-misstates-outcome | `test_the_hover_program_records_the_take_off_height_it_flew` |
 | M-416 | 2026-12-09 | ADR-0115's tests could pass without checking what they claimed | testing | weak-test | REVIEW.md Q-32, which caught it; three new tests in `test_tuning_rules.py`, and the check compares JSON text |
@@ -690,6 +693,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-421, 2026-12-12: ADR-0117's new wording needed the author's context
+
+- **What happened:** building ADR-0117, Claude wrote a glossary row ending "A landing phase is one of the last two" after a four-item list, so read plainly it meant the final descent or none, and it disagreed with *Landing phase*. `_Phase`'s docstring said "or None between them", though None holds for the whole flight, and the new getter said "backup" for the glossary's "backup time".
+- **Caught at:** the project review before the commit.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** REVIEW.md Q-38 and Q-40, which caught it.
+- **Takeaway:** a glossary row names its values, never "the last two"; read it as someone who knows only the glossary.
+
+### M-420, 2026-12-12: Backlog #180 missed the tour's excerpt of a method ADR-0117 removed
+
+- **What happened:** ADR-0117 replaced `_update_landing()` with one update method per phase, and the tour's adapter page quotes `_update_landing()` at its pinned commit. Backlog #180, the list of what the tour's next pin move must catch up with, didn't get it.
+- **Caught at:** the project review before the commit.
+- **Kind:** process.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** REVIEW.md Q-35, which caught it.
+- **Takeaway:** when code the tour quotes is renamed or removed, #180 gets a line in the same change.
+
+### M-419, 2026-12-12: The next-up brief said nothing was uncommitted while listing uncommitted work
+
+- **What happened:** after building ADR-0117, Claude rewrote the brief's first "Next three" item to say the build was uncommitted, but left "Uncommitted: nothing", the 2026-12-09 date and a "Last commit" several commits old. Its "Last reviewed" also still named pull request #41, though the review log had #42's row.
+- **Caught at:** the project review before the commit.
+- **Kind:** process.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** none cheap: the brief's own "Keep it current" rule, and `/wrap-up` rewrites the page.
+- **Takeaway:** an edit to any line of the brief re-reads its header lines (date, last commit, uncommitted) in the same step.
 
 ### M-417, 2026-12-09: The hover program recorded the default take-off height, not the one it flew
 
