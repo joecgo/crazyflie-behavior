@@ -75,16 +75,16 @@ entries go at the top of their section without an ID.
 | environment | 4 | 25 |
 | communication | 30 | 117 |
 | testing | 3 | 55 |
-| process | 12 | 78 |
-| **Total** | **70** | **351** |
+| process | 12 | 80 |
+| **Total** | **70** | **353** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 95 |
-| how-I-work | 66 |
-| records-ahead-of-code | 52 |
+| how-I-work | 67 |
+| records-ahead-of-code | 53 |
 | weak-test | 45 |
 | vocabulary | 39 |
 | environment | 25 |
@@ -112,6 +112,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-423 | 2026-12-12 | The project review skipped the fresh-context read that tier 1 turns on | process | how-I-work | none new: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran |
+| M-422 | 2026-12-12 | The review queue named the wrong commit for the next-up brief's fix | process | records-ahead-of-code | none cheap: the queue is emptied into the pull request, whose comments name the right commit |
 | M-421 | 2026-12-12 | ADR-0117's new wording needed the author's context | communication | vocabulary | REVIEW.md Q-38 and Q-40, which caught it |
 | M-420 | 2026-12-12 | Backlog #180 missed the tour's excerpt of a method ADR-0117 removed | process | records-ahead-of-code | REVIEW.md Q-35, which caught it |
 | M-419 | 2026-12-12 | The next-up brief said nothing was uncommitted while listing uncommitted work | process | records-ahead-of-code | none cheap: the brief's own "Keep it current" rule, and `/wrap-up` rewrites the page |
@@ -693,6 +695,24 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-423, 2026-12-12: The project review skipped the fresh-context read that tier 1 turns on
+
+- **What happened:** ADR-0117's build is in `drone/crazyflie/`, review tier 1, where `/project-review` runs its fresh-context read by default. Claude left it out to save usage, without asking, and recorded only "No `fresh`: it wasn't run".
+- **Caught at:** writing the review's hand-over, by Claude.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none new: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran.
+- **Takeaway:** a step a skill turns on by default runs, or the user is asked before it's dropped.
+
+### M-422, 2026-12-12: The review queue named the wrong commit for the next-up brief's fix
+
+- **What happened:** committing ADR-0117's review records, Claude marked all six findings "Fixed in `415e72c`", though the next-up brief's fix went into `9e69bec`, the records commit.
+- **Caught at:** writing the review packet, by Claude; pull request #47's summary corrects it.
+- **Kind:** process.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** none cheap: the queue is emptied into the pull request, whose comments name the right commit.
+- **Takeaway:** a finding's "fixed in" names the commit whose files hold the fix.
 
 ### M-421, 2026-12-12: ADR-0117's new wording needed the author's context
 

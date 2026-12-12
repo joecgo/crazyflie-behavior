@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-12 (Pacific)
-- **Last commit:** the records of ADR-0117's review, after `415e72c`
-  (ADR-0117 built, with the project review's fixes). Uncommitted: nothing.
+- **Last commit:** review queue emptied into pull request #47, after
+  `9e69bec` (ADR-0117's review records). Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
   the next milestone.
@@ -56,7 +56,7 @@ call; five findings, all fixed; no fresh-context read), the recording
 reader's format version refusal, and tour chapter 2. Its packet is
 `drafts/review-packets/2026-12-11.md`.
 
-Joe's review of everything after `e9e8733` (branch `review/2026-12-12`):
+Joe's review of everything after `e9e8733`, pull request #47:
 ADR-0117, built and reviewed (high, not max; six findings, all fixed; no
 fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
 
@@ -96,5 +96,4 @@ Also in Airworthy, order not set:
 `86745ef`, pull request #42 (ADR-0115's phase 1), closed 2026-12-11. The
 next code review covers everything after it.
 
-Review queue: 3 decisions and 6 findings (all fixed) waiting
-(`docs/review-queue.md`).
+Review queue: nothing waiting (`docs/review-queue.md`).
