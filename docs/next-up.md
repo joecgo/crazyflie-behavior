@@ -8,15 +8,24 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-12 (Pacific)
-- **Last commit:** review queue emptied into pull request #47, after
-  `9e69bec` (ADR-0117's review records). Uncommitted: nothing.
+- **Date:** 2026-12-13 (Pacific)
+- **Last commit:** the records for the renames, after `21fc1a7`
+  (function names after the UE coding standard, with the Names rule's verb
+  list, 44 functions renamed, and local names after what they hold) and
+  `1741c15` (the tuning helpers renamed from Joe's comments on pull
+  request #46). They go into a new pull request with a review packet.
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
   the next milestone.
 
 ## Done last
 
+- **#199, function names after the UE coding standard** (Joe, 2026-12-13):
+  a function's name starts with a verb, from a list in `coding-style.md`
+  where one fits (domain verbs need no approval; Joe checks names in his
+  code reviews); `get_` plus the value for a getter, `compute_` for math,
+  `make_` for a small struct. 44 functions in `src/` renamed; test helpers
+  get renamed when a change touches them. The tour's old names: #198.
 - **ADR-0117 built and reviewed** (high, not max, Joe's call; six findings,
   all fixed): take-off and landing holds its phase in one field, one frozen
   object per phase; the touchdown detector stays a field;
@@ -50,12 +59,6 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Joe's review of everything after `86745ef`, pull request #46:
-ADR-0115's phase 2 and ADR-0116, built and reviewed (high, not max, Joe's
-call; five findings, all fixed; no fresh-context read), the recording
-reader's format version refusal, and tour chapter 2. Its packet is
-`drafts/review-packets/2026-12-11.md`.
-
 Joe's review of everything after `e9e8733`, pull request #47:
 ADR-0117, built and reviewed (high, not max; six findings, all fixed; no
 fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
@@ -66,6 +69,8 @@ fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
    it also answers #64 and #122).
 
 2. Section 4's unenforced import rules (#183).
+
+3. Not chosen yet: Joe picks the next from "Also in Airworthy".
 
 ## The next milestone
 
@@ -93,7 +98,8 @@ Also in Airworthy, order not set:
 
 ## Last reviewed
 
-`86745ef`, pull request #42 (ADR-0115's phase 1), closed 2026-12-11. The
-next code review covers everything after it.
+`e9e8733`, pull request #46 (ADR-0115's phase 2, ADR-0116), closed
+2026-12-13 (Joe: done). The next code review covers everything after it.
 
-Review queue: nothing waiting (`docs/review-queue.md`).
+Review queue: five decisions: four from Joe's naming comments on pull
+request #46, and the Names rule after the UE coding standard (2026-12-13).

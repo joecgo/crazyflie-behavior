@@ -71,25 +71,25 @@ entries go at the top of their section without an ID.
 |---|---|---|
 | design | 8 | 34 |
 | safety design | 5 | 27 |
-| recommendation | 8 | 15 |
+| recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 30 | 117 |
+| communication | 31 | 119 |
 | testing | 3 | 55 |
-| process | 12 | 80 |
-| **Total** | **70** | **353** |
+| process | 14 | 81 |
+| **Total** | **74** | **356** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 95 |
-| how-I-work | 67 |
-| records-ahead-of-code | 53 |
+| how-I-work | 70 |
+| records-ahead-of-code | 54 |
 | weak-test | 45 |
-| vocabulary | 39 |
+| vocabulary | 41 |
 | environment | 25 |
+| recommendation | 21 |
 | safety-judgment | 21 |
-| recommendation | 20 |
 | window-between-steps | 19 |
 | message-misstates-outcome | 18 |
 | reading-field-data | 15 |
@@ -112,6 +112,13 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-430 | 2026-12-13 | The rename sweep left ADR bodies on old names, and a queue line said more than it meant | communication | records-ahead-of-code | Q-35: a rename's search covers the ADRs too |
+| M-429 | 2026-12-13 | Local renames chose names without checking the value's type and the names around it | communication | vocabulary | Q-41 and Q-58 |
+| M-428 | 2026-12-13 | Local names that said how a value was got, against the Names rule | communication | vocabulary | Q-58 (M-329) |
+| M-427 | 2026-12-13 | A verb table grouped names by first word, so a verb used as a noun passed as a domain verb | process | how-I-work | when checking names against a rule, read each name, not a count by first word, and list every name the rule covers |
+| M-426 | 2026-12-13 | The next-up brief said the tests pass, with a "#46" that fails one | process | how-I-work | the work-dependency test, which caught it: run the tests after the last edit to a record, before saying they pass |
+| M-425 | 2026-12-13 | Applied 205 renames I hadn't seen, after my answer left the names open | process | how-I-work | none new: CLAUDE.md's roles already say to wait for my choice |
+| M-424 | 2026-12-13 | Rule text introduced as "Following the UE guide" went beyond the guide | recommendation | recommendation | none new: what a source says and what Claude adds are labeled apart, and an addition needs a reason and my OK |
 | M-423 | 2026-12-12 | The project review skipped the fresh-context read that tier 1 turns on | process | how-I-work | none new: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran |
 | M-422 | 2026-12-12 | The review queue named the wrong commit for the next-up brief's fix | process | records-ahead-of-code | none cheap: the queue is emptied into the pull request, whose comments name the right commit |
 | M-421 | 2026-12-12 | ADR-0117's new wording needed the author's context | communication | vocabulary | REVIEW.md Q-38 and Q-40, which caught it |
@@ -541,6 +548,42 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-428, 2026-12-13: Local names that said how a value was got, against the Names rule
+
+- **What happened:** pull request #46's code (`cb7ade4`) named local variables `found`, `o`, `stale`, `down`, `shared`, `part`, `wrapper` and others, though `coding-style.md`'s Names rule (since 2026-10-18) says to name things after what they hold, "not `found` or `result`", local variables too. Q-58 asks the same, and #46's project review didn't catch it. I commented on `failsafe_test.py:40`; 30 names in #46's code were renamed.
+- **Caught at:** my code review of pull request #46.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-58 (M-329). The second entry for it, so the ladder's second step: a test that makes it harder, if I choose one.
+- **Takeaway:** a review question alone didn't hold; a name check needs reading each new name, not the diff as a whole.
+
+### M-427, 2026-12-13: A verb table grouped names by first word, so a verb used as a noun passed as a domain verb
+
+- **What happened:** for the Names rule, Claude listed the `src/` functions whose first word wasn't a listed verb, counted by that word with two examples each, and I approved the words as domain verbs. `hover` passed because `hover()` exists, though in `_hover_take_off_height_range` it names the hover test. The two-example cut hid `move_duration` and `take_off_log_description`, and context managers and decorators fell out of every list.
+- **Caught at:** my question before the project review, the same work session.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** when checking names against a rule, read each name, not a count by first word, and list every name the rule covers.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-425, 2026-12-13: Applied 205 renames I hadn't seen, after my answer left the names open
+
+- **What happened:** for #199, Claude asked which verbs getters take. I answered "look at UE style guide", and Claude read that as leave to pick the verbs itself: it chose new verbs for 205 functions and applied them (about 1,700 edits in 72 files) without showing the revised list, though the next-up brief said to list the renames for me first. I stopped it; the tree was restored from a backup.
+- **Caught at:** my message during the run, the same work session.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** none new: CLAUDE.md's roles already say to wait for my choice. An answer that points to a source settles the rule, not the names.
+- **Takeaway:** the result of a decision goes back for approval before any edit. Not a code-review takeaway, so no step on the escalation ladder.
+
+### M-424, 2026-12-13: Rule text introduced as "Following the UE guide" went beyond the guide
+
+- **What happened:** Claude quoted the UE guide's naming rule, then proposed coding-style text under "Following the UE guide" that gave getters "a stronger verb where one fits" (`convert_`, `format_`, `find_`). The guide asks for a strong verb only for procedures; a function that returns a value should describe that value. Names such as `format_yes_or_no` and `convert_mv_to_battery_voltage` described the effect instead. I asked whether that was what the guide supports.
+- **Caught at:** my question, the same work session.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** none new: what a source says and what Claude adds are labeled apart, and an addition needs a reason and my OK.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
 ### M-418, 2026-12-11: A choice dialog asked me to approve two glossary rows it didn't show
 
 - **What happened:** deciding ADR-0116, Claude wrote the proposed *Override range* and *Tuning override* rows in its message, then asked "Add the two glossary rows as written?" in a choice dialog with only "Yes, as written" and "Change them". The dialog hides the text before it, so I was asked to approve rows I couldn't see. The tool's own instructions say each question must stand on its own.
@@ -695,6 +738,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-430, 2026-12-13: The rename sweep left ADR bodies on old names, and a queue line said more than it meant
+
+- **What happened:** after the 41 renames, Claude updated `ARCHITECTURE.md`, the ADR index and the facts register, but not the ADR bodies: six ADRs kept old function names, so ADR-0110's index row and its body disagreed. Claude also wrote in the review queue that the `_for`/`_of` forms and the "Returns ..." docstrings "are gone", meaning gone from the rule; the code keeps them.
+- **Caught at:** `/code-review` in the project review, before the commit.
+- **Kind:** communication.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** Q-35: a rename's search covers the ADRs too.
+- **Takeaway:** a record says what changed where (the rule or the code), not only that something is gone.
+
+### M-429, 2026-12-13: Local renames chose names without checking the value's type and the names around it
+
+- **What happened:** renaming pull request #46's local names, Claude named a `Stamped[float]` distance `down_reading` (the glossary's *Range reading* is another object, and the same value is `down_distance` a few lines on), renamed a comprehension's variable `reading` beside an outer `reading`, and called a step count `index`. The sweep looked only at local variables, so `TuningOverride.group` and `get_override_for(group: str)`, which hold a group's name, were missed.
+- **Caught at:** the project review (`/code-review` and the fresh-context read), before the commit.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-41 and Q-58. With M-428, Q-58's second step on the ladder is Joe's choice.
+- **Takeaway:** a proposed name is checked against the value's type and the names in its scope, and a name sweep covers fields and parameters too.
+
+### M-426, 2026-12-13: The next-up brief said the tests pass, with a "#46" that fails one
+
+- **What happened:** the 2026-12-12 wrap-up wrote "Tests, pyright and ruff pass" in `docs/next-up.md`, and in the same brief wrote "comments on #46" twice for pull request #46. `test_every_work_dependency_names_a_backlog_row` reads a bare `#46` as backlog row 46, which doesn't exist, so the suite failed.
+- **Caught at:** the full test run after #199's renames, 2026-12-13.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** the work-dependency test, which caught it: run the tests after the last edit to a record, before saying they pass.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-423, 2026-12-12: The project review skipped the fresh-context read that tier 1 turns on
 
