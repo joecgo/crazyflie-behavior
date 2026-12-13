@@ -3,9 +3,7 @@
 # exposes is fully typed; the looseness stays inside this file.
 """The Crazyflie adapter: implements the drone interface on a real Crazyflie.
 
-Written before the drone arrived, as a deliberate exception for learning
-(ADR-0010), from the installed cflib source and docs/cflib-primer.md.
-Assumptions still to check in field tests are marked VERIFY.
+Built from the installed cflib source and docs/cflib-primer.md (ADR-0010).
 
 How the interface maps onto cflib:
 - Telemetry: log blocks stream into the shared TelemetryBuffer, converted to
@@ -48,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_URI = "radio://0/80/2M/E7E7E7E7E7"
 
-TOUCHDOWN_POLL_PERIOD = 1.0 / TICK_RATE
+LANDING_AT_DISCONNECT_PASS_PERIOD = 1.0 / TICK_RATE
 """Seconds between the passes of the landing at disconnect: a tick's length (ADR-0104, ADR-0105)."""
 
 
@@ -131,10 +129,11 @@ class CrazyflieAdapter(DroneInterface):
     # --- Connection ---------------------------------------------------------
 
     def connect(self) -> None:
-        """Raises while a link is open, also after a lost link: `disconnect()` comes first (ADR-0102).
+        """Opens the link and waits for the drone's first telemetry (ADR-0031). Raises while a link is open, also after
+        a lost link: `disconnect()` comes first (ADR-0102).
 
         After a lost link, a step that fails ends it with the lost link's error, raised while handling the step's
-        error so the traceback shows that error first. When the step was a wait that raised the lost link's error,
+        error so the traceback shows the step's error first. When the step was a wait that raised the lost link's error,
         that error passes through (ADR-0095)."""
         if self._link.has_link_to_close:
             # Before anything changes: new parts would lose track of the open link, and the except branch below
@@ -191,8 +190,8 @@ class CrazyflieAdapter(DroneInterface):
             self._shut_down_link()
 
     def _land_silence_and_wait(self) -> None:
-        """Disconnecting with the link up: land a drone that may be flying, silence the buzzer and keep the link
-        open after it, then wait for not flying."""
+        """Disconnecting with the link up: land the drone if take-off and landing counts it as airborne, silence the
+        buzzer and keep the link open after it, then wait for not flying."""
         # cflib's close_link() sends a zero-thrust setpoint, which would drop a
         # flying drone. Land first and wait until the motors are stopped:
         # blocking is fine at shutdown.
@@ -215,7 +214,7 @@ class CrazyflieAdapter(DroneInterface):
             raise
         self._silence_and_keep_the_link_open()
         if self._take_off_and_landing.has_stopped_motors:
-            # That setpoint also locks a drone that still reports flying (ADR-0058).
+            # cflib's zero-thrust setpoint at close_link() also locks a drone that still reports flying (ADR-0058).
             self._wait_for_not_flying()
 
     def _land_at_disconnect(self) -> None:
@@ -232,7 +231,7 @@ class CrazyflieAdapter(DroneInterface):
             # it at once.
             self._take_off_and_landing.land()
         while self._take_off_and_landing.is_landing:
-            self._clock.sleep_until(start + TOUCHDOWN_POLL_PERIOD)
+            self._clock.sleep_until(start + LANDING_AT_DISCONNECT_PASS_PERIOD)
             previous_start, start = start, self._clock.now()
             self._take_off_and_landing.update(self.take_snapshot(start - previous_start))
 
@@ -272,12 +271,14 @@ class CrazyflieAdapter(DroneInterface):
 
     @after_first_snapshot
     def disarm(self) -> None:
+        """Stop the motors through take-off and landing, so it no longer counts the drone as airborne, then disarm."""
         self._take_off_and_landing.stop_motors()
         self._commands.disarm()
 
     @after_first_snapshot
     def take_off(self, height: float) -> None:
-        """Raises for a height at or below the final descent height: no hover there can fly (ADR-0056, ADR-0077)."""
+        """Raises for a height at or below the final descent height: a hover there would be in the bad-flow zone
+        (ADR-0056, ADR-0077)."""
         final_descent_height = self._take_off_and_landing_tuning.final_descent_height
         if height <= final_descent_height:
             raise ValueError(
@@ -299,7 +300,7 @@ class CrazyflieAdapter(DroneInterface):
 
     @after_first_snapshot
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
-        if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
+        if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
         self._take_off_and_landing.cancel_landing()
         self._commands.send_velocity_setpoint(velocity, yaw_rate_rad_per_s)
@@ -308,7 +309,7 @@ class CrazyflieAdapter(DroneInterface):
     def move_to(self, position: Vector3, duration: float) -> None:
         if duration <= 0.0:
             raise ValueError(f"Move duration must be positive: {duration}")
-        if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Move-to"):
+        if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Move-to"):
             return
         self._take_off_and_landing.cancel_landing()
         self._commands.go_to(position, max(duration, self._take_off_and_landing_tuning.min_move_duration))
@@ -316,12 +317,12 @@ class CrazyflieAdapter(DroneInterface):
     @after_first_snapshot
     def hover(self) -> None:
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
-        if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Hover"):
+        if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
         if not self._take_off_and_landing.may_be_flying(snapshot):
             # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
             # an armed drone's motors (ADR-0039).
-            if self._ignored_hover_streak.starts():
+            if self._ignored_hover_streak.start():
                 logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
             return
         self._ignored_hover_streak.end()  # this hover goes through
@@ -341,7 +342,7 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.may_be_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
             # range still reads the floor, so the safety layer can't tell (ADR-0039).
-            if self._ignored_estimate_reset_streak.starts():
+            if self._ignored_estimate_reset_streak.start():
                 logger.warning("Estimate reset ignored: the drone may be flying. Warned once per streak.")
             return
         self._ignored_estimate_reset_streak.end()  # this reset goes through
@@ -384,8 +385,8 @@ class CrazyflieAdapter(DroneInterface):
         self._link.close(radio_link_only=self._take_off_and_landing.is_airborne or self._is_drone_state_unknown)
 
     def _raise_if_lost_while_connecting(self) -> None:
-        """After a lost link, raise its error, unless a wait already did. Called while handling the failed step's
-        error, which Python keeps as its context, not its cause: the loss made the step fail (ADR-0095)."""
+        """After a lost link, raise its error, unless a wait already did. Called in the failed step's except block,
+        so Python attaches the step's error as this error's context (ADR-0095)."""
         if not self._link.is_lost_link_raised:
             self._link.raise_if_lost()
 
@@ -439,9 +440,9 @@ class CrazyflieAdapter(DroneInterface):
     # --- Connect's and disconnect's steps -----------------------------------
 
     def _wait_for_drone_status(self) -> DroneStatus:
-        """Return the drone status of the first state packet since connecting (ADR-0038).
+        """Wait for a state packet since connecting, then return the drone status of the latest one (ADR-0038).
 
-        It arrives after the state block started, so it's fresh. A status that
+        It arrived after the state block started, so it's fresh. A status that
         never arrives is a time-limit error: unknown fails safe.
         """
         time_limit = self._link_tuning.telemetry_wait_time_limit

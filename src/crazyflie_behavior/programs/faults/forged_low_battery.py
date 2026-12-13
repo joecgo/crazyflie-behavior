@@ -38,7 +38,7 @@ class ForgedLowBatteryTuning(TuningGroup):
     """Seconds the drone hovers at the take-off height before the battery voltage is forged. Its override range
     has no maximum: a wait past the failsafe test's `hover_time_limit` fails the test, which lands normally."""
     forged_battery_voltage: float = SafetyTuning().low_battery_voltage - 0.2
-    """Volts. Below the safety pre-check's limit, by default the safety tuning's default."""
+    """Volts: 0.2 V below the default low-battery limit, so the safety pre-check fails on it."""
     climb_fault_down_range: float = 0.05
     """Meters: the climb trigger needs the down range at least this far (ADR-0049, ADR-0057). The reading dips
     to 0.000-0.003 m at spin-up, so the floor itself never counts."""
@@ -92,7 +92,7 @@ class ForgedLowBatteryDrone(FaultDrone):
 
     def take_snapshot(self, dt: float) -> Snapshot:
         snapshot = super().take_snapshot(dt)
-        if not self._has_fault_started(snapshot):
+        if not self._update_fault_trigger(snapshot):
             return snapshot
         battery_voltage = snapshot.battery_voltage
         if battery_voltage is None:
@@ -114,8 +114,8 @@ class ForgedLowBatteryDrone(FaultDrone):
         self._take_off_height = height
         super().take_off(height)
 
-    def _has_fault_started(self, snapshot: Snapshot) -> bool:
-        """Whether this snapshot is at or after the trigger. The trigger latches: once started, it stays started."""
+    def _update_fault_trigger(self, snapshot: Snapshot) -> bool:
+        """Updates the trigger with this snapshot; returns whether it has fired. Once fired, it stays fired."""
         if self._trigger is FaultTrigger.CLIMB:
             self._update_climb_trigger(snapshot)
             return self._has_climb_fault_started

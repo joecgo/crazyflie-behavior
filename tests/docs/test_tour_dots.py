@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 import pytest
-from tools.tour_numbers import TOUR_ROOT, load_numbers, pinned_commit, tour_pages
+from tools.tour_numbers import TOUR_ROOT, load_numbers, get_pinned_commit, find_tour_pages
 
 SKIPPED_TAGS = frozenset(
     {"a", "button", "summary", "h1", "h2", "h3", "h4", "h5", "h6", "th", "code", "pre", "script", "style", "svg"}
@@ -237,11 +237,11 @@ def undotted_first_uses(page: str, terms: Iterable[str]) -> list[UndottedUse]:
 
 
 def test_every_term_a_tour_page_dots_is_dotted_at_its_first_use_in_each_lede_card_and_drop_down() -> None:
-    pages = tour_pages()
+    pages = find_tour_pages()
     assert pages, f"no pages in {TOUR_ROOT}"
     for path in pages:
         page = path.read_text(encoding="utf-8")
-        found = undotted_first_uses(page, load_numbers(pinned_commit(page)).terms)
+        found = undotted_first_uses(page, load_numbers(get_pinned_commit(page)).terms)
         listed = "\n".join(f"  line {use.line}: {use.term}: ...{use.context}..." for use in found)
         assert found == [], (
             f"{path.name}: {len(found)} first uses without a dot. Dot each, or mark an everyday use "
@@ -252,7 +252,7 @@ def test_every_term_a_tour_page_dots_is_dotted_at_its_first_use_in_each_lede_car
 def test_the_dot_check_reads_the_pages_ledes_cards_and_drop_downs() -> None:
     """Guards the page test: a page whose units it can't find, or with no dotted terms, would pass."""
     page = (TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")
-    terms = load_numbers(pinned_commit(page)).terms
+    terms = load_numbers(get_pinned_commit(page)).terms
 
     assert page_units(page) >= 90
     assert len(set(DOTTED_TERM.findall(page)) & set(terms)) >= 50

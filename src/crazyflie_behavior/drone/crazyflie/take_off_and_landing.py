@@ -150,9 +150,10 @@ class TakeOffAndLanding:
         """Whether the drone may be in the air, so stopping it needs a landing (ADR-0032), judged on `snapshot`'s
         drone status and time and on our own flight state (ADR-0104).
 
-        - No take-off sent since our last motor stop: not flying. The drone
-          status can't be trusted here, because after the motors stop it keeps
-          saying flying for 2 s.
+        - Not airborne by our own flight state (no take-off or take-over since
+          the last motor stop or emergency stop): not flying. The drone status
+          can't be trusted here, because after the motors stop it keeps saying
+          flying for 2 s.
         - Otherwise, flying if there's no snapshot yet, or its status is
           missing, stale or says flying. When unsure, say flying: a landing
           sent to a drone already down only runs the motors until touchdown is
@@ -178,7 +179,7 @@ class TakeOffAndLanding:
         sent: not while crossing the bad-flow zone (ADR-0056). `log_take_off_warnings` runs just before an initial
         climb starts, with the snapshot the take-off decides from."""
         snapshot = self.get_snapshot_for_commands()
-        if self.is_ignored_while_crossing_the_bad_flow_zone("Take-off"):
+        if self.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return False
         if self.may_be_flying(snapshot):
             # Already in the air, above the bad-flow zone: no initial climb.
@@ -245,14 +246,14 @@ class TakeOffAndLanding:
         self._take_off_sent_at = -math.inf
 
     def cancel_landing(self) -> None:
-        """Forget any landing under way. An initial climb stays."""
+        """Forget any landing under way; it sends nothing. An initial climb stays."""
         if self.is_landing:
             self._phase = None
 
-    def is_ignored_while_crossing_the_bad_flow_zone(self, command: str) -> bool:
+    def log_if_ignored_while_crossing_the_bad_flow_zone(self, command: str) -> bool:
         """Whether a command is ignored: it is during the initial climb and the final descent (ADR-0056).
 
-        Logged once per streak.
+        Logs an ignored command once per streak, so it updates the streak.
         """
         match self._phase:
             case _InitialClimb():
@@ -262,7 +263,7 @@ class TakeOffAndLanding:
             case _:
                 self._ignored_command_streak.end()  # not ignored for the bad-flow zone
                 return False
-        if self._ignored_command_streak.starts():
+        if self._ignored_command_streak.start():
             logger.info("%s ignored during the %s. Logged once per streak.", command, part)
         return True
 
@@ -381,7 +382,8 @@ class TakeOffAndLanding:
             self._commands.send_level_setpoint(-self._tuning.final_descent_speed)
 
     def _start_final_descent(self, snapshot: Snapshot) -> None:
-        """Level with a fresh down range distance, else one high-level move down (ADR-0019, ADR-0048, ADR-0099)."""
+        """Level with a fresh down range distance, else one high-level move down (ADR-0019, ADR-0048, ADR-0099).
+        Stops the motors at once if touchdown is already confirmed."""
         if self._touchdown_detector.touchdown_confirmed(snapshot):
             logger.info("Touchdown confirmed; stopping the motors.")
             self.stop_motors()

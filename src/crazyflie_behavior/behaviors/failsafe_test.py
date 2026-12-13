@@ -2,7 +2,8 @@
 
 Arm, take off to the height it's given, hover, and wait for the failsafe to
 land the drone. The failsafe is the safety layer's: the program forges a low
-battery after the drone has hovered a while, the safety pre-check fails, and
+battery during the initial climb (Failsafe low) or after a hover (Failsafe
+high), the safety pre-check fails, and
 the safety layer lands the drone and ends the flight. From then on the safety
 layer skips this behavior, so it never sees the landing: the tick step keeps
 ticking while the drone lands, inside the tick loop, and ends the run once
@@ -32,11 +33,11 @@ from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_r
 logger = logging.getLogger(__name__)
 
 _HOVER_TEST_DEFAULTS = HoverTestTuning()
-"""The hover test's defaults, which the failsafe test's take its own from."""
+"""The hover test's defaults. The failsafe test's tuning copies values from them, such as its take-off height."""
 
 
 def _get_hover_take_off_height_range() -> OverrideRange:
-    """The hover test's take-off height range (ADR-0071), which the failsafe test's is."""
+    """The hover test's take-off height range (ADR-0071). The failsafe test's take-off height has the same range."""
     take_off_height_range = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
     if take_off_height_range is None:
         raise RuntimeError("The hover test's take-off height has no override range")

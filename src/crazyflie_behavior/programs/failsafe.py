@@ -2,7 +2,7 @@
 
 Arm, take off to the failsafe test's take-off height and wait for the safety
 layer's failsafe to land the drone. The fault that makes it fire is a forged low
-battery: a wrapper around the drone hands the safety layer a snapshot with a
+battery: a fault drone, the forged low battery drone, hands the safety layer a snapshot with a
 low battery voltage, and logs "FAULT INJECTED". `--fault-at climb` (Failsafe
 low) forges it during the initial climb; `--fault-at hover` (Failsafe high)
 after a few seconds of hovering. The safety layer itself is unmodified.
@@ -14,7 +14,7 @@ It uses the mock adapter unless it's run with --crazyflie:
 
 If the fault never takes effect, the failsafe test lands the drone normally
 after a time limit and has failed. The exit code is 0 only if the fault was
-injected, the safety pre-check then failed, the test didn't fail by its own
+injected, the safety pre-check failed, the test didn't fail by its own
 rules, and the run ended without an error: the failsafe's landing runs inside
 the tick loop (ADR-0083), and a lost link or a landing that raises makes the
 exit code 1 (ADR-0084). ADR-0036 says a program exits nonzero when the

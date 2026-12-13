@@ -528,7 +528,8 @@ class SafetyLayer:
             self._drone.reset_estimate()
 
     def _set_flight_end(self, flight_end_reason: FlightEndReason) -> None:
-        """The failsafe's land takes the movement slot (ADR-0030, ADR-0083)."""
+        """Ends the flight for `flight_end_reason`, a failsafe's or not: a land takes the movement slot (ADR-0030,
+        ADR-0083)."""
         self._flight_end_reason = flight_end_reason
         self._fill(self._movement_slot, Land())
 

@@ -119,8 +119,10 @@ def run_with_time_limit(
 
 
 def _find_interrupt_hidden_in(error: BaseException) -> KeyboardInterrupt | None:
-    """The KeyboardInterrupt that `error` carries as its context when `error` is the threading lock error CPython
-    raises for an interrupt signal that lands while a lock is released (ADR-0094); otherwise None."""
+    """The KeyboardInterrupt that `error` carries as its context, if `error` is a RuntimeError; otherwise None.
+
+    CPython raises such a RuntimeError when an interrupt signal arrives while it releases a threading lock
+    (ADR-0094). Any RuntimeError whose context is a KeyboardInterrupt counts."""
     exception_being_handled = error.__context__
     if isinstance(error, RuntimeError) and isinstance(exception_being_handled, KeyboardInterrupt):
         return exception_being_handled

@@ -34,7 +34,7 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie.adapter import TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning, TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
@@ -872,7 +872,7 @@ def test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_
     assert motors_stopped(fake_cflib)
     assert len(starts) > 2
     gaps = [later - earlier for earlier, later in itertools.pairwise(starts)]
-    assert gaps == pytest.approx([TOUCHDOWN_POLL_PERIOD] * len(gaps))
+    assert gaps == pytest.approx([LANDING_AT_DISCONNECT_PASS_PERIOD] * len(gaps))
 
 
 def test_the_landing_at_disconnect_of_a_flight_taken_over_before_any_tick_gives_its_first_pass_a_dt_of_0(

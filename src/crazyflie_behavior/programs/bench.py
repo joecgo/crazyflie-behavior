@@ -118,7 +118,7 @@ def get_snapshot_summary(snapshot: Snapshot) -> str:
 def _describe_stamped[T](name: str, stamped: Stamped[T] | None, now: float, describe: Callable[[T], str]) -> str:
     if stamped is None:
         return f"{name} no reading yet"
-    # A value can arrive a moment after the tick started; show that as 0 ms old.
+    # `now` is the snapshot's time, so the age isn't negative (ADR-0046); max() is only a guard.
     age_ms = max(0.0, stamped.compute_age(now)) * 1000.0
     return f"{name} {describe(stamped.value)} ({age_ms:.0f} ms old)"
 

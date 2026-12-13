@@ -17,18 +17,18 @@ from tools.tour_numbers import (
     FormulaSpec,
     TourNumbers,
     TourNumbersError,
-    assigned_names,
+    find_assigned_names,
     count_lines,
-    formula_names,
+    get_formula_names,
     load_numbers,
-    pinned_commit,
+    get_pinned_commit,
     read_constant,
     read_glossary,
     render_page,
-    shown,
-    tour_pages,
+    get_shown_text,
+    find_tour_pages,
     work_out,
-    written_page,
+    get_written_page,
 )
 
 FAKE_COMMIT = "0" * 40
@@ -93,10 +93,10 @@ def fake_page(body: str) -> str:
 
 
 def test_every_tour_page_matches_what_tools_tour_numbers_writes() -> None:
-    pages = tour_pages()
+    pages = find_tour_pages()
     assert pages, f"no pages in {TOUR_ROOT}"
     for path in pages:
-        page, written = written_page(path)
+        page, written = get_written_page(path)
         stale = list(difflib.unified_diff(page.splitlines(), written.splitlines(), lineterm="", n=0))
         assert stale == [], f"{path.name} is out of date: run .venv\\Scripts\\python tools/tour_numbers.py"
 
@@ -115,7 +115,7 @@ def test_tour_js_keeps_no_copy_of_a_definition() -> None:
     """A copy would go stale when the glossary changes; the page's tour-numbers script holds them instead."""
     page = (TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")
     script = (TOUR_ROOT / "tour.js").read_text(encoding="utf-8")
-    terms = load_numbers(pinned_commit(page)).terms
+    terms = load_numbers(get_pinned_commit(page)).terms
 
     dotted = set(re.findall(r'\bdata-term="([^"]*)"', page))
     copied = [term for term in dotted if term in terms and terms[term] in script]
@@ -133,7 +133,7 @@ def test_every_number_tour_js_reads_is_one_the_page_holds() -> None:
 def test_each_unit_agrees_with_the_constants_docstring_or_name() -> None:
     """The units in tools/tour_numbers.py are typed by hand; the code says them in a docstring or a name."""
     page = (TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")
-    numbers = load_numbers(pinned_commit(page))
+    numbers = load_numbers(get_pinned_commit(page))
     said = {"Meters per second": "m/s", "Meters": "m", "Seconds": "s", "Ticks per second": "Hz"}
     checked = 0
     for constant in numbers.constants.values():
@@ -150,7 +150,7 @@ def test_each_unit_agrees_with_the_constants_docstring_or_name() -> None:
 
 def test_no_description_carries_a_placeholder_mark() -> None:
     page = (TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")
-    numbers = load_numbers(pinned_commit(page))
+    numbers = load_numbers(get_pinned_commit(page))
     marked = [c.name for c in numbers.constants.values() if re.search(r"PLACEHOLDER|VERIFY", c.description, re.I)]
     assert marked == []
 
@@ -188,19 +188,19 @@ def test_a_constant_the_tour_cant_read_raises(source: str) -> None:
 def test_the_names_a_module_assigns_are_read_at_its_top_level_only() -> None:
     source = "SPEED = 0.4\nPERIOD_MS: int = 20\nif True:\n    HIDDEN = 1\n"
 
-    assert assigned_names(source) == {"SPEED", "PERIOD_MS"}
+    assert find_assigned_names(source) == {"SPEED", "PERIOD_MS"}
 
 
 def test_a_formulas_names_are_read_once_each_in_order() -> None:
     spec = FormulaSpec("sum", "SPEED + PERIOD_MS * SPEED", "m/s", "A sum.")
 
-    assert formula_names(spec) == ("SPEED", "PERIOD_MS")
+    assert get_formula_names(spec) == ("SPEED", "PERIOD_MS")
 
 
 def test_a_constant_the_code_doesnt_have_at_a_pages_commit_is_left_out_and_showing_it_raises() -> None:
     """Chapter 2 is pinned after constants chapter 1 shows were renamed (LINK_TIME_LIMIT, FINAL_DESCENT_MARGIN):
     its numbers still load, without them and the formulas using them."""
-    numbers = load_numbers(pinned_commit((TOUR_ROOT / "safety.html").read_text(encoding="utf-8")))
+    numbers = load_numbers(get_pinned_commit((TOUR_ROOT / "safety.html").read_text(encoding="utf-8")))
 
     assert "LOW_BATTERY_VOLTAGE" in numbers.constants
     assert "LINK_TIME_LIMIT" not in numbers.constants
@@ -268,19 +268,19 @@ def test_a_term_defined_twice_raises() -> None:
     ],
 )
 def test_a_constant_is_shown_in_its_form(name: str, form: str | None, expected: str) -> None:
-    assert shown(fake_numbers().constants[name], form) == expected
+    assert get_shown_text(fake_numbers().constants[name], form) == expected
 
 
 def test_a_length_is_shown_in_centimeters() -> None:
     aim = read_constant("AIM = 0.05\n", ConstantSpec("AIM", "src/module.py", "m"))
 
-    assert shown(aim, "cm") == "5 cm"
+    assert get_shown_text(aim, "cm") == "5 cm"
 
 
 @pytest.mark.parametrize("form", ["hz", "cm", "furlongs"])
 def test_a_form_for_another_unit_or_no_form_raises(form: str) -> None:
     with pytest.raises(TourNumbersError):
-        shown(fake_numbers().constants["SPEED"], form)
+        get_shown_text(fake_numbers().constants["SPEED"], form)
 
 
 # --- Pages -----------------------------------------------------------------------------------------------------
@@ -385,6 +385,6 @@ def test_a_page_without_one_numbers_script_raises() -> None:
 
 
 def test_the_pin_is_the_one_commit_the_page_links_to() -> None:
-    assert pinned_commit(fake_page("")) == FAKE_COMMIT
+    assert get_pinned_commit(fake_page("")) == FAKE_COMMIT
     with pytest.raises(TourNumbersError, match="2 commits"):
-        pinned_commit(fake_page(FAKE_PAGE_LINK.replace(FAKE_COMMIT, "1" * 40)))
+        get_pinned_commit(fake_page(FAKE_PAGE_LINK.replace(FAKE_COMMIT, "1" * 40)))

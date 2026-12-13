@@ -46,10 +46,11 @@ def compute_final_descent_deadline(
 
 
 class TouchdownDetector:
-    """Watches the down range during one landing.
+    """Watches the down range during one initial climb or one landing: take-off and landing builds a new one at
+    the start of each.
 
     It remembers readings across ticks, so it's an ordinary class, not a
-    dataclass (ADR-0018). Give it every snapshot from the start of the landing.
+    dataclass (ADR-0018). Give it every snapshot from then on.
     It takes its time from each snapshot, never from a clock (ADR-0104).
     """
 

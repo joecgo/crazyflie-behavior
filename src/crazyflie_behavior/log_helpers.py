@@ -13,8 +13,8 @@ class Streak:
     def __init__(self) -> None:
         self._is_running = False
 
-    def starts(self) -> bool:
-        """Call each time the condition holds. True only the first time in a streak."""
+    def start(self) -> bool:
+        """Call each time the condition holds: it marks the streak running. True only the first time in a streak."""
         is_new = not self._is_running
         self._is_running = True
         return is_new

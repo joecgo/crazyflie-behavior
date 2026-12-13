@@ -27,9 +27,9 @@ from tools.tour_numbers import (
     REPO_ROOT,
     REPOSITORY_URL,
     TourNumbersError,
-    git_output,
-    pinned_commit,
-    tour_pages,
+    find_tour_pages,
+    get_pinned_commit,
+    run_git,
 )
 
 CUT_MARK = "..."
@@ -343,7 +343,7 @@ def render_page(page: str, commit: str, read_source: Callable[[str], str]) -> st
 def source_at(commit: str, path: str) -> str:
     """The file at `path`, from the repository's root, as it is at `commit`."""
     try:
-        return git_output("show", f"{commit}:{path}")
+        return run_git("show", f"{commit}:{path}")
     except TourNumbersError as error:
         raise TourExcerptsError(f"no {path} at {commit[:7]}") from error
 
@@ -353,7 +353,7 @@ def written_page(path: Path) -> tuple[str, str]:
     page = path.read_text(encoding="utf-8")
     if not _EXCERPT.search(page):
         return page, page
-    commit = pinned_commit(page)
+    commit = get_pinned_commit(page)
     sources: dict[str, str] = {}
 
     def read_source(source_path: str) -> str:
@@ -365,7 +365,7 @@ def written_page(path: Path) -> tuple[str, str]:
 
 
 def main() -> int:
-    for path in tour_pages():
+    for path in find_tour_pages():
         page, written = written_page(path)
         name = path.relative_to(REPO_ROOT).as_posix()
         if written == page:

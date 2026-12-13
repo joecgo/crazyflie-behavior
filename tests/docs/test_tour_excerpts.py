@@ -17,7 +17,7 @@ from tools.tour_excerpts import (
     source_at,
     written_page,
 )
-from tools.tour_numbers import TOUR_ROOT, pinned_commit, tour_pages
+from tools.tour_numbers import TOUR_ROOT, get_pinned_commit, find_tour_pages
 
 FAKE_COMMIT = "0" * 40
 FAKE_SOURCE_URL = f"https://github.com/joecgo/crazyflie-behavior/blob/{FAKE_COMMIT}/src/gauge.py"
@@ -79,7 +79,7 @@ def figure(spec: str, link: str = '<a class="src" data-excerpt-source href="">?<
 
 
 def test_every_tour_page_matches_what_tools_tour_excerpts_writes() -> None:
-    pages = tour_pages()
+    pages = find_tour_pages()
     assert pages, f"no pages in {TOUR_ROOT}"
     for path in pages:
         page, written = written_page(path)
@@ -182,7 +182,7 @@ def test_a_line_past_the_end_of_its_file_raises() -> None:
 
 
 def test_a_file_missing_at_the_pinned_commit_raises() -> None:
-    commit = pinned_commit((TOUR_ROOT / "adapter.html").read_text(encoding="utf-8"))
+    commit = get_pinned_commit((TOUR_ROOT / "adapter.html").read_text(encoding="utf-8"))
 
     with pytest.raises(TourExcerptsError, match=re.escape("no/such/module.py")):
         source_at(commit, "no/such/module.py")

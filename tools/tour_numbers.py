@@ -18,7 +18,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOUR_ROOT = REPO_ROOT / "docs" / "tour"
 REPOSITORY_URL = "https://github.com/joecgo/crazyflie-behavior"
-PINNED_COMMIT = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<commit>[0-9a-f]{40})/")
+PINNED_LINK = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<commit>[0-9a-f]{40})/")
 """A link pinned to a full commit hash, as the link test reads it."""
 
 ADAPTER = "src/crazyflie_behavior/drone/crazyflie/"
@@ -39,6 +39,8 @@ class ConstantSpec:
     unit: str
 
 
+# The tour's pages are pinned to older commits, and each constant is read at its page's commit: most of
+# these now live in tuning groups (ADR-0115).
 CONSTANTS = (
     ConstantSpec("TOUCHDOWN_DOWN_RANGE", "src/crazyflie_behavior/drone/interface.py", "m"),
     ConstantSpec("FLOW_VELOCITY_UNCERTAINTY", "src/crazyflie_behavior/drone/interface.py", "m/s"),
@@ -221,7 +223,7 @@ def evaluate(node: ast.expr, names: Mapping[str, float]) -> float:
     raise TourNumbersError(f"not a number the tour can work out: {ast.unparse(node)}")
 
 
-def _assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
+def _find_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     """The name and value of a top-level `NAME = value` or `NAME: type = value`."""
     if isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name):
         return statement.targets[0].id, statement.value
@@ -230,7 +232,7 @@ def _assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     return None
 
 
-def _docstring(statement: ast.stmt | None) -> str | None:
+def _get_docstring(statement: ast.stmt | None) -> str | None:
     """The text of a bare string statement: an attribute docstring when it follows an assignment."""
     if (
         isinstance(statement, ast.Expr)
@@ -247,14 +249,14 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     found = [
         (index, assignment[1])
         for index, statement in enumerate(body)
-        if (assignment := _assignment(statement)) is not None and assignment[0] == spec.name
+        if (assignment := _find_assignment(statement)) is not None and assignment[0] == spec.name
     ]
     if len(found) != 1:
         raise TourNumbersError(f"{spec.path}: {spec.name} is assigned {len(found)} times at the top level, not once")
     index, value_node = found[0]
     statement = body[index]
     following = body[index + 1] if index + 1 < len(body) else None
-    docstring = _docstring(following)
+    docstring = _get_docstring(following)
     end = following.end_lineno if following is not None and docstring is not None else statement.end_lineno
     description = " ".join((docstring or "").split())
     return CodeConstant(
@@ -271,12 +273,12 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
 
 def work_out(spec: FormulaSpec, constants: Mapping[str, CodeConstant]) -> FormulaValue:
     tree = ast.parse(spec.formula, mode="eval")
-    uses = formula_names(spec)
+    uses = get_formula_names(spec)
     missing = [name for name in uses if name not in constants]
     if missing:
         raise TourNumbersError(f"the formula {spec.key} uses constants the tour doesn't read: {', '.join(missing)}")
     value = evaluate(tree.body, {name: constants[name].value for name in uses})
-    worked = re.sub(r"\b[A-Z][A-Z0-9_]*\b", lambda match: constant_text(constants[match.group(0)]), spec.formula)
+    worked = re.sub(r"\b[A-Z][A-Z0-9_]*\b", lambda match: get_constant_text(constants[match.group(0)]), spec.formula)
     description = " ".join(spec.description.split())
     return FormulaValue(spec.key, spec.formula, spec.unit, value, worked, uses, description, spec.digits)
 
@@ -286,7 +288,7 @@ def count_lines(source: str) -> int:
     return source.count("\n") + (0 if source.endswith("\n") or not source else 1)
 
 
-def plain_text(markdown: str) -> str:
+def get_plain_text(markdown: str) -> str:
     """Markdown as a pop-up shows it: a link's text without its target, and no code or emphasis marks."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
     text = text.replace("`", "")
@@ -316,14 +318,14 @@ def read_glossary(source: str) -> dict[str, str]:
         name = term.group("term")
         if name in terms:
             raise TourNumbersError(f"{GLOSSARY} defines {name} twice")
-        terms[name] = plain_text(cells[2])
+        terms[name] = get_plain_text(cells[2])
     return terms
 
 
 # --- Writing numbers ------------------------------------------------------------------------------------------
 
 
-def number_text(value: float) -> str:
+def get_number_text(value: float) -> str:
     """The shortest plain form: 1 not 1.0, 0.1 not 0.09999999999999999, and thousands with commas."""
     rounded = round(value, 6)
     if rounded == int(rounded):
@@ -331,28 +333,28 @@ def number_text(value: float) -> str:
     return f"{rounded:g}"
 
 
-def constant_text(constant: CodeConstant) -> str:
-    return f"{number_text(constant.value)} {constant.unit}"
+def get_constant_text(constant: CodeConstant) -> str:
+    return f"{get_number_text(constant.value)} {constant.unit}"
 
 
-def formula_text(formula: FormulaValue) -> str:
+def get_formula_text(formula: FormulaValue) -> str:
     value = formula.value if formula.digits is None else round(formula.value, formula.digits)
-    return f"{number_text(value)} {formula.unit}"
+    return f"{get_number_text(value)} {formula.unit}"
 
 
 FORMS: Mapping[str, tuple[str | None, Callable[[float], str]]] = {
-    "number": (None, number_text),
-    "hz": ("ms", lambda ms: f"{number_text(1000 / ms)} Hz"),
-    "s": ("ms", lambda ms: f"{number_text(ms / 1000)} s"),
-    "cm": ("m", lambda m: f"{number_text(m * 100)} cm"),
+    "number": (None, get_number_text),
+    "hz": ("ms", lambda ms: f"{get_number_text(1000 / ms)} Hz"),
+    "s": ("ms", lambda ms: f"{get_number_text(ms / 1000)} s"),
+    "cm": ("m", lambda m: f"{get_number_text(m * 100)} cm"),
     "hours": ("ms", lambda ms: f"{ms / 3_600_000:.1f} hours"),
 }
 """Other ways a page may show a constant (`data-form`): each needs the constant's unit, or any unit for None."""
 
 
-def shown(constant: CodeConstant, form: str | None) -> str:
+def get_shown_text(constant: CodeConstant, form: str | None) -> str:
     if form is None:
-        return constant_text(constant)
+        return get_constant_text(constant)
     if form not in FORMS:
         raise TourNumbersError(f'{constant.name}: no form "{form}"; the forms are {", ".join(FORMS)}')
     unit, write = FORMS[form]
@@ -361,7 +363,7 @@ def shown(constant: CodeConstant, form: str | None) -> str:
     return write(constant.value)
 
 
-def code_url(commit: str, constants: list[CodeConstant]) -> str:
+def get_code_url(commit: str, constants: list[CodeConstant]) -> str:
     """A link to the constants' lines, from the first assignment to the end of the last docstring."""
     first = min(constant.first_line for constant in constants)
     last = max(constant.last_line for constant in constants)
@@ -369,7 +371,7 @@ def code_url(commit: str, constants: list[CodeConstant]) -> str:
     return f"{REPOSITORY_URL}/blob/{commit}/{constants[0].path}#{lines}"
 
 
-def code_label(constants: list[CodeConstant]) -> str:
+def get_code_label(constants: list[CodeConstant]) -> str:
     """The file's name and the lines the constants are assigned on, such as `log_blocks.py 39-45`."""
     first = min(constant.first_line for constant in constants)
     last = max(constant.first_line for constant in constants)
@@ -377,13 +379,13 @@ def code_label(constants: list[CodeConstant]) -> str:
     return f"{name} {first}" if first == last else f"{name} {first}-{last}"
 
 
-def adr_url(numbers: TourNumbers, adr: str) -> str:
+def get_adr_url(numbers: TourNumbers, adr: str) -> str:
     if adr not in numbers.adr_files:
         raise TourNumbersError(f"ADR-{adr} has no file in docs/decisions/ at {numbers.commit[:7]}")
     return f"{REPOSITORY_URL}/blob/{numbers.commit}/docs/decisions/{numbers.adr_files[adr]}"
 
 
-def numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
+def get_numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
     """What tour.js reads: every constant and formula, with its text, code, link and description, and the
     definition of each of `terms`."""
     descriptions = [c.description for c in numbers.constants.values()] + [
@@ -395,18 +397,18 @@ def numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
         "constants": {
             constant.name: {
                 "value": constant.value,
-                "text": constant_text(constant),
+                "text": get_constant_text(constant),
                 "code": constant.code,
                 "description": constant.description,
-                "url": code_url(numbers.commit, [constant]),
-                "label": code_label([constant]),
+                "url": get_code_url(numbers.commit, [constant]),
+                "label": get_code_label([constant]),
             }
             for constant in numbers.constants.values()
         },
         "formulas": {
             formula.key: {
                 "value": formula.value,
-                "text": formula_text(formula),
+                "text": get_formula_text(formula),
                 "formula": formula.formula,
                 "worked": formula.worked,
                 "uses": list(formula.uses),
@@ -414,7 +416,7 @@ def numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
             }
             for formula in numbers.formulas.values()
         },
-        "adrs": {f"ADR-{adr}": adr_url(numbers, adr) for adr in sorted(cited)},
+        "adrs": {f"ADR-{adr}": get_adr_url(numbers, adr) for adr in sorted(cited)},
         "terms": {term: numbers.terms[term] for term in sorted(terms)},
     }
     return json.dumps(data, indent=1, ensure_ascii=False).replace("</", "<\\/")
@@ -439,32 +441,32 @@ _DOTTED_TERM = re.compile(r'\bdata-term="([^"]*)"')
 """A glossary term the page dots, whose pop-up shows its definition."""
 
 
-def pinned_commit(page: str) -> str:
+def get_pinned_commit(page: str) -> str:
     """The one commit every pinned link on the page names."""
-    commits = sorted(set(PINNED_COMMIT.findall(page)))
+    commits = sorted(set(PINNED_LINK.findall(page)))
     if len(commits) != 1:
         raise TourNumbersError(f"the page's links name {len(commits)} commits, not one: {', '.join(commits)}")
     return commits[0]
 
 
-def _number_element(match: re.Match[str], numbers: TourNumbers) -> str:
+def _get_number_element(match: re.Match[str], numbers: TourNumbers) -> str:
     attributes = dict(_ATTRIBUTE.findall(match.group("attrs")))
     if "data-formula" in attributes:
         key = attributes["data-formula"]
         if key not in numbers.formulas or "data-form" in attributes:
             raise TourNumbersError(f'no formula "{key}" in tools/tour_numbers.py, or it has a data-form it can\'t take')
         formula = numbers.formulas[key]
-        text = formula_text(formula)
+        text = get_formula_text(formula)
     else:
         name = attributes["data-const"]
         if name not in numbers.constants:
             raise TourNumbersError(f"the page shows {name}, which tools/tour_numbers.py doesn't read")
-        text = shown(numbers.constants[name], attributes.get("data-form"))
+        text = get_shown_text(numbers.constants[name], attributes.get("data-form"))
     # A number never wraps away from its unit.
     return f"<{match.group('tag')}{match.group('attrs')}>{text.replace(' ', '&nbsp;')}</{match.group('tag')}>"
 
 
-def _constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
+def _get_constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
     attrs = match.group("attrs")
     names = dict(_ATTRIBUTE.findall(attrs))["data-const-link"].split()
     unknown = [name for name in names if name not in numbers.constants]
@@ -475,39 +477,41 @@ def _constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
         raise TourNumbersError(f"one link can't span two files: {' '.join(names)}")
     if 'href="' not in attrs:
         raise TourNumbersError(f"the link to {' '.join(names)} has no href")
-    attrs = re.sub(r'href="[^"]*"', f'href="{code_url(numbers.commit, constants)}"', attrs)
-    return f"<a{attrs}>{code_label(constants)}</a>"
+    attrs = re.sub(r'href="[^"]*"', f'href="{get_code_url(numbers.commit, constants)}"', attrs)
+    return f"<a{attrs}>{get_code_label(constants)}</a>"
 
 
-def page_modules(page: str) -> list[str]:
+def find_page_modules(page: str) -> list[str]:
     """The paths of the modules whose lengths the page shows."""
     return sorted(set(_MODULE_PATH.findall(page)))
 
 
-def _module_lines(path: str, numbers: TourNumbers) -> int:
+def _count_module_lines(path: str, numbers: TourNumbers) -> int:
     if path not in numbers.module_lines:
         raise TourNumbersError(f"the page shows the length of {path}, which tools/tour_numbers.py didn't count")
     return numbers.module_lines[path]
 
 
-def _module_bar(match: re.Match[str], numbers: TourNumbers, longest: int) -> str:
-    width = number_text(round(100 * _module_lines(match.group("path"), numbers) / longest, 1))
+def _get_module_bar(match: re.Match[str], numbers: TourNumbers, longest: int) -> str:
+    width = get_number_text(round(100 * _count_module_lines(match.group("path"), numbers) / longest, 1))
     attrs = re.sub(r'\s+style="[^"]*"', "", match.group("attrs"))
     return f'<i{attrs} style="width:{width}%"></i>'
 
 
 def _write_module_lengths(page: str, numbers: TourNumbers) -> str:
     page = _MODULE_LINES.sub(
-        lambda match: f"<span{match.group('attrs')}>{number_text(_module_lines(match.group('path'), numbers))}</span>",
+        lambda match: (
+            f"<span{match.group('attrs')}>{get_number_text(_count_module_lines(match.group('path'), numbers))}</span>"
+        ),
         page,
     )
-    bars = [_module_lines(match.group("path"), numbers) for match in _MODULE_BAR.finditer(page)]
+    bars = [_count_module_lines(match.group("path"), numbers) for match in _MODULE_BAR.finditer(page)]
     if not bars:
         return page
-    return _MODULE_BAR.sub(lambda match: _module_bar(match, numbers, max(bars)), page)
+    return _MODULE_BAR.sub(lambda match: _get_module_bar(match, numbers, max(bars)), page)
 
 
-def dotted_terms(page: str, numbers: TourNumbers) -> set[str]:
+def find_dotted_terms(page: str, numbers: TourNumbers) -> set[str]:
     """The glossary terms the page dots. One the glossary doesn't define at the pinned commit raises."""
     dotted = set(_DOTTED_TERM.findall(page))
     undefined = sorted(dotted - set(numbers.terms))
@@ -524,17 +528,17 @@ def render_page(page: str, numbers: TourNumbers) -> str:
     `numbers`."""
     if len(_NUMBERS_SCRIPT.findall(page)) != 1:
         raise TourNumbersError('a page needs one <script type="application/json" id="tour-numbers">')
-    page = _NUMBER_ELEMENT.sub(lambda match: _number_element(match, numbers), page)
-    page = _CONSTANT_LINK.sub(lambda match: _constant_link(match, numbers), page)
+    page = _NUMBER_ELEMENT.sub(lambda match: _get_number_element(match, numbers), page)
+    page = _CONSTANT_LINK.sub(lambda match: _get_constant_link(match, numbers), page)
     page = _write_module_lengths(page, numbers)
-    written = numbers_json(numbers, dotted_terms(page, numbers))
+    written = get_numbers_json(numbers, find_dotted_terms(page, numbers))
     return _NUMBERS_SCRIPT.sub(lambda match: f"{match.group(1)}\n{written}\n{match.group(3)}", page)
 
 
 # --- Git ------------------------------------------------------------------------------------------------------
 
 
-def git_output(*args: str) -> str:
+def run_git(*args: str) -> str:
     """What git prints for `args`, run in the repository. A failure raises."""
     result = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, check=False, timeout=60)
     if result.returncode != 0:
@@ -542,12 +546,14 @@ def git_output(*args: str) -> str:
     return result.stdout.decode("utf-8")
 
 
-def assigned_names(source: str) -> set[str]:
+def find_assigned_names(source: str) -> set[str]:
     """The names a module's source assigns at the top level."""
-    return {assignment[0] for statement in ast.parse(source).body if (assignment := _assignment(statement)) is not None}
+    return {
+        assignment[0] for statement in ast.parse(source).body if (assignment := _find_assignment(statement)) is not None
+    }
 
 
-def formula_names(spec: FormulaSpec) -> tuple[str, ...]:
+def get_formula_names(spec: FormulaSpec) -> tuple[str, ...]:
     """The constants `spec`'s formula uses, in order."""
     tree = ast.parse(spec.formula, mode="eval")
     return tuple(dict.fromkeys(node.id for node in ast.walk(tree) if isinstance(node, ast.Name)))
@@ -559,39 +565,39 @@ def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
     A constant the code doesn't have at `commit`, because it came later or was renamed, is left out, and so is a
     formula using one; a page pinned there that shows it still raises, in render_page.
     """
-    files = set(git_output("ls-tree", "-r", "--name-only", commit).splitlines())
-    sources = {
-        path: git_output("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS} & files)
-    }
+    files = set(run_git("ls-tree", "-r", "--name-only", commit).splitlines())
+    sources = {path: run_git("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS} & files)}
     constants = {
         spec.name: read_constant(sources[spec.path], spec)
         for spec in CONSTANTS
-        if spec.path in sources and spec.name in assigned_names(sources[spec.path])
+        if spec.path in sources and spec.name in find_assigned_names(sources[spec.path])
     }
-    formulas = {spec.key: work_out(spec, constants) for spec in FORMULAS if set(formula_names(spec)) <= set(constants)}
+    formulas = {
+        spec.key: work_out(spec, constants) for spec in FORMULAS if set(get_formula_names(spec)) <= set(constants)
+    }
     adr_files: dict[str, str] = {}
-    for line in git_output("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():
+    for line in run_git("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():
         name = line.rsplit("/", 1)[-1]
         if re.fullmatch(r"\d{4}-.*\.md", name):
             adr_files[name[:4]] = name
-    module_lines = {path: count_lines(git_output("show", f"{commit}:{path}")) for path in modules}
-    terms = read_glossary(git_output("show", f"{commit}:{GLOSSARY}"))
+    module_lines = {path: count_lines(run_git("show", f"{commit}:{path}")) for path in modules}
+    terms = read_glossary(run_git("show", f"{commit}:{GLOSSARY}"))
     return TourNumbers(commit, constants, formulas, adr_files, module_lines, terms)
 
 
-def tour_pages() -> list[Path]:
+def find_tour_pages() -> list[Path]:
     return sorted(TOUR_ROOT.glob("*.html"))
 
 
-def written_page(path: Path) -> tuple[str, str]:
+def get_written_page(path: Path) -> tuple[str, str]:
     """The page as it is, and as this script writes it."""
     page = path.read_text(encoding="utf-8")
-    return page, render_page(page, load_numbers(pinned_commit(page), page_modules(page)))
+    return page, render_page(page, load_numbers(get_pinned_commit(page), find_page_modules(page)))
 
 
 def main() -> int:
-    for path in tour_pages():
-        page, written = written_page(path)
+    for path in find_tour_pages():
+        page, written = get_written_page(path)
         name = path.relative_to(REPO_ROOT).as_posix()
         if written == page:
             print(f"{name} is up to date")

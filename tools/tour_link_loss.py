@@ -26,7 +26,7 @@ from typing import Any
 # Run as a script, Python puts this file's folder on the path, not the repository's root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.tour_numbers import REPO_ROOT, TOUR_ROOT, TourNumbersError, pinned_commit
+from tools.tour_numbers import REPO_ROOT, TOUR_ROOT, TourNumbersError, get_pinned_commit
 
 PAGE = TOUR_ROOT / "adapter.html"
 BEGIN = '<script type="application/json" id="link-loss">'
@@ -223,7 +223,7 @@ def render_page(page: str, cases: list[LinkLossCase]) -> str:
 def written_page(path: Path = PAGE) -> tuple[str, str]:
     """The page as it is, and as this script writes it."""
     page = path.read_text(encoding="utf-8")
-    commit = pinned_commit(page)
+    commit = get_pinned_commit(page)
     with tempfile.TemporaryDirectory() as folder:
         checkout = Path(folder)
         pinned_copy(commit, checkout)

@@ -14,11 +14,11 @@ silence reaches the drone before the link closes.
 Failure rule (ADR-0033): the first refused request ends the test, since it
 tests the basic sequence and an unexpected state is the finding. So do its
 time limits: arming too slowly ends it at once, and a take-off that doesn't
-reach the height lands first. Ending lands the drone, and every failure is
-logged as an error with its reason. `has_failed` counts these, and a run
-that ended before the snapshot said the drone may no longer be flying after
-its own landing, as when the safety layer or a stop request cut the hover
-short (ADR-0062).
+reach the height lands first. A failure ends it, and the tick step's flight
+end then lands the drone; every failure is logged as an error with its
+reason. `has_failed` counts these, and a run that ended before its own landing
+was over, as when the safety layer or a stop request cut the hover short
+(ADR-0062).
 """
 
 import logging
@@ -147,21 +147,20 @@ class HoverTest(Behavior):
         """The snapshot time the current step started."""
         self._next_chirp_at = math.inf
         """The snapshot time of the next chirp in flight."""
-        self._charge_note_playing: int | None = None
+        self._last_charge_note: int | None = None
         """The index of the latest note requested."""
         self._has_failed = False
         """By its own rules: a refused request or a time limit."""
-        self._has_landed = False
-        """Whether the snapshot said the drone may no longer be flying after the hover test's own landing.
-        The drone status says landed only later, long enough for a failed safety pre-check to end the run
+        self._has_own_landing_ended = False
+        """Whether the hover test's own landing is over: a snapshot after it said the drone may no longer be flying.
+        The drone status says not flying only later, long enough for a failed safety pre-check to end the run
         first (ADR-0062)."""
 
     @property
     def has_failed(self) -> bool:
-        """Whether the test failed: by its own rules, or because the run ended before the snapshot said the
-        drone may no longer be flying after its own landing, as when the safety layer or a stop request cut
-        the hover short (ADR-0062)."""
-        return self._has_failed or not self._has_landed
+        """Whether the test failed: by its own rules, or because the run ended before its own landing was over, as
+        when the safety layer or a stop request cut the hover short (ADR-0062)."""
+        return self._has_failed or not self._has_own_landing_ended
 
     def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
         status = snapshot.drone_status
@@ -206,7 +205,7 @@ class HoverTest(Behavior):
                     self._land(ask_safety_layer, now)
             case _Step.LANDING:
                 if not snapshot.may_be_flying:
-                    self._has_landed = True
+                    self._has_own_landing_ended = True
                 if not status.value.is_flying:
                     if self._chirps:
                         logger.info("Hover test: landed. Chirping in %g s", self._tuning.landed_chirp_delay)
@@ -263,8 +262,8 @@ class HoverTest(Behavior):
                 self._start_step(_Step.SILENCED, now)
             return
         note_due = bisect_right(_CHARGE_NOTE_STARTS, time_in_charge) - 1
-        if note_due != self._charge_note_playing and self._ask(ask_safety_layer, _CHARGE_TONES[note_due], now):
-            self._charge_note_playing = note_due
+        if note_due != self._last_charge_note and self._ask(ask_safety_layer, _CHARGE_TONES[note_due], now):
+            self._last_charge_note = note_due
 
     def _ask(
         self,

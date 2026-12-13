@@ -30,8 +30,8 @@ from crazyflie_behavior.timing.clock import Clock
 logger = logging.getLogger(__name__)
 
 DEFAULT_YAW_RAD = 0.0
-"""The heading commands use unless told otherwise: world +x is where the drone faced at
-take-off."""
+"""Radians: the yaw the move commands send. In `go_to` it's world +x, where the drone faced at take-off; in
+`go_to_relative` it's an offset, so the yaw stays as it is."""
 
 _RESET_ESTIMATE_PARAMETER = "kalman.resetEstimation"
 """Written 1 for an estimate reset; the firmware sets it back to 0 (ADR-0054)."""
@@ -190,7 +190,7 @@ class CrazyflieCommands:
         # Once the link is lost, cflib forgets the parameter list and a write raises, while a
         # movement command is only dropped.
         if crazyflie.link is None:
-            if self._skipped_buzzer_command_streak.starts():
+            if self._skipped_buzzer_command_streak.start():
                 logger.warning("Buzzer command not sent: the link is closed. Warned once per streak.")
             return
         self._skipped_buzzer_command_streak.end()  # this write goes through

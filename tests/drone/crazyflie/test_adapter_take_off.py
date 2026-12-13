@@ -22,7 +22,7 @@ from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_sta
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie.adapter import TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, make_alt_hold_packet_data
@@ -483,7 +483,7 @@ def test_shutdown_during_the_initial_climb_keeps_the_level_stream_going_every_po
 
     gaps = [later - earlier for earlier, later in itertools.pairwise(sent_at)]
     assert len(sent_at) > 10
-    assert max(gaps) == pytest.approx(TOUCHDOWN_POLL_PERIOD)
+    assert max(gaps) == pytest.approx(LANDING_AT_DISCONNECT_PASS_PERIOD)
     assert motor_stops(fake_cflib) == 1
 
 

@@ -11,11 +11,12 @@ teleports to its height; without flow it lands, as the Crazyflie adapter does.
 A test can darken the floor with `set_dark_floor` (no flow below a height) or
 cut the flow with `cut_flow`: the velocity uncertainty is then high (ADR-0054).
 A landing teleports down to the final descent height, then descends level at
-`final_descent_speed` to the floor. During those level parts it ignores every
-command but land and the motor stops, as the Crazyflie adapter does (ADR-0056).
+`final_descent_speed` to the floor. During those level parts it ignores the movement
+commands, as the Crazyflie adapter does (ADR-0056); land, the motor stops, arm,
+the buzzer and the estimate reset still go through.
 
-`update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, for
-every command, and streams every value again. So a snapshot shows the drone as
+`update_take_off_and_landing` moves the fake drone by the snapshot's `dt`,
+under the command it's following, and streams every value again. So a snapshot shows the drone as
 it was at the end of the previous tick (ADR-0055). The update takes its time
 from the snapshot, and the commands after it take theirs from the same
 snapshot, as the Crazyflie adapter's do (ADR-0104).
@@ -111,9 +112,10 @@ class MockAdapter(DroneInterface):
         self._position = Vector3.ZERO
         self._velocity = Vector3.ZERO
         # When the last set_velocity arrived; None when not in steering mode.
-        self._last_setpoint_time: float | None = None
+        self._last_velocity_setpoint_time: float | None = None
         self._climb_height: float | None = None
-        """Meters: the take-off's height, during the initial climb."""
+        """Meters: the take-off's height during the initial climb, else None, so it also says whether one is under
+        way."""
         self._is_in_final_descent = False
         self._last_level_setpoint_time: float | None = None
         """When the last level setpoint went out; None outside the level parts."""
@@ -253,7 +255,7 @@ class MockAdapter(DroneInterface):
         # Yaw is held fixed (ADR-0008), so the mock ignores the yaw rate.
         if self._is_flying and not self._is_in_level_part():
             self._velocity = velocity
-            self._last_setpoint_time = sent_at
+            self._last_velocity_setpoint_time = sent_at
 
     @after_first_snapshot
     def move_to(self, position: Vector3, duration: float) -> None:
@@ -263,14 +265,14 @@ class MockAdapter(DroneInterface):
         if self._is_flying and not self._is_in_level_part():
             self._position = position
             self._velocity = Vector3.ZERO
-            self._last_setpoint_time = None
+            self._last_velocity_setpoint_time = None
 
     @after_first_snapshot
     def hover(self) -> None:
         self.command_log.append("hover")
         if not self._is_in_level_part():
             self._velocity = Vector3.ZERO
-            self._last_setpoint_time = None
+            self._last_velocity_setpoint_time = None
 
     def emergency_stop(self) -> None:
         """Needs no snapshot, as the Crazyflie adapter's (ADR-0013, ADR-0104)."""
@@ -387,28 +389,28 @@ class MockAdapter(DroneInterface):
     def _start_level_part(self, vertical_speed: float, sent_at: float) -> None:
         """`sent_at`: when its first level setpoint goes out."""
         self._velocity = Vector3(0.0, 0.0, vertical_speed)
-        self._last_setpoint_time = None
+        self._last_velocity_setpoint_time = None
         self._last_level_setpoint_time = sent_at
 
     def _apply_setpoint_timeout(self, now: float) -> None:
         if self._last_level_setpoint_time is not None:
-            # A level part's setpoint keeps its vertical speed when the drone levels out after 0.5 s.
+            # A level part's setpoint isn't dropped after 0.5 s like a velocity setpoint: only the motor cut applies.
             if now - self._last_level_setpoint_time > SETPOINT_CUT_MOTORS_AFTER:
                 self._drop_to_ground()
             return
-        if self._last_setpoint_time is None:
+        if self._last_velocity_setpoint_time is None:
             return
-        silence = now - self._last_setpoint_time
-        if silence > SETPOINT_CUT_MOTORS_AFTER:
+        time_since_setpoint = now - self._last_velocity_setpoint_time
+        if time_since_setpoint > SETPOINT_CUT_MOTORS_AFTER:
             self._drop_to_ground()
-        elif silence > SETPOINT_STOP_FOLLOWING_AFTER:
+        elif time_since_setpoint > SETPOINT_STOP_FOLLOWING_AFTER:
             self._velocity = Vector3.ZERO
 
     def _drop_to_ground(self) -> None:
         self._is_flying = False
         self._position = Vector3(self._position.x, self._position.y, 0.0)
         self._velocity = Vector3.ZERO
-        self._last_setpoint_time = None
+        self._last_velocity_setpoint_time = None
         self._climb_height = None
         self._is_in_final_descent = False
         self._last_level_setpoint_time = None

@@ -25,7 +25,7 @@ PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
 CONSTANT_NAME = re.compile(r"_?[A-Z][A-Z0-9_]*")
 
 NOT_TUNING_VALUES: dict[str, str] = {
-    "drone/crazyflie/adapter.py::TOUCHDOWN_POLL_PERIOD": "derived from TICK_RATE",
+    "drone/crazyflie/adapter.py::LANDING_AT_DISCONNECT_PASS_PERIOD": "derived from TICK_RATE",
     "drone/crazyflie/commands.py::DEFAULT_YAW_RAD": "the world frame's convention",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_OFF": "the firmware's sound effect number",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_CHIRP": "the firmware's sound effect number",
