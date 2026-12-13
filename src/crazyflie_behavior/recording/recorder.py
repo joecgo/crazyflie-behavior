@@ -64,10 +64,10 @@ def read_code_version(folder: Path = _SOURCE_FOLDER) -> CodeVersion:
     if result.returncode != 0:
         logger.warning("Git couldn't read the commit, so the code version is unknown: %s", result.stderr.strip())
         return CodeVersion(None, None)
-    return code_version_from_git_status(result.stdout)
+    return make_code_version_from_git_status(result.stdout)
 
 
-def code_version_from_git_status(status: str) -> CodeVersion:
+def make_code_version_from_git_status(status: str) -> CodeVersion:
     """From `git status --porcelain=v2 --branch`: a `# branch.oid` line, then one line per changed or untracked file."""
     commit: str | None = None
     is_tree_clean = True

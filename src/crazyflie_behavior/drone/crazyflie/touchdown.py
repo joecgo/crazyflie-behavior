@@ -14,7 +14,7 @@ from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
 
 
-def fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
+def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
     """The down range's distance, if it's a finite distance reading fresh at the snapshot's time.
 
     Every down range read in the take-off and landing code goes through here, so not finite counts as missing
@@ -32,7 +32,7 @@ def fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> St
     return Stamped(down.value.distance, down.arrival_time, down.drone_time)
 
 
-def final_descent_deadline(
+def compute_final_descent_deadline(
     start: float, highest_recent_distance: float | None, tuning: TakeOffAndLandingTuning
 ) -> float:
     """When the final descent must be over: by then the drone is on the floor.
@@ -60,7 +60,7 @@ class TouchdownDetector:
         self._low_since: float | None = None
 
     def observe(self, snapshot: Snapshot) -> None:
-        reading = fresh_down_distance(snapshot, self._reading_limits)
+        reading = get_fresh_down_distance(snapshot, self._reading_limits)
         if reading is None:
             self._low_since = None  # a missing, stale, invalid or non-finite reading breaks the hold
         else:
@@ -71,13 +71,15 @@ class TouchdownDetector:
             elif self._low_since is None:
                 self._low_since = reading.arrival_time
         self._recent_down_readings = [
-            r for r in self._recent_down_readings if r.age(snapshot.time) <= self._tuning.recent_down_range_window
+            recent_reading
+            for recent_reading in self._recent_down_readings
+            if recent_reading.compute_age(snapshot.time) <= self._tuning.recent_down_range_window
         ]
 
     def touchdown_confirmed(self, snapshot: Snapshot) -> bool:
         """True once the down range has stayed low for `touchdown_hold` by the snapshot's time."""
         return self._low_since is not None and snapshot.time - self._low_since >= self._tuning.touchdown_hold
 
-    def highest_recent_distance(self) -> float | None:
+    def compute_highest_recent_distance(self) -> float | None:
         """The highest down range in the last `recent_down_range_window`, if any."""
-        return max((r.value for r in self._recent_down_readings), default=None)
+        return max((recent_reading.value for recent_reading in self._recent_down_readings), default=None)

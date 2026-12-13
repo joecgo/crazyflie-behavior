@@ -21,5 +21,5 @@ class Behavior(ABC):
 
         Only runs after the safety pre-check passed, so every value the safety
         pre-check checks is present and fresh, and the position estimate and
-        battery voltage are finite (see `safety_pre_check`).
+        battery voltage are finite (see `get_safety_pre_check_failures`).
         """

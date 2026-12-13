@@ -248,7 +248,7 @@ def test_connect_does_not_wait_for_the_diagnostic_block(adapter: CrazyflieAdapte
 
     adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.find_missing_values() == []
     assert fake_cflib.log_block_periods_ms["diagnostic"] == 100
 
 
@@ -283,7 +283,7 @@ def test_without_a_multi_ranger_its_directions_read_invalid_never_clear(
 ) -> None:
     adapter.connect()
 
-    snapshot = adapter._log_blocks.telemetry.snapshot(0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = adapter._log_blocks.telemetry.make_snapshot(0.0, is_in_initial_climb=False, may_be_flying=False)
     readings = snapshot.range_readings
     for reading in (readings.front, readings.back, readings.left, readings.right, readings.up):
         assert reading is not None
@@ -603,7 +603,7 @@ def test_connect_returns_only_once_every_telemetry_value_has_arrived(
 ) -> None:
     adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.find_missing_values() == []
 
 
 def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) -> None:
@@ -613,7 +613,7 @@ def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) ->
 
     adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.find_missing_values() == []
     # Noticed soon after arriving, not only when the 3 s limit ends the wait.
     assert time.perf_counter() - started < 2.0
 
@@ -811,7 +811,7 @@ def test_taking_over_keeps_the_position_the_drone_already_reported(
 
     taking_over_adapter.connect()
 
-    position_estimate = taking_over_adapter._log_blocks.telemetry.snapshot(
+    position_estimate = taking_over_adapter._log_blocks.telemetry.make_snapshot(
         0.0, is_in_initial_climb=False, may_be_flying=False
     ).position_estimate
     assert position_estimate is not None
@@ -1018,7 +1018,7 @@ def test_the_time_limit_message_names_what_was_missing_when_the_wait_ran_out(fak
     with pytest.raises(TimeoutError, match=r"Still missing: battery voltage\. "):
         adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []  # it did arrive, after the check that timed out
+    assert adapter._log_blocks.telemetry.find_missing_values() == []  # it did arrive, after the check that timed out
 
 
 def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_emergency_stop(
@@ -1038,7 +1038,7 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
     with pytest.raises(TimeoutError, match=r"Still missing: position estimate\. If the drone is in the air"):
         adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.find_missing_values() == []
     assert_only_the_radio_link_closed(fake_cflib)
 
 
@@ -1243,7 +1243,7 @@ def test_connect_does_not_wait_for_the_controller_block(adapter: CrazyflieAdapte
 
     adapter.connect()
 
-    assert adapter._log_blocks.telemetry.missing_values() == []
+    assert adapter._log_blocks.telemetry.find_missing_values() == []
     assert fake_cflib.log_block_periods_ms["controller"] == 100
 
 

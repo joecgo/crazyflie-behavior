@@ -25,10 +25,10 @@ from crazyflie_behavior.programs.start_up import (
     EXIT_ERROR,
     EXIT_OK,
     add_set_option,
+    build_tuning_for_run,
     make_drone,
     make_recorder,
     run_program,
-    tuning_for_run,
 )
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
@@ -51,16 +51,16 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     add_set_option(parser)
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
-    tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
-    shared = tuning.shared
+    tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
+    shared_tuning = tuning.shared
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    drone = make_drone(use_crazyflie, clock, shared, take_over_flight=True)
+    drone = make_drone(use_crazyflie, clock, shared_tuning, take_over_flight=True)
     rescue_landing = RescueLanding(tuning.get_own_group(RescueLandingTuning))
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    safety_layer = SafetyLayer(drone, safety=shared.safety, reading_limits=shared.reading_limits)
-    tick_step = BehaviorTickStep(drone, safety_layer, rescue_landing, shared.tick, recorder)
+    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
+    tick_step = BehaviorTickStep(drone, safety_layer, rescue_landing, shared_tuning.tick, recorder)
     description = f"Rescue landing program, {adapter_name}"
     exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
     # A refused landing or the time limit is a failed rescue, even though the program itself ran fine.

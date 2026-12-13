@@ -7,8 +7,8 @@ from typing import NamedTuple
 import pytest
 from tests.default_tuning import HOVER_TEST_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
-from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, note_pitch
-from crazyflie_behavior.drone.crazyflie.conversions import move_duration
+from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, compute_note_pitch
+from crazyflie_behavior.drone.crazyflie.conversions import compute_move_duration
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -280,7 +280,7 @@ def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_hig
     take_off_height_range = get_override_range_for(HOVER_TEST_TUNING, "take_off_height")
     assert take_off_height_range is not None
     # The initial climb's whole time limit, then the high-level climb from the final descent height (ADR-0077).
-    slowest = TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit + move_duration(
+    slowest = TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit + compute_move_duration(
         take_off_height_range.highest - TAKE_OFF_AND_LANDING_TUNING.final_descent_height,
         TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed,
         TAKE_OFF_AND_LANDING_TUNING.min_move_duration,
@@ -457,7 +457,7 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
     note_start = chirp_after_landing.time + HOVER_TEST_TUNING.charge_melody_wait
     assert len(charge_notes) == len(CHARGE)
     for timed, note in zip(charge_notes, CHARGE, strict=True):
-        assert timed.request == Tone(note_pitch(note.name, 4 + note.octaves_up))
+        assert timed.request == Tone(compute_note_pitch(note.name, 4 + note.octaves_up))
         assert on_its_tick(timed.time, due=note_start)
         note_start += note.length
     assert silence.request == Silence()
@@ -501,9 +501,9 @@ def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog
 
 
 def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
-    pitches = [note_pitch(note.name, 4 + note.octaves_up) for note in CHARGE]
+    pitches = [compute_note_pitch(note.name, 4 + note.octaves_up) for note in CHARGE]
 
-    assert note_pitch("A", 4) == 440.0
+    assert compute_note_pitch("A", 4) == 440.0
     assert pitches == pytest.approx([392.00, 523.25, 659.26, 783.99, 659.26, 783.99], abs=0.01)
     assert [note.length for note in CHARGE] == pytest.approx([0.150, 0.150, 0.150, 0.300, 0.150, 0.600])
 
@@ -517,7 +517,7 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
 
     replay.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
 
-    assert [timed.request for timed in replay.timeline[-2:]] == [first_note.request, Tone(note_pitch("G", 5))]
+    assert [timed.request for timed in replay.timeline[-2:]] == [first_note.request, Tone(compute_note_pitch("G", 5))]
 
 
 def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_instead_of_catching_up() -> None:

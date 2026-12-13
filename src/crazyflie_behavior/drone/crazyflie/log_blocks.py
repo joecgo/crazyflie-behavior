@@ -23,10 +23,10 @@ from cflib.crazyflie.supervisor import (
 
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.crazyflie.conversions import (
-    battery_voltage_from_mv,
-    drone_time_from_timestamp,
-    range_reading_from_mm,
-    velocity_uncertainty_from_variances,
+    compute_battery_voltage_from_mv,
+    compute_drone_time_from_timestamp,
+    compute_velocity_uncertainty_from_variances,
+    make_range_reading_from_mm,
 )
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
@@ -95,7 +95,7 @@ type _LogCallback = Callable[[int, _LogData, LogConfig], None]
 """cflib's log callback signature: (timestamp in ms, data, the log block)."""
 
 
-def drone_status_from_flags(status_flags: int) -> DroneStatus:
+def make_drone_status_from_flags(status_flags: int) -> DroneStatus:
     """Decode the drone status from its flags, the supervisor's state bitfield (bit positions from cflib)."""
 
     def bit(position: int) -> bool:
@@ -266,19 +266,19 @@ class LogBlocks:
     # Log callbacks run on cflib's receive thread. Keep them tiny: convert and
     # write to the telemetry buffer, nothing else.
 
-    def _drone_time(self, timestamp: int) -> float:
+    def _update_drone_time(self, timestamp: int) -> float:
         # Every log callback runs on cflib's single receive thread, so this
         # state needs no lock.
-        self._last_drone_time = drone_time_from_timestamp(timestamp, self._last_drone_time)
+        self._last_drone_time = compute_drone_time_from_timestamp(timestamp, self._last_drone_time)
         return self._last_drone_time
 
     def _on_state(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
-        drone_time = self._drone_time(timestamp)
+        drone_time = self._update_drone_time(timestamp)
         position = Vector3(*(data[variable] for variable in _POSITION_VARIABLES))
         velocity = Vector3(*(data[variable] for variable in _VELOCITY_VARIABLES))
         status_flags = int(data[_STATUS_VARIABLE])
         self._latest_status_flags = status_flags
-        status = drone_status_from_flags(status_flags)
+        status = make_drone_status_from_flags(status_flags)
         if position.is_finite() and velocity.is_finite():
             self._telemetry.write_estimates_and_status(position, velocity, status, drone_time)
             if self._dropped_state_count > 0:
@@ -305,25 +305,25 @@ class LogBlocks:
         self._dropped_state_count += 1
 
     def _on_battery(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
-        self._telemetry.write_battery_voltage(data[_BATTERY_VARIABLE], self._drone_time(timestamp))
+        self._telemetry.write_battery_voltage(data[_BATTERY_VARIABLE], self._update_drone_time(timestamp))
 
     def _on_down_range(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
-        drone_time = self._drone_time(timestamp)
-        reading = range_reading_from_mm(int(data[_DOWN_RANGE_VARIABLE]))
+        drone_time = self._update_drone_time(timestamp)
+        reading = make_range_reading_from_mm(int(data[_DOWN_RANGE_VARIABLE]))
         self._telemetry.write_range_readings({RangeDirection.DOWN: reading}, drone_time)
         # NaN when a variance isn't finite: the safety layer counts it as missing (ADR-0054).
         variance_px, variance_py = (data[variable] for variable in _VELOCITY_VARIANCE_VARIABLES)
         self._telemetry.write_velocity_uncertainty(
-            velocity_uncertainty_from_variances(variance_px, variance_py), drone_time
+            compute_velocity_uncertainty_from_variances(variance_px, variance_py), drone_time
         )
 
     def _on_diagnostic(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
         """One debug line, nothing in the telemetry buffer (ADR-0050)."""
         roll_deg, pitch_deg, yaw_deg = (data[variable] for variable in _ATTITUDE_VARIABLES)
         squal, shutter = (int(data[variable]) for variable in _FLOW_QUALITY_VARIABLES)
-        drone_time = self._drone_time(timestamp)
+        drone_time = self._update_drone_time(timestamp)
         self._latest_image_quality = Stamped(squal, self._clock.now(), drone_time)
-        battery_voltage = battery_voltage_from_mv(int(data[_DIAGNOSTIC_BATTERY_VARIABLE]))
+        battery_voltage = compute_battery_voltage_from_mv(int(data[_DIAGNOSTIC_BATTERY_VARIABLE]))
         logger.debug(
             "Diagnostic: drone_time=%.3f roll_deg=%.2f pitch_deg=%.2f yaw_deg=%.2f motors=%s squal=%d shutter=%d "
             "battery_voltage=%.3f",
@@ -342,7 +342,7 @@ class LogBlocks:
         logger.debug(
             "Controller block: drone_time=%.3f attitude_integral_deg_per_s=[%.4g, %.4g] rate_integral=[%.4g, %.4g] "
             "command=[%.4g, %.4g] attitude_setpoint_deg=[%.4g, %.4g] gyro_deg_per_s=[%.4g, %.4g]",
-            self._drone_time(timestamp),
+            self._update_drone_time(timestamp),
             *(data[variable] for variable in _CONTROLLER_VARIABLES),
         )
 
@@ -351,7 +351,7 @@ class LogBlocks:
         roll_deg, pitch_deg, yaw_deg = (data[variable] for variable in _ATTITUDE_VARIABLES)
         logger.debug(
             "Take-off block: drone_time=%.3f roll_deg=%.2f pitch_deg=%.2f yaw_deg=%.2f motors=%s",
-            self._drone_time(timestamp),
+            self._update_drone_time(timestamp),
             roll_deg,
             pitch_deg,
             yaw_deg,
@@ -360,7 +360,7 @@ class LogBlocks:
 
     def _on_multiranger(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
         readings = {
-            direction: range_reading_from_mm(int(data[variable]))
+            direction: make_range_reading_from_mm(int(data[variable]))
             for direction, variable in _MULTIRANGER_VARIABLES.items()
         }
-        self._telemetry.write_range_readings(readings, self._drone_time(timestamp))
+        self._telemetry.write_range_readings(readings, self._update_drone_time(timestamp))

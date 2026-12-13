@@ -35,15 +35,15 @@ _HOVER_TEST_DEFAULTS = HoverTestTuning()
 """The hover test's defaults, which the failsafe test's take its own from."""
 
 
-def _hover_take_off_height_range() -> OverrideRange:
+def _get_hover_take_off_height_range() -> OverrideRange:
     """The hover test's take-off height range (ADR-0071), which the failsafe test's is."""
-    found = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
-    if found is None:
+    take_off_height_range = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
+    if take_off_height_range is None:
         raise RuntimeError("The hover test's take-off height has no override range")
-    return found
+    return take_off_height_range
 
 
-_HOVER_TAKE_OFF_HEIGHT_RANGE = _hover_take_off_height_range()
+_HOVER_TAKE_OFF_HEIGHT_RANGE = _get_hover_take_off_height_range()
 
 
 @dataclass(frozen=True, slots=True)

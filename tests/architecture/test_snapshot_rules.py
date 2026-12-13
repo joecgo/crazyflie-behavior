@@ -1,9 +1,9 @@
 """Fitness functions: the telemetry is read through snapshots, taken only where listed, and the drone package reads the
 clock only where listed (ADR-0104). Every command but the emergency stop carries `@after_first_snapshot` (ADR-0105).
 
-Reads `src/` without running it. Uses match by attribute name, so `x.snapshot()` counts as a call to every `snapshot()`:
-a new method of that name elsewhere goes on a list or gets another name. A lambda's or a nested function's use counts
-for the function around it. Diagnostic scripts in `tools/` aren't checked (ADR-0002).
+Reads `src/` without running it. Uses match by attribute name, so `x.make_snapshot()` counts as a call to every
+`make_snapshot()`: a new method of that name elsewhere goes on a list or gets another name. A lambda's or a nested
+function's use counts for the function around it. Diagnostic scripts in `tools/` aren't checked (ADR-0002).
 """
 
 import ast
@@ -33,7 +33,7 @@ TAKE_SNAPSHOT_USERS = {
 """Every function that takes a snapshot, or passes `take_snapshot` on: at the start of a tick, or of what stands in for
 one outside the tick loop (ADR-0104)."""
 
-BUFFER_READERS = {"snapshot", "missing_values"}
+BUFFER_READERS = {"make_snapshot", "find_missing_values"}
 """The telemetry buffer's only public methods that don't write."""
 BUFFER_READER_CALLERS = {
     f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot",
@@ -64,7 +64,7 @@ CLOCK_READERS = {
     "drone/crazyflie/commands.py::land_as_a_last_resort": "the last-resort landing's fixed time, at disconnect()",
     "drone/crazyflie/time_limit.py::run_with_time_limit": "a cflib call's time limit, in connect() and disconnect()",
     "drone/crazyflie/log_blocks.py::LogBlocks._on_diagnostic": "image quality's arrival time: it isn't in the buffer",
-    "drone/telemetry_buffer.py::TelemetryBuffer.snapshot": "the snapshot's own time (ADR-0007)",
+    "drone/telemetry_buffer.py::TelemetryBuffer.make_snapshot": "the snapshot's own time (ADR-0007)",
     "drone/mock_adapter.py::MockAdapter._publish_state": "the fake drone's own time stamp on its telemetry",
     "drone/mock_adapter.py::MockAdapter.set_battery_voltage": "a test's value, stamped as the fake drone's telemetry",
     "drone/mock_adapter.py::MockAdapter.set_range_reading": "a test's value, stamped as the fake drone's telemetry",

@@ -190,15 +190,15 @@ def _decode_list(value: object) -> list[object]:
     return cast(list[object], value)
 
 
-def _object(value: object) -> dict[str, object]:
+def _get_object(value: object) -> dict[str, object]:
     if not isinstance(value, dict):
         raise ValueError(f"Not a JSON object: {value!r}")
     return cast(dict[str, object], value)
 
 
-def _fields(value: object, *names: str) -> dict[str, object]:
+def _get_fields(value: object, *names: str) -> dict[str, object]:
     """A JSON object's fields, which must be exactly `names`: a missing or unknown one is an error."""
-    fields = _object(value)
+    fields = _get_object(value)
     if set(fields) != set(names):
         raise ValueError(f"Expected the fields {sorted(names)}, got {sorted(fields)}")
     return fields
@@ -209,7 +209,7 @@ def encode_vector3(vector: Vector3) -> dict[str, Json]:
 
 
 def decode_vector3(value: object) -> Vector3:
-    fields = _fields(value, "x", "y", "z")
+    fields = _get_fields(value, "x", "y", "z")
     return Vector3(decode_float(fields["x"]), decode_float(fields["y"]), decode_float(fields["z"]))
 
 
@@ -229,7 +229,7 @@ def _encode_stamped[T](stamped: Stamped[T] | None, encode_value: Callable[[T], J
 def _decode_stamped[T](value: object, decode_value: Callable[[object], T]) -> Stamped[T] | None:
     if value is None:
         return None
-    fields = _fields(value, "value", "arrival_time", "drone_time")
+    fields = _get_fields(value, "value", "arrival_time", "drone_time")
     return Stamped(
         decode_value(fields["value"]),
         decode_float(fields["arrival_time"]),
@@ -242,7 +242,7 @@ def _encode_range_reading(reading: RangeReading) -> Json:
 
 
 def _decode_range_reading(value: object) -> RangeReading:
-    fields = _fields(value, "status", "distance")
+    fields = _get_fields(value, "status", "distance")
     return RangeReading(RangeStatus(_decode_str(fields["status"])), _decode_optional_float(fields["distance"]))
 
 
@@ -258,7 +258,7 @@ def _encode_range_readings(readings: RangeReadings) -> Json:
 
 
 def _decode_range_readings(value: object) -> RangeReadings:
-    fields = _fields(value, "front", "back", "left", "right", "up", "down")
+    fields = _get_fields(value, "front", "back", "left", "right", "up", "down")
     return RangeReadings(
         front=_decode_stamped(fields["front"], _decode_range_reading),
         back=_decode_stamped(fields["back"], _decode_range_reading),
@@ -281,7 +281,7 @@ def _encode_drone_status(status: DroneStatus) -> Json:
 
 
 def _decode_drone_status(value: object) -> DroneStatus:
-    fields = _fields(value, "is_armed", "is_flying", "is_crashed", "is_tumbled", "can_arm", "is_locked")
+    fields = _get_fields(value, "is_armed", "is_flying", "is_crashed", "is_tumbled", "can_arm", "is_locked")
     return DroneStatus(
         is_armed=_decode_bool(fields["is_armed"]),
         is_flying=_decode_bool(fields["is_flying"]),
@@ -309,7 +309,7 @@ def encode_snapshot(snapshot: Snapshot) -> dict[str, Json]:
 
 
 def decode_snapshot(value: object) -> Snapshot:
-    fields = _fields(
+    fields = _get_fields(
         value,
         "time",
         "dt",
@@ -367,33 +367,33 @@ def encode_request(command_request: CommandRequest) -> dict[str, Json]:
 
 
 def decode_request(value: object) -> CommandRequest:
-    match _object(value).get("type"):
+    match _get_object(value).get("type"):
         case "arm":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return Arm()
         case "take_off":
-            return TakeOff(decode_float(_fields(value, "type", "height")["height"]))
+            return TakeOff(decode_float(_get_fields(value, "type", "height")["height"]))
         case "hover":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return Hover()
         case "land":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return Land()
         case "set_velocity":
-            return SetVelocity(decode_vector3(_fields(value, "type", "velocity")["velocity"]))
+            return SetVelocity(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
         case "move_to":
-            fields = _fields(value, "type", "position", "duration")
+            fields = _get_fields(value, "type", "position", "duration")
             return MoveTo(decode_vector3(fields["position"]), decode_float(fields["duration"]))
         case "chirp":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return Chirp()
         case "tone":
-            return Tone(decode_float(_fields(value, "type", "pitch")["pitch"]))
+            return Tone(decode_float(_get_fields(value, "type", "pitch")["pitch"]))
         case "silence":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return Silence()
         case "reset_estimate":
-            _fields(value, "type")
+            _get_fields(value, "type")
             return ResetEstimate()
         case _:
             raise ValueError(f"Not a command request: {value!r}")
@@ -408,8 +408,8 @@ def _encode_request_and_verdict(answered: RequestAndVerdict) -> Json:
 
 
 def _decode_request_and_verdict(value: object) -> RequestAndVerdict:
-    fields = _fields(value, "request", "verdict")
-    verdict = _fields(fields["verdict"], "is_approved", "reason")
+    fields = _get_fields(value, "request", "verdict")
+    verdict = _get_fields(fields["verdict"], "is_approved", "reason")
     return RequestAndVerdict(
         decode_request(fields["request"]),
         Verdict(_decode_bool(verdict["is_approved"]), _decode_str(verdict["reason"])),
@@ -425,7 +425,7 @@ def _encode_replaced_request(replaced_request: ReplacedRequest) -> Json:
 
 
 def _decode_replaced_request(value: object) -> ReplacedRequest:
-    fields = _fields(value, "slot", "replaced", "replaced_by")
+    fields = _get_fields(value, "slot", "replaced", "replaced_by")
     return ReplacedRequest(
         _decode_str(fields["slot"]),
         decode_request(fields["replaced"]),
@@ -459,8 +459,8 @@ def encode_header(header: RecordingHeader) -> dict[str, Json]:
 
 
 def decode_header(value: object) -> RecordingHeader:
-    fields = _fields(value, "kind", "format_version", "code_version", "program", "adapter", "arguments", "tuning")
-    code_version = _fields(fields["code_version"], "commit", "is_tree_clean")
+    fields = _get_fields(value, "kind", "format_version", "code_version", "program", "adapter", "arguments", "tuning")
+    code_version = _get_fields(fields["code_version"], "commit", "is_tree_clean")
     commit = code_version["commit"]
     is_tree_clean = code_version["is_tree_clean"]
     return RecordingHeader(
@@ -481,7 +481,7 @@ def _encode_tuning_group(group: TuningGroupRecord) -> Json:
 
 
 def _decode_tuning_group(value: object) -> TuningGroupRecord:
-    fields = _fields(value, "name", "values")
+    fields = _get_fields(value, "name", "values")
     return TuningGroupRecord(
         _decode_str(fields["name"]), tuple(_decode_named_value(pair) for pair in _decode_list(fields["values"]))
     )
@@ -521,7 +521,7 @@ def encode_tick(tick: RecordedTick) -> dict[str, Json]:
 
 
 def decode_tick(value: object) -> RecordedTick:
-    fields = _fields(
+    fields = _get_fields(
         value,
         "kind",
         "tick_number",
@@ -557,10 +557,10 @@ def encode_last_line(last_line: LastLine) -> dict[str, Json]:
 
 
 def decode_last_line(value: object) -> LastLine:
-    error = _fields(value, "kind", "error")["error"]
+    error = _get_fields(value, "kind", "error")["error"]
     if error is None:
         return LastLine(None)
-    fields = _fields(error, "type_name", "message")
+    fields = _get_fields(error, "type_name", "message")
     return LastLine(RecordedError(_decode_str(fields["type_name"]), _decode_str(fields["message"])))
 
 

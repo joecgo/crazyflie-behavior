@@ -25,7 +25,7 @@ from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import TOUCHDOWN_POLL_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
-from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, alt_hold_packet_data
+from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, make_alt_hold_packet_data
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
@@ -166,7 +166,7 @@ def test_take_off_starts_the_initial_climb_with_one_level_setpoint_at_once(
     assert fake_cflib.call_names_since_mark() == ["cf.send_packet"]  # no high-level take-off
     packet = fake_cflib.link.cf.send_packet.call_args.args[0]
     assert (packet.port, packet.channel) == (0x07, 0)  # cflib's COMMANDER_GENERIC port, the setpoint channel
-    assert bytes(packet.data) == alt_hold_packet_data(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
+    assert bytes(packet.data) == make_alt_hold_packet_data(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
 
 
 def test_each_tick_of_the_initial_climb_sends_one_level_setpoint_up(

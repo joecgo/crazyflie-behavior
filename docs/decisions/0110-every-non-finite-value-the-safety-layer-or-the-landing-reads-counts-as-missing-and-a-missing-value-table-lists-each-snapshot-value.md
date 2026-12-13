@@ -16,7 +16,7 @@
   for each value: an AI recommendation from the project review, accepted the
   same day. The landing's fix, also from the project review: fixing it now
   rather than as a backlog row before #159, and keeping it in this ADR, were
-  Joe's; dropping the value in `fresh_down_distance()` was an AI
+  Joe's; dropping the value in `get_fresh_down_distance()` was an AI
   recommendation accepted.
 
 ## Context
@@ -49,7 +49,7 @@ code (#159) could produce them.
   pre-check first, as on the drone; or the take-off rule alone, which would
   show the values it leaves to the pre-check.
 - **The landing's down range** (from the project review): fix it now, or a
-  backlog row before #159; in `fresh_down_distance()`, which every down range
+  backlog row before #159; in `get_fresh_down_distance()`, which every down range
   read in the take-off and landing code goes through, or at each comparison.
 
 ## Decision
@@ -60,7 +60,7 @@ code (#159) could produce them.
 - **A velocity uncertainty that isn't finite counts as missing:** the
   in-flight check fails, and a take-off is refused, as for NaN before.
 - **The landing counts a down range distance that isn't finite as missing:**
-  `fresh_down_distance()` drops it, as it drops a missing, stale or invalid
+  `get_fresh_down_distance()` drops it, as it drops a missing, stale or invalid
   reading. So it breaks the touchdown hold, stays out of the final descent's
   time limit, and at the start of the final descent gives the high-level
   descent, not the level one (ADR-0099). The initial climb's own finite check
@@ -106,7 +106,7 @@ two latest readings received. The table is the place to see it.
 - New failure and refusal reasons: "down range distance isn't finite" and
   "velocity uncertainty isn't finite" (this replaces "isn't a number").
 - One place decides what a usable down range distance is for the take-off and
-  landing code. The test of `fresh_down_distance()` gains a NaN and an
+  landing code. The test of `get_fresh_down_distance()` gains a NaN and an
   infinite case.
 - Glossary: *Safety pre-check* and *Take-off rule* reworded; *Missing-value
   table* added.

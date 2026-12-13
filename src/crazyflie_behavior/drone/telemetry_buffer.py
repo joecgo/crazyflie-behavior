@@ -1,7 +1,7 @@
 """The telemetry buffer: latest telemetry, written in the background (ADR-0007).
 
 Adapters write here from whatever thread their data arrives on, and
-`snapshot()` copies it out for each tick. It's read no other way, apart from
+`make_snapshot()` copies it out for each tick. It's read no other way, apart from
 `connect()`'s check that every value has arrived (ADR-0104). A single lock
 guards both sides. It's the only lock in the data path, so behaviors never
 need one.
@@ -104,7 +104,7 @@ class TelemetryBuffer:
 
     # --- Readers: the adapters' take_snapshot() and connect() (ADR-0104) --------
 
-    def missing_values(self) -> list[str]:
+    def find_missing_values(self) -> list[str]:
         """The telemetry values that haven't arrived yet, by name (ADR-0031).
 
         A value counts as arrived once it has been written, even as an invalid
@@ -122,7 +122,7 @@ class TelemetryBuffer:
                 values[f"{direction.value} range"] = self._range_readings.get(direction)
         return [name for name, value in values.items() if value is None]
 
-    def snapshot(self, dt: float, *, is_in_initial_climb: bool, may_be_flying: bool) -> Snapshot:
+    def make_snapshot(self, dt: float, *, is_in_initial_climb: bool, may_be_flying: bool) -> Snapshot:
         """Copy everything into a read-only snapshot for one tick (ADR-0007).
 
         `is_in_initial_climb` and `may_be_flying` aren't telemetry: the adapter passes them in

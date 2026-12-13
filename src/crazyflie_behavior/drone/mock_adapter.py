@@ -225,7 +225,7 @@ class MockAdapter(DroneInterface):
 
     @after_first_snapshot
     def take_off(self, height: float) -> None:
-        sent_at = self._time_for_commands()
+        sent_at = self._get_time_for_commands()
         self.command_log.append("take_off")
         final_descent_height = self._tuning.final_descent_height
         if height <= final_descent_height:
@@ -239,7 +239,7 @@ class MockAdapter(DroneInterface):
 
     @after_first_snapshot
     def land(self) -> None:
-        sent_at = self._time_for_commands()
+        sent_at = self._get_time_for_commands()
         self.command_log.append("land")
         if not self._is_flying:
             self._drop_to_ground()
@@ -248,7 +248,7 @@ class MockAdapter(DroneInterface):
 
     @after_first_snapshot
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
-        sent_at = self._time_for_commands()
+        sent_at = self._get_time_for_commands()
         self.command_log.append("set_velocity")
         # Yaw is held fixed (ADR-0008), so the mock ignores the yaw rate.
         if self._is_flying and not self._is_in_level_part():
@@ -308,7 +308,7 @@ class MockAdapter(DroneInterface):
     def take_snapshot(self, dt: float) -> Snapshot:
         """Raises after a lost link, as the Crazyflie adapter's does (ADR-0086)."""
         self._raise_if_the_link_is_lost()
-        return self._telemetry.snapshot(
+        return self._telemetry.make_snapshot(
             dt, is_in_initial_climb=self._climb_height is not None, may_be_flying=self._is_flying
         )
 
@@ -339,7 +339,7 @@ class MockAdapter(DroneInterface):
 
     # --- Internals --------------------------------------------------------------
 
-    def _time_for_commands(self) -> float:
+    def _get_time_for_commands(self) -> float:
         """The time of the snapshot the latest update handed over, which every command takes its times from. Raises
         before the first, with the Crazyflie adapter's message (ADR-0104)."""
         if self._snapshot_time is None:

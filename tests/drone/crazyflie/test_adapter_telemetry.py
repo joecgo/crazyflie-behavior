@@ -133,7 +133,7 @@ def test_an_estimate_that_isnt_finite_is_dropped_and_the_last_finite_one_goes_st
     is_velocity = variable.startswith("stateEstimate.v")
     estimate = snapshot.velocity_estimate if is_velocity else snapshot.position_estimate
     assert estimate.value.is_finite()
-    assert estimate.age(clock.now()) == 1.0  # still the earlier one
+    assert estimate.compute_age(clock.now()) == 1.0  # still the earlier one
     assert not snapshot.drone_status.value.is_flying  # the status in the same packet still arrives
 
 

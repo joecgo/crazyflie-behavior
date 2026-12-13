@@ -39,7 +39,7 @@ A and A.
   declared where the command is, not hidden in a call that looks like it does
   nothing, and ADR-0104 keeps no exceptions. A fitness function fails if a
   command of either adapter lacks it, so a new command can't forget it.
-  `snapshot_for_commands()` keeps its own raise: it's what turns
+  `get_snapshot_for_commands()` keeps its own raise: it's what turns
   `Snapshot | None` into `Snapshot` for the type checker.
 - **`dt` outside the tick loop.** The landing at disconnect and the wait for
   not flying stand in for the tick loop, so they measure `dt` as it does,

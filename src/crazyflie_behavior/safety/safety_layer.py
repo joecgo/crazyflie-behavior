@@ -90,7 +90,9 @@ class _CheckedValue(NamedTuple):
     """Seconds."""
 
 
-def _checked_values(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[_CheckedValue]:
+def _make_checked_values(
+    snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits
+) -> list[_CheckedValue]:
     stale_after = reading_limits.stale_after
     return [
         _CheckedValue("position estimate", snapshot.position_estimate, stale_after),
@@ -106,7 +108,7 @@ def _was_previous_battery_reading_low(previous: Stamped[float] | None, safety: S
     return previous is None or not math.isfinite(previous.value) or previous.value < safety.low_battery_voltage
 
 
-def safety_pre_check(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[str]:
+def get_safety_pre_check_failures(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[str]:
     """The safety pre-check (ADR-0025): why it isn't safe to fly on this snapshot.
 
     An empty list means it passed. Ages count from the snapshot's time (ADR-0046).
@@ -114,7 +116,10 @@ def safety_pre_check(snapshot: Snapshot, safety: SafetyTuning, reading_limits: R
     now = snapshot.time
     failures = [
         failure
-        for failure in [_staleness(checked, now) for checked in _checked_values(snapshot, safety, reading_limits)]
+        for failure in [
+            _get_missing_or_stale_failure(checked, now)
+            for checked in _make_checked_values(snapshot, safety, reading_limits)
+        ]
         if failure is not None
     ]
     # A value that isn't finite (NaN or infinite) counts as missing (ADR-0030).
@@ -143,24 +148,26 @@ def safety_pre_check(snapshot: Snapshot, safety: SafetyTuning, reading_limits: R
     # By "may be flying", not the drone status, which says flying for 2 s after the motors stop.
     # The initial climb checks the flow itself, at its end (ADR-0054, ADR-0060, ADR-0077).
     if snapshot.may_be_flying and not snapshot.is_in_initial_climb:
-        failure = _velocity_uncertainty_failure(snapshot, safety, reading_limits)
+        failure = _get_velocity_uncertainty_failure(snapshot, safety, reading_limits)
         if failure is not None:
             failures.append(failure)
     return failures
 
 
-def _velocity_uncertainty_failure(
+def _get_velocity_uncertainty_failure(
     snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits
 ) -> str | None:
     uncertainty = snapshot.velocity_uncertainty
-    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, reading_limits.stale_after), snapshot.time)
-    if stale is not None or uncertainty is None:
-        return stale
+    staleness_failure = _get_missing_or_stale_failure(
+        _CheckedValue("velocity uncertainty", uncertainty, reading_limits.stale_after), snapshot.time
+    )
+    if staleness_failure is not None or uncertainty is None:
+        return staleness_failure
     # Not finite counts as missing (ADR-0110): -inf would pass the limit below.
     if not math.isfinite(uncertainty.value):
         return f"velocity uncertainty isn't finite: {uncertainty.value} m/s"
-    height = _known_height(snapshot, reading_limits)
-    limit = in_flight_velocity_uncertainty_limit(height, safety, reading_limits)
+    height = _get_known_height(snapshot, reading_limits)
+    limit = compute_in_flight_velocity_uncertainty_limit(height, safety, reading_limits)
     if not uncertainty.value < limit:
         at_height = "an unknown height" if height is None else f"{height:.2f} m"
         return (
@@ -170,7 +177,7 @@ def _velocity_uncertainty_failure(
     return None
 
 
-def in_flight_velocity_uncertainty_limit(
+def compute_in_flight_velocity_uncertainty_limit(
     height: float | None, safety: SafetyTuning, reading_limits: ReadingLimits
 ) -> float:
     """Meters per second: in flight, the velocity uncertainty must be under this at `height` meters (ADR-0064).
@@ -179,24 +186,26 @@ def in_flight_velocity_uncertainty_limit(
     """
     if height is None or not math.isfinite(height):
         return reading_limits.flow_velocity_uncertainty
-    grown = safety.velocity_uncertainty_limit_per_meter * height
-    return min(safety.max_velocity_uncertainty_limit, max(reading_limits.flow_velocity_uncertainty, grown))
+    limit_at_height = safety.velocity_uncertainty_limit_per_meter * height
+    return min(safety.max_velocity_uncertainty_limit, max(reading_limits.flow_velocity_uncertainty, limit_at_height))
 
 
-def _known_height(snapshot: Snapshot, reading_limits: ReadingLimits) -> float | None:
+def _get_known_height(snapshot: Snapshot, reading_limits: ReadingLimits) -> float | None:
     """Meters: the position estimate's height, or None if it's missing, stale or not finite."""
     position = snapshot.position_estimate
-    stale = _staleness(_CheckedValue("position estimate", position, reading_limits.stale_after), snapshot.time)
-    if position is None or stale is not None or not math.isfinite(position.value.z):
+    staleness_failure = _get_missing_or_stale_failure(
+        _CheckedValue("position estimate", position, reading_limits.stale_after), snapshot.time
+    )
+    if position is None or staleness_failure is not None or not math.isfinite(position.value.z):
         return None
     return position.value.z
 
 
-def _staleness(checked: _CheckedValue, now: float) -> str | None:
+def _get_missing_or_stale_failure(checked: _CheckedValue, now: float) -> str | None:
     if checked.stamped is None:
         return f"no {checked.name} yet"
     if checked.stamped.is_stale(now, checked.stale_after):
-        age = checked.stamped.age(now)
+        age = checked.stamped.compute_age(now)
         return f"{checked.name} is {age:.2f} s old (stale after {checked.stale_after:g} s)"
     return None
 
@@ -290,9 +299,11 @@ def _judge_take_off_estimate(snapshot: Snapshot, safety: SafetyTuning, reading_l
     if uncertainty is None:
         return Verdict.refused("no velocity uncertainty yet")
     stale_after = reading_limits.stale_after
-    stale = _staleness(_CheckedValue("velocity uncertainty", uncertainty, stale_after), snapshot.time)
-    if stale is not None:
-        return Verdict.refused(stale)
+    staleness_failure = _get_missing_or_stale_failure(
+        _CheckedValue("velocity uncertainty", uncertainty, stale_after), snapshot.time
+    )
+    if staleness_failure is not None:
+        return Verdict.refused(staleness_failure)
     # Not finite counts as missing (ADR-0110): +inf would pass as no flow, -inf as flow.
     if not math.isfinite(uncertainty.value):
         return Verdict.refused(f"velocity uncertainty isn't finite: {uncertainty.value} m/s")
@@ -301,9 +312,11 @@ def _judge_take_off_estimate(snapshot: Snapshot, safety: SafetyTuning, reading_l
     velocity = snapshot.velocity_estimate
     if velocity is None:
         return Verdict.refused("no velocity estimate yet")
-    stale = _staleness(_CheckedValue("velocity estimate", velocity, stale_after), snapshot.time)
-    if stale is not None:
-        return Verdict.refused(stale)
+    staleness_failure = _get_missing_or_stale_failure(
+        _CheckedValue("velocity estimate", velocity, stale_after), snapshot.time
+    )
+    if staleness_failure is not None:
+        return Verdict.refused(staleness_failure)
     if not velocity.value.is_finite():
         v = velocity.value
         return Verdict.refused(f"velocity estimate isn't finite: ({v.x:.2f}, {v.y:.2f}, {v.z:.2f}) m/s")
@@ -464,7 +477,7 @@ class SafetyLayer:
         self._replaced_requests = []
         if self._flight_end_reason is not None:
             return False
-        failures = safety_pre_check(snapshot, self._safety, self._reading_limits)
+        failures = get_safety_pre_check_failures(snapshot, self._safety, self._reading_limits)
         if not failures:
             return True
         self._pre_check_failures = tuple(failures)

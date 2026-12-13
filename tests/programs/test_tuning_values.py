@@ -42,9 +42,9 @@ class SafetyTuningWithARange(SafetyTuning):
 
 
 def test_a_set_shared_value_reaches_its_group_and_keeps_its_default() -> None:
-    shared = replace(SharedTuning(), safety=SafetyTuningWithARange())
+    shared_tuning = replace(SharedTuning(), safety=SafetyTuningWithARange())
 
-    tuning = build_flight_tuning(shared, (), ["safety.low_battery_voltage=3.3"])
+    tuning = build_flight_tuning(shared_tuning, (), ["safety.low_battery_voltage=3.3"])
 
     assert tuning.shared.safety.low_battery_voltage == 3.3
     assert tuning.overrides == (

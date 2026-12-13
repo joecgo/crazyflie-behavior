@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.default_tuning import HOVER_TEST_TUNING, SAFETY_TUNING, MockAdapterWithDefaults
 
-from crazyflie_behavior.behaviors.hover_test import note_pitch
+from crazyflie_behavior.behaviors.hover_test import compute_note_pitch
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import hover as hover_module
@@ -68,7 +68,7 @@ def test_with_chirp_the_buzzer_commands_reach_the_drone(
     charge = [("G", 4), ("C", 5), ("E", 5), ("G", 5), ("E", 5), ("G", 5)]
     # A chirp on the floor and after landing (the hover is too short for more), then "Charge", then silence.
     assert buzzer_commands == ["chirp", "chirp", *["play_tone"] * len(charge), "silence"]
-    assert drone.tone_pitches == pytest.approx([note_pitch(name, octave) for name, octave in charge])
+    assert drone.tone_pitches == pytest.approx([compute_note_pitch(name, octave) for name, octave in charge])
     assert drone.playing_tone is None
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Hover program, the mock adapter, hovering 0.1 s at 0.5 m, with chirps" in log_text
@@ -159,7 +159,7 @@ def test_a_stop_request_during_charge_leaves_no_tone_playing(
 
     assert exit_code == 0  # the hover test had landed
     (drone,) = drones
-    assert drone.tone_pitches == [pytest.approx(note_pitch("G", 4))]
+    assert drone.tone_pitches == [pytest.approx(compute_note_pitch("G", 4))]
     assert drone.playing_tone is None
 
 

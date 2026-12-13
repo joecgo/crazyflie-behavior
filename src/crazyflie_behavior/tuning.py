@@ -77,6 +77,6 @@ def get_override_range_for(group: TuningGroup, name: str) -> OverrideRange | Non
     the group has no value named `name`."""
     for value_field in fields(group):
         if value_field.name == name:
-            found: object = value_field.metadata.get(_OVERRIDE_RANGE)
-            return found if isinstance(found, OverrideRange) else None
+            override_range: object = value_field.metadata.get(_OVERRIDE_RANGE)
+            return override_range if isinstance(override_range, OverrideRange) else None
     raise KeyError(name)

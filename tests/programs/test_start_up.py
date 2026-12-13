@@ -26,16 +26,16 @@ from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs import start_up as start_up_module
 from crazyflie_behavior.programs.start_up import (
-    command_line_arguments,
+    compute_mode_without_quick_edit,
+    compute_restored_mode,
+    get_command_line_arguments,
+    get_take_off_log_description,
     logging_for_run,
     make_drone,
     make_recorder,
-    mode_without_quick_edit,
     quick_edit_off,
-    restored_mode,
     run_program,
     run_tick_loop,
-    take_off_log_description,
 )
 from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedTuning
 from crazyflie_behavior.recording.encoding import (
@@ -186,7 +186,7 @@ def test_turning_quick_edit_off_keeps_every_other_console_setting() -> None:
     other_settings = 0x0007  # processed input, line input, echo
     console_mode = other_settings | QUICK_EDIT  # no extended flags yet
 
-    new_mode = mode_without_quick_edit(console_mode)
+    new_mode = compute_mode_without_quick_edit(console_mode)
 
     # Windows applies the change only with extended flags set.
     assert new_mode == other_settings | EXTENDED_FLAGS
@@ -196,7 +196,7 @@ def test_restoring_the_console_mode_brings_quick_edit_back() -> None:
     original_mode = 0x0007 | QUICK_EDIT  # no extended flags
 
     # Without extended flags, Windows would ignore the QuickEdit bit.
-    assert restored_mode(original_mode) == original_mode | EXTENDED_FLAGS
+    assert compute_restored_mode(original_mode) == original_mode | EXTENDED_FLAGS
 
 
 def test_quick_edit_off_is_safe_anywhere() -> None:
@@ -559,18 +559,18 @@ def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_cloc
         use_crazyflie=False, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True
     )
     crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True)
-    default = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning())
+    default_drone = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning())
 
     assert isinstance(mock_drone, MockAdapter)  # it has no take-off block
     assert isinstance(crazyflie, CrazyflieAdapter)
     assert crazyflie._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
-    assert isinstance(default, CrazyflieAdapter)
-    assert not default._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
+    assert isinstance(default_drone, CrazyflieAdapter)
+    assert not default_drone._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
 
 
 def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_has_none() -> None:
-    assert take_off_log_description(use_crazyflie=True) == ", with the take-off block"
-    assert take_off_log_description(use_crazyflie=False) == ", with the take-off block (the mock adapter has none)"
+    assert get_take_off_log_description(use_crazyflie=True) == ", with the take-off block"
+    assert get_take_off_log_description(use_crazyflie=False) == ", with the take-off block (the mock adapter has none)"
 
 
 # --- The recording (ADR-0088) ---------------------------------------------------------
@@ -643,8 +643,8 @@ def test_a_recording_has_the_arguments_a_program_was_given_or_else_the_command_l
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["hover.py", "--chirp"])
 
-    assert command_line_arguments(None) == ("--chirp",)
-    assert command_line_arguments(["--hover-seconds", "1"]) == ("--hover-seconds", "1")
+    assert get_command_line_arguments(None) == ("--chirp",)
+    assert get_command_line_arguments(["--hover-seconds", "1"]) == ("--hover-seconds", "1")
 
 
 @pytest.mark.parametrize(("use_crazyflie", "adapter"), [(True, "crazyflie"), (False, "mock")])

@@ -99,7 +99,7 @@ def run_with_time_limit(
             if clock.now() >= deadline and not step.finished.is_set():
                 raise TimeoutError(f"{name} took longer than {time_limit:g} s. {advice}")
     except BaseException as error:
-        hidden_interrupt = _interrupt_hidden_in(error)
+        hidden_interrupt = _find_interrupt_hidden_in(error)
         step.abandon()
         if on_abandon is not None:
             try:
@@ -118,7 +118,7 @@ def run_with_time_limit(
     step.raise_error()
 
 
-def _interrupt_hidden_in(error: BaseException) -> KeyboardInterrupt | None:
+def _find_interrupt_hidden_in(error: BaseException) -> KeyboardInterrupt | None:
     """The KeyboardInterrupt that `error` carries as its context when `error` is the threading lock error CPython
     raises for an interrupt signal that lands while a lock is released (ADR-0094); otherwise None."""
     exception_being_handled = error.__context__

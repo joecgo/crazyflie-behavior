@@ -29,7 +29,7 @@ class Stamped[T]:
     """When the drone measured it, in seconds on the drone's clock. None if the
     source doesn't provide a timestamp."""
 
-    def age(self, now: float) -> float:
+    def compute_age(self, now: float) -> float:
         """Seconds since this value arrived on the PC, never negative in a snapshot (ADR-0046).
 
         It can be exactly 0, so never divide by an age. Test staleness with `is_stale`.
@@ -40,7 +40,7 @@ class Stamped[T]:
         """Whether this value is older than `stale_after` seconds at `time`: still fresh at exactly its age limit
         (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. Whether the value is missing or finite is
         the caller's check."""
-        return not self.age(time) <= stale_after
+        return not self.compute_age(time) <= stale_after
 
 
 class RangeStatus(Enum):

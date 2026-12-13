@@ -99,14 +99,14 @@ CONCERT_PITCH = 440.0
 _SEMITONES_ABOVE_C = {"C": 0, "E": 4, "G": 7, "A": 9}
 
 
-def note_pitch(name: str, octave: int) -> float:
+def compute_note_pitch(name: str, octave: int) -> float:
     """Hertz, in equal temperament."""
     semitones_above_a4 = 12 * (octave - 4) + _SEMITONES_ABOVE_C[name] - _SEMITONES_ABOVE_C["A"]
     return CONCERT_PITCH * 2.0 ** (semitones_above_a4 / 12)
 
 
 # Built on import, so a pitch the buzzer can't play fails every run, not just a flight with chirps.
-_CHARGE_TONES = [Tone(note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up)) for note in CHARGE]
+_CHARGE_TONES = [Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up)) for note in CHARGE]
 _CHARGE_NOTE_STARTS = list(accumulate((note.length for note in CHARGE[:-1]), initial=0.0))
 """Seconds from the start of "Charge" to each note."""
 _CHARGE_LENGTH = sum(note.length for note in CHARGE)

@@ -31,11 +31,11 @@ from crazyflie_behavior.programs.start_up import (
     EXIT_OK,
     add_set_option,
     add_take_off_log_option,
+    build_tuning_for_run,
+    get_take_off_log_description,
     make_drone,
     make_recorder,
     run_program,
-    take_off_log_description,
-    tuning_for_run,
 )
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
@@ -67,17 +67,17 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     use_crazyflie: bool = parsed_arguments.crazyflie
     chirp: bool = parsed_arguments.chirp
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
-    tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
+    tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     hover_tuning = tuning.get_own_group(HoverTestTuning)
     hover_test = HoverTest(hover_tuning, chirp=chirp)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
-    shared = tuning.shared
-    drone = make_drone(use_crazyflie, clock, shared, is_take_off_log_enabled=is_take_off_log_enabled)
+    shared_tuning = tuning.shared
+    drone = make_drone(use_crazyflie, clock, shared_tuning, is_take_off_log_enabled=is_take_off_log_enabled)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    safety_layer = SafetyLayer(drone, safety=shared.safety, reading_limits=shared.reading_limits)
-    tick_step = BehaviorTickStep(drone, safety_layer, hover_test, shared.tick, recorder)
+    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
+    tick_step = BehaviorTickStep(drone, safety_layer, hover_test, shared_tuning.tick, recorder)
     description = (
         f"Hover program, {adapter_name}, hovering {hover_tuning.hover_duration:g} s "
         f"at {hover_tuning.take_off_height:g} m"
@@ -85,7 +85,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if chirp:
         description += ", with chirps"
     if is_take_off_log_enabled:
-        description += take_off_log_description(use_crazyflie)
+        description += get_take_off_log_description(use_crazyflie)
     exit_code = run_program("hover", description, drone, tick_step, clock, tuning, recorder)
     # A failed hover test exits 1 even though the program itself ran fine: see `has_failed` (ADR-0062).
     return EXIT_ERROR if exit_code == EXIT_OK and hover_test.has_failed else exit_code

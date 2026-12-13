@@ -45,11 +45,11 @@ from crazyflie_behavior.programs.start_up import (
     EXIT_OK,
     add_set_option,
     add_take_off_log_option,
+    build_tuning_for_run,
+    get_take_off_log_description,
     make_drone,
     make_recorder,
     run_program,
-    take_off_log_description,
-    tuning_for_run,
 )
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
@@ -87,26 +87,26 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     use_crazyflie: bool = parsed_arguments.crazyflie
     trigger = FaultTrigger(parsed_arguments.fault_at)
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
-    tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
-    shared = tuning.shared
+    tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
+    shared_tuning = tuning.shared
     failsafe_test_tuning = tuning.get_own_group(FailsafeTestTuning)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     drone = ForgedLowBatteryDrone(
-        make_drone(use_crazyflie, clock, shared, is_take_off_log_enabled=is_take_off_log_enabled),
+        make_drone(use_crazyflie, clock, shared_tuning, is_take_off_log_enabled=is_take_off_log_enabled),
         trigger,
         tuning=tuning.get_own_group(ForgedLowBatteryTuning),
         failsafe_test_tuning=failsafe_test_tuning,
     )
-    safety_layer = SafetyLayer(drone, safety=shared.safety, reading_limits=shared.reading_limits)
+    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
     failsafe_test = FailsafeTest(failsafe_test_tuning)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, shared.tick, recorder)
+    tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, shared_tuning.tick, recorder)
     test_name = TEST_NAMES[trigger]
     description = f"Failsafe program, {adapter_name}, {test_name} ({failsafe_test_tuning.take_off_height:g} m)"
     if is_take_off_log_enabled:
-        description += take_off_log_description(use_crazyflie)
+        description += get_take_off_log_description(use_crazyflie)
     exit_code = run_program("failsafe", description, drone, tick_step, clock, tuning, recorder)
     if exit_code != EXIT_OK:
         return exit_code

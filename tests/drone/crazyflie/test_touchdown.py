@@ -4,7 +4,11 @@ from dataclasses import replace
 import pytest
 from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
 
-from crazyflie_behavior.drone.crazyflie.touchdown import TouchdownDetector, final_descent_deadline, fresh_down_distance
+from crazyflie_behavior.drone.crazyflie.touchdown import (
+    TouchdownDetector,
+    compute_final_descent_deadline,
+    get_fresh_down_distance,
+)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import RangeReading, RangeReadings, Snapshot, Stamped
 
@@ -58,7 +62,7 @@ def down_reading_at(distance: float, time: float) -> Snapshot:
 
 
 def test_a_fresh_distance_is_read() -> None:
-    reading = fresh_down_distance(snapshot_with(down=RangeReading.at_distance(0.6)), READING_LIMITS)
+    reading = get_fresh_down_distance(snapshot_with(down=RangeReading.at_distance(0.6)), READING_LIMITS)
 
     assert reading is not None
     assert reading.value == 0.6
@@ -68,7 +72,7 @@ def test_a_distance_at_its_age_limit_is_still_fresh() -> None:
     # Touchdown's age limit is READING_LIMITS.stale_after, like every other reading's (ADR-0081).
     snapshot = snapshot_with(down=RangeReading.at_distance(0.6), down_arrived=NOW - READING_LIMITS.stale_after)
 
-    assert fresh_down_distance(snapshot, READING_LIMITS) is not None
+    assert get_fresh_down_distance(snapshot, READING_LIMITS) is not None
 
 
 @pytest.mark.parametrize(
@@ -84,7 +88,7 @@ def test_a_distance_at_its_age_limit_is_still_fresh() -> None:
     ids=["missing", "invalid", "out of range", "stale", "NaN", "infinite"],
 )
 def test_anything_but_a_fresh_distance_is_no_reading(snapshot: Snapshot) -> None:
-    assert fresh_down_distance(snapshot, READING_LIMITS) is None
+    assert get_fresh_down_distance(snapshot, READING_LIMITS) is None
 
 
 def test_one_low_reading_does_not_confirm_touchdown() -> None:
@@ -180,7 +184,7 @@ def test_the_highest_recent_distance_ignores_short_outliers() -> None:
     for time, distance in [(NOW, 0.9), (NOW + 0.05, 0.1), (NOW + 0.1, 0.85)]:
         detector.observe(down_reading_at(distance, time))
 
-    assert detector.highest_recent_distance() == 0.9
+    assert detector.compute_highest_recent_distance() == 0.9
 
 
 def test_old_readings_leave_the_recent_window() -> None:
@@ -190,7 +194,7 @@ def test_old_readings_leave_the_recent_window() -> None:
 
     detector.observe(down_reading_at(0.3, later))
 
-    assert detector.highest_recent_distance() == 0.3
+    assert detector.compute_highest_recent_distance() == 0.3
 
 
 def test_a_reading_exactly_the_recent_window_old_is_kept() -> None:
@@ -199,7 +203,7 @@ def test_a_reading_exactly_the_recent_window_old_is_kept() -> None:
 
     detector.observe(down_reading_at(0.3, TAKE_OFF_AND_LANDING_TUNING.recent_down_range_window))
 
-    assert detector.highest_recent_distance() == 0.9
+    assert detector.compute_highest_recent_distance() == 0.9
 
 
 def test_a_reading_just_older_than_the_recent_window_is_dropped() -> None:
@@ -209,17 +213,17 @@ def test_a_reading_just_older_than_the_recent_window_is_dropped() -> None:
 
     detector.observe(down_reading_at(0.3, just_after))
 
-    assert detector.highest_recent_distance() == 0.3
+    assert detector.compute_highest_recent_distance() == 0.3
 
 
 def test_no_readings_means_no_recent_distance() -> None:
-    assert TouchdownDetector(READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING).highest_recent_distance() is None
+    assert TouchdownDetector(READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING).compute_highest_recent_distance() is None
 
 
 def test_the_final_descent_deadline_comes_from_the_recent_distance_at_the_descent_speed() -> None:
     expected = NOW + 0.6 / 0.25 + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
 
-    assert final_descent_deadline(
+    assert compute_final_descent_deadline(
         NOW, 0.6, replace(TAKE_OFF_AND_LANDING_TUNING, final_descent_speed=0.25)
     ) == pytest.approx(expected)
 
@@ -231,4 +235,4 @@ def test_without_a_recent_distance_the_deadline_assumes_the_highest_height() -> 
         + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
     )
 
-    assert final_descent_deadline(NOW, None, TAKE_OFF_AND_LANDING_TUNING) == pytest.approx(expected)
+    assert compute_final_descent_deadline(NOW, None, TAKE_OFF_AND_LANDING_TUNING) == pytest.approx(expected)

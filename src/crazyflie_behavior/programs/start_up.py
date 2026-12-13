@@ -118,7 +118,7 @@ def add_set_option(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def tuning_for_run(
+def build_tuning_for_run(
     parser: argparse.ArgumentParser, set_arguments: list[str], own: tuple[TuningGroup, ...]
 ) -> FlightTuning:
     """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
@@ -129,19 +129,19 @@ def tuning_for_run(
         parser.error(f"--set: {error}")
 
 
-def take_off_log_description(use_crazyflie: bool) -> str:
+def get_take_off_log_description(use_crazyflie: bool) -> str:
     """What a program's description adds when it runs with `--take-off-log`."""
     return ", with the take-off block" if use_crazyflie else ", with the take-off block (the mock adapter has none)"
 
 
-def command_line_arguments(arguments: list[str] | None) -> tuple[str, ...]:
+def get_command_line_arguments(arguments: list[str] | None) -> tuple[str, ...]:
     """The arguments a program parses: `arguments`, or the command line's when None, as argparse takes them."""
     return tuple(sys.argv[1:] if arguments is None else arguments)
 
 
 def make_recorder(use_crazyflie: bool, arguments: list[str] | None) -> Recorder:
     """The run's recorder. Its header names the adapter, "crazyflie" or "mock", and the program's arguments."""
-    return Recorder("crazyflie" if use_crazyflie else "mock", command_line_arguments(arguments))
+    return Recorder("crazyflie" if use_crazyflie else "mock", get_command_line_arguments(arguments))
 
 
 def run_program(
@@ -205,22 +205,22 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: FlightTuning) -> 
         code_version.commit or "unknown",
         tree_state,
         platform.python_version(),
-        _cflib_version(),
+        _get_cflib_version(),
     )
     for group in tuning.get_groups():
         lines = "\n".join(
-            _tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
+            _get_tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
         )
         logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
 
 
-def _tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
+def _get_tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
     override = tuning.get_override_for(group.NAME, name)
     marker = "" if override is None else f" (default {override.default!r})"
     return f"    {name} = {value!r}{marker}"
 
 
-def _cflib_version() -> str:
+def _get_cflib_version() -> str:
     try:
         return importlib.metadata.version("cflib")
     except importlib.metadata.PackageNotFoundError:
@@ -309,12 +309,12 @@ def _log_thread_error(arguments: threading.ExceptHookArgs) -> None:
     )
 
 
-def mode_without_quick_edit(console_mode: int) -> int:
+def compute_mode_without_quick_edit(console_mode: int) -> int:
     """A console input mode with QuickEdit off. Windows only applies it with extended flags set."""
     return (console_mode & ~_ENABLE_QUICK_EDIT_MODE) | _ENABLE_EXTENDED_FLAGS
 
 
-def restored_mode(original_mode: int) -> int:
+def compute_restored_mode(original_mode: int) -> int:
     """The original console input mode, with extended flags so Windows applies its QuickEdit bit."""
     return original_mode | _ENABLE_EXTENDED_FLAGS
 
@@ -347,7 +347,7 @@ def quick_edit_off() -> Generator[None]:
     if not kernel32.GetConsoleMode(handle, ctypes.byref(original_mode)):
         yield  # not a console window
         return
-    if not kernel32.SetConsoleMode(handle, mode_without_quick_edit(original_mode.value)):
+    if not kernel32.SetConsoleMode(handle, compute_mode_without_quick_edit(original_mode.value)):
         logger.warning(
             "Couldn't turn QuickEdit off (Windows error %d): "
             "selecting text in this console window can pause the program",
@@ -359,7 +359,7 @@ def quick_edit_off() -> Generator[None]:
     try:
         yield
     finally:
-        if not kernel32.SetConsoleMode(handle, restored_mode(original_mode.value)):
+        if not kernel32.SetConsoleMode(handle, compute_restored_mode(original_mode.value)):
             logger.warning("Couldn't turn QuickEdit back on (Windows error %d)", ctypes.get_last_error())
 
 

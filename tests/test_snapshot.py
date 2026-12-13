@@ -15,7 +15,7 @@ from crazyflie_behavior.snapshot import (
 def test_a_stamped_value_knows_its_age() -> None:
     stamped = Stamped(value=1.25, arrival_time=10.0, drone_time=3.0)
 
-    assert stamped.age(now=10.5) == pytest.approx(0.5)
+    assert stamped.compute_age(now=10.5) == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize(

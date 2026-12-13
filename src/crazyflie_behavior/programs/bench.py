@@ -18,16 +18,16 @@ import sys
 from collections.abc import Callable
 
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.log_helpers import yes_or_no
+from crazyflie_behavior.log_helpers import get_yes_or_no
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
     add_set_option,
     add_take_off_log_option,
+    build_tuning_for_run,
+    get_take_off_log_description,
     make_drone,
     make_recorder,
     run_program,
-    take_off_log_description,
-    tuning_for_run,
 )
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.safety_layer import SafetyEvents
@@ -69,12 +69,12 @@ class BenchTickStep(TickStep):
             self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), None)
         self._drone.update_take_off_and_landing(snapshot)
         if self._next_summary_time is None or time >= self._next_summary_time:
-            logger.info("%s", snapshot_summary(snapshot))
+            logger.info("%s", get_snapshot_summary(snapshot))
             self._next_summary_time = time + SUMMARY_PERIOD
         return self._is_stop_requested  # runs until stopped
 
 
-def snapshot_summary(snapshot: Snapshot) -> str:
+def get_snapshot_summary(snapshot: Snapshot) -> str:
     """One line describing a snapshot, with how old each value is."""
     now = snapshot.time
     parts = [
@@ -97,8 +97,8 @@ def snapshot_summary(snapshot: Snapshot) -> str:
             snapshot.drone_status,
             now,
             lambda s: (
-                f"armed {yes_or_no(s.is_armed)}, flying {yes_or_no(s.is_flying)}, "
-                f"crashed {yes_or_no(s.is_crashed)}, tumbled {yes_or_no(s.is_tumbled)}"
+                f"armed {get_yes_or_no(s.is_armed)}, flying {get_yes_or_no(s.is_flying)}, "
+                f"crashed {get_yes_or_no(s.is_crashed)}, tumbled {get_yes_or_no(s.is_tumbled)}"
             ),
         ),
     ]
@@ -119,7 +119,7 @@ def _describe_stamped[T](name: str, stamped: Stamped[T] | None, now: float, desc
     if stamped is None:
         return f"{name} no reading yet"
     # A value can arrive a moment after the tick started; show that as 0 ms old.
-    age_ms = max(0.0, stamped.age(now)) * 1000.0
+    age_ms = max(0.0, stamped.compute_age(now)) * 1000.0
     return f"{name} {describe(stamped.value)} ({age_ms:.0f} ms old)"
 
 
@@ -144,7 +144,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
-    tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
+    tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     drone = make_drone(use_crazyflie, clock, tuning.shared, is_take_off_log_enabled=is_take_off_log_enabled)
@@ -152,7 +152,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     recorder = make_recorder(use_crazyflie, arguments)
     description = f"Bench program, {adapter_name}"
     if is_take_off_log_enabled:
-        description += take_off_log_description(use_crazyflie)
+        description += get_take_off_log_description(use_crazyflie)
     tick_step = BenchTickStep(drone, recorder)
     return run_program("bench", description, drone, tick_step, clock, tuning, recorder)
 

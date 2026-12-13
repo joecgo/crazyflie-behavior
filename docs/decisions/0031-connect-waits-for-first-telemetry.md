@@ -52,7 +52,7 @@ mock adapter already. The pre-check stays strict.
   cflib's waits (ADR-0029), a plain sleep is interrupted by Ctrl+C at once, so
   it needs no helper thread (shown by a test with a planted bug: one long sleep
   instead of short ones).
-- `TelemetryBuffer.missing_values()` names what hasn't arrived yet. Each
+- `TelemetryBuffer.find_missing_values()` names what hasn't arrived yet. Each
   connect starts a fresh telemetry buffer, so values from an earlier
   connection can't satisfy the wait.
 - Tests check the promise on both adapters, and the Crazyflie adapter's tests

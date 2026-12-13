@@ -38,7 +38,7 @@ Option D. Cutting the motors in mid-air is the danger; descending isn't.
 ## Consequences
 
 - `touchdown.py` holds the rules: `TouchdownDetector` (the hold time and recent
-  readings) and `final_descent_deadline`. The motors always stop, so shutdown no
+  readings) and `compute_final_descent_deadline`. The motors always stop, so shutdown no
   longer raises or leaves the link open, and shutdown during a landing finishes
   it instead of starting over.
 - Placeholders to verify at the bench: a 0.3 s hold, 0.1 m/s, a 2 s margin, and

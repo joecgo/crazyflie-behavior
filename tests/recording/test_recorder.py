@@ -24,7 +24,7 @@ from crazyflie_behavior.recording.encoding import (
     TuningGroupRecord,
     read_recording,
 )
-from crazyflie_behavior.recording.recorder import Recorder, code_version_from_git_status, read_code_version
+from crazyflie_behavior.recording.recorder import Recorder, make_code_version_from_git_status, read_code_version
 from crazyflie_behavior.safety.requests import Arm, Hover, Land, TakeOff, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
 from crazyflie_behavior.snapshot import RangeReading, RangeReadings, Snapshot, Stamped
@@ -374,7 +374,7 @@ BRANCH_LINES = "# branch.oid 0123abc\n# branch.head main\n# branch.upstream orig
     ids=["clean", "a changed file", "an untracked file", "no commit yet"],
 )
 def test_the_code_version_comes_from_git_status(status: str, code_version: CodeVersion) -> None:
-    assert code_version_from_git_status(status) == code_version
+    assert make_code_version_from_git_status(status) == code_version
 
 
 def test_git_gives_the_commit_from_the_codes_own_folder_wherever_the_program_runs_from(

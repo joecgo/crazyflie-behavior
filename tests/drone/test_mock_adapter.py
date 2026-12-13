@@ -117,7 +117,7 @@ def test_take_off_climbs_level_to_the_final_descent_height_then_is_at_its_height
         heights.append(height_now(drone))
         assert status_of(snapshot_now(drone)).is_flying
 
-    assert heights[:-1] == [pytest.approx(n * CLIMB_STEP) for n in range(1, len(heights))]
+    assert heights[:-1] == [pytest.approx(step * CLIMB_STEP) for step in range(1, len(heights))]
     assert heights[-1] == 0.8  # the high-level climb to the height, teleported
     assert position_of(snapshot_now(drone)).x == 0.0
 
@@ -202,8 +202,8 @@ def test_land_teleports_to_the_final_descent_height_then_descends_level_to_the_f
 
     assert heights[0] == pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - DESCENT_STEP)
     assert heights[:-1] == [
-        pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - n * DESCENT_STEP)
-        for n in range(1, len(heights))
+        pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - step * DESCENT_STEP)
+        for step in range(1, len(heights))
     ]
     assert heights[-1] == 0.0
 
@@ -479,7 +479,7 @@ def test_take_snapshot_neither_moves_the_drone_nor_streams() -> None:
 
     assert position_of(first) == position_of(second) == Vector3(0.0, 0.0, 0.5)
     assert first.position_estimate is not None
-    assert first.position_estimate.age(clock.now()) == pytest.approx(0.4)
+    assert first.position_estimate.compute_age(clock.now()) == pytest.approx(0.4)
 
 
 def test_the_room_is_empty_unless_a_test_says_otherwise() -> None:
@@ -505,9 +505,9 @@ def test_every_value_streams_again_each_tick_like_a_real_drone() -> None:
 
     assert snapshot.battery_voltage is not None
     assert snapshot.battery_voltage.value == 3.7
-    assert snapshot.battery_voltage.age(clock.now()) == 0.0
+    assert snapshot.battery_voltage.compute_age(clock.now()) == 0.0
     assert snapshot.range_readings.down is not None
-    assert snapshot.range_readings.down.age(clock.now()) == 0.0
+    assert snapshot.range_readings.down.compute_age(clock.now()) == 0.0
 
 
 def test_after_stop_telemetry_nothing_arrives_and_every_value_goes_stale() -> None:
@@ -529,7 +529,7 @@ def test_after_stop_telemetry_nothing_arrives_and_every_value_goes_stale() -> No
         snapshot.range_readings.down,
     ]:
         assert stamped is not None
-        assert stamped.age(clock.now()) == pytest.approx(1.0)
+        assert stamped.compute_age(clock.now()) == pytest.approx(1.0)
 
 
 def fly_then_fail(drone: MockAdapter) -> None:

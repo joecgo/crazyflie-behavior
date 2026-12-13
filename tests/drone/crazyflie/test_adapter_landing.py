@@ -554,7 +554,7 @@ def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
     tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
-    # In the order final_descent_deadline() adds them, so it's exact.
+    # In the order compute_final_descent_deadline() adds them, so it's exact.
     deadline = (
         clock.now()
         + TAKE_OFF_AND_LANDING_TUNING.height_if_unknown / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed

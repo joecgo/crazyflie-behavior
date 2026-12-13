@@ -17,9 +17,9 @@ from cflib.crazyflie.commander import SET_SETPOINT_CHANNEL
 from cflib.crtp.crtpstack import CRTPPacket, CRTPPort
 
 from crazyflie_behavior.drone.crazyflie.conversions import (
-    alt_hold_packet_data,
-    sound_frequency_from_pitch,
-    yaw_rate_deg_per_s,
+    compute_sound_frequency_from_pitch,
+    compute_yaw_rate_deg_per_s,
+    make_alt_hold_packet_data,
 )
 from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.geometry import Vector3
@@ -69,7 +69,7 @@ class CrazyflieCommands:
         packet = CRTPPacket()
         packet.port = CRTPPort.COMMANDER_GENERIC
         packet.channel = SET_SETPOINT_CHANNEL
-        packet.data = alt_hold_packet_data(vertical_speed)
+        packet.data = make_alt_hold_packet_data(vertical_speed)
         self._current_crazyflie().send_packet(packet)
         self._is_streaming = True
         self._level_vertical_speed = vertical_speed
@@ -77,7 +77,7 @@ class CrazyflieCommands:
     def send_velocity_setpoint(self, velocity: Vector3, yaw_rate_rad_per_s: float) -> None:
         """One world-frame velocity setpoint."""
         self._current_crazyflie().commander.send_velocity_world_setpoint(
-            velocity.x, velocity.y, velocity.z, yaw_rate_deg_per_s(yaw_rate_rad_per_s)
+            velocity.x, velocity.y, velocity.z, compute_yaw_rate_deg_per_s(yaw_rate_rad_per_s)
         )
         self._is_streaming = True
         self._level_vertical_speed = None
@@ -160,7 +160,7 @@ class CrazyflieCommands:
 
     def play_tone(self, pitch: float) -> None:
         """Play a steady tone at `pitch` (ADR-0053)."""
-        frequency = sound_frequency_from_pitch(pitch)
+        frequency = compute_sound_frequency_from_pitch(pitch)
         # The pitch first: the tone plays whatever `sound.freq` holds when it starts.
         self._write_buzzer_parameter(_SOUND_FREQUENCY_PARAMETER, frequency)
         self._write_buzzer_parameter(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_TONE)

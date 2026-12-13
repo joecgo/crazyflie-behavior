@@ -67,10 +67,14 @@ def commands() -> Mock:
 @pytest.fixture
 def take_off_and_landing(commands: Mock) -> TakeOffAndLanding:
     """In the initial climb: a take-off from the floor, decided at START."""
-    part = TakeOffAndLanding(commands, reading_limits=READING_LIMITS, tuning=TAKE_OFF_AND_LANDING_TUNING)
-    part.update(snapshot_at(START, down=0.02, velocity_uncertainty=Stamped(FLOW, START, None), status=ON_THE_FLOOR))
-    part.take_off(1.0, lambda _: None)
-    return part
+    take_off_and_landing = TakeOffAndLanding(
+        commands, reading_limits=READING_LIMITS, tuning=TAKE_OFF_AND_LANDING_TUNING
+    )
+    take_off_and_landing.update(
+        snapshot_at(START, down=0.02, velocity_uncertainty=Stamped(FLOW, START, None), status=ON_THE_FLOOR)
+    )
+    take_off_and_landing.take_off(1.0, lambda _: None)
+    return take_off_and_landing
 
 
 def last_level_setpoint(commands: Mock) -> float:
@@ -139,10 +143,14 @@ def flying_without_an_estimate(
     commands: Mock, take_off_and_landing_tuning: TakeOffAndLandingTuning
 ) -> TakeOffAndLanding:
     """Flying at 1.0 m by the down range, with no position estimate, after an update at START."""
-    part = TakeOffAndLanding(commands, reading_limits=READING_LIMITS, tuning=take_off_and_landing_tuning)
-    part.take_over_flight()  # airborne, past the initial climb
-    part.update(snapshot_at(START, down=1.0, velocity_uncertainty=Stamped(FLOW, START, None), has_position=False))
-    return part
+    take_off_and_landing = TakeOffAndLanding(
+        commands, reading_limits=READING_LIMITS, tuning=take_off_and_landing_tuning
+    )
+    take_off_and_landing.take_over_flight()  # airborne, past the initial climb
+    take_off_and_landing.update(
+        snapshot_at(START, down=1.0, velocity_uncertainty=Stamped(FLOW, START, None), has_position=False)
+    )
+    return take_off_and_landing
 
 
 def test_without_a_position_estimate_the_landing_approach_goes_straight_down(

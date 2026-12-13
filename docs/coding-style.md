@@ -68,6 +68,37 @@ durations, and commands that have no snapshot.
   function that sends commands or changes state says so in its name. Work
   that has to run every tick gets its own call, decided like any interface
   change, not hidden in a function that already runs each tick.
+- **A function's name starts with a verb** for what it does or, if it
+  changes nothing, for the value it returns (the UE coding standard).
+  The verb comes from the list below where one fits; a domain verb,
+  such as `land`, `send` or `decode_`, is fine too, and Joe checks names
+  in his code reviews. A name that already says its action, such as
+  `take_snapshot`, `emergency_stop` or `connect`, keeps it. A property
+  is read like a field, so it's named after what it holds; so is a
+  classmethod that builds its class's value, such as `Verdict.refused`,
+  read with its class, and a clock's `now()`. A context manager or a
+  decorator is read after `with` or `@`, so it's named after the state it
+  holds, such as `quick_edit_off`. A method that overrides a library's
+  keeps the library's name.
+
+  Verbs for function names:
+  - **Reading and questions:** `get_` reads a value, or picks or formats
+    one from what it holds or is given, with no math beyond a check;
+    `is_`, `has_`, `can_` and `should_` ask a yes-or-no question (the
+    next bullet).
+  - **Math and search:** `compute_` or `calculate_` derives a value from
+    its inputs; `find_` searches and returns a match, often None;
+    `query_` runs a structured check against data.
+  - **Making:** `create_` makes a new resource, such as a cflib log
+    block; `make_` builds a value or a small struct from its parts;
+    `build_` assembles a structure from many pieces or rules; `init_` or
+    `initialize_` sets up state after construction.
+  - **Changing state:** `set_`; `reset_` or `clear_`; `add_` or
+    `remove_`; `enable_`, `disable_`, `activate_` or `deactivate_`;
+    `start_`, `stop_`, `begin_` or `end_`; `tick` or `update_`; `apply_`,
+    `execute_` or `trigger_`.
+  - **Callbacks:** `on_<event>`. Not `handle_` or `process_`, which the
+    UE standard calls ambiguous.
 - **A bool reads as a yes-or-no question,** whether it's a function's
   answer, a variable, an attribute or a parameter: `is_finite`, `has_failed`,
   `_is_hovering`, `is_take_off_log_enabled`. A function that does work and

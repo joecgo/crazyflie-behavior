@@ -49,7 +49,7 @@ class SharedTuning:
 class TuningOverride:
     """A tuning value set for one run with `--set`, and its default (ADR-0116)."""
 
-    group: str
+    group_name: str
     name: str
     value: float | int
     default: float | int
@@ -79,10 +79,13 @@ class FlightTuning:
         """Returns every tuning group as the recording's header keeps it."""
         return tuple(TuningGroupRecord(group.NAME, get_tuning_values_for(group)) for group in self.get_groups())
 
-    def get_override_for(self, group: str, name: str) -> TuningOverride | None:
-        """Returns the tuning override of the value `name` in the group named `group`, or None if it isn't
+    def get_override_for(self, group_name: str, name: str) -> TuningOverride | None:
+        """Returns the tuning override of the value `name` in the group named `group_name`, or None if it isn't
         overridden."""
-        return next((o for o in self.overrides if (o.group, o.name) == (group, name)), None)
+        return next(
+            (override for override in self.overrides if (override.group_name, override.name) == (group_name, name)),
+            None,
+        )
 
 
 def build_flight_tuning(
@@ -100,11 +103,14 @@ def build_flight_tuning(
     overrides: list[TuningOverride] = []
     for argument in set_arguments:
         override = _parse_tuning_override(argument, groups_by_name)
-        if any((o.group, o.name) == (override.group, override.name) for o in overrides):
-            raise ValueError(f"{override.group}.{override.name} is set twice")
+        if any(
+            (earlier_override.group_name, earlier_override.name) == (override.group_name, override.name)
+            for earlier_override in overrides
+        ):
+            raise ValueError(f"{override.group_name}.{override.name} is set twice")
         overrides.append(override)
-        group = groups_by_name[override.group]
-        groups_by_name[override.group] = replace(group, **{override.name: override.value})
+        group = groups_by_name[override.group_name]
+        groups_by_name[override.group_name] = replace(group, **{override.name: override.value})
     overridden_shared = replace(
         shared,
         **{value_field.name: groups_by_name[getattr(shared, value_field.name).NAME] for value_field in fields(shared)},

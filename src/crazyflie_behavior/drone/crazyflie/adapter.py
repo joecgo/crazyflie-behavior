@@ -33,13 +33,13 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
 )
 from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
-from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, drone_status_from_flags
+from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, make_drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TakeOffAndLanding
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
 from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.log_helpers import Streak, yes_or_no
+from crazyflie_behavior.log_helpers import Streak, get_yes_or_no
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
@@ -226,7 +226,7 @@ class CrazyflieAdapter(DroneInterface):
         Each pass stands in for a tick, and starts a tick's length after the previous one did (ADR-0104, ADR-0105).
         """
         start = self._clock.now()
-        self._take_off_and_landing.update(self.take_snapshot(self._time_since_the_latest_update(start)))
+        self._take_off_and_landing.update(self.take_snapshot(self._compute_time_since_the_latest_update(start)))
         if self._take_off_and_landing.is_airborne:  # unless that update stopped the motors
             # In an initial climb, the update may just have sent one more climb setpoint: the final descent replaces
             # it at once.
@@ -236,7 +236,7 @@ class CrazyflieAdapter(DroneInterface):
             previous_start, start = start, self._clock.now()
             self._take_off_and_landing.update(self.take_snapshot(start - previous_start))
 
-    def _time_since_the_latest_update(self, start: float) -> float:
+    def _compute_time_since_the_latest_update(self, start: float) -> float:
         """The first `dt` of a wait at disconnect: since the snapshot the latest update was given, or 0.0 with none
         (ADR-0105)."""
         latest = self._take_off_and_landing.snapshot
@@ -255,7 +255,7 @@ class CrazyflieAdapter(DroneInterface):
 
     @after_first_snapshot
     def arm(self) -> None:
-        snapshot = self._take_off_and_landing.snapshot_for_commands()
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         status = snapshot.drone_status
         if status is not None:
             # The drone answers an arm request with only "refused", never why (ADR-0058).
@@ -263,10 +263,10 @@ class CrazyflieAdapter(DroneInterface):
             logger.log(
                 level,
                 "Arm requested. The drone status, %.2f s old: armed %s, can arm %s, locked %s.",
-                status.age(snapshot.time),
-                yes_or_no(status.value.is_armed),
-                yes_or_no(status.value.can_arm),
-                yes_or_no(status.value.is_locked),
+                status.compute_age(snapshot.time),
+                get_yes_or_no(status.value.is_armed),
+                get_yes_or_no(status.value.can_arm),
+                get_yes_or_no(status.value.is_locked),
             )
         self._commands.arm()
 
@@ -291,7 +291,7 @@ class CrazyflieAdapter(DroneInterface):
             self._ignored_hover_streak.end()
             self._ignored_estimate_reset_streak.end()
         # After the take-off's own commands (ADR-0065). The take-off just used the snapshot, so it's there.
-        self._log_blocks.run_take_off_block(self._take_off_and_landing.snapshot_for_commands())
+        self._log_blocks.run_take_off_block(self._take_off_and_landing.get_snapshot_for_commands())
 
     @after_first_snapshot
     def land(self) -> None:
@@ -315,7 +315,7 @@ class CrazyflieAdapter(DroneInterface):
 
     @after_first_snapshot
     def hover(self) -> None:
-        snapshot = self._take_off_and_landing.snapshot_for_commands()
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         if self._take_off_and_landing.is_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
         if not self._take_off_and_landing.may_be_flying(snapshot):
@@ -336,7 +336,7 @@ class CrazyflieAdapter(DroneInterface):
 
     @after_first_snapshot
     def reset_estimate(self) -> None:
-        snapshot = self._take_off_and_landing.snapshot_for_commands()
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         # Re-judged from the tick's snapshot, so a take-off sent earlier in the tick still counts (ADR-0104).
         if self._take_off_and_landing.may_be_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
@@ -365,7 +365,7 @@ class CrazyflieAdapter(DroneInterface):
         self._link.raise_if_lost()
         # "May be flying" is judged on the new copy's drone status and time (ADR-0104). Until then it says flying,
         # the safe side when unsure (ADR-0039).
-        copy = self._log_blocks.telemetry.snapshot(
+        copy = self._log_blocks.telemetry.make_snapshot(
             dt, is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb, may_be_flying=True
         )
         return dataclasses.replace(copy, may_be_flying=self._take_off_and_landing.may_be_flying(copy))
@@ -456,7 +456,7 @@ class CrazyflieAdapter(DroneInterface):
         status_flags = self._log_blocks.latest_status_flags
         if status_flags is None:
             raise RuntimeError("The drone's status vanished after it arrived")  # the callback never clears it
-        return drone_status_from_flags(status_flags)
+        return make_drone_status_from_flags(status_flags)
 
     def _take_over_the_flight(self) -> None:
         """Take over the flight: count the drone as flying, whatever its status says, and skip the estimate
@@ -492,7 +492,7 @@ class CrazyflieAdapter(DroneInterface):
 
         def has_every_value() -> bool:
             nonlocal missing_values
-            missing_values = self._log_blocks.telemetry.missing_values()
+            missing_values = self._log_blocks.telemetry.find_missing_values()
             return not missing_values
 
         # The message uses the list from the check that timed out: a value arriving just after
@@ -500,10 +500,10 @@ class CrazyflieAdapter(DroneInterface):
         self._wait_until(
             has_every_value,
             self._link_tuning.telemetry_wait_time_limit,
-            lambda: self._first_telemetry_time_limit_message(missing_values),
+            lambda: self._get_first_telemetry_time_limit_message(missing_values),
         )
 
-    def _first_telemetry_time_limit_message(self, missing_values: list[str]) -> str:
+    def _get_first_telemetry_time_limit_message(self, missing_values: list[str]) -> str:
         message = (
             f"Waiting for the first telemetry took longer than "
             f"{self._link_tuning.telemetry_wait_time_limit:g} s. Still missing: {', '.join(missing_values)}. "
@@ -533,7 +533,7 @@ class CrazyflieAdapter(DroneInterface):
             nonlocal status, previous_start
             # dt start to start, as in the landing at disconnect (ADR-0105).
             start = self._clock.now()
-            dt = self._time_since_the_latest_update(start) if previous_start is None else start - previous_start
+            dt = self._compute_time_since_the_latest_update(start) if previous_start is None else start - previous_start
             previous_start = start
             snapshot = self.take_snapshot(dt)
             status = snapshot.drone_status
@@ -559,7 +559,9 @@ class CrazyflieAdapter(DroneInterface):
         if status.value.is_locked:
             logger.warning("The drone reports it's locked: it refuses to arm until it's power cycled.")
         else:
-            logger.info("The drone reports not flying and isn't locked. Can arm: %s.", yes_or_no(status.value.can_arm))
+            logger.info(
+                "The drone reports not flying and isn't locked. Can arm: %s.", get_yes_or_no(status.value.can_arm)
+            )
 
     def _wait_until(
         self, is_done: Callable[[], bool], time_limit: float, time_limit_message: Callable[[], str]

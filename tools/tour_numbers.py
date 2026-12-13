@@ -560,7 +560,9 @@ def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
     formula using one; a page pinned there that shows it still raises, in render_page.
     """
     files = set(git_output("ls-tree", "-r", "--name-only", commit).splitlines())
-    sources = {path: git_output("show", f"{commit}:{path}") for path in sorted({s.path for s in CONSTANTS} & files)}
+    sources = {
+        path: git_output("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS} & files)
+    }
     constants = {
         spec.name: read_constant(sources[spec.path], spec)
         for spec in CONSTANTS
