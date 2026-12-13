@@ -33,7 +33,7 @@ from typing import ClassVar, NamedTuple
 from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.tuning import TuningGroup, overridable
+from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +44,10 @@ class HoverTestTuning(TuningGroup):
 
     NAME: ClassVar[str] = "hover_test"
 
-    take_off_height: float = overridable(0.5, lowest=0.4, highest=1.0, unit="m")
+    take_off_height: float = make_overridable_field(0.5, lowest=0.4, highest=1.0, unit="m")
     """Meters: the height the run takes off to and hovers at. The default is the Hover field test's. Its override
     range is ADR-0071's, which `take_off_time_limit` is sized for."""
-    hover_duration: float = overridable(10.0, lowest=0.0, unit="s")
+    hover_duration: float = make_overridable_field(10.0, lowest=0.0, unit="s")
     """Seconds of hovering at the take-off height. Its override range has no maximum: a long hover ends at the
     low-battery limit (ADR-0116)."""
     height_tolerance: float = 0.1

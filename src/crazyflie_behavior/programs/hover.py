@@ -68,7 +68,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     chirp: bool = parsed_arguments.chirp
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
-    hover_tuning = tuning.own_group(HoverTestTuning)
+    hover_tuning = tuning.get_own_group(HoverTestTuning)
     hover_test = HoverTest(hover_tuning, chirp=chirp)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()

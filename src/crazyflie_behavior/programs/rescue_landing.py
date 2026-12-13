@@ -56,7 +56,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     drone = make_drone(use_crazyflie, clock, shared, take_over_flight=True)
-    rescue_landing = RescueLanding(tuning.own_group(RescueLandingTuning))
+    rescue_landing = RescueLanding(tuning.get_own_group(RescueLandingTuning))
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     safety_layer = SafetyLayer(drone, safety=shared.safety, reading_limits=shared.reading_limits)

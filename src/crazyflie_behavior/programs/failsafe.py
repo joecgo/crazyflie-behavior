@@ -89,13 +89,13 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     tuning = tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     shared = tuning.shared
-    failsafe_test_tuning = tuning.own_group(FailsafeTestTuning)
+    failsafe_test_tuning = tuning.get_own_group(FailsafeTestTuning)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     drone = ForgedLowBatteryDrone(
         make_drone(use_crazyflie, clock, shared, is_take_off_log_enabled=is_take_off_log_enabled),
         trigger,
-        tuning=tuning.own_group(ForgedLowBatteryTuning),
+        tuning=tuning.get_own_group(ForgedLowBatteryTuning),
         failsafe_test_tuning=failsafe_test_tuning,
     )
     safety_layer = SafetyLayer(drone, safety=shared.safety, reading_limits=shared.reading_limits)

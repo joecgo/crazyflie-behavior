@@ -23,7 +23,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.programs.faults.fault_drone import FaultDrone
 from crazyflie_behavior.safety.safety_layer import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
-from crazyflie_behavior.tuning import TuningGroup, overridable
+from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class ForgedLowBatteryTuning(TuningGroup):
 
     NAME: ClassVar[str] = "forged_low_battery"
 
-    hover_duration_before_fault: float = overridable(3.0, lowest=0.0, unit="s")
+    hover_duration_before_fault: float = make_overridable_field(3.0, lowest=0.0, unit="s")
     """Seconds the drone hovers at the take-off height before the battery voltage is forged. Its override range
     has no maximum: a wait past the failsafe test's `hover_time_limit` fails the test, which lands normally."""
     forged_battery_voltage: float = SafetyTuning().low_battery_voltage - 0.2

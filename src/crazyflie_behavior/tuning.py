@@ -22,7 +22,7 @@ class OverrideRange:
     """Printed after the bounds in a refusal, such as "m"."""
 
     def __post_init__(self) -> None:
-        # Raised on import, where `overridable` declares the range, so every run and test fails.
+        # Raised on import, where `make_overridable_field` declares the range, so every run and test fails.
         if math.isnan(self.lowest) or math.isnan(self.highest) or self.lowest > self.highest:
             raise ValueError(f"An override range needs its lowest at or below its highest: {self}")
         if math.isinf(self.lowest) and math.isinf(self.highest):
@@ -39,9 +39,11 @@ class OverrideRange:
         return f"{self.lowest:g}-{self.highest:g} {self.unit}"
 
 
-def overridable[T: (int, float)](default: T, *, lowest: float = -math.inf, highest: float = math.inf, unit: str) -> T:
-    """A tuning value's field that `--set` may override within its range (ADR-0116). `unit` is the value's, such
-    as "m", so a refusal names it.
+def make_overridable_field[T: (int, float)](
+    default: T, *, lowest: float = -math.inf, highest: float = math.inf, unit: str
+) -> T:
+    """Returns a tuning group's field whose value `--set` may override within its range (ADR-0116). `unit` is the
+    value's, such as "m", so a refusal names it.
 
     The default must be inside the range: one outside raises ValueError on import.
     """
@@ -59,8 +61,8 @@ class TuningGroup:
     """The group's name in the log, the recording and `--set`, such as "safety"."""
 
 
-def tuning_values(group: TuningGroup) -> tuple[tuple[str, float | int], ...]:
-    """Each of the group's values with its name, in the order the group declares them."""
+def get_tuning_values_for(group: TuningGroup) -> tuple[tuple[str, float | int], ...]:
+    """Returns each of the group's tuning values with its name, in the order the group declares them."""
     values: list[tuple[str, float | int]] = []
     for value_field in fields(group):
         value: object = getattr(group, value_field.name)
@@ -70,8 +72,9 @@ def tuning_values(group: TuningGroup) -> tuple[tuple[str, float | int], ...]:
     return tuple(values)
 
 
-def override_range(group: TuningGroup, name: str) -> OverrideRange | None:
-    """The override range of the group's value `name`, or None if it has none. Raises KeyError for no such value."""
+def get_override_range_for(group: TuningGroup, name: str) -> OverrideRange | None:
+    """Returns the override range of the group's tuning value `name`, or None if it has none. Raises KeyError if
+    the group has no value named `name`."""
     for value_field in fields(group):
         if value_field.name == name:
             found: object = value_field.metadata.get(_OVERRIDE_RANGE)

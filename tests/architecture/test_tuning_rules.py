@@ -135,7 +135,7 @@ def test_every_tuning_group_is_in_a_run() -> None:
     own_groups: tuple[TuningGroup, ...] = tuple(
         group for module in modules for group in getattr(module, "OWN_TUNING_DEFAULTS", ())
     )
-    in_a_run = {type(group) for group in (*SharedTuning().groups(), *own_groups)}
+    in_a_run = {type(group) for group in (*SharedTuning().get_groups(), *own_groups)}
 
     assert every_group, "the scan found no tuning group"
     assert every_group - in_a_run == set()

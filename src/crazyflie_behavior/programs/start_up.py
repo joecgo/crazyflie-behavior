@@ -27,11 +27,11 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.programs.console_output import console_output
-from crazyflie_behavior.programs.tuning_values import RunTuning, SharedTuning, tuning_with_overrides
+from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedTuning, build_flight_tuning
 from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroupRecord
 from crazyflie_behavior.recording.recorder import Recorder, read_code_version
 from crazyflie_behavior.timing.clock import Clock
-from crazyflie_behavior.tuning import TuningGroup, tuning_values
+from crazyflie_behavior.tuning import TuningGroup, get_tuning_values_for
 
 logger = logging.getLogger(__name__)
 
@@ -120,11 +120,11 @@ def add_set_option(parser: argparse.ArgumentParser) -> None:
 
 def tuning_for_run(
     parser: argparse.ArgumentParser, set_arguments: list[str], own: tuple[TuningGroup, ...]
-) -> RunTuning:
+) -> FlightTuning:
     """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
     connecting (ADR-0116)."""
     try:
-        return tuning_with_overrides(SharedTuning(), own, set_arguments)
+        return build_flight_tuning(SharedTuning(), own, set_arguments)
     except ValueError as error:
         parser.error(f"--set: {error}")
 
@@ -150,7 +150,7 @@ def run_program(
     drone: DroneInterface,
     tick_step: TickStep,
     clock: Clock,
-    tuning: RunTuning,
+    tuning: FlightTuning,
     recorder: Recorder | None = None,
 ) -> int:
     """Run a program: its log and its recording, then the tick loop between connecting and disconnecting.
@@ -168,7 +168,7 @@ def run_program(
             logger.info("%s", description)
             code_version = read_code_version()
             log_versions_and_tuning(code_version, tuning)
-            with _recording(recorder, program_name, log_file, code_version, tuning.records()):
+            with _recording(recorder, program_name, log_file, code_version, tuning.get_group_records()):
                 run_tick_loop(
                     drone,
                     tick_step,
@@ -193,7 +193,7 @@ def run_program(
     return EXIT_OK
 
 
-def log_versions_and_tuning(code_version: CodeVersion, tuning: RunTuning) -> None:
+def log_versions_and_tuning(code_version: CodeVersion, tuning: FlightTuning) -> None:
     """Log which code and libraries run, and every tuning value, one per line under its group's name (ADR-0115).
     A tuning override shows its default too (ADR-0116).
 
@@ -207,13 +207,15 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: RunTuning) -> Non
         platform.python_version(),
         _cflib_version(),
     )
-    for group in tuning.groups():
-        lines = "\n".join(_tuning_value_line(tuning, group, name, value) for name, value in tuning_values(group))
+    for group in tuning.get_groups():
+        lines = "\n".join(
+            _tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
+        )
         logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
 
 
-def _tuning_value_line(tuning: RunTuning, group: TuningGroup, name: str, value: float | int) -> str:
-    override = tuning.override_of(group.NAME, name)
+def _tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
+    override = tuning.get_override_for(group.NAME, name)
     marker = "" if override is None else f" (default {override.default!r})"
     return f"    {name} = {value!r}{marker}"
 

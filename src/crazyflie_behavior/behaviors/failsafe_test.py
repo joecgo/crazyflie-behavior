@@ -27,7 +27,7 @@ from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
 from crazyflie_behavior.safety.requests import Arm, CommandRequest, Land, TakeOff, Verdict
 from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.tuning import OverrideRange, TuningGroup, overridable, override_range
+from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ _HOVER_TEST_DEFAULTS = HoverTestTuning()
 
 def _hover_take_off_height_range() -> OverrideRange:
     """The hover test's take-off height range (ADR-0071), which the failsafe test's is."""
-    found = override_range(_HOVER_TEST_DEFAULTS, "take_off_height")
+    found = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
     if found is None:
         raise RuntimeError("The hover test's take-off height has no override range")
     return found
@@ -53,7 +53,7 @@ class FailsafeTestTuning(TuningGroup):
 
     NAME: ClassVar[str] = "failsafe_test"
 
-    take_off_height: float = overridable(
+    take_off_height: float = make_overridable_field(
         _HOVER_TEST_DEFAULTS.take_off_height,
         lowest=_HOVER_TAKE_OFF_HEIGHT_RANGE.lowest,
         highest=_HOVER_TAKE_OFF_HEIGHT_RANGE.highest,

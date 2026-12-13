@@ -37,7 +37,7 @@ from crazyflie_behavior.programs.start_up import (
     run_tick_loop,
     take_off_log_description,
 )
-from crazyflie_behavior.programs.tuning_values import RunTuning, SharedTuning
+from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedTuning
 from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     LastLine,
@@ -447,7 +447,7 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock:
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
 
-TEST_TUNING = RunTuning(replace(SharedTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
+TEST_TUNING = FlightTuning(replace(SharedTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
 """The default tuning groups, but for one value, so a test can tell the run's values from the defaults."""
 
 

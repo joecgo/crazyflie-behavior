@@ -6,9 +6,9 @@ from dataclasses import dataclass, replace
 import pytest
 from tests.default_tuning import HOVER_TEST_TUNING
 
-from crazyflie_behavior.programs.tuning_values import SharedTuning, TuningOverride, tuning_with_overrides
+from crazyflie_behavior.programs.tuning_values import SharedTuning, TuningOverride, build_flight_tuning
 from crazyflie_behavior.safety.safety_layer import SafetyTuning
-from crazyflie_behavior.tuning import overridable
+from crazyflie_behavior.tuning import make_overridable_field
 
 
 @pytest.mark.parametrize(
@@ -29,20 +29,22 @@ from crazyflie_behavior.tuning import overridable
 )
 def test_a_set_argument_is_refused_with_its_reason(arguments: list[str], reason: str) -> None:
     with pytest.raises(ValueError, match=re.escape(reason)):
-        tuning_with_overrides(SharedTuning(), (HOVER_TEST_TUNING,), arguments)
+        build_flight_tuning(SharedTuning(), (HOVER_TEST_TUNING,), arguments)
 
 
 @dataclass(frozen=True, slots=True)
 class SafetyTuningWithARange(SafetyTuning):
     """The safety group with a range on one value: no shared value has one yet."""
 
-    low_battery_voltage: float = overridable(SafetyTuning().low_battery_voltage, lowest=3.0, highest=3.4, unit="V")
+    low_battery_voltage: float = make_overridable_field(
+        SafetyTuning().low_battery_voltage, lowest=3.0, highest=3.4, unit="V"
+    )
 
 
 def test_a_set_shared_value_reaches_its_group_and_keeps_its_default() -> None:
     shared = replace(SharedTuning(), safety=SafetyTuningWithARange())
 
-    tuning = tuning_with_overrides(shared, (), ["safety.low_battery_voltage=3.3"])
+    tuning = build_flight_tuning(shared, (), ["safety.low_battery_voltage=3.3"])
 
     assert tuning.shared.safety.low_battery_voltage == 3.3
     assert tuning.overrides == (

@@ -12,7 +12,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import move_duration
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
-from crazyflie_behavior.tuning import override_range
+from crazyflie_behavior.tuning import get_override_range_for
 
 HOVER_DURATION = 2.0
 
@@ -277,7 +277,7 @@ SET_HEIGHT = 1.0
 
 
 def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_highest_target() -> None:
-    take_off_height_range = override_range(HOVER_TEST_TUNING, "take_off_height")
+    take_off_height_range = get_override_range_for(HOVER_TEST_TUNING, "take_off_height")
     assert take_off_height_range is not None
     # The initial climb's whole time limit, then the high-level climb from the final descent height (ADR-0077).
     slowest = TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit + move_duration(
