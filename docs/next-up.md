@@ -9,10 +9,9 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-13 (Pacific)
-- **Last commit:** review queue emptied into pull request #48, after
-  `70aa283` (the renames' records), `21fc1a7` (function names after the UE
-  coding standard, and local names after what they hold) and `1741c15`
-  (the tuning helpers renamed from Joe's comments on pull request #46).
+- **Last commit:** wrap-up records, after the fixes from pull request #48's
+  project review and `get_yes_or_no` renamed `format_yes_or_no`. All pushed.
+  Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
   the next milestone.
@@ -51,23 +50,16 @@ move the item, renumber "Next three", and update "Last commit" and
 - **#193:** closing only the radio link has no time limit (checked in source);
   a bench probe of the Crazyradio's USB calls when unplugged is committed, and
   the unplug bench test joined #185.
-- **Reviews:** pull requests #40 and #41 closed unmerged (Joe approved both
-  as is).
+- **Reviews:** pull requests #46 and #47 closed unmerged (Joe: done; he
+  approved #47); #40 and #41 closed unmerged (Joe approved both as is).
 - **#132, #176:** the test clocks call `pytest.fail`; `ARCHITECTURE.md`'s
   Threads bullet reworded.
 
 ## In progress
 
-Joe's review of everything after `e9e8733`, pull request #47:
-ADR-0117, built and reviewed (high, not max; six findings, all fixed; no
-fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
-
-Joe's review of everything after `9e69bec`, pull request #48: the tuning
-helpers renamed from his comments on pull request #46, the Names rule after
-the UE coding standard with 44 functions renamed, and local names
-after what they hold; reviewed at high with the fresh-context read (24
-findings: 9 fixed, 15 open, 13 of them in older code). Its packet is
-`drafts/review-packets/2026-12-13.md`, with explain-back E59.
+Nothing. Pull request #48 is closed. Of its project review's findings, the two
+glossary ones still wait for Joe's OK on the text. Explain-back E59 is
+unanswered.
 
 ## Next three
 
@@ -104,7 +96,7 @@ Also in Airworthy, order not set:
 
 ## Last reviewed
 
-`e9e8733`, pull request #46 (ADR-0115's phase 2, ADR-0116), closed
-2026-12-13 (Joe: done). The next code review covers everything after it.
+`70aa283`, pull request #48 (names after the UE coding standard), closed
+2026-12-13. The next code review covers everything after it.
 
-Review queue: nothing waiting (`docs/review-queue.md`).
+Review queue: see `docs/review-queue.md`.

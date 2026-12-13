@@ -554,7 +554,7 @@ times so far).
 - **Caught at:** my code review of pull request #46.
 - **Kind:** communication.
 - **Pattern:** vocabulary.
-- **Guard:** Q-58 (M-329). The second entry for it, so the ladder's second step: a test that makes it harder, if I choose one.
+- **Guard:** Q-58 (M-329). The second entry for it; the ladder's second step would be a test, and I chose none (2026-12-13), so the question stays.
 - **Takeaway:** a review question alone didn't hold; a name check needs reading each new name, not the diff as a whole.
 
 ### M-427, 2026-12-13: A verb table grouped names by first word, so a verb used as a noun passed as a domain verb
