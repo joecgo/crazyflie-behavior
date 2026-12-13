@@ -9,11 +9,10 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-13 (Pacific)
-- **Last commit:** the records for the renames, after `21fc1a7`
-  (function names after the UE coding standard, with the Names rule's verb
-  list, 44 functions renamed, and local names after what they hold) and
-  `1741c15` (the tuning helpers renamed from Joe's comments on pull
-  request #46). They go into a new pull request with a review packet.
+- **Last commit:** review queue emptied into pull request #48, after
+  `70aa283` (the renames' records), `21fc1a7` (function names after the UE
+  coding standard, and local names after what they hold) and `1741c15`
+  (the tuning helpers renamed from Joe's comments on pull request #46).
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
   the next milestone.
@@ -63,6 +62,13 @@ Joe's review of everything after `e9e8733`, pull request #47:
 ADR-0117, built and reviewed (high, not max; six findings, all fixed; no
 fresh-context read). Its packet is `drafts/review-packets/2026-12-12.md`.
 
+Joe's review of everything after `9e69bec`, pull request #48: the tuning
+helpers renamed from his comments on pull request #46, the Names rule after
+the UE coding standard with 44 functions renamed, and local names
+after what they hold; reviewed at high with the fresh-context read (24
+findings: 9 fixed, 15 open, 13 of them in older code). Its packet is
+`drafts/review-packets/2026-12-13.md`, with explain-back E59.
+
 ## Next three
 
 1. The mock runs the real take-off and landing code (#159, needs an ADR;
@@ -101,5 +107,4 @@ Also in Airworthy, order not set:
 `e9e8733`, pull request #46 (ADR-0115's phase 2, ADR-0116), closed
 2026-12-13 (Joe: done). The next code review covers everything after it.
 
-Review queue: five decisions: four from Joe's naming comments on pull
-request #46, and the Names rule after the UE coding standard (2026-12-13).
+Review queue: nothing waiting (`docs/review-queue.md`).
