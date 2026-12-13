@@ -82,10 +82,10 @@ durations, and commands that have no snapshot.
   keeps the library's name.
 
   Verbs for function names:
-  - **Reading and questions:** `get_` reads a value, or picks or formats
-    one from what it holds or is given, with no math beyond a check;
-    `is_`, `has_`, `can_` and `should_` ask a yes-or-no question (the
-    next bullet).
+  - **Reading and questions:** `get_` reads a value, or picks one from
+    what it holds or is given, with no math beyond a check; `is_`, `has_`,
+    `can_` and `should_` ask a yes-or-no question (the next bullet).
+  - **Text:** `format_` puts values into the text that shows them.
   - **Math and search:** `compute_` or `calculate_` derives a value from
     its inputs; `find_` searches and returns a match, often None;
     `query_` runs a structured check against data.
