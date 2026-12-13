@@ -2,7 +2,7 @@
 line comes (ADR-0100, ADR-0111)."""
 
 
-def get_yes_or_no(is_yes: bool) -> str:
+def format_yes_or_no(is_yes: bool) -> str:
     """The word "yes" or "no", for a log message."""
     return "yes" if is_yes else "no"
 

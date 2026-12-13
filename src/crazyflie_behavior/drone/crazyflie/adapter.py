@@ -39,7 +39,7 @@ from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
 from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.log_helpers import Streak, get_yes_or_no
+from crazyflie_behavior.log_helpers import Streak, format_yes_or_no
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
@@ -264,9 +264,9 @@ class CrazyflieAdapter(DroneInterface):
                 level,
                 "Arm requested. The drone status, %.2f s old: armed %s, can arm %s, locked %s.",
                 status.compute_age(snapshot.time),
-                get_yes_or_no(status.value.is_armed),
-                get_yes_or_no(status.value.can_arm),
-                get_yes_or_no(status.value.is_locked),
+                format_yes_or_no(status.value.is_armed),
+                format_yes_or_no(status.value.can_arm),
+                format_yes_or_no(status.value.is_locked),
             )
         self._commands.arm()
 
@@ -560,7 +560,7 @@ class CrazyflieAdapter(DroneInterface):
             logger.warning("The drone reports it's locked: it refuses to arm until it's power cycled.")
         else:
             logger.info(
-                "The drone reports not flying and isn't locked. Can arm: %s.", get_yes_or_no(status.value.can_arm)
+                "The drone reports not flying and isn't locked. Can arm: %s.", format_yes_or_no(status.value.can_arm)
             )
 
     def _wait_until(

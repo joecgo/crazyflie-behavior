@@ -48,7 +48,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
 | `tuning.py` | `TuningGroup`, the base of every tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116). Each group is a frozen dataclass beside the code that uses it, built once at start-up and passed in. |
-| `log_helpers.py` | Helpers for log messages: `get_yes_or_no` puts a value into words (ADR-0100), and `Streak` tells when a repeating condition is new, for a line once per streak (ADR-0111). |
+| `log_helpers.py` | Helpers for log messages: `format_yes_or_no` puts a value into words (ADR-0100), and `Streak` tells when a repeating condition is new, for a line once per streak (ADR-0111). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and `ReadingLimits`, the tuning group the safety layer and the adapters share (ADR-0115). |
 | `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |

@@ -18,7 +18,7 @@ import sys
 from collections.abc import Callable
 
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.log_helpers import get_yes_or_no
+from crazyflie_behavior.log_helpers import format_yes_or_no
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
     add_set_option,
@@ -97,8 +97,8 @@ def get_snapshot_summary(snapshot: Snapshot) -> str:
             snapshot.drone_status,
             now,
             lambda s: (
-                f"armed {get_yes_or_no(s.is_armed)}, flying {get_yes_or_no(s.is_flying)}, "
-                f"crashed {get_yes_or_no(s.is_crashed)}, tumbled {get_yes_or_no(s.is_tumbled)}"
+                f"armed {format_yes_or_no(s.is_armed)}, flying {format_yes_or_no(s.is_flying)}, "
+                f"crashed {format_yes_or_no(s.is_crashed)}, tumbled {format_yes_or_no(s.is_tumbled)}"
             ),
         ),
     ]

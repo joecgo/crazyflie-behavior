@@ -28,12 +28,12 @@ job and ends in `helpers`; there's no `utils.py`. It gets its rows in
 `ARCHITECTURE.md`: what it owns, and what it may import.
 
 The first is `log_helpers.py`, at the package root: helpers that put values
-into words for log messages, starting with `get_yes_or_no`. It imports nothing
+into words for log messages, starting with `format_yes_or_no`. It imports nothing
 from the project, so every layer may use it.
 
 ## Consequences
 
-- The adapter and the bench program call `log_helpers.get_yes_or_no`.
+- The adapter and the bench program call `log_helpers.format_yes_or_no`.
 - A fitness function fails if `log_helpers.py` imports anything from the
   project.
 - `docs/coding-style.md` keeps the rule's wording and points here.
