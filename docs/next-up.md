@@ -8,18 +8,26 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-13 (Pacific)
-- **Last commit:** the review queue emptied into pull request #49, after
-  `a691090` (the record of the project review of `70aa283..8178ea5`) and
-  `8178ea5` (the `format_` verb in the Names rule). All pushed.
-  Uncommitted: the records of closing #49 (`REVIEW.md`,
-  this page).
-- **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
-  and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
-  the next milestone.
+- **Date:** 2026-12-14 (Pacific)
+- **Last commit:** the records of pull request #54 and pull request #55, after `09e8ab8`,
+  the merge of main's tour chapter 3 (pull requests 50 to 52). All pushed.
+  Uncommitted: none.
+- **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
+  came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
+  hang) is open.
 
 ## Done last
 
+- **The fix pass for pull request #49's 31 findings** (Joe: "All 31, your
+  calls first"), and its project review (high, fresh, 25 findings: 21 fixed,
+  2 kept as built by Joe's call, 2 open). In review as pull request #54 and pull request #55,
+  with one packet `drafts/review-packets/2026-12-14.md`. The mock's level-out
+  keeps the vertical speed until the motor cut; the floor stops a descent;
+  every floor height is 1 cm. Glossary: Wait slice, Level-out (new),
+  Zero-thrust setpoint, Streak, Drone lock, Log block, Diagnostic block. The fresh read's items in older
+  code: its three false claims and the hard-to-read docstrings fixed, the rest
+  dropped by Joe's rules, now in `docs/coding-style.md` (a name can leave
+  detail to its docstring; everyday words keep their everyday sense).
 - **#199, function names after the UE coding standard** (Joe, 2026-12-13):
   a function's name starts with a verb, from a list in `coding-style.md`
   where one fits (domain verbs need no approval; Joe checks names in his
@@ -59,9 +67,11 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Nothing. Pull request #49's project-review findings are still open, posted as
-its comments. Explain-backs E59 and E60 are unanswered, and pull request
-#48's two glossary findings still wait for Joe's OK on the text.
+Pull request #54 and pull request #55 wait for Joe's review (one packet for both). Explain-backs E59, E60 and E61 are
+unanswered (E61 is in pull request #54's packet), and pull request #48's two glossary
+findings still wait for Joe's OK on the text. Two commits on main fail two
+architecture tests each on their own (`995e57a`, `4464d89`; the next commits
+pass): left as they are, Joe's call.
 
 ## Next three
 
