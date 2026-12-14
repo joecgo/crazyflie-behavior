@@ -19,15 +19,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TOUR_ROOT = REPO_ROOT / "docs" / "tour"
 REPOSITORY_URL = "https://github.com/joecgo/crazyflie-behavior"
 PINNED_LINK = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<commit>[0-9a-f]{40})/")
-"""A link pinned to a full commit hash, as the link test reads it."""
+"""A link pinned to a full commit hash, as tests/docs/test_tour_links.py reads it."""
 
-ADAPTER = "src/crazyflie_behavior/drone/crazyflie/"
+ADAPTER_FOLDER = "src/crazyflie_behavior/drone/crazyflie/"
 SAFETY_LAYER = "src/crazyflie_behavior/safety/safety_layer.py"
 GLOSSARY = "docs/glossary.md"
 
 
 class TourNumbersError(Exception):
-    """A page or the code can't give the tour a number it names."""
+    """A page or the code can't give the tour a number it names, or a git command failed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,32 +45,32 @@ CONSTANTS = (
     ConstantSpec("TOUCHDOWN_DOWN_RANGE", "src/crazyflie_behavior/drone/interface.py", "m"),
     ConstantSpec("FLOW_VELOCITY_UNCERTAINTY", "src/crazyflie_behavior/drone/interface.py", "m/s"),
     ConstantSpec("STALE_AFTER", "src/crazyflie_behavior/drone/interface.py", "s"),
-    ConstantSpec("INITIAL_CLIMB_SPEED", ADAPTER + "bad_flow_zone.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_SPEED", ADAPTER + "bad_flow_zone.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_HEIGHT", ADAPTER + "bad_flow_zone.py", "m"),
-    ConstantSpec("INITIAL_CLIMB_TIME_LIMIT", ADAPTER + "bad_flow_zone.py", "s"),
-    ConstantSpec("LANDING_APPROACH_AIM_BELOW", ADAPTER + "take_off_and_landing.py", "m"),
-    ConstantSpec("LANDING_APPROACH_BACKUP", ADAPTER + "take_off_and_landing.py", "s"),
-    ConstantSpec("VERTICAL_SPEED", ADAPTER + "take_off_and_landing.py", "m/s"),
-    ConstantSpec("HOVER_SETTLE_DURATION", ADAPTER + "take_off_and_landing.py", "s"),
-    ConstantSpec("MIN_MOVE_DURATION", ADAPTER + "take_off_and_landing.py", "s"),
-    ConstantSpec("TAKE_OFF_STATUS_GRACE", ADAPTER + "take_off_and_landing.py", "s"),
-    ConstantSpec("TOUCHDOWN_HOLD", ADAPTER + "touchdown.py", "s"),
-    ConstantSpec("RECENT_WINDOW", ADAPTER + "touchdown.py", "s"),
-    ConstantSpec("SLOW_DESCENT_SPEED", ADAPTER + "touchdown.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_MARGIN", ADAPTER + "touchdown.py", "s"),
-    ConstantSpec("HEIGHT_IF_UNKNOWN", ADAPTER + "touchdown.py", "m"),
-    ConstantSpec("STATE_PERIOD_MS", ADAPTER + "log_blocks.py", "ms"),
-    ConstantSpec("DOWN_RANGE_PERIOD_MS", ADAPTER + "log_blocks.py", "ms"),
-    ConstantSpec("MULTIRANGER_PERIOD_MS", ADAPTER + "log_blocks.py", "ms"),
-    ConstantSpec("BATTERY_PERIOD_MS", ADAPTER + "log_blocks.py", "ms"),
-    ConstantSpec("LOG_TIMESTAMP_RANGE_MS", ADAPTER + "conversions.py", "ms"),
-    ConstantSpec("LINK_TIME_LIMIT", ADAPTER + "link.py", "s"),
-    ConstantSpec("PARAMETERS_TIME_LIMIT", ADAPTER + "link.py", "s"),
-    ConstantSpec("FIRST_TELEMETRY_TIME_LIMIT", ADAPTER + "adapter.py", "s"),
-    ConstantSpec("NOT_FLYING_TIME_LIMIT", ADAPTER + "adapter.py", "s"),
-    ConstantSpec("WAIT_AFTER_SILENCE", ADAPTER + "adapter.py", "s"),
-    ConstantSpec("WAIT_SLICE", ADAPTER + "time_limit.py", "s"),
+    ConstantSpec("INITIAL_CLIMB_SPEED", ADAPTER_FOLDER + "bad_flow_zone.py", "m/s"),
+    ConstantSpec("FINAL_DESCENT_SPEED", ADAPTER_FOLDER + "bad_flow_zone.py", "m/s"),
+    ConstantSpec("FINAL_DESCENT_HEIGHT", ADAPTER_FOLDER + "bad_flow_zone.py", "m"),
+    ConstantSpec("INITIAL_CLIMB_TIME_LIMIT", ADAPTER_FOLDER + "bad_flow_zone.py", "s"),
+    ConstantSpec("LANDING_APPROACH_AIM_BELOW", ADAPTER_FOLDER + "take_off_and_landing.py", "m"),
+    ConstantSpec("LANDING_APPROACH_BACKUP", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
+    ConstantSpec("VERTICAL_SPEED", ADAPTER_FOLDER + "take_off_and_landing.py", "m/s"),
+    ConstantSpec("HOVER_SETTLE_DURATION", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
+    ConstantSpec("MIN_MOVE_DURATION", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
+    ConstantSpec("TAKE_OFF_STATUS_GRACE", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
+    ConstantSpec("TOUCHDOWN_HOLD", ADAPTER_FOLDER + "touchdown.py", "s"),
+    ConstantSpec("RECENT_WINDOW", ADAPTER_FOLDER + "touchdown.py", "s"),
+    ConstantSpec("SLOW_DESCENT_SPEED", ADAPTER_FOLDER + "touchdown.py", "m/s"),
+    ConstantSpec("FINAL_DESCENT_MARGIN", ADAPTER_FOLDER + "touchdown.py", "s"),
+    ConstantSpec("HEIGHT_IF_UNKNOWN", ADAPTER_FOLDER + "touchdown.py", "m"),
+    ConstantSpec("STATE_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
+    ConstantSpec("DOWN_RANGE_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
+    ConstantSpec("MULTIRANGER_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
+    ConstantSpec("BATTERY_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
+    ConstantSpec("LOG_TIMESTAMP_RANGE_MS", ADAPTER_FOLDER + "conversions.py", "ms"),
+    ConstantSpec("LINK_TIME_LIMIT", ADAPTER_FOLDER + "link.py", "s"),
+    ConstantSpec("PARAMETERS_TIME_LIMIT", ADAPTER_FOLDER + "link.py", "s"),
+    ConstantSpec("FIRST_TELEMETRY_TIME_LIMIT", ADAPTER_FOLDER + "adapter.py", "s"),
+    ConstantSpec("NOT_FLYING_TIME_LIMIT", ADAPTER_FOLDER + "adapter.py", "s"),
+    ConstantSpec("WAIT_AFTER_SILENCE", ADAPTER_FOLDER + "adapter.py", "s"),
+    ConstantSpec("WAIT_SLICE", ADAPTER_FOLDER + "time_limit.py", "s"),
     ConstantSpec("TICK_RATE", "src/crazyflie_behavior/loop/tick_loop.py", "Hz"),
     ConstantSpec("BATTERY_STALE_AFTER", SAFETY_LAYER, "s"),
     ConstantSpec("LOW_BATTERY_VOLTAGE", SAFETY_LAYER, "V"),
@@ -156,7 +156,8 @@ class CodeConstant:
     unit: str
     value: float
     code: str
-    """The assignment as written, such as `STALE_AFTER = 0.25`."""
+    """The assignment as the tour shows it, such as `STALE_AFTER = 0.25`: the name and the value as written,
+    without a type annotation."""
     first_line: int
     last_line: int
     """The end of its docstring, or of the assignment when it has none."""
@@ -223,7 +224,7 @@ def evaluate(node: ast.expr, names: Mapping[str, float]) -> float:
     raise TourNumbersError(f"not a number the tour can work out: {ast.unparse(node)}")
 
 
-def _find_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
+def _get_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     """The name and value of a top-level `NAME = value` or `NAME: type = value`."""
     if isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name):
         return statement.targets[0].id, statement.value
@@ -249,7 +250,7 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     found = [
         (index, assignment[1])
         for index, statement in enumerate(body)
-        if (assignment := _find_assignment(statement)) is not None and assignment[0] == spec.name
+        if (assignment := _get_assignment(statement)) is not None and assignment[0] == spec.name
     ]
     if len(found) != 1:
         raise TourNumbersError(f"{spec.path}: {spec.name} is assigned {len(found)} times at the top level, not once")
@@ -271,14 +272,15 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     )
 
 
-def work_out(spec: FormulaSpec, constants: Mapping[str, CodeConstant]) -> FormulaValue:
+def compute_formula_value(spec: FormulaSpec, constants: Mapping[str, CodeConstant]) -> FormulaValue:
+    """`spec`'s value from `constants`, and its formula written out with their values."""
     tree = ast.parse(spec.formula, mode="eval")
     uses = get_formula_names(spec)
     missing = [name for name in uses if name not in constants]
     if missing:
         raise TourNumbersError(f"the formula {spec.key} uses constants the tour doesn't read: {', '.join(missing)}")
     value = evaluate(tree.body, {name: constants[name].value for name in uses})
-    worked = re.sub(r"\b[A-Z][A-Z0-9_]*\b", lambda match: get_constant_text(constants[match.group(0)]), spec.formula)
+    worked = re.sub(r"\b[A-Z][A-Z0-9_]*\b", lambda match: format_constant(constants[match.group(0)]), spec.formula)
     description = " ".join(spec.description.split())
     return FormulaValue(spec.key, spec.formula, spec.unit, value, worked, uses, description, spec.digits)
 
@@ -288,7 +290,7 @@ def count_lines(source: str) -> int:
     return source.count("\n") + (0 if source.endswith("\n") or not source else 1)
 
 
-def get_plain_text(markdown: str) -> str:
+def strip_markdown(markdown: str) -> str:
     """Markdown as a pop-up shows it: a link's text without its target, and no code or emphasis marks."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
     text = text.replace("`", "")
@@ -318,43 +320,43 @@ def read_glossary(source: str) -> dict[str, str]:
         name = term.group("term")
         if name in terms:
             raise TourNumbersError(f"{GLOSSARY} defines {name} twice")
-        terms[name] = get_plain_text(cells[2])
+        terms[name] = strip_markdown(cells[2])
     return terms
 
 
 # --- Writing numbers ------------------------------------------------------------------------------------------
 
 
-def get_number_text(value: float) -> str:
-    """The shortest plain form: 1 not 1.0, 0.1 not 0.09999999999999999, and thousands with commas."""
+def format_number(value: float) -> str:
+    """The shortest plain form: 1 not 1.0, 0.1 not 0.09999999999999999, and a whole number's thousands with commas."""
     rounded = round(value, 6)
     if rounded == int(rounded):
         return f"{int(rounded):,}"
     return f"{rounded:g}"
 
 
-def get_constant_text(constant: CodeConstant) -> str:
-    return f"{get_number_text(constant.value)} {constant.unit}"
+def format_constant(constant: CodeConstant) -> str:
+    return f"{format_number(constant.value)} {constant.unit}"
 
 
-def get_formula_text(formula: FormulaValue) -> str:
+def format_formula_value(formula: FormulaValue) -> str:
     value = formula.value if formula.digits is None else round(formula.value, formula.digits)
-    return f"{get_number_text(value)} {formula.unit}"
+    return f"{format_number(value)} {formula.unit}"
 
 
 FORMS: Mapping[str, tuple[str | None, Callable[[float], str]]] = {
-    "number": (None, get_number_text),
-    "hz": ("ms", lambda ms: f"{get_number_text(1000 / ms)} Hz"),
-    "s": ("ms", lambda ms: f"{get_number_text(ms / 1000)} s"),
-    "cm": ("m", lambda m: f"{get_number_text(m * 100)} cm"),
+    "number": (None, format_number),
+    "hz": ("ms", lambda ms: f"{format_number(1000 / ms)} Hz"),
+    "s": ("ms", lambda ms: f"{format_number(ms / 1000)} s"),
+    "cm": ("m", lambda m: f"{format_number(m * 100)} cm"),
     "hours": ("ms", lambda ms: f"{ms / 3_600_000:.1f} hours"),
 }
 """Other ways a page may show a constant (`data-form`): each needs the constant's unit, or any unit for None."""
 
 
-def get_shown_text(constant: CodeConstant, form: str | None) -> str:
+def format_constant_in_form(constant: CodeConstant, form: str | None) -> str:
     if form is None:
-        return get_constant_text(constant)
+        return format_constant(constant)
     if form not in FORMS:
         raise TourNumbersError(f'{constant.name}: no form "{form}"; the forms are {", ".join(FORMS)}')
     unit, write = FORMS[form]
@@ -363,7 +365,7 @@ def get_shown_text(constant: CodeConstant, form: str | None) -> str:
     return write(constant.value)
 
 
-def get_code_url(commit: str, constants: list[CodeConstant]) -> str:
+def make_code_url(commit: str, constants: list[CodeConstant]) -> str:
     """A link to the constants' lines, from the first assignment to the end of the last docstring."""
     first = min(constant.first_line for constant in constants)
     last = max(constant.last_line for constant in constants)
@@ -371,7 +373,7 @@ def get_code_url(commit: str, constants: list[CodeConstant]) -> str:
     return f"{REPOSITORY_URL}/blob/{commit}/{constants[0].path}#{lines}"
 
 
-def get_code_label(constants: list[CodeConstant]) -> str:
+def format_code_label(constants: list[CodeConstant]) -> str:
     """The file's name and the lines the constants are assigned on, such as `log_blocks.py 39-45`."""
     first = min(constant.first_line for constant in constants)
     last = max(constant.first_line for constant in constants)
@@ -379,15 +381,15 @@ def get_code_label(constants: list[CodeConstant]) -> str:
     return f"{name} {first}" if first == last else f"{name} {first}-{last}"
 
 
-def get_adr_url(numbers: TourNumbers, adr: str) -> str:
+def make_adr_url(numbers: TourNumbers, adr: str) -> str:
     if adr not in numbers.adr_files:
         raise TourNumbersError(f"ADR-{adr} has no file in docs/decisions/ at {numbers.commit[:7]}")
     return f"{REPOSITORY_URL}/blob/{numbers.commit}/docs/decisions/{numbers.adr_files[adr]}"
 
 
-def get_numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
-    """What tour.js reads: every constant and formula, with its text, code, link and description, and the
-    definition of each of `terms`."""
+def build_numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
+    """What tour.js reads: every constant and formula, with its text, code, link and description, a link to each
+    ADR their descriptions cite, and the definition of each of `terms`."""
     descriptions = [c.description for c in numbers.constants.values()] + [
         f.description for f in numbers.formulas.values()
     ]
@@ -397,18 +399,18 @@ def get_numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
         "constants": {
             constant.name: {
                 "value": constant.value,
-                "text": get_constant_text(constant),
+                "text": format_constant(constant),
                 "code": constant.code,
                 "description": constant.description,
-                "url": get_code_url(numbers.commit, [constant]),
-                "label": get_code_label([constant]),
+                "url": make_code_url(numbers.commit, [constant]),
+                "label": format_code_label([constant]),
             }
             for constant in numbers.constants.values()
         },
         "formulas": {
             formula.key: {
                 "value": formula.value,
-                "text": get_formula_text(formula),
+                "text": format_formula_value(formula),
                 "formula": formula.formula,
                 "worked": formula.worked,
                 "uses": list(formula.uses),
@@ -416,7 +418,7 @@ def get_numbers_json(numbers: TourNumbers, terms: Iterable[str]) -> str:
             }
             for formula in numbers.formulas.values()
         },
-        "adrs": {f"ADR-{adr}": get_adr_url(numbers, adr) for adr in sorted(cited)},
+        "adrs": {f"ADR-{adr}": make_adr_url(numbers, adr) for adr in sorted(cited)},
         "terms": {term: numbers.terms[term] for term in sorted(terms)},
     }
     return json.dumps(data, indent=1, ensure_ascii=False).replace("</", "<\\/")
@@ -435,7 +437,7 @@ _NUMBERS_SCRIPT = re.compile(r'(<script type="application/json" id="tour-numbers
 _MODULE_LINES = re.compile(r'<span(?P<attrs>\s[^>]*?\bdata-module-lines="(?P<path>[^"]*)"[^>]*)>[^<]*</span>')
 """A module's length in lines, as a number."""
 _MODULE_BAR = re.compile(r'<i(?P<attrs>\s[^>]*?\bdata-module-bar="(?P<path>[^"]*)"[^>]*)>\s*</i>')
-"""A bar as long as a module, beside the longest module with a bar on the page."""
+"""A bar as long as a module, relative to the longest module with a bar on the page."""
 _MODULE_PATH = re.compile(r'\bdata-module-(?:lines|bar)="([^"]*)"')
 _DOTTED_TERM = re.compile(r'\bdata-term="([^"]*)"')
 """A glossary term the page dots, whose pop-up shows its definition."""
@@ -449,24 +451,24 @@ def get_pinned_commit(page: str) -> str:
     return commits[0]
 
 
-def _get_number_element(match: re.Match[str], numbers: TourNumbers) -> str:
+def _format_number_element(match: re.Match[str], numbers: TourNumbers) -> str:
     attributes = dict(_ATTRIBUTE.findall(match.group("attrs")))
     if "data-formula" in attributes:
         key = attributes["data-formula"]
         if key not in numbers.formulas or "data-form" in attributes:
             raise TourNumbersError(f'no formula "{key}" in tools/tour_numbers.py, or it has a data-form it can\'t take')
         formula = numbers.formulas[key]
-        text = get_formula_text(formula)
+        text = format_formula_value(formula)
     else:
         name = attributes["data-const"]
         if name not in numbers.constants:
             raise TourNumbersError(f"the page shows {name}, which tools/tour_numbers.py doesn't read")
-        text = get_shown_text(numbers.constants[name], attributes.get("data-form"))
+        text = format_constant_in_form(numbers.constants[name], attributes.get("data-form"))
     # A number never wraps away from its unit.
     return f"<{match.group('tag')}{match.group('attrs')}>{text.replace(' ', '&nbsp;')}</{match.group('tag')}>"
 
 
-def _get_constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
+def _format_constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
     attrs = match.group("attrs")
     names = dict(_ATTRIBUTE.findall(attrs))["data-const-link"].split()
     unknown = [name for name in names if name not in numbers.constants]
@@ -477,8 +479,8 @@ def _get_constant_link(match: re.Match[str], numbers: TourNumbers) -> str:
         raise TourNumbersError(f"one link can't span two files: {' '.join(names)}")
     if 'href="' not in attrs:
         raise TourNumbersError(f"the link to {' '.join(names)} has no href")
-    attrs = re.sub(r'href="[^"]*"', f'href="{get_code_url(numbers.commit, constants)}"', attrs)
-    return f"<a{attrs}>{get_code_label(constants)}</a>"
+    attrs = re.sub(r'href="[^"]*"', f'href="{make_code_url(numbers.commit, constants)}"', attrs)
+    return f"<a{attrs}>{format_code_label(constants)}</a>"
 
 
 def find_page_modules(page: str) -> list[str]:
@@ -486,14 +488,14 @@ def find_page_modules(page: str) -> list[str]:
     return sorted(set(_MODULE_PATH.findall(page)))
 
 
-def _count_module_lines(path: str, numbers: TourNumbers) -> int:
+def _get_module_line_count(path: str, numbers: TourNumbers) -> int:
     if path not in numbers.module_lines:
         raise TourNumbersError(f"the page shows the length of {path}, which tools/tour_numbers.py didn't count")
     return numbers.module_lines[path]
 
 
-def _get_module_bar(match: re.Match[str], numbers: TourNumbers, longest: int) -> str:
-    width = get_number_text(round(100 * _count_module_lines(match.group("path"), numbers) / longest, 1))
+def _format_module_bar(match: re.Match[str], numbers: TourNumbers, longest: int) -> str:
+    width = format_number(round(100 * _get_module_line_count(match.group("path"), numbers) / longest, 1))
     attrs = re.sub(r'\s+style="[^"]*"', "", match.group("attrs"))
     return f'<i{attrs} style="width:{width}%"></i>'
 
@@ -501,14 +503,14 @@ def _get_module_bar(match: re.Match[str], numbers: TourNumbers, longest: int) ->
 def _write_module_lengths(page: str, numbers: TourNumbers) -> str:
     page = _MODULE_LINES.sub(
         lambda match: (
-            f"<span{match.group('attrs')}>{get_number_text(_count_module_lines(match.group('path'), numbers))}</span>"
+            f"<span{match.group('attrs')}>{format_number(_get_module_line_count(match.group('path'), numbers))}</span>"
         ),
         page,
     )
-    bars = [_count_module_lines(match.group("path"), numbers) for match in _MODULE_BAR.finditer(page)]
+    bars = [_get_module_line_count(match.group("path"), numbers) for match in _MODULE_BAR.finditer(page)]
     if not bars:
         return page
-    return _MODULE_BAR.sub(lambda match: _get_module_bar(match, numbers, max(bars)), page)
+    return _MODULE_BAR.sub(lambda match: _format_module_bar(match, numbers, max(bars)), page)
 
 
 def find_dotted_terms(page: str, numbers: TourNumbers) -> set[str]:
@@ -528,10 +530,10 @@ def render_page(page: str, numbers: TourNumbers) -> str:
     `numbers`."""
     if len(_NUMBERS_SCRIPT.findall(page)) != 1:
         raise TourNumbersError('a page needs one <script type="application/json" id="tour-numbers">')
-    page = _NUMBER_ELEMENT.sub(lambda match: _get_number_element(match, numbers), page)
-    page = _CONSTANT_LINK.sub(lambda match: _get_constant_link(match, numbers), page)
+    page = _NUMBER_ELEMENT.sub(lambda match: _format_number_element(match, numbers), page)
+    page = _CONSTANT_LINK.sub(lambda match: _format_constant_link(match, numbers), page)
     page = _write_module_lengths(page, numbers)
-    written = get_numbers_json(numbers, find_dotted_terms(page, numbers))
+    written = build_numbers_json(numbers, find_dotted_terms(page, numbers))
     return _NUMBERS_SCRIPT.sub(lambda match: f"{match.group(1)}\n{written}\n{match.group(3)}", page)
 
 
@@ -549,7 +551,7 @@ def run_git(*args: str) -> str:
 def find_assigned_names(source: str) -> set[str]:
     """The names a module's source assigns at the top level."""
     return {
-        assignment[0] for statement in ast.parse(source).body if (assignment := _find_assignment(statement)) is not None
+        assignment[0] for statement in ast.parse(source).body if (assignment := _get_assignment(statement)) is not None
     }
 
 
@@ -560,7 +562,8 @@ def get_formula_names(spec: FormulaSpec) -> tuple[str, ...]:
 
 
 def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
-    """Every constant, formula and glossary term the tour shows, and the lengths of `modules`, read at `commit`.
+    """Every constant, formula and glossary term the tour shows, the ADRs' file names, and the lengths of
+    `modules`, read at `commit`.
 
     A constant the code doesn't have at `commit`, because it came later or was renamed, is left out, and so is a
     formula using one; a page pinned there that shows it still raises, in render_page.
@@ -573,7 +576,9 @@ def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
         if spec.path in sources and spec.name in find_assigned_names(sources[spec.path])
     }
     formulas = {
-        spec.key: work_out(spec, constants) for spec in FORMULAS if set(get_formula_names(spec)) <= set(constants)
+        spec.key: compute_formula_value(spec, constants)
+        for spec in FORMULAS
+        if set(get_formula_names(spec)) <= set(constants)
     }
     adr_files: dict[str, str] = {}
     for line in run_git("ls-tree", "--name-only", commit, "docs/decisions/").splitlines():

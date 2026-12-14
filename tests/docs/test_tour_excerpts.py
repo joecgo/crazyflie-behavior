@@ -11,13 +11,13 @@ import pytest
 from tools.tour_excerpts import (
     TourExcerptsError,
     excerpt_code,
-    holder_name,
+    find_holder_name,
+    get_written_page,
     parse_spec,
+    read_source_at,
     render_page,
-    source_at,
-    written_page,
 )
-from tools.tour_numbers import TOUR_ROOT, get_pinned_commit, find_tour_pages
+from tools.tour_numbers import TOUR_ROOT, find_tour_pages, get_pinned_commit
 
 FAKE_COMMIT = "0" * 40
 FAKE_SOURCE_URL = f"https://github.com/joecgo/crazyflie-behavior/blob/{FAKE_COMMIT}/src/gauge.py"
@@ -82,7 +82,7 @@ def test_every_tour_page_matches_what_tools_tour_excerpts_writes() -> None:
     pages = find_tour_pages()
     assert pages, f"no pages in {TOUR_ROOT}"
     for path in pages:
-        page, written = written_page(path)
+        page, written = get_written_page(path)
         stale = list(difflib.unified_diff(page.splitlines(), written.splitlines(), lineterm="", n=0))
         assert stale == [], (
             f"{path.name} is out of date: run .venv\\Scripts\\python tools/tour_excerpts.py\n" + "\n".join(stale[:12])
@@ -185,7 +185,7 @@ def test_a_file_missing_at_the_pinned_commit_raises() -> None:
     commit = get_pinned_commit((TOUR_ROOT / "adapter.html").read_text(encoding="utf-8"))
 
     with pytest.raises(TourExcerptsError, match=re.escape("no/such/module.py")):
-        source_at(commit, "no/such/module.py")
+        read_source_at(commit, "no/such/module.py")
 
 
 # --- The class or function holding it --------------------------------------------------------------------------
@@ -215,20 +215,20 @@ def test_a_file_missing_at_the_pinned_commit_raises() -> None:
     ],
 )
 def test_the_holder_is_the_innermost_class_or_function_holding_every_line(spec: str, holder: str | None) -> None:
-    assert holder_name(SOURCE, parse_spec(spec)) == holder
+    assert find_holder_name(SOURCE, parse_spec(spec)) == holder
 
 
 def test_an_async_function_is_a_function() -> None:
-    assert holder_name("async def wait() -> None:\n    pass\n", parse_spec("src/wait.py:2")) == "wait()"
+    assert find_holder_name("async def wait() -> None:\n    pass\n", parse_spec("src/wait.py:2")) == "wait()"
 
 
 def test_a_file_that_isnt_python_has_no_holder() -> None:
-    assert holder_name("def notes(:\n", parse_spec("docs/notes.md:1")) is None
+    assert find_holder_name("def notes(:\n", parse_spec("docs/notes.md:1")) is None
 
 
 def test_python_the_parser_cant_read_raises() -> None:
     with pytest.raises(TourExcerptsError, match="can't read"):
-        holder_name("x = = 1\n", parse_spec("src/broken.py:1"))
+        find_holder_name("x = = 1\n", parse_spec("src/broken.py:1"))
 
 
 # --- Pages -----------------------------------------------------------------------------------------------------

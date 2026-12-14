@@ -18,9 +18,7 @@ WHOLE_DOCS = ("docs/glossary.md", "ARCHITECTURE.md")
 CODE_FOLDERS = ("src", "tests", "tools")
 SKIPPED_NEXT_UP_SECTION = "## Done last"
 ROW_NUMBER = re.compile(r"(?<![\w/])#(?P<number>[0-9]+)\b")
-PULL_REQUEST = re.compile(
-    r"\[[^\]]*\]\(https://github\.com/[^)\s]*/pull/[^)]*\)|[Pp]ull\s+requests?\s+#[0-9]+"
-)
+PULL_REQUEST = re.compile(r"\[[^\]]*\]\(https://github\.com/[^)\s]*/pull/[^)]*\)|[Pp]ull\s+requests?\s+#[0-9]+")
 """A GitHub link to a pull request, or the words "pull request" before its number, even across two lines."""
 CELL_BORDER = re.compile(r"(?<!\\)\|")
 TODO_MARK = "TODO:"

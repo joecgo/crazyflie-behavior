@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 import pytest
-from tools.tour_numbers import TOUR_ROOT, load_numbers, get_pinned_commit, find_tour_pages
+from tools.tour_numbers import TOUR_ROOT, find_tour_pages, get_pinned_commit, load_numbers
 
 SKIPPED_TAGS = frozenset(
     {"a", "button", "summary", "h1", "h2", "h3", "h4", "h5", "h6", "th", "code", "pre", "script", "style", "svg"}

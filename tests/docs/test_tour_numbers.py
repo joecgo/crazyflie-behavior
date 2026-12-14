@@ -17,18 +17,18 @@ from tools.tour_numbers import (
     FormulaSpec,
     TourNumbers,
     TourNumbersError,
-    find_assigned_names,
+    compute_formula_value,
     count_lines,
+    find_assigned_names,
+    find_tour_pages,
+    format_constant_in_form,
     get_formula_names,
-    load_numbers,
     get_pinned_commit,
+    get_written_page,
+    load_numbers,
     read_constant,
     read_glossary,
     render_page,
-    get_shown_text,
-    find_tour_pages,
-    work_out,
-    get_written_page,
 )
 
 FAKE_COMMIT = "0" * 40
@@ -74,7 +74,7 @@ def constant(name: str, unit: str) -> CodeConstant:
 
 def fake_numbers() -> TourNumbers:
     constants = {c.name: c for c in (constant("SPEED", "m/s"), constant("PERIOD_MS", "ms"), constant("RANGE_MS", "ms"))}
-    halved = work_out(FormulaSpec("halved", "SPEED / 2", "m/s", "Half the speed."), constants)
+    halved = compute_formula_value(FormulaSpec("halved", "SPEED / 2", "m/s", "Half the speed."), constants)
     return TourNumbers(
         FAKE_COMMIT,
         constants,
@@ -217,7 +217,9 @@ def test_a_formula_is_worked_out_from_the_constants() -> None:
 
 def test_a_formula_with_digits_shows_its_value_rounded_and_keeps_it_exact() -> None:
     constants = fake_numbers().constants
-    thirds = work_out(FormulaSpec("thirds", "SPEED / 3", "m/s", "A third of the speed.", digits=2), constants)
+    thirds = compute_formula_value(
+        FormulaSpec("thirds", "SPEED / 3", "m/s", "A third of the speed.", digits=2), constants
+    )
     numbers = TourNumbers(FAKE_COMMIT, constants, {"thirds": thirds}, fake_numbers().adr_files, {}, {})
 
     written = render_page(fake_page('<span data-formula="thirds">?</span>'), numbers)
@@ -228,7 +230,7 @@ def test_a_formula_with_digits_shows_its_value_rounded_and_keeps_it_exact() -> N
 
 def test_a_formula_with_a_constant_the_tour_doesnt_read_raises() -> None:
     with pytest.raises(TourNumbersError, match="OTHER"):
-        work_out(FormulaSpec("x", "SPEED + OTHER", "m/s", ""), fake_numbers().constants)
+        compute_formula_value(FormulaSpec("x", "SPEED + OTHER", "m/s", ""), fake_numbers().constants)
 
 
 @pytest.mark.parametrize(
@@ -268,19 +270,19 @@ def test_a_term_defined_twice_raises() -> None:
     ],
 )
 def test_a_constant_is_shown_in_its_form(name: str, form: str | None, expected: str) -> None:
-    assert get_shown_text(fake_numbers().constants[name], form) == expected
+    assert format_constant_in_form(fake_numbers().constants[name], form) == expected
 
 
 def test_a_length_is_shown_in_centimeters() -> None:
     aim = read_constant("AIM = 0.05\n", ConstantSpec("AIM", "src/module.py", "m"))
 
-    assert get_shown_text(aim, "cm") == "5 cm"
+    assert format_constant_in_form(aim, "cm") == "5 cm"
 
 
 @pytest.mark.parametrize("form", ["hz", "cm", "furlongs"])
 def test_a_form_for_another_unit_or_no_form_raises(form: str) -> None:
     with pytest.raises(TourNumbersError):
-        get_shown_text(fake_numbers().constants["SPEED"], form)
+        format_constant_in_form(fake_numbers().constants["SPEED"], form)
 
 
 # --- Pages -----------------------------------------------------------------------------------------------------

@@ -35,7 +35,7 @@ line-length = 120
 target-version = "py312"
 src = ["src", "tests", "tools", "analysis"]
 # Docs quote cflib's own examples in cflib's style; don't reformat them.
-extend-exclude = ["docs"]
+extend-exclude = ["docs/*"]
 
 [tool.ruff.lint]
 select = [

@@ -3,7 +3,8 @@
 A page marks an excerpt `<figure class="code" data-excerpt="PATH:FIRST-LAST">`, with more line ranges after
 commas, around a `<pre><code>` and a caption whose first link has `data-excerpt-source`. The script writes the
 code, and that link's address and text: the file, the lines, and the class or function holding them. Run it
-after tools/tour_numbers.py. tests/docs/test_tour_excerpts.py fails while a page differs from what it writes.
+after moving a page's pin or changing an excerpt. tests/docs/test_tour_excerpts.py fails while a page differs
+from what it writes.
 
     .venv\\Scripts\\python tools/tour_excerpts.py
 """
@@ -40,7 +41,7 @@ _STATEMENT_SOFT_KEYWORDS = frozenset({"match", "case"})
 
 
 class TourExcerptsError(Exception):
-    """A page names an excerpt that the code at its pinned commit can't give."""
+    """A page's excerpt markup is malformed, or an excerpt it names can't be read at its pinned commit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,15 +109,15 @@ class _Mark:
     kind: _Kind
 
 
-def source_lines(source: str) -> list[str]:
-    """The lines GitHub numbers: a newline at the end starts no line of its own."""
+def split_source_lines(source: str) -> list[str]:
+    """The lines GitHub numbers, without their carriage returns: a newline at the end starts no line of its own."""
     lines = source.split("\n")
     if lines[-1] == "":
         lines.pop()
     return [line.removesuffix("\r") for line in lines]
 
 
-def _last_token_of_line(tokens: list[tokenize.TokenInfo], index: int) -> tokenize.TokenInfo:
+def _find_last_token_of_line(tokens: list[tokenize.TokenInfo], index: int) -> tokenize.TokenInfo:
     """The logical line's last token, leaving out comments, from the token at `index` on."""
     last = tokens[index]
     for token in tokens[index + 1 :]:
@@ -128,6 +129,8 @@ def _last_token_of_line(tokens: list[tokenize.TokenInfo], index: int) -> tokeniz
 
 
 def _is_keyword(tokens: list[tokenize.TokenInfo], index: int, *, starts_line: bool) -> bool:
+    """Whether the name at `index` is marked as a keyword: `True`, `False` and `None` aren't, since they're shown as
+    values, and `match`, `case` and `type` are only where they start a statement."""
     name = tokens[index].string
     if name in _SHOWN_AS_VALUES:
         return False
@@ -137,7 +140,7 @@ def _is_keyword(tokens: list[tokenize.TokenInfo], index: int, *, starts_line: bo
         return False
     if name in _STATEMENT_SOFT_KEYWORDS:
         # `match x:` and `case 0:`, not a name such as `match = ...`: the logical line ends with a colon.
-        return _last_token_of_line(tokens, index).string == ":"
+        return _find_last_token_of_line(tokens, index).string == ":"
     if name == "type":
         # `type Name = ...` and `type Name[T] = ...`, not a call such as `type(x)`.
         following = tokens[index + 1 : index + 3]
@@ -145,7 +148,7 @@ def _is_keyword(tokens: list[tokenize.TokenInfo], index: int, *, starts_line: bo
     return False
 
 
-def _marks_by_line(source: str, lines: list[str]) -> dict[int, list[_Mark]]:
+def _build_marks_by_line(source: str, lines: list[str]) -> dict[int, list[_Mark]]:
     """Each line's keywords, comments and strings, from Python's own tokenizer run over the whole file, so an
     excerpt that starts inside a block or a string is still read right."""
     marks: dict[int, list[_Mark]] = {}
@@ -186,11 +189,11 @@ def _marks_by_line(source: str, lines: list[str]) -> dict[int, list[_Mark]]:
     return marks
 
 
-def _escaped(text: str) -> str:
+def _escape_html(text: str) -> str:
     return html.escape(text, quote=False)
 
 
-def _line_html(line: str, marks: list[_Mark], indent: int) -> str:
+def _format_line_html(line: str, marks: list[_Mark], indent: int) -> str:
     """The line as HTML without its first `indent` characters, which are spaces."""
     if not line.strip():
         return ""
@@ -200,37 +203,37 @@ def _line_html(line: str, marks: list[_Mark], indent: int) -> str:
         start = max(found.start, position)
         if found.end <= start:
             continue
-        parts.append(_escaped(line[position:start]))
-        parts.append(f'<span class="{found.kind.value}">{_escaped(line[start : found.end])}</span>')
+        parts.append(_escape_html(line[position:start]))
+        parts.append(f'<span class="{found.kind.value}">{_escape_html(line[start : found.end])}</span>')
         position = found.end
-    parts.append(_escaped(line[position:]))
+    parts.append(_escape_html(line[position:]))
     return "".join(parts)
 
 
-def _indent(line: str) -> int:
+def _count_indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
 def excerpt_code(source: str, spec: ExcerptSpec) -> str:
     """The excerpt as HTML: its lines dedented by their common indent, a cut mark between two ranges, and a Python
     file's keywords, comments and strings marked."""
-    lines = source_lines(source)
+    lines = split_source_lines(source)
     if spec.last > len(lines):
         raise TourExcerptsError(f"{spec.path} has {len(lines)} lines, so no line {spec.last}")
-    marks = _marks_by_line(source, lines) if spec.path.endswith(".py") else {}
+    marks = _build_marks_by_line(source, lines) if spec.path.endswith(".py") else {}
     rows_of = [range(line_range.first, line_range.last + 1) for line_range in spec.ranges]
     written = [lines[row - 1] for rows in rows_of for row in rows if lines[row - 1].strip()]
     if not written:
         raise TourExcerptsError(f"{spec.path}: every line of the excerpt is blank")
-    indent = min(_indent(line) for line in written)
+    indent = min(_count_indent(line) for line in written)
     html_lines: list[str] = []
     for index, rows in enumerate(rows_of):
         if index > 0:
             # The cut mark sits at the indent of the code it leads into.
             leading = next((lines[row - 1] for row in rows if lines[row - 1].strip()), "")
-            cut_indent = max(_indent(leading) - indent, 0)
+            cut_indent = max(_count_indent(leading) - indent, 0)
             html_lines.append(" " * cut_indent + f'<span class="{_Kind.QUIET.value}">{CUT_MARK}</span>')
-        html_lines.extend(_line_html(lines[row - 1], marks.get(row, []), indent) for row in rows)
+        html_lines.extend(_format_line_html(lines[row - 1], marks.get(row, []), indent) for row in rows)
     return "\n".join(html_lines)
 
 
@@ -239,7 +242,7 @@ def excerpt_code(source: str, spec: ExcerptSpec) -> str:
 type _Definition = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 
 
-def _holding_definition(node: ast.AST, spec: ExcerptSpec) -> _Definition | None:
+def _find_holding_definition(node: ast.AST, spec: ExcerptSpec) -> _Definition | None:
     """The class or function in `node`, not inside another one, whose lines hold all of the excerpt's. A
     decorator's lines are its function's or class's."""
     for child in ast.iter_child_nodes(node):
@@ -249,7 +252,7 @@ def _holding_definition(node: ast.AST, spec: ExcerptSpec) -> _Definition | None:
             if first <= spec.first and spec.last <= last:
                 return child
         else:
-            found = _holding_definition(child, spec)
+            found = _find_holding_definition(child, spec)
             if found is not None:
                 return found
     return None
@@ -265,7 +268,7 @@ def _is_property(definition: _Definition) -> bool:
     return False
 
 
-def holder_name(source: str, spec: ExcerptSpec) -> str | None:
+def find_holder_name(source: str, spec: ExcerptSpec) -> str | None:
     """The innermost class or function holding every line of the excerpt, named from the outermost, such as
     `SafetyLayer.pre_check()`. A property has no brackets, as the code reads it. None at a module's top level,
     and outside Python."""
@@ -277,11 +280,11 @@ def holder_name(source: str, spec: ExcerptSpec) -> str | None:
         raise TourExcerptsError(f"{spec.path}: can't read the code as Python: {error}") from error
     names: list[str] = []
     is_called = False
-    holder = _holding_definition(tree, spec)
+    holder = _find_holding_definition(tree, spec)
     while holder is not None:
         names.append(holder.name)
         is_called = not isinstance(holder, ast.ClassDef) and not _is_property(holder)
-        holder = _holding_definition(holder, spec)
+        holder = _find_holding_definition(holder, spec)
     if not names:
         return None
     return ".".join(names) + ("()" if is_called else "")
@@ -298,13 +301,13 @@ _FIGURE = re.compile(
 """An excerpt's figure, up to the end of its caption's first link."""
 
 
-def source_url(commit: str, spec: ExcerptSpec) -> str:
+def make_source_url(commit: str, spec: ExcerptSpec) -> str:
     """A link to the lines the excerpt spans, from its first line to its last."""
     lines = f"L{spec.first}" if spec.first == spec.last else f"L{spec.first}-L{spec.last}"
     return f"{REPOSITORY_URL}/blob/{commit}/{spec.path}#{lines}"
 
 
-def source_label(spec: ExcerptSpec, holder: str | None) -> str:
+def format_source_label(spec: ExcerptSpec, holder: str | None) -> str:
     """The file's name, the lines the excerpt spans, and the class or function holding them, such as
     `safety_layer.py 211-218 · judge()`."""
     name = spec.path.rsplit("/", 1)[-1]
@@ -312,7 +315,7 @@ def source_label(spec: ExcerptSpec, holder: str | None) -> str:
     return lines if holder is None else f"{lines} · {holder}"
 
 
-def _figure(found: re.Match[str], commit: str, read_source: Callable[[str], str]) -> str:
+def _render_figure(found: re.Match[str], commit: str, read_source: Callable[[str], str]) -> str:
     spec = parse_spec(found.group("spec"))
     link = found.group("link")
     if "data-excerpt-source" not in link or 'href="' not in link:
@@ -321,8 +324,8 @@ def _figure(found: re.Match[str], commit: str, read_source: Callable[[str], str]
         )
     source = read_source(spec.path)
     code = excerpt_code(source, spec)
-    label = source_label(spec, holder_name(source, spec))
-    link = re.sub(r'href="[^"]*"', f'href="{source_url(commit, spec)}"', link)
+    label = format_source_label(spec, find_holder_name(source, spec))
+    link = re.sub(r'href="[^"]*"', f'href="{make_source_url(commit, spec)}"', link)
     return (
         f"{found.group('open')}{found.group('before_code')}<pre><code>{code}</code></pre>"
         f"{found.group('before_caption')}<figcaption>{found.group('before_link')}<a{link}>{label}</a>"
@@ -337,10 +340,10 @@ def render_page(page: str, commit: str, read_source: Callable[[str], str]) -> st
         raise TourExcerptsError(
             "each data-excerpt figure holds a <pre><code>, then a caption whose first link has data-excerpt-source"
         )
-    return _FIGURE.sub(lambda found: _figure(found, commit, read_source), page)
+    return _FIGURE.sub(lambda found: _render_figure(found, commit, read_source), page)
 
 
-def source_at(commit: str, path: str) -> str:
+def read_source_at(commit: str, path: str) -> str:
     """The file at `path`, from the repository's root, as it is at `commit`."""
     try:
         return run_git("show", f"{commit}:{path}")
@@ -348,7 +351,7 @@ def source_at(commit: str, path: str) -> str:
         raise TourExcerptsError(f"no {path} at {commit[:7]}") from error
 
 
-def written_page(path: Path) -> tuple[str, str]:
+def get_written_page(path: Path) -> tuple[str, str]:
     """The page as it is, and as this script writes it."""
     page = path.read_text(encoding="utf-8")
     if not _EXCERPT.search(page):
@@ -358,7 +361,7 @@ def written_page(path: Path) -> tuple[str, str]:
 
     def read_source(source_path: str) -> str:
         if source_path not in sources:
-            sources[source_path] = source_at(commit, source_path)
+            sources[source_path] = read_source_at(commit, source_path)
         return sources[source_path]
 
     return page, render_page(page, commit, read_source)
@@ -366,7 +369,7 @@ def written_page(path: Path) -> tuple[str, str]:
 
 def main() -> int:
     for path in find_tour_pages():
-        page, written = written_page(path)
+        page, written = get_written_page(path)
         name = path.relative_to(REPO_ROOT).as_posix()
         if written == page:
             print(f"{name} is up to date")
