@@ -9,8 +9,9 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-13 (Pacific)
-- **Last commit:** wrap-up records, after the fixes from pull request #48's
-  project review and `get_yes_or_no` renamed `format_yes_or_no`. All pushed.
+- **Last commit:** the review queue emptied into pull request #49, after
+  `a691090` (the record of the project review of `70aa283..8178ea5`) and
+  `8178ea5` (the `format_` verb in the Names rule). All pushed.
   Uncommitted: nothing.
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
@@ -57,9 +58,14 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Nothing. Pull request #48 is closed. Of its project review's findings, the two
-glossary ones still wait for Joe's OK on the text. Explain-back E59 is
-unanswered.
+Joe's review of everything after `70aa283`, pull request #49:
+`format_yes_or_no`, the fixes for 13 of pull request #48's open
+findings, and the
+`format_` verb. Project review at high with the fresh-context read: 31
+findings, no correctness bugs, posted as comments; the packet is
+`drafts/review-packets/2026-12-13-2.md`. Explain-backs E59 and E60 are
+unanswered, and pull request #48's two glossary findings still wait for Joe's OK on the
+text.
 
 ## Next three
 
