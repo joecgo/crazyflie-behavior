@@ -73,24 +73,24 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 32 | 120 |
-| testing | 4 | 56 |
+| communication | 32 | 122 |
+| testing | 4 | 57 |
 | process | 14 | 81 |
-| **Total** | **76** | **358** |
+| **Total** | **76** | **361** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 98 |
+| said-without-checking | 99 |
 | how-I-work | 70 |
 | records-ahead-of-code | 54 |
 | weak-test | 45 |
 | vocabulary | 41 |
 | environment | 25 |
 | recommendation | 21 |
+| message-misstates-outcome | 21 |
 | safety-judgment | 21 |
-| message-misstates-outcome | 19 |
 | window-between-steps | 19 |
 | reading-field-data | 15 |
 | leftover-state | 6 |
@@ -112,9 +112,12 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
-| M-434 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
-| M-433 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
-| [M-432](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
+| M-437 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
+| M-436 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
+| [M-435](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
+| M-434 | 2026-12-14 | A choice dialog miscounted the plants and offered "notes" without saying where | communication | message-misstates-outcome | working rule 12: an option shows the exact text it would write, and where |
+| M-433 | 2026-12-14 | The plant script reported three caught plants as not caught | testing | message-misstates-outcome | none yet |
+| M-432 | 2026-12-14 | The next-up brief called backlog #190 "ADR-0113's two untested spots" | communication | said-without-checking | working rule 2: read a row before summing it up |
 | M-431 | 2026-12-14 | A code move in the safety layer was recorded as docstrings and names | communication | message-misstates-outcome | none yet |
 | M-430 | 2026-12-13 | The rename sweep left ADR bodies on old names, and a queue line said more than it meant | communication | records-ahead-of-code | Q-35: a rename's search covers the ADRs too |
 | M-429 | 2026-12-13 | Local renames chose names without checking the value's type and the names around it | communication | vocabulary | Q-41 and Q-58 |
@@ -730,7 +733,7 @@ times so far).
 - **Guard:** Q-35.
 - **Takeaway:** records-ahead-of-code is past its third entry; Q-35's search for old wording covers a constant that gains a use, too.
 
-### M-434, 2026-12-02: A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other
+### M-437, 2026-12-02: A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other
 
 - **What happened:** Chapter 1's "seam" mock-up drew three of this project's calls above the adapter and the cflib call each becomes below it. The third pair put `drone.take_snapshot(dt)` over `log.add_config(…)` with an arrow between them. `take_snapshot()` makes no cflib call: it copies the telemetry buffer, which cflib fills by calling the adapter's log callbacks (registered on `log_config.data_received_cb`) on its receive thread, and `log.add_config()` runs once, at connect. Joe asked what the call did and whether the pairing was right. Fixed before commit: the pair shows `log_config.data_received_cb`, with a line saying no call goes down.
 - **Caught at:** Joe's choice dialog on the mock-ups.
@@ -751,6 +754,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-434, 2026-12-14: A choice dialog miscounted the plants and offered "notes" without saying where
+
+- **What happened:** #190's first question said six plants pass every test and then "eight plants in all" (it is eight), and its options and the hang question offered "notes" whose place only the third question named. Joe asked what notes, and where.
+- **Caught at:** re-reading the dialog after Joe asked.
+- **Kind:** communication.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** working rule 12: an option shows the exact text it would write, and where.
+- **Takeaway:** count a list from the list before writing its number, and keep a dialog's questions independent.
+
+### M-433, 2026-12-14: The plant script reported three caught plants as not caught
+
+- **What happened:** `drafts/190/plants.py` matched failed tests with `\S+`, so a parametrized test whose id holds a space (`[at the limit]`) didn't count, and plants 164 and 167 read "exit 1" with no failed test. Its 90 s run limit called plant 180 a hang, though the run fails 10 tests after about two minutes (the stuck test steps release after 10 s). The next-up brief listed all three among the plants to judge.
+- **Caught at:** rerunning each "exit" and "hang" plant by hand for #190.
+- **Kind:** testing.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** none yet.
+- **Takeaway:** a plant's "exit" or "hang" outcome is rerun with its output shown before anyone judges it.
+
+### M-432, 2026-12-14: The next-up brief called backlog #190 "ADR-0113's two untested spots"
+
+- **What happened:** `docs/next-up.md` named #190 by ADR-0113's two spots, which Joe had already decided need no test. The row's open work is the longer list from ADR-0107's plants. Joe asked how important the row was.
+- **Caught at:** reading row 190 and ADR-0113 to answer him.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: read a row before summing it up.
+- **Takeaway:** a brief's short name for a row says what is still open in it.
 
 ### M-431, 2026-12-14: A code move in the safety layer was recorded as docstrings and names
 
@@ -1659,7 +1689,7 @@ times so far).
 - **Guard:** `tests/drone/crazyflie/test_adapter_landing.py` (`test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit`).
 - **Takeaway:** weak-test is past its third entry, and bug planting (Q-53) is its mechanism: a test of a time limit plants a longer limit as well as a shorter one.
 
-### M-433, 2026-12-01: A hero drawing's range-beam animation lost to an older rule with the same specificity
+### M-436, 2026-12-01: A hero drawing's range-beam animation lost to an older rule with the same specificity
 
 - **What happened:** Chapter 1's landing drawing gave its range beam two animations in one new rule, `.blueprint .bp-range`. The existing `.blueprint .bp-beam` rule, later in `tour.css` and as specific, set only the dash animation, so the beam stayed at its still length while the drone hovered. Seen in a stepped screenshot of the animation; fixed with `.blueprint .bp-beam.bp-range` before Joe saw the page. That drawing was later replaced.
 - **Caught at:** Claude's frame-by-frame screenshots.

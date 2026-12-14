@@ -9,7 +9,7 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** the wrap-up after the reviews of pull request #54 and pull request #55.
+- **Last commit:** backlog row 190 closed (its commit message holds the reasons).
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
@@ -19,6 +19,10 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
+- **Backlog row 190 closed, no new tests** (Joe, 2026-12-14). The 2026-12-14 rerun's
+  plants that failed no test: 164, 167 and 180 are caught after all (the
+  plant script misread them, M-433); the other ten need no test. The reasons
+  are in its closing commit's message (Joe's choice).
 - **The fix pass for pull request #49's 31 findings** (Joe: "All 31, your
   calls first"), and its project review (high, fresh, 25 findings: 21 fixed,
   2 kept as built by Joe's call, 2 open). Joe approved it as pull request #54 and pull request #55,
@@ -80,7 +84,15 @@ pass): left as they are, Joe's call.
 
 2. Section 4's unenforced import rules (#183).
 
-3. Not chosen yet: Joe picks the next from "Also in Airworthy".
+3. The regression flights and the bench test (below), which reach Airworthy.
+
+**#183, proposed, waiting for Joe's yes:** an added line in ADR-0008 (`drone/`
+imports nothing from `safety/`, `behaviors/`, `loop/` or `programs/`; `safety/`
+nothing from `behaviors/`, `loop/` or `programs/`), `ARCHITECTURE.md` rule 9
+from [target] to [fitness] (ADR-0008), and two tests in
+`tests/architecture/test_import_rules.py`:
+`test_the_drone_package_imports_no_higher_layer` and
+`test_the_safety_package_imports_no_higher_layer`.
 
 ## The next milestone
 
@@ -97,14 +109,6 @@ After "Next three", in this order:
   flown on hardware (part of #105), and the Crazyradio unplug bench test
   (#193). Passing them reaches Airworthy. Their debrief checks the recordings
   and drops the snapshot line (#155).
-
-Also in Airworthy, order not set:
-
-- Yes-or-no renames, in one pass (#100).
-- The clarity items from ADR-0077's fresh read: check which still hold, then
-  Joe picks (#124).
-- The reason ADR-0102 gives, and its comment in `connect()` (#187).
-- ADR-0113's two untested spots (#190).
 
 ## Last reviewed
 

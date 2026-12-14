@@ -31,8 +31,9 @@ twice today. The link counts as open from the start of `open()` until
 
 A. `connect()` raises `RuntimeError` while a link is open, after a lost link
 too: `disconnect()` comes first, and it closes a lost link without landing
-(ADR-0084). The check is the first thing `connect()` does, before its
-`try`, whose cleanup would close the open link. The drone interface's
+(ADR-0084). The check is the first thing `connect()` does, before it builds
+a new link part: a check after that would read the new, unopened link and
+never raise (reason corrected 2026-12-14, M-334). The drone interface's
 `connect()` docstring states it, and the mock adapter raises the same way, so
 a program's tests on the mock catch a second connect without hardware.
 `CrazyflieLink._init_drivers_once()` stays: a connect after `disconnect()`

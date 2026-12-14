@@ -414,8 +414,9 @@ class SafetyEvents:
 
 
 class SafetyLayer:
-    """The only code that sends commands to the drone, apart from the kill switch (ADR-0013) and fault drones,
-    which only pass them on (ADR-0112).
+    """The only code outside the drone package that sends commands to the drone, apart from the kill switch
+    (ADR-0013) and fault drones, which only pass them on (ADR-0112). The drone package's take-off and landing
+    update sends setpoints of its own (ADR-0055).
 
     Once the flight end is set, the flight is over: it never resumes, and every
     later request is refused (ADR-0083).

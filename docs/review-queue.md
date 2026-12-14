@@ -14,6 +14,8 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-14, [ADR-0102](decisions/0102-connect-raises-while-a-link-is-still-open.md), `src/crazyflie_behavior/drone/crazyflie/adapter.py:142`: the reason the link check comes first is corrected, in the ADR and the comment (my call, #187).
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it

@@ -139,8 +139,8 @@ class CrazyflieAdapter(DroneInterface):
         handling the step's error so the traceback shows the step's error first. When the step was a wait that raised
         the lost link's error, that error passes through (ADR-0095)."""
         if self._link.has_link_to_close:
-            # Before anything changes: new parts would lose track of the open link, and the except branch below
-            # would close it.
+            # Before anything changes: new parts would lose track of the open link, and a check after them would
+            # read the new, unopened one and never raise.
             raise RuntimeError("Already connected: call disconnect() first, also after a lost link.")
         self._is_drone_state_unknown = True
         # A new link learns what the drone is doing from the drone: nothing carries over from an earlier one.
