@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Amends [ADR-0104](0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md) (how a command raises before the first snapshot, and the `dt` of the snapshots `disconnect()`'s waits take).
 - **Date:** 2026-12-06
-- **Origin:** Mixed. Mine (pull request #35's review, 2026-12-06): the concern that every command repeats the same call to raise without a snapshot, and that `disconnect()`'s snapshots pass a `dt` of 0. AI recommendations accepted: a decorator shared by both adapters with a fitness function, over only the commands that read the snapshot raising and a template method in `DroneInterface`; the measured time since the previous pass, over my `LANDING_AT_DISCONNECT_PASS_PERIOD` and over keeping 0.0. Decided while writing (2026-12-06). Mine: measured start to start, as the tick loop does. AI recommendation accepted: the decorator in its own module, `drone/first_snapshot.py`. Decided while building (2026-12-06). Mine: no test for the period of the landing at disconnect once it's computed. AI recommendation accepted: `TICK_RATE` moves to `timing/tick_rate.py`, so that period is computed from it, over keeping a copy with a test and over the program passing it in. Decided in its project review (2026-12-06), AI recommendation accepted: each pass of the landing at disconnect starts a tick's length after the previous one began, as ticks do, over rewording the records to a pause after each pass's work.
+- **Origin:** Mixed. Mine (pull request #35's review, 2026-12-06): the concern that every command repeats the same call to raise without a snapshot, and that `disconnect()`'s snapshots pass a `dt` of 0. AI recommendations accepted: a decorator shared by both adapters with a fitness function, over only the commands that read the snapshot raising and a template method in `DroneInterface`; the measured time since the previous pass, over my `TOUCHDOWN_POLL_PERIOD` (now `LANDING_AT_DISCONNECT_PASS_PERIOD`) and over keeping 0.0. Decided while writing (2026-12-06). Mine: measured start to start, as the tick loop does. AI recommendation accepted: the decorator in its own module, `drone/first_snapshot.py`. Decided while building (2026-12-06). Mine: no test for the period of the landing at disconnect once it's computed. AI recommendation accepted: `TICK_RATE` moves to `timing/tick_rate.py`, so that period is computed from it, over keeping a copy with a test and over the program passing it in. Decided in its project review (2026-12-06), AI recommendation accepted: each pass of the landing at disconnect starts a tick's length after the previous one began, as ticks do, over rewording the records to a pause after each pass's work.
 
 ## Context
 
@@ -25,7 +25,7 @@ snapshots `disconnect()`'s waits take pass `dt` 0.0, while `Snapshot.dt` says
   check, then call abstract ones. One place, but twice the interface's methods,
   and the two wrapper drones would have to implement them too.
 - **`dt` in `disconnect()`'s waits. A:** the measured time since the previous
-  pass. **B:** `LANDING_AT_DISCONNECT_PASS_PERIOD`, the nominal one. **C:** keep 0.0 and
+  pass. **B:** `TOUCHDOWN_POLL_PERIOD`, the nominal one. **C:** keep 0.0 and
   document it.
 
 ## Decision

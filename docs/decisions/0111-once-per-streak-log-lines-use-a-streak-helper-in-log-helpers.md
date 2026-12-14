@@ -27,7 +27,7 @@ ended was M-074. Backlog #182.
 
 ## Decision
 
-B. `Streak` goes in `log_helpers.py`: `start()` is true only the first time
+B. `Streak` goes in `log_helpers.py`: `starts()` (now `start()`) is true only the first time
 in a streak, and `end()` is called each time the condition doesn't hold. The
 four flags use it. A take-off ends the ignored-estimate-reset streak, as it
 already ended the hover streak: each take-off opens a new window where a reset
@@ -46,7 +46,7 @@ after a whole tick with no replacement.
 
 - `Streak` has no test of its own. The four call sites' tests guard it: on
   2026-12-07 they caught both planted bugs (`end()` doesn't clear: 3 tests
-  fail; `start()` always true: 5 tests fail).
+  fail; `starts()` always true: 5 tests fail).
   `test_a_take_off_ends_the_streak_of_ignored_estimate_resets` guards the
   take-off's end.
 - Accepted risk: `log_helpers.py` now holds state as well as words, so its job

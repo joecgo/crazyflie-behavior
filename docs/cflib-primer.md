@@ -94,7 +94,7 @@ There are two ways to receive the data:
 
 ```python
 def on_position(timestamp, data, logconf):
-    # runs on cflib's receive thread, not your main thread
+    # runs on cflib's background thread, not your main thread
     latest['x'] = data['stateEstimate.x']
 
 scf.cf.log.add_config(logconf)

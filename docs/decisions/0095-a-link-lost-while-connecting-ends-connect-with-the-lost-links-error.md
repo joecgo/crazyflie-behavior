@@ -21,7 +21,7 @@ may be hovering.
 ## Options considered
 
 - **A. `connect()`'s cleanup raises it:** one place, after the link close.
-- **B. Each cflib call checks for itself** (`_add_log_block`,
+- **B. Each cflib call checks for itself** (`_add_log_block` (now `_create_log_block`),
   `is_deck_attached`): fixed at the source, but each new step needs its own
   check, ADR-0086's concern about commands.
 - **C. A lost-link check between steps:** a loss during a step still ends
