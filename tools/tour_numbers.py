@@ -32,62 +32,69 @@ class TourNumbersError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class ConstantSpec:
-    """A constant the tour shows: its module and its unit's symbol."""
+    """A number the tour shows: its name, its module and its unit's symbol."""
 
     name: str
+    """A constant at the module's top level by its own name, such as `TICK_RATE`, or a tuning group's field as
+    `GROUP.FIELD`, by the group's name as `--set` takes it (ADR-0115, ADR-0116), such as
+    `reading_limits.stale_after`."""
     path: str
     unit: str
-    group: str = ""
-    """The tuning group class it's a field of, such as `TickTuning` (ADR-0115), whose field is the name in lower
-    case; empty for a constant at the module's top level."""
+
+    @property
+    def group(self) -> str:
+        """The tuning group's name, or empty for a constant at the module's top level."""
+        return self.name.partition(".")[0] if "." in self.name else ""
 
 
-# The tour's pages are pinned to older commits, and each constant is read at its page's commit: most of
-# these now live in tuning groups (ADR-0115).
+INTERFACE = "src/crazyflie_behavior/drone/interface.py"
+ADAPTER_TUNING = ADAPTER_FOLDER + "adapter_tuning.py"
+TICK_STEP = "src/crazyflie_behavior/loop/tick_step.py"
+
 CONSTANTS = (
-    ConstantSpec("TOUCHDOWN_DOWN_RANGE", "src/crazyflie_behavior/drone/interface.py", "m"),
-    ConstantSpec("FLOW_VELOCITY_UNCERTAINTY", "src/crazyflie_behavior/drone/interface.py", "m/s"),
-    ConstantSpec("STALE_AFTER", "src/crazyflie_behavior/drone/interface.py", "s"),
-    ConstantSpec("INITIAL_CLIMB_SPEED", ADAPTER_FOLDER + "bad_flow_zone.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_SPEED", ADAPTER_FOLDER + "bad_flow_zone.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_HEIGHT", ADAPTER_FOLDER + "bad_flow_zone.py", "m"),
-    ConstantSpec("INITIAL_CLIMB_TIME_LIMIT", ADAPTER_FOLDER + "bad_flow_zone.py", "s"),
-    ConstantSpec("LANDING_APPROACH_AIM_BELOW", ADAPTER_FOLDER + "take_off_and_landing.py", "m"),
-    ConstantSpec("LANDING_APPROACH_BACKUP", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
-    ConstantSpec("VERTICAL_SPEED", ADAPTER_FOLDER + "take_off_and_landing.py", "m/s"),
-    ConstantSpec("HOVER_SETTLE_DURATION", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
-    ConstantSpec("MIN_MOVE_DURATION", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
-    ConstantSpec("TAKE_OFF_STATUS_GRACE", ADAPTER_FOLDER + "take_off_and_landing.py", "s"),
-    ConstantSpec("TOUCHDOWN_HOLD", ADAPTER_FOLDER + "touchdown.py", "s"),
-    ConstantSpec("RECENT_WINDOW", ADAPTER_FOLDER + "touchdown.py", "s"),
-    ConstantSpec("SLOW_DESCENT_SPEED", ADAPTER_FOLDER + "touchdown.py", "m/s"),
-    ConstantSpec("FINAL_DESCENT_MARGIN", ADAPTER_FOLDER + "touchdown.py", "s"),
-    ConstantSpec("HEIGHT_IF_UNKNOWN", ADAPTER_FOLDER + "touchdown.py", "m"),
-    ConstantSpec("STATE_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
-    ConstantSpec("DOWN_RANGE_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
-    ConstantSpec("MULTIRANGER_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
-    ConstantSpec("BATTERY_PERIOD_MS", ADAPTER_FOLDER + "log_blocks.py", "ms"),
+    ConstantSpec("reading_limits.stale_after", INTERFACE, "s"),
+    ConstantSpec("reading_limits.touchdown_down_range", INTERFACE, "m"),
+    ConstantSpec("reading_limits.flow_velocity_uncertainty", INTERFACE, "m/s"),
+    ConstantSpec("reading_limits.floor_max_speed", INTERFACE, "m/s"),
+    ConstantSpec("take_off_and_landing.initial_climb_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.final_descent_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.final_descent_height", ADAPTER_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.initial_climb_time_limit", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.landing_approach_aim_below", ADAPTER_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.landing_approach_backup_time", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.landing_approach_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.take_off_height_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.hover_settle_duration", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.min_move_duration", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.take_off_status_grace", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.touchdown_hold", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.recent_down_range_window", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.final_descent_time_margin", ADAPTER_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.height_if_unknown", ADAPTER_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.last_resort_landing_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("link.open_link_time_limit", ADAPTER_TUNING, "s"),
+    ConstantSpec("link.parameters_time_limit", ADAPTER_TUNING, "s"),
+    ConstantSpec("link.telemetry_wait_time_limit", ADAPTER_TUNING, "s"),
+    ConstantSpec("link.not_flying_time_limit", ADAPTER_TUNING, "s"),
+    ConstantSpec("link.wait_after_silence", ADAPTER_TUNING, "s"),
+    ConstantSpec("log_periods.state_period_ms", ADAPTER_TUNING, "ms"),
+    ConstantSpec("log_periods.down_range_period_ms", ADAPTER_TUNING, "ms"),
+    ConstantSpec("log_periods.multiranger_period_ms", ADAPTER_TUNING, "ms"),
+    ConstantSpec("log_periods.battery_period_ms", ADAPTER_TUNING, "ms"),
+    ConstantSpec("safety.battery_stale_after", SAFETY_LAYER, "s"),
+    ConstantSpec("safety.low_battery_voltage", SAFETY_LAYER, "V"),
+    ConstantSpec("safety.battery_sag_voltage", SAFETY_LAYER, "V"),
+    ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_LAYER, "m"),
+    ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_LAYER, "m/s"),
+    ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_LAYER, "m/s"),
+    ConstantSpec("tick.flight_end_time_limit", TICK_STEP, "s"),
+    ConstantSpec("tick.hang_timeout", TICK_STEP, "s"),
     ConstantSpec("LOG_TIMESTAMP_RANGE_MS", ADAPTER_FOLDER + "conversions.py", "ms"),
-    ConstantSpec("LINK_TIME_LIMIT", ADAPTER_FOLDER + "link.py", "s"),
-    ConstantSpec("PARAMETERS_TIME_LIMIT", ADAPTER_FOLDER + "link.py", "s"),
-    ConstantSpec("FIRST_TELEMETRY_TIME_LIMIT", ADAPTER_FOLDER + "adapter.py", "s"),
-    ConstantSpec("NOT_FLYING_TIME_LIMIT", ADAPTER_FOLDER + "adapter.py", "s"),
-    ConstantSpec("WAIT_AFTER_SILENCE", ADAPTER_FOLDER + "adapter.py", "s"),
     ConstantSpec("WAIT_SLICE", ADAPTER_FOLDER + "time_limit.py", "s"),
-    ConstantSpec("TICK_RATE", "src/crazyflie_behavior/loop/tick_loop.py", "Hz"),
     ConstantSpec("TICK_RATE", "src/crazyflie_behavior/timing/tick_rate.py", "Hz"),
-    ConstantSpec("BATTERY_STALE_AFTER", SAFETY_LAYER, "s"),
-    ConstantSpec("LOW_BATTERY_VOLTAGE", SAFETY_LAYER, "V"),
-    ConstantSpec("BATTERY_SAG_VOLTAGE", SAFETY_LAYER, "V"),
-    ConstantSpec("TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT", SAFETY_LAYER, "m"),
-    ConstantSpec("VELOCITY_UNCERTAINTY_LIMIT_PER_METER", SAFETY_LAYER, "m/s"),
-    ConstantSpec("MAX_VELOCITY_UNCERTAINTY_LIMIT", SAFETY_LAYER, "m/s"),
-    ConstantSpec("FLOOR_MAX_SPEED", "src/crazyflie_behavior/drone/interface.py", "m/s"),
-    ConstantSpec("FLIGHT_END_TIME_LIMIT", "src/crazyflie_behavior/loop/tick_step.py", "s"),
-    ConstantSpec("FLIGHT_END_TIME_LIMIT", "src/crazyflie_behavior/loop/tick_step.py", "s", group="TickTuning"),
-    ConstantSpec("HANG_TIMEOUT", "src/crazyflie_behavior/loop/tick_step.py", "s", group="TickTuning"),
 )
-"""A name may have more than one spec, for a constant that moved: each page reads the one its commit has."""
+"""Every page is pinned after ADR-0115's phase 2. A name may have more than one spec, for a number that moved:
+each page reads the one its commit has."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,49 +112,52 @@ class FormulaSpec:
 FORMULAS = (
     FormulaSpec(
         "deadline-at-final-descent-height",
-        "FINAL_DESCENT_HEIGHT / FINAL_DESCENT_SPEED + FINAL_DESCENT_MARGIN",
+        "take_off_and_landing.final_descent_height / take_off_and_landing.final_descent_speed"
+        " + take_off_and_landing.final_descent_time_margin",
         "s",
         "How long after the final descent starts its deadline comes, when the highest recent down range is the "
         "final descent height.",
     ),
     FormulaSpec(
         "deadline-without-down-range",
-        "HEIGHT_IF_UNKNOWN / SLOW_DESCENT_SPEED + FINAL_DESCENT_MARGIN",
+        "take_off_and_landing.height_if_unknown / take_off_and_landing.final_descent_speed"
+        " + take_off_and_landing.final_descent_time_margin",
         "s",
-        "How long after the final descent starts its deadline comes, with no recent down range: a slow descent "
-        "from the most the drone could be above the floor.",
+        "How long after the final descent starts its deadline comes, with no recent down range: a descent at the "
+        "final descent's speed from the most the drone could be above the floor (ADR-0099).",
+        digits=1,
     ),
     FormulaSpec(
         "landing-approach-aim",
-        "FINAL_DESCENT_HEIGHT - LANDING_APPROACH_AIM_BELOW",
+        "take_off_and_landing.final_descent_height - take_off_and_landing.landing_approach_aim_below",
         "m",
         "The height the landing approach aims at.",
     ),
     FormulaSpec(
         "last-resort-landing-duration",
-        "HEIGHT_IF_UNKNOWN / VERTICAL_SPEED",
+        "take_off_and_landing.height_if_unknown / take_off_and_landing.last_resort_landing_speed",
         "s",
         "The last-resort landing's fixed time: down from the most the drone could be above the floor, at the "
-        "high-level vertical speed (ADR-0084).",
+        "last-resort landing's speed (ADR-0084).",
         digits=1,
     ),
     FormulaSpec(
         "take-off-battery-voltage",
-        "LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE",
+        "safety.low_battery_voltage + safety.battery_sag_voltage",
         "V",
         "The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at "
         "once (ADR-0051).",
     ),
     FormulaSpec(
         "velocity-uncertainty-limit-grows-from",
-        "FLOW_VELOCITY_UNCERTAINTY / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+        "reading_limits.flow_velocity_uncertainty / safety.velocity_uncertainty_limit_per_meter",
         "m",
         "The height where the in-flight velocity uncertainty limit starts to grow: below it the limit is the flow "
         "threshold (ADR-0064).",
     ),
     FormulaSpec(
         "velocity-uncertainty-limit-capped-from",
-        "MAX_VELOCITY_UNCERTAINTY_LIMIT / VELOCITY_UNCERTAINTY_LIMIT_PER_METER",
+        "safety.max_velocity_uncertainty_limit / safety.velocity_uncertainty_limit_per_meter",
         "m",
         "The height where the in-flight velocity uncertainty limit reaches its cap (ADR-0064).",
     ),
@@ -163,8 +173,8 @@ class CodeConstant:
     unit: str
     value: float
     code: str
-    """The assignment as the tour shows it, such as `STALE_AFTER = 0.25`: the name and the value as written,
-    without a type annotation."""
+    """The name and its value as the tour names them, such as `TICK_RATE = 20.0`, or a tuning group's field as
+    `--set` names it, `reading_limits.stale_after = 0.25`."""
     first_line: int
     last_line: int
     """The end of its docstring, or of the assignment when it has none."""
@@ -210,6 +220,8 @@ def evaluate(node: ast.expr, names: Mapping[str, float]) -> float:
         return node.value
     if isinstance(node, ast.Name) and node.id in names:
         return names[node.id]
+    if (dotted := _get_dotted_name(node)) is not None and dotted in names:
+        return names[dotted]
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return -evaluate(node.operand, names)
     if isinstance(node, ast.BinOp):
@@ -229,6 +241,13 @@ def evaluate(node: ast.expr, names: Mapping[str, float]) -> float:
             case _:
                 pass
     raise TourNumbersError(f"not a number the tour can work out: {ast.unparse(node)}")
+
+
+def _get_dotted_name(node: ast.expr) -> str | None:
+    """`GROUP.FIELD` from a formula's `group.field`, or None for anything else."""
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        return f"{node.value.id}.{node.attr}"
+    return None
 
 
 def _get_assignment(statement: ast.stmt) -> tuple[str, ast.expr] | None:
@@ -251,19 +270,31 @@ def _get_docstring(statement: ast.stmt | None) -> str | None:
     return None
 
 
+def _get_group_name(statement: ast.stmt) -> str | None:
+    """The tuning group's name a class declares, from `NAME: ClassVar[str] = "safety"` in its body."""
+    if not isinstance(statement, ast.ClassDef):
+        return None
+    for item in statement.body:
+        assignment = _get_assignment(item)
+        if assignment is not None and assignment[0] == "NAME" and isinstance(assignment[1], ast.Constant):
+            value = assignment[1].value
+            return value if isinstance(value, str) else None
+    return None
+
+
 def _get_spec_body(source: str, spec: ConstantSpec) -> list[ast.stmt]:
-    """The statements `spec` is assigned among: the module's top level, or its tuning group's class body. A group
-    the module doesn't define once gives none."""
+    """The statements `spec` is assigned among: the module's top level, or the class body of the tuning group with
+    its group's name. A group the module doesn't define once gives none."""
     body = ast.parse(source).body
     if not spec.group:
         return body
-    groups = [statement for statement in body if isinstance(statement, ast.ClassDef) and statement.name == spec.group]
-    return groups[0].body if len(groups) == 1 else []
+    groups = [statement for statement in body if _get_group_name(statement) == spec.group]
+    return groups[0].body if len(groups) == 1 and isinstance(groups[0], ast.ClassDef) else []
 
 
 def get_assigned_name(spec: ConstantSpec) -> str:
-    """The name the code assigns: a tuning group's field is the constant's name in lower case."""
-    return spec.name.lower() if spec.group else spec.name
+    """The name the code assigns: a tuning group's field, or the constant's own name."""
+    return spec.name.partition(".")[2] if spec.group else spec.name
 
 
 def is_assigned(source: str, spec: ConstantSpec) -> bool:
@@ -298,15 +329,15 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
         path=spec.path,
         unit=spec.unit,
         value=evaluate(value_node, {}),
-        code=(
-            ast.get_source_segment(source, statement) or ""
-            if spec.group
-            else f"{spec.name} = {ast.get_source_segment(source, value_node)}"
-        ),
+        code=f"{spec.name} = {ast.get_source_segment(source, value_node)}",
         first_line=statement.lineno,
         last_line=end or statement.lineno,
         description=_PLACEHOLDER_SENTENCE.sub("", description).strip(),
     )
+
+
+_FORMULA_NAME = re.compile(r"\b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\b|\b[A-Z][A-Z0-9_]*\b")
+"""A name in a formula: a tuning group's field, `group.field`, or a module constant, `NAME`."""
 
 
 def compute_formula_value(spec: FormulaSpec, constants: Mapping[str, CodeConstant]) -> FormulaValue:
@@ -317,7 +348,7 @@ def compute_formula_value(spec: FormulaSpec, constants: Mapping[str, CodeConstan
     if missing:
         raise TourNumbersError(f"the formula {spec.key} uses constants the tour doesn't read: {', '.join(missing)}")
     value = evaluate(tree.body, {name: constants[name].value for name in uses})
-    worked = re.sub(r"\b[A-Z][A-Z0-9_]*\b", lambda match: format_constant(constants[match.group(0)]), spec.formula)
+    worked = re.sub(_FORMULA_NAME, lambda match: format_constant(constants[match.group(0)]), spec.formula)
     description = " ".join(spec.description.split())
     return FormulaValue(spec.key, spec.formula, spec.unit, value, worked, uses, description, spec.digits)
 
@@ -587,8 +618,7 @@ def run_git(*args: str) -> str:
 
 def get_formula_names(spec: FormulaSpec) -> tuple[str, ...]:
     """The constants `spec`'s formula uses, in order."""
-    tree = ast.parse(spec.formula, mode="eval")
-    return tuple(dict.fromkeys(node.id for node in ast.walk(tree) if isinstance(node, ast.Name)))
+    return tuple(dict.fromkeys(_FORMULA_NAME.findall(spec.formula)))
 
 
 def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:

@@ -175,10 +175,15 @@ What didn't work:
 
 - One HTML page per chapter in `docs/tour/`, plus an unnumbered overview,
   `index.html`, before chapter 1, all sharing `tour.css` and `tour.js`.
-  No build step or libraries. Two web fonts, Outfit and DM Sans, with system
-  fonts as the fallback; code stays in the system monospace font. Inline SVG, dark theme only
+  No build step or libraries. Three web fonts, Bai Jamjuree for titles and
+  labels, Nunito Sans for body text and JetBrains Mono for code (Rider's
+  font), with system fonts as the fallback. No more than four fonts in all,
+  the code font included. Joe picked Bai Jamjuree for its squared "t" and
+  round "o", which match the theme's reference image. Inline SVG, dark theme only
   ([ADR-0096](../../../docs/decisions/0096-the-project-tour-is-one-html-page-per-chapter-pinned-to-one-commit.md),
   [ADR-0098](../../../docs/decisions/0098-the-project-tour-opens-with-an-unnumbered-overview-and-a-tool-writes-its-code-excerpts-from-the-pinned-commit.md)).
+- Text runs to one width on every page: the hero's intro paragraph ends
+  where the sections' text does, though its font is larger.
 - The one outside script is the GoatCounter visit count, the last line before
   `</body>`, the same as the portfolio home page's. Keep it on every page.
   It skips local files, `localhost` and framed pages (facts register).
@@ -196,6 +201,9 @@ What didn't work:
   `span`, and `data-module-bar="PATH"` on a bar's `i`, whose width the script
   writes beside the longest module with a bar on the page. `PATH` is from the
   repository's root.
+- `NAME` is a tuning group's field as `--set` names it, `GROUP.FIELD`
+  (`reading_limits.stale_after`), found by the group's `NAME`, or a module
+  constant's own name (`TICK_RATE`).
 - `tour.js` reads a constant with `value("NAME")` or `text("NAME")`, never a
   copy.
 - A constant not in the script's `CONSTANTS` list gets a row there, with its
@@ -209,7 +217,7 @@ What didn't work:
   link test passes on a link whose lines have only shifted.
 - A number is shown in its shortest form, with a non-breaking space before
   its unit: "1 s", not "1.0 s". The script does this.
-- A number's pop-up shows `NAME = value`, its docstring with ADR numbers as
+- A number's pop-up shows its name and value as `--set` names it (`reading_limits.stale_after = 0.25`), its docstring with ADR numbers as
   links (a "VERIFY" sentence dropped), and a link to its line. A worked-out
   number shows its formula, a sentence and the sum.
 
@@ -218,6 +226,96 @@ What didn't work:
 - Bars that measure the same thing share one color: every module's
   line-count bar is yellow. Color never carries a meaning the page doesn't
   state.
+- A selected button's border takes the color of its owner marker, a side
+  bar, a bullet or an outline, on its whole border, never white, and so does its hover highlight. A button with no marker keeps the
+  orange accent.
+- Diagrams of the same kind look the same on every page. A list of steps or
+  layers that opens a side card (the overview's Follow One Reading, chapter
+  1's layers) gives each item a side bar in its owner's color and selects it
+  in that color. The card's label opens with the owner's dot and name, as in
+  "This project · layer", and a legend under the diagram names every color
+  it uses. A part no owner color covers, such as the Crazyradio, gets a gray
+  bar, also named in the legend. No extra fill to single out one item: say
+  it in words ("this chapter").
+
+## Blueprint images
+
+Joe approved these on 2026-11-30, on the overview and chapter 1.
+
+- Every hero has the eyebrow in mono with a "·", the title, the intro, a
+  datasheet (`dl.spec`: Drone, Code, then Next or First) and a framed figure
+  on a faint blueprint grid. Each page's hero looks different from the
+  others at a glance, and its figure shows that page's own idea (Joe,
+  2026-12-01). The hero's figure is the one exception to "no background, no
+  border, no words".
+- The overview's hero matches joecgo.com's: a two-line title, the intro and
+  the datasheet on the left, and on the right a drawing with a readout strip
+  under it, a tick counter at the tick rate (`TICK_RATE`, still for reduced
+  motion) and a key. On a phone the drawing sits between the title and the
+  intro. In the drawing, three icons of equal size, evenly spaced on a faint
+  blue centerline with a dimension line underneath, in the three owner
+  colors (this project's code, cflib, the drone). Telemetry streams from the
+  drone to the PC and commands from the PC to the drone, as dots in the color
+  of whoever made the data, as in the overview's snapshot. The drone's down
+  range sensor reads the floor.
+- Chapter 1's hero is an assembly drawing (Joe, 2026-12-02): a one-line
+  title over the intro, then a full-width sheet with the drawing and a
+  parts list side by side, and the datasheet in one row beneath. The
+  drawing shows the four parts over the adapter's housing, which sits on
+  cflib, with a legend of the owner colors. The parts drop into their slots
+  in turn, stay seated about 6.5 s after the last one lands, and lift out
+  again (`setupAssembly()` in `tour.js`). Each part's own picture plays only
+  while it's seated, long enough to play through, and freezes while the part
+  is out. Still, they sit in their slots. No big chapter number.
+- Parts are lettered A to D, in balloons and in the list, never numbered:
+  numbers are the sections'. The list gives each part's name, its job in
+  section 2's words, and its module; the adapter itself is the last row,
+  with no letter. On a phone each module's name goes under its part.
+- A part's icon reuses the picture the tour already has for it: the link,
+  the plug going into its socket (section 7); the log blocks, cflib's train
+  of packets (section 3); the commands, the up and down arrows either side
+  of the drone (section 4, Commands); take-off and landing, the drone
+  climbing out of the bad-flow zone (section 5). Each picture keeps its
+  owner colors.
+- Code in a hero breaks only at a `<wbr>` after a dot or an underscore, or at
+  a space, never inside a name, so a line never wraps by one character.
+- Each section's number lives in its title image, in the top-left corner, in
+  orange with a short rule under it, like a drawing's sheet label. A small
+  drawing of the section's idea sits below and to its right. No line under
+  a section image.
+- No background, no border, no words. Thin lines, inline SVG, styled by the
+  `.blueprint` classes in `tour.css`. An owner color in a drawing means that
+  owner, as everywhere on the page; anything else (a floor, a frame, an
+  error mark) is the faint blueprint blue.
+- The images are decoration (`aria-hidden`): the heading carries the
+  meaning. A moving part, such as packets on a dashed line, stops for a
+  reader who prefers reduced motion.
+- Recognizable beats clever. Draw a picture an engineer already knows: a
+  padlock, a timing diagram, up and down arrows for take-off and landing, a
+  check mark. Not an abstract mark the reader has to decode (a wavy line over
+  a ruler for two threads), and not a pun (spools of thread).
+- One idea per drawing, in a few strokes, readable at its small size. Leave
+  out a detail that only shows when the drawing is enlarged.
+- Balance it: icons of equal size, spaced evenly and centered on one line,
+  with the drawing mirrored where the idea allows it (take-off and landing
+  arrows on either side of the drone).
+- Every drawing moves, in a loop of a few seconds, and the motion shows the
+  section's idea happening: packets and ticks scrolling across a timing
+  diagram, a drone stopping at a failure and landing, a plug going in. A
+  motion that only decorates (a line drawing itself for no reason) adds
+  nothing. Keep the pause between loops long enough to read the still
+  picture, and make quick things quick: a check mark draws in under a
+  second.
+- Motion is smooth: a moving part eases to a stop and eases along a curve,
+  sampled along the drawn path so it follows the line, never jumping between
+  corners.
+- Nothing moves for a reader who prefers reduced motion, and the still
+  picture then shows the idea's end state (the drone landed, the break
+  showing).
+- The same idea gets the same drawing on every page: the overview's A
+  Command and chapter 1's Commands share the take-off and landing image.
+- A new section gets a new drawing in the same style, shown to Joe before
+  it's committed, with two or more options when the idea is hard to draw.
 
 ## The how-to box
 
@@ -233,7 +331,9 @@ What didn't work:
 1. Run `.venv\Scripts\python tools/tour_numbers.py` and
    `.venv\Scripts\python tools/tour_excerpts.py`, then
    `.venv\Scripts\python -m pytest tests/docs`.
-2. Open the page at desktop and phone widths, and try what changed. Headless
+2. Open the page at desktop and phone widths, and try what changed: click it
+   on the desktop, and tap it in a phone emulation (Playwright's devices), since
+   a tap also focuses an item and a phone can draw its own focus ring. Headless
    Edge won't make a window narrower than about 500 px: for a phone, load the
    page in a 390 px iframe.
 3. Republish the private preview at the same URL (`docs/next-up.md` or the

@@ -225,17 +225,17 @@
   const WINDOW = 1.2;
   const GAP = [0.45, 0.85];
   function timelineNumbers() {
-    const stale = value("STALE_AFTER");
+    const stale = value("reading_limits.stale_after");
     function stream(key, label, periodName, phase, color) {
       return { key: key, label: label, sub: "every " + text(periodName), period: value(periodName) / 1000, phase: phase, color: color };
     }
     return {
       tick: 1 / value("TICK_RATE"),
       streams: [
-        stream("state", "State block", "STATE_PERIOD_MS", 0.004, "var(--s-state)"),
-        stream("down", "Down range block", "DOWN_RANGE_PERIOD_MS", 0.013, "var(--s-down)"),
-        stream("ranger", "Multi-ranger", "MULTIRANGER_PERIOD_MS", 0.037, "var(--s-ranger)"),
-        stream("battery", "Battery", "BATTERY_PERIOD_MS", 0.42, "var(--s-battery)"),
+        stream("state", "State block", "log_periods.state_period_ms", 0.004, "var(--s-state)"),
+        stream("down", "Down range block", "log_periods.down_range_period_ms", 0.013, "var(--s-down)"),
+        stream("ranger", "Multi-ranger", "log_periods.multiranger_period_ms", 0.037, "var(--s-ranger)"),
+        stream("battery", "Battery", "log_periods.battery_period_ms", 0.42, "var(--s-battery)"),
       ],
       values: [
         // `checked` tags what the safety pre-check checks (safety_layer.py 94-100 and, in flight, 139-163).
@@ -245,7 +245,7 @@
         { name: "down range", stream: "down", limit: stale, checked: "pre-check" },
         { name: "velocity uncertainty", stream: "down", limit: stale, checked: "pre-check, in flight" },
         { name: "front, back, left, right, up", stream: "ranger", limit: stale, checked: "" },
-        { name: "battery voltage", stream: "battery", limit: value("BATTERY_STALE_AFTER"), checked: "pre-check" },
+        { name: "battery voltage", stream: "battery", limit: value("safety.battery_stale_after"), checked: "pre-check" },
       ],
     };
   }
@@ -415,18 +415,19 @@
   function flightNumbers() {
     return {
       tick: 1 / value("TICK_RATE"),
-      climbSpeed: value("INITIAL_CLIMB_SPEED"),
-      finalHeight: value("FINAL_DESCENT_HEIGHT"),
-      vertical: value("VERTICAL_SPEED"),
-      minMove: value("MIN_MOVE_DURATION"),
-      aimBelow: value("LANDING_APPROACH_AIM_BELOW"),
-      backup: value("LANDING_APPROACH_BACKUP"),
-      finalSpeed: value("FINAL_DESCENT_SPEED"),
-      touchdownRange: value("TOUCHDOWN_DOWN_RANGE"),
-      hold: value("TOUCHDOWN_HOLD"),
-      recent: value("RECENT_WINDOW"),
-      margin: value("FINAL_DESCENT_MARGIN"),
-      readPeriod: value("DOWN_RANGE_PERIOD_MS") / 1000,
+      climbSpeed: value("take_off_and_landing.initial_climb_speed"),
+      finalHeight: value("take_off_and_landing.final_descent_height"),
+      takeOffSpeed: value("take_off_and_landing.take_off_height_speed"),
+      approachSpeed: value("take_off_and_landing.landing_approach_speed"),
+      minMove: value("take_off_and_landing.min_move_duration"),
+      aimBelow: value("take_off_and_landing.landing_approach_aim_below"),
+      backup: value("take_off_and_landing.landing_approach_backup_time"),
+      finalSpeed: value("take_off_and_landing.final_descent_speed"),
+      touchdownRange: value("reading_limits.touchdown_down_range"),
+      hold: value("take_off_and_landing.touchdown_hold"),
+      recent: value("take_off_and_landing.recent_down_range_window"),
+      margin: value("take_off_and_landing.final_descent_time_margin"),
+      readPeriod: value("log_periods.down_range_period_ms") / 1000,
       target: 0.5, hover: 2.0, readPhase: 0.005,
     };
   }
@@ -449,11 +450,11 @@
     }
     m.tH = t;
     m.z0 = climb(m.tH);
-    m.d1 = Math.max((F.target - m.z0) / F.vertical, F.minMove);
+    m.d1 = Math.max((F.target - m.z0) / F.takeOffSpeed, F.minMove);
     m.tHoverStart = m.tH + m.d1;
     m.tL = Math.ceil((m.tHoverStart + F.hover) / TICK - 1e-9) * TICK;
     m.aim = Math.min(F.target, F.finalHeight - F.aimBelow);
-    m.d2 = Math.max((F.target - m.aim) / F.vertical, F.minMove);
+    m.d2 = Math.max((F.target - m.aim) / F.approachSpeed, F.minMove);
     m.backupAt = m.tL + m.d2 + F.backup;
     const before = function (x) {
       if (x <= m.tH) return climb(x);
@@ -519,9 +520,9 @@
     el("rect", { x: x0, y: Y(0.1), width: x1 - x0, height: Y(0) - Y(0.1), style: "fill:var(--caution);opacity:0.13" }, svg);
     el("text", { x: X(0.7), y: Y(0.1) + 14, class: "axis-text", style: "fill:var(--caution)" }, svg, "bad-flow zone: at least 0.1 m");
     el("line", { x1: x0, y1: Y(F.finalHeight), x2: x1, y2: Y(F.finalHeight), style: "stroke:var(--ink-2);stroke-dasharray:6 4" }, svg);
-    el("text", { x: x1 - 6, y: Y(F.finalHeight) - 6, "text-anchor": "end", class: "axis-text" }, svg, "final descent height " + text("FINAL_DESCENT_HEIGHT"));
+    el("text", { x: x1 - 6, y: Y(F.finalHeight) - 6, "text-anchor": "end", class: "axis-text" }, svg, "final descent height " + text("take_off_and_landing.final_descent_height"));
     el("line", { x1: x0, y1: Y(F.touchdownRange), x2: x1, y2: Y(F.touchdownRange), style: "stroke:var(--ink-3);stroke-dasharray:1 3" }, svg);
-    el("text", { x: X(6.2), y: Y(F.touchdownRange) - 4, class: "axis-text" }, svg, "touchdown: down range ≤ " + text("TOUCHDOWN_DOWN_RANGE"));
+    el("text", { x: X(6.2), y: Y(F.touchdownRange) - 4, class: "axis-text" }, svg, "touchdown: down range ≤ " + text("reading_limits.touchdown_down_range"));
     el("line", { x1: x0, y1: yFloor, x2: x1, y2: yFloor, style: "stroke:var(--ink-2)" }, svg);
 
     // A time limit's line, its label in lines to the left of it.
@@ -552,7 +553,7 @@
     el("text", { x: X(m.tL) + 8, y: Y(m.h(m.tL)) - 9, class: "axis-text" }, svg, "landing approach");
     el("text", { x: X(m.tF) + 10, y: Y(F.finalHeight) - 8, class: "axis-text" }, svg, "final descent");
     el("rect", { x: X(m.lowSince), y: yFloor - 18, width: X(m.tS) - X(m.lowSince), height: 12, rx: 3, style: "fill:var(--good);opacity:0.35" }, svg);
-    el("text", { x: X(m.tS) + 8, y: yFloor - 8, class: "axis-text", style: "fill:var(--good)" }, svg, "hold " + text("TOUCHDOWN_HOLD") + ", then the motor stop");
+    el("text", { x: X(m.tS) + 8, y: yFloor - 8, class: "axis-text", style: "fill:var(--good)" }, svg, "hold " + text("take_off_and_landing.touchdown_hold") + ", then the motor stop");
 
     // Moving parts: the playhead and the drone.
     const playhead = el("line", { x1: X(0), y1: yTop - 6, x2: X(0), y2: yFloor, class: "playhead", style: "opacity:0.5" }, svg);
@@ -588,16 +589,16 @@
       const at = "t = " + fmt(t) + " s · height " + fmt(h) + " m";
       switch (phase) {
         case "climb":
-          return at + "<br><b>Initial climb.</b> One level setpoint up at " + text("INITIAL_CLIMB_SPEED") + " each tick, roll and pitch held at 0.";
+          return at + "<br><b>Initial climb.</b> One level setpoint up at " + text("take_off_and_landing.initial_climb_speed") + " each tick, roll and pitch held at 0.";
         case "handover":
           return at + "<br><b>Hand-over at " + fmt(m.tH) + " s</b>, at " + fmt(m.z0) + " m with flow: the last setpoint, go_to(0.5 m, " + fmt(m.d1) + " s), then the release. The drone's own planner climbs now.";
         case "hover":
           return at + "<br><b>Hovering.</b> The high-level commander holds the position until the behavior asks to land.";
         case "approach":
-          return at + "<br><b>Landing approach.</b> go_to aimed at " + fmt(m.aim) + " m over " + fmt(m.d2) + " s. The down range reaching " + text("FINAL_DESCENT_HEIGHT") + " ends it.";
+          return at + "<br><b>Landing approach.</b> go_to aimed at " + fmt(m.aim) + " m over " + fmt(m.d2) + " s. The down range reaching " + text("take_off_and_landing.final_descent_height") + " ends it.";
         case "final": {
-          const hold = m.lowSince !== null && t >= m.lowSince ? " Touchdown hold: " + fmt(Math.min(t - m.lowSince, F.hold)) + " s of " + text("TOUCHDOWN_HOLD") + "." : "";
-          return at + "<br><b>Final descent.</b> One level setpoint down at " + text("FINAL_DESCENT_SPEED") + " each tick. Deadline set at " + fmt(m.deadline) + " s." + hold;
+          const hold = m.lowSince !== null && t >= m.lowSince ? " Touchdown hold: " + fmt(Math.min(t - m.lowSince, F.hold)) + " s of " + text("take_off_and_landing.touchdown_hold") + "." : "";
+          return at + "<br><b>Final descent.</b> One level setpoint down at " + text("take_off_and_landing.final_descent_speed") + " each tick. Deadline set at " + fmt(m.deadline) + " s." + hold;
         }
         default:
           return at + "<br><b>Touchdown confirmed at " + fmt(m.tS) + " s.</b> Motor stop: the stop setpoint, the high-level stop, then the release.";
@@ -757,10 +758,10 @@
   };
   function mayBeFlying(input) {
     if (input.sent === "none") return { flying: false, rule: 1 };
-    if (input.status === "none" || input.age > value("STALE_AFTER") || input.status === "flying") return { flying: true, rule: 2 };
+    if (input.status === "none" || input.age > value("reading_limits.stale_after") || input.status === "flying") return { flying: true, rule: 2 };
     // Taking over sets the take-off's time to minus infinity, so the grace is always over.
     const since = input.sent === "take-over" ? Infinity : input.since;
-    return since < value("TAKE_OFF_STATUS_GRACE") ? { flying: true, rule: 3 } : { flying: false, rule: 4 };
+    return since < value("take_off_and_landing.take_off_status_grace") ? { flying: true, rule: 3 } : { flying: false, rule: 4 };
   }
   function setupMayBeFlying() {
     const root = document.getElementById("mbf");
@@ -874,7 +875,7 @@
 
   // --- Section 8: the link lost before each cflib call of connect() ---------------------
   // The cases are written into the page's link-loss data by tools/tour_link_loss.py, from the pinned commit.
-  const LL_W = 760, LL_X0 = 8, LL_GAP = 2, LL_GROUP_GAP = 14, LL_Y = 32, LL_H = 40;
+  const LL_W = 760, LL_X0 = 8, LL_GAP = 2, LL_GROUP_GAP = 14, LL_Y = 32, LL_H = 40, LL_ROW_H = 84;
   const LL_ENDINGS = {
     radio_link_only: {
       short: "The drone may be flying: only the radio link closes",
@@ -922,23 +923,49 @@
       if (last && last.ending === c.ending) last.last = i;
       else groups.push({ ending: c.ending, first: i, last: i });
     });
-    const tickW = (LL_W - 2 * LL_X0 - (groups.length - 1) * LL_GROUP_GAP + LL_GAP) / cases.length - LL_GAP;
-    const xs = [];
-    let x = LL_X0;
-    groups.forEach(function (g, n) {
-      if (n > 0) x += LL_GROUP_GAP;
-      g.x0 = x;
-      for (let i = g.first; i <= g.last; i++) { xs.push(x); x += tickW + LL_GAP; }
-      g.x1 = x - LL_GAP;
-      const mid = (g.x0 + g.x1) / 2;
-      el("line", { class: "bracket e-" + g.ending, x1: g.x0, x2: g.x1, y1: LL_Y - 6, y2: LL_Y - 6 }, svg);
-      el("circle", { class: "marker e-" + g.ending, cx: mid, cy: 13, r: 11 }, svg);
-      el("text", { class: "marker-n", x: mid, y: 18, "text-anchor": "middle" }, svg, String(n + 1));
-    });
-    const ticks = cases.map(function (c, i) {
-      return el("rect", { class: "tick e-" + c.ending, x: xs[i], y: LL_Y, width: tickW, height: LL_H, rx: 1.5 }, svg);
-    });
-    const cutLine = el("line", { class: "cut", y1: LL_Y - 3, y2: LL_Y + LL_H + 8 }, svg);
+    // A phone gets two rows on a narrower sheet, so its ticks and numbered markers are about twice as big.
+    const narrow = window.matchMedia("(max-width: 600px)");
+    let xs = [], ys = [], tickW = 0, ticks = [], cutLine = null, rowOf = [];
+    function layOut() {
+      const rows = narrow.matches ? 2 : 1;
+      const w = LL_W / rows;
+      const perRow = Math.ceil(cases.length / rows);
+      svg.textContent = "";
+      svg.setAttribute("viewBox", "0 0 " + w + " " + LL_ROW_H * rows);
+      rowOf = cases.map(function (c, i) { return Math.floor(i / perRow); });
+      // A gap between groups is wider than between calls; the row with the most gaps sets the tick width.
+      let gaps = 0;
+      for (let r = 0; r < rows; r++) {
+        gaps = Math.max(gaps, groups.filter(function (g) { return g.first > 0 && rowOf[g.first] === r && rowOf[g.first - 1] === r; }).length);
+      }
+      tickW = (w - 2 * LL_X0 - gaps * LL_GROUP_GAP + LL_GAP) / perRow - LL_GAP;
+      xs = []; ys = [];
+      let x = LL_X0;
+      cases.forEach(function (c, i) {
+        if (i > 0 && rowOf[i] !== rowOf[i - 1]) x = LL_X0;
+        else if (i > 0 && c.ending !== cases[i - 1].ending) x += LL_GROUP_GAP;
+        xs.push(x);
+        ys.push(rowOf[i] * LL_ROW_H);
+        x += tickW + LL_GAP;
+      });
+      groups.forEach(function (g, n) {
+        // A group split across rows gets a bracket on each row, and its number once, over its first part.
+        for (let r = rowOf[g.first]; r <= rowOf[g.last]; r++) {
+          const first = Math.max(g.first, r * perRow), last = Math.min(g.last, (r + 1) * perRow - 1);
+          const x0 = xs[first], x1 = xs[last] + tickW, y = r * LL_ROW_H;
+          el("line", { class: "bracket e-" + g.ending, x1: x0, x2: x1, y1: y + LL_Y - 6, y2: y + LL_Y - 6 }, svg);
+          if (r === rowOf[g.first]) {
+            el("circle", { class: "marker e-" + g.ending, cx: (x0 + x1) / 2, cy: y + 13, r: 11 }, svg);
+            el("text", { class: "marker-n", x: (x0 + x1) / 2, y: y + 18, "text-anchor": "middle" }, svg, String(n + 1));
+          }
+        }
+      });
+      ticks = cases.map(function (c, i) {
+        return el("rect", { class: "tick e-" + c.ending, x: xs[i], y: ys[i] + LL_Y, width: tickW, height: LL_H, rx: 1.5 }, svg);
+      });
+      cutLine = el("line", { class: "cut" }, svg);
+    }
+    layOut();
 
     const endings = document.getElementById("ll-endings");
     const groupButtons = groups.map(function (g, n) {
@@ -961,6 +988,8 @@
       const cx = xs[cut] - LL_GAP / 2;
       cutLine.setAttribute("x1", cx);
       cutLine.setAttribute("x2", cx);
+      cutLine.setAttribute("y1", ys[cut] + LL_Y - 3);
+      cutLine.setAttribute("y2", ys[cut] + LL_Y + LL_H + 8);
       svg.setAttribute("aria-valuenow", String(cut + 1));
       svg.setAttribute("aria-valuemax", String(cases.length));
       svg.setAttribute("aria-valuetext", "Lost before " + c.call);
@@ -973,9 +1002,12 @@
     function setCut(i) { cut = Math.max(0, Math.min(cases.length - 1, i)); render(); }
     function fromPointer(event) {
       const box = svg.getBoundingClientRect();
-      const vx = (event.clientX - box.left) * LL_W / box.width;
+      const view = svg.viewBox.baseVal;
+      const vx = (event.clientX - box.left) * view.width / box.width;
+      const row = Math.max(0, Math.min(rowOf[rowOf.length - 1], Math.floor((event.clientY - box.top) * view.height / box.height / LL_ROW_H)));
       let best = 0, bestDistance = Infinity;
       xs.forEach(function (tx, i) {
+        if (rowOf[i] !== row) return;
         const d = Math.abs(tx + tickW / 2 - vx);
         if (d < bestDistance) { bestDistance = d; best = i; }
       });
@@ -997,6 +1029,7 @@
       while (i === cut) i = Math.floor(Math.random() * cases.length);
       setCut(i);
     });
+    narrow.addEventListener("change", function () { layOut(); render(); });
     // Opens on the first call where the loss leads to cflib's own close.
     const start = cases.findIndex(function (c) { return c.ending === "cflib_close"; });
     setCut(start < 0 ? 0 : start);
@@ -1048,9 +1081,9 @@
   }
   // The in-flight velocity uncertainty limit at a height, or at an unknown height (null).
   function flowLimit(height) {
-    const floor = value("FLOW_VELOCITY_UNCERTAINTY");
+    const floor = value("reading_limits.flow_velocity_uncertainty");
     if (height === null) return floor;
-    return Math.min(value("MAX_VELOCITY_UNCERTAINTY_LIMIT"), Math.max(floor, value("VELOCITY_UNCERTAINTY_LIMIT_PER_METER") * height));
+    return Math.min(value("safety.max_velocity_uncertainty_limit"), Math.max(floor, value("safety.velocity_uncertainty_limit_per_meter") * height));
   }
 
   // Section 2: the safety pre-check, as safety_pre_check() lists its reasons
@@ -1081,7 +1114,7 @@
       const unc = parseFloat(input.unc.value);
       const prev = checkedIn(root, "pc-prev");
       const status = checkedIn(root, "pc-status");
-      const low = value("LOW_BATTERY_VOLTAGE");
+      const low = value("safety.low_battery_voltage");
       input.age.disabled = quiet === "none";
       input.height.disabled = where !== "flight";
       input.unc.disabled = where !== "flight";
@@ -1092,7 +1125,7 @@
       const failures = [];
       const on = [];
       if (quiet !== "none") {
-        const limit = value(quiet === "battery" ? "BATTERY_STALE_AFTER" : "STALE_AFTER");
+        const limit = value(quiet === "battery" ? "safety.battery_stale_after" : "reading_limits.stale_after");
         if (age > limit) {
           failures.push(NAMES[quiet] + " is " + fmt(age) + " s old (stale after " + g(limit) + " s)");
           on.push("age");
@@ -1105,7 +1138,7 @@
       if (status === "crashed") { failures.push("the drone reports a crash"); on.push("status"); }
       if (status === "tumbled") { failures.push("the drone reports it has tumbled"); on.push("status"); }
       if (where === "flight") {
-        const known = !(quiet === "position" && age > value("STALE_AFTER"));
+        const known = !(quiet === "position" && age > value("reading_limits.stale_after"));
         const limit = flowLimit(known ? height : null);
         if (!(unc < limit)) {
           failures.push("velocity uncertainty " + fmt(unc, 3) + " m/s in flight, must be under " + g(limit) + " at " + (known ? fmt(height) + " m" : "an unknown height") + ": no flow");
@@ -1136,7 +1169,7 @@
     if (!root) return;
     const strip = document.getElementById("batt-strip");
     const answer = document.getElementById("batt-answer");
-    const low = value("LOW_BATTERY_VOLTAGE");
+    const low = value("safety.low_battery_voltage");
     let lows = [];
     const cells = [];
     for (let i = 0; i < 10; i++) {
@@ -1229,7 +1262,7 @@
       dot.setAttribute("cy", y(Math.min(u, UMAX)));
       dot.style.fill = passes ? "var(--good)" : "var(--critical)";
       answer.textContent = (passes ? "Passes: " : "Fails: ") + fmt(u, 3) + (passes ? " is under " : " isn't under ") + g(limit) + " m/s";
-      const fixed = value("FLOW_VELOCITY_UNCERTAINTY");
+      const fixed = value("reading_limits.flow_velocity_uncertainty");
       note.textContent = !known
         ? "The height isn't known, so the strictest limit applies, " + g(fixed) + " m/s, whatever the drone's real height."
         : passes && !(u < fixed)
@@ -1289,12 +1322,12 @@
       if (s.status === "flying") return [1, "the drone is already flying"];
       const takeOff = formula("take-off-battery-voltage");
       if (s.volts < takeOff) return [2, "battery at " + fmt(s.volts) + " V (take off from " + fmt(takeOff) + " V)"];
-      const floor = value("TOUCHDOWN_DOWN_RANGE");
+      const floor = value("reading_limits.touchdown_down_range");
       if (!(s.down <= floor)) return [3, "the down range doesn't read the floor: " + fmt(s.down, 3) + " m (floor up to " + g(floor) + ")"];
-      if (s.unc >= value("FLOW_VELOCITY_UNCERTAINTY")) return [5, null];
-      const maxSpeed = value("FLOOR_MAX_SPEED");
+      if (s.unc >= value("reading_limits.flow_velocity_uncertainty")) return [5, null];
+      const maxSpeed = value("reading_limits.floor_max_speed");
       if (!(s.speed < maxSpeed)) return [6, "the estimate is moving on the floor: " + fmt(s.speed, 3) + " m/s, must be under " + g(maxSpeed)];
-      const maxDistance = value("TAKE_OFF_MAX_DISTANCE_FROM_RESET_POINT");
+      const maxDistance = value("safety.take_off_max_distance_from_reset_point");
       if (!(s.dist <= maxDistance)) return [7, "the estimate is " + fmt(s.dist, 3) + " m from the reset point, must be within " + g(maxDistance) + ": request an estimate reset"];
       return [8, null];
     }
@@ -1462,7 +1495,7 @@
     if (!document.getElementById("wt-svg")) return;
     const P = "#3fc1a8", Y = "#f7e07a", F = "#ff8f84", B = "#8fc3ff", R = "#ef6a5e", A = "#f4a261", INK = "#e9edec", I2 = "#c3cfcc", I3 = "#9fb0ae", LINE = "#3a4649";
     const PERIOD = 1 / value("TICK_RATE");
-    const HANG = value("HANG_TIMEOUT");
+    const HANG = value("tick.hang_timeout");
 
     const ms = (s) => (s * 1000).toFixed(2) + " ms";
     const ms0 = (s) => Math.round(s * 1000) + " ms";
@@ -1695,7 +1728,7 @@
           const fire = long.start + HANG;
           el("line", { x1: x(long.start), x2: x(fire), y1: LY(132), y2: LY(132), stroke: B, "stroke-dasharray": "3 3", "stroke-opacity": 0.8 }, svg);
           el("line", { x1: x(fire), x2: x(fire), y1: LY(126), y2: LY(152), stroke: long.work > HANG ? R : B, "stroke-opacity": long.work > HANG ? 1 : 0.6 }, svg);
-          fitText(svg, x(fire) + 4, G === WIDE ? 130 : 206, long.work > HANG ? text("HANG_TIMEOUT") + ": stack traces to the log" : text("HANG_TIMEOUT"), { fill: long.work > HANG ? R : I3 }, G.W, fs);
+          fitText(svg, x(fire) + 4, G === WIDE ? 130 : 206, long.work > HANG ? text("tick.hang_timeout") + ": stack traces to the log" : text("tick.hang_timeout"), { fill: long.work > HANG ? R : I3 }, G.W, fs);
         }
         // the gap with no sends, against the firmware's limits
         let gap = 0, gapAt = 0;
@@ -1732,8 +1765,8 @@
         else if (mode === "once") msg.push("The next tick starts the moment tick " + LONG + " ends, on a fresh snapshot, and the beat restarts from there. " + (skipped ? skipped + " missed tick" + (skipped > 1 ? "s are" : " is") + " skipped, never caught up." : "No tick is skipped."));
         else if (mode === "wait") msg.push("The next tick waits for the next slot on the old beat, up to one tick period later than it needs to. " + (skipped ? skipped + " tick" + (skipped > 1 ? "s are" : " is") + " skipped." : ""));
         else msg.push("Every missed due time still runs, back to back, until the loop is on time again. Those ticks read snapshots taken a few milliseconds apart, so they decide nearly the same commands and send them as a burst.");
-        if (long.work > HANG) msg.push("The hang watchdog fired " + text("HANG_TIMEOUT") + " after the tick started and wrote every thread's stack trace to the log. It only reports: the tick runs on until it ends.");
-        else if (long.work > 0.3) msg.push("The hang watchdog was armed the whole time, but the tick ended before its " + text("HANG_TIMEOUT") + " ran out, so it wrote nothing.");
+        if (long.work > HANG) msg.push("The hang watchdog fired " + text("tick.hang_timeout") + " after the tick started and wrote every thread's stack trace to the log. It only reports: the tick runs on until it ends.");
+        else if (long.work > 0.3) msg.push("The hang watchdog was armed the whole time, but the tick ended before its " + text("tick.hang_timeout") + " ran out, so it wrote nothing.");
         if (gap > 2) msg.push("No sends for over 2 s: on the drone, the firmware cuts the motors.");
         else if (gap > 0.5) msg.push("No sends for over 0.5 s: on the drone, the firmware stops following the last command.");
         card.innerHTML = msg.map((m) => "<p>" + m + "</p>").join("") + `<p class="lg-quiet">Sends in the window: ${sends}.</p>`;
