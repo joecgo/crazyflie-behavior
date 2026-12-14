@@ -13,7 +13,7 @@ from tests.default_tuning import (
 )
 
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.drone.mock_adapter import FLOOR_HEIGHT, MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs import failsafe as failsafe_module
 from crazyflie_behavior.programs.failsafe import main
@@ -101,7 +101,7 @@ def assert_landed_with_the_motors_off(mock_adapter: MockAdapter) -> None:
     assert snapshot.drone_status is not None
     assert snapshot.position_estimate is not None
     assert not snapshot.drone_status.value.is_flying
-    assert snapshot.position_estimate.value.z == 0.0
+    assert snapshot.position_estimate.value.z == FLOOR_HEIGHT
     assert snapshot.velocity_estimate is not None
     assert snapshot.velocity_estimate.value == Vector3.ZERO
 

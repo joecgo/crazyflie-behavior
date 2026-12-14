@@ -10,6 +10,7 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.drone.mock_adapter import (
     FLOOR_DOWN_RANGE,
+    FLOOR_HEIGHT,
     SETPOINT_CUT_MOTORS_AFTER,
     SETPOINT_LEVEL_OUT_AFTER,
     TAKEN_OVER_HEIGHT,
@@ -117,7 +118,7 @@ def test_take_off_climbs_level_to_the_final_descent_height_then_is_at_its_height
         heights.append(height_now(drone))
         assert status_of(snapshot_now(drone)).is_flying
 
-    assert heights[:-1] == [pytest.approx(step * CLIMB_STEP) for step in range(1, len(heights))]
+    assert heights[:-1] == [pytest.approx(FLOOR_HEIGHT + step * CLIMB_STEP) for step in range(1, len(heights))]
     assert heights[-1] == 0.8  # the high-level climb to the height, teleported
     assert position_of(snapshot_now(drone)).x == 0.0
 
@@ -159,7 +160,7 @@ def test_commands_during_the_initial_climb_are_ignored() -> None:
     drone.hover()
     tick(drone, clock)
 
-    assert xyz(position_of(snapshot_now(drone))) == pytest.approx((0.0, 0.0, 2 * CLIMB_STEP))
+    assert xyz(position_of(snapshot_now(drone))) == pytest.approx((0.0, 0.0, FLOOR_HEIGHT + 2 * CLIMB_STEP))
 
 
 def test_an_initial_climb_without_updates_for_too_long_drops_the_drone() -> None:
@@ -174,7 +175,7 @@ def test_an_initial_climb_without_updates_for_too_long_drops_the_drone() -> None
     tick(drone, clock, SETPOINT_CUT_MOTORS_AFTER + 0.01)
 
     assert not status_of(snapshot_now(drone)).is_flying
-    assert height_now(drone) == 0.0
+    assert height_now(drone) == FLOOR_HEIGHT
 
 
 def test_an_initial_climb_without_updates_for_exactly_the_wait_before_the_motors_cut_still_flies() -> None:
@@ -205,7 +206,7 @@ def test_land_teleports_to_the_final_descent_height_then_descends_level_to_the_f
         pytest.approx(TAKE_OFF_AND_LANDING_TUNING.final_descent_height - step * DESCENT_STEP)
         for step in range(1, len(heights))
     ]
-    assert heights[-1] == 0.0
+    assert heights[-1] == FLOOR_HEIGHT
 
 
 def test_after_a_take_over_the_landing_descends_from_the_final_descent_height() -> None:
@@ -234,8 +235,8 @@ def test_land_during_the_initial_climb_descends_level_from_where_it_is() -> None
     drone.land()
     heights = tick_until_landed(drone, clock)
 
-    assert heights[0] == pytest.approx(5 * CLIMB_STEP - DESCENT_STEP)
-    assert heights[-1] == 0.0
+    assert heights[0] == pytest.approx(FLOOR_HEIGHT + 5 * CLIMB_STEP - DESCENT_STEP)
+    assert heights[-1] == FLOOR_HEIGHT
 
 
 def test_commands_during_the_final_descent_are_ignored() -> None:
@@ -265,7 +266,7 @@ def test_disconnecting_finishes_a_landing_at_once() -> None:
 
     drone.disconnect()
 
-    assert height_now(drone) == 0.0
+    assert height_now(drone) == FLOOR_HEIGHT
     assert not status_of(snapshot_now(drone)).is_flying
 
 
@@ -360,7 +361,7 @@ def test_the_drone_drops_when_velocities_stop_arriving_for_too_long() -> None:
     tick(drone, clock, SETPOINT_CUT_MOTORS_AFTER + 0.01)
 
     assert not status_of(snapshot_now(drone)).is_flying
-    assert height_now(drone) == 0.0
+    assert height_now(drone) == FLOOR_HEIGHT
 
 
 def test_a_descent_stops_at_the_floor() -> None:
@@ -371,7 +372,7 @@ def test_a_descent_stops_at_the_floor() -> None:
     tick(drone, clock, 0.4)  # 0.6 m down from 0.5 m
 
     snapshot = snapshot_now(drone)
-    assert position_of(snapshot).z == 0.0
+    assert position_of(snapshot).z == FLOOR_HEIGHT
     assert snapshot.velocity_estimate is not None
     assert snapshot.velocity_estimate.value.z == 0.0
     assert status_of(snapshot).is_flying
@@ -624,7 +625,7 @@ def test_a_taken_over_drone_can_be_landed() -> None:
 
     drone.land()
 
-    assert tick_until_landed(drone, clock)[-1] == 0.0
+    assert tick_until_landed(drone, clock)[-1] == FLOOR_HEIGHT
 
 
 def test_without_the_take_over_setting_a_connected_drone_is_on_the_floor() -> None:
@@ -686,7 +687,7 @@ def test_after_landing_the_down_range_reads_the_floor_again() -> None:
 
 
 def test_the_down_range_never_reads_less_than_the_floor_reading() -> None:
-    """On the floor the height is 0, but the down range reads the floor reading."""
+    """Stopped by the floor, the height is below the floor reading, but the down range reads the floor reading."""
     clock = SimClock()
     drone = flying_drone(clock, height=0.5)
 
@@ -950,7 +951,7 @@ def test_a_climb_whose_flow_arrives_exactly_where_it_ends_hands_over() -> None:
     clock = SimClock()
     drone = armed_drone(clock)
     # The height the climb ends at, summed tick by tick as the mock moves.
-    end_height = 0.0
+    end_height = FLOOR_HEIGHT
     while end_height < TAKE_OFF_AND_LANDING_TUNING.final_descent_height:
         end_height += TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
     drone.set_dark_floor(end_height)

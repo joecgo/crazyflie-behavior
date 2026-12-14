@@ -18,7 +18,7 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.behaviors.hover_test import HoverTest
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.drone.mock_adapter import FLOOR_HEIGHT, MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.recording.encoding import RequestAndVerdict
@@ -196,7 +196,7 @@ def test_the_hover_test_arms_takes_off_hovers_and_lands(sim_clock: SimClock) -> 
     assert ticks_at_height * TICK_PERIOD == pytest.approx(HOVER_DURATION + 2 * TICK_PERIOD)
     assert descent == sorted(descent, reverse=True)
     assert descent[0] < TAKE_OFF_AND_LANDING_TUNING.final_descent_height
-    assert heights[-1] == 0.0
+    assert heights[-1] == FLOOR_HEIGHT
     assert tick_count == len(heights)
 
 

@@ -11,7 +11,7 @@ teleports to its height; without flow it lands, as the Crazyflie adapter does.
 A test can darken the floor with `set_dark_floor` (no flow below a height) or
 cut the flow with `cut_flow`: the velocity uncertainty is then high (ADR-0054).
 A landing teleports down to the final descent height, then descends level at
-`final_descent_speed` to the floor. During those level parts it ignores the commands
+`final_descent_speed` to the floor. During the initial climb and the final descent it ignores the commands
 the Crazyflie adapter ignores there (ADR-0056); land, the motor stop, arm and
 buzzer commands still go through. The estimate reset is ignored all through a flight, as in
 the Crazyflie adapter.
@@ -35,11 +35,11 @@ keeping their vertical speed, and drops once they've stopped for
 tick fails in tests the way it would in the air.
 
 The room is empty: every range reading but the down one is out of range
-(clear) unless a test sets it with `set_range_reading`. The floor is flat at
-height 0 and stops a descent, and the down range reads the drone's height,
-never less than its reading on the floor (ADR-0052). Like a real drone, it
-streams every value again each tick, until a test makes it go quiet with
-`stop_telemetry`.
+(clear) unless a test sets it with `set_range_reading`. The floor is flat, and
+the drone's height on it is `FLOOR_HEIGHT`, where a descent stops. The down
+range reads the drone's height, never less than its reading on the floor
+(ADR-0052). Like a real drone, it streams every value again each tick, until a
+test makes it go quiet with `stop_telemetry`.
 
 A test can lose the link with `lose_link`: from then on `take_snapshot()`
 raises, as the Crazyflie adapter's does, and so does `disconnect()` if no
@@ -73,6 +73,9 @@ TAKEN_OVER_HEIGHT = 0.5
 FLOOR_DOWN_RANGE = 0.02
 """Meters: the down range on the floor. The real drone read 0.019-0.024 m at rest (Bench, 2026-11-04)."""
 
+FLOOR_HEIGHT = 0.01
+"""Meters: the drone's height on the floor. It starts there, and every landing, drop and descent ends there."""
+
 VELOCITY_UNCERTAINTY_WITH_FLOW = 0.01
 """Meters per second: the velocity uncertainty while flow arrives. An estimate reset's value (ADR-0054)."""
 VELOCITY_UNCERTAINTY_WITHOUT_FLOW = 0.5
@@ -85,13 +88,13 @@ SETPOINT_LEVEL_OUT_AFTER = 0.5
 firmware does. The mock also drops the horizontal speed at once, a simplification: the firmware only levels the
 drone."""
 SETPOINT_CUT_MOTORS_AFTER = 2.0
-"""Seconds without a setpoint (set_velocity, or a level part's update) before the motors are cut
+"""Seconds without a setpoint (set_velocity, or a level setpoint) before the motors are cut
 and the drone drops."""
 
 
 class MockAdapter(DroneInterface):
-    """A fake drone that does what it's told with no physics: at once, but for the level parts of a take-off or
-    landing."""
+    """A fake drone that does what it's told with no physics: at once, but for the initial climb and the final
+    descent."""
 
     def __init__(
         self, clock: Clock, *, take_off_and_landing_tuning: TakeOffAndLandingTuning, take_over_flight: bool = False
@@ -116,7 +119,7 @@ class MockAdapter(DroneInterface):
         from. None until the first after `connect()`: commands raise until then (ADR-0104)."""
         self._is_armed = False
         self._is_flying = False
-        self._position = Vector3.ZERO
+        self._position = Vector3(0.0, 0.0, FLOOR_HEIGHT)
         self._velocity = Vector3.ZERO
         # When the last set_velocity arrived; None when not in steering mode.
         self._last_velocity_setpoint_time: float | None = None
@@ -125,7 +128,7 @@ class MockAdapter(DroneInterface):
         is."""
         self._is_in_final_descent = False
         self._last_level_setpoint_time: float | None = None
-        """When the last level setpoint went out; None outside the level parts."""
+        """When the last level setpoint went out; None outside the initial climb and the final descent."""
         self._range_readings = dict.fromkeys(RangeDirection, RangeReading.out_of_range())
         self._is_down_range_set_by_test = False
         """Once a test sets the down range, it stays as set instead of following the height."""
@@ -331,8 +334,8 @@ class MockAdapter(DroneInterface):
         self._apply_setpoint_timeout(snapshot.time)
         if self._is_flying:
             self._position = self._position + self._velocity * snapshot.dt
-            if self._position.z < 0.0:  # the floor stops a descent: still flying, with no vertical speed
-                self._position = Vector3(self._position.x, self._position.y, 0.0)
+            if self._position.z < FLOOR_HEIGHT:  # the floor stops a descent: still flying, with no vertical speed
+                self._position = Vector3(self._position.x, self._position.y, FLOOR_HEIGHT)
                 self._velocity = Vector3(self._velocity.x, self._velocity.y, 0.0)
         if self._take_off_height is not None and self._position.z >= self._tuning.final_descent_height:
             if self._has_flow():
@@ -344,7 +347,7 @@ class MockAdapter(DroneInterface):
             else:
                 # No flow at the final descent height: the drone lands (ADR-0077).
                 self._start_final_descent(snapshot.time)
-        elif self._is_in_final_descent and self._position.z <= 0.0:
+        elif self._is_in_final_descent and self._position.z <= FLOOR_HEIGHT:
             self._drop_to_ground()  # touchdown: the motors stop
         elif self._is_in_level_part():
             self._last_level_setpoint_time = snapshot.time  # this tick's level setpoint
@@ -405,7 +408,7 @@ class MockAdapter(DroneInterface):
 
     def _apply_setpoint_timeout(self, now: float) -> None:
         if self._last_level_setpoint_time is not None:
-            # A level part's setpoint is level already, so the level-out changes nothing: only the motor cut applies.
+            # A level setpoint is level already, so the level-out changes nothing: only the motor cut applies.
             if now - self._last_level_setpoint_time > SETPOINT_CUT_MOTORS_AFTER:
                 self._drop_to_ground()
             return
@@ -419,7 +422,7 @@ class MockAdapter(DroneInterface):
 
     def _drop_to_ground(self) -> None:
         self._is_flying = False
-        self._position = Vector3(self._position.x, self._position.y, 0.0)
+        self._position = Vector3(self._position.x, self._position.y, FLOOR_HEIGHT)
         self._velocity = Vector3.ZERO
         self._last_velocity_setpoint_time = None
         self._take_off_height = None

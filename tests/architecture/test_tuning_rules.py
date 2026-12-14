@@ -38,6 +38,7 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "drone/mock_adapter.py::CHARGED_BATTERY_VOLTAGE": "the mock's simulated world",
     "drone/mock_adapter.py::TAKEN_OVER_HEIGHT": "the mock's simulated world",
     "drone/mock_adapter.py::FLOOR_DOWN_RANGE": "the mock's simulated world",
+    "drone/mock_adapter.py::FLOOR_HEIGHT": "the mock's simulated world",
     "drone/mock_adapter.py::VELOCITY_UNCERTAINTY_WITH_FLOW": "the mock's simulated world",
     "drone/mock_adapter.py::VELOCITY_UNCERTAINTY_WITHOUT_FLOW": "the mock's simulated world",
     "drone/mock_adapter.py::SETPOINT_LEVEL_OUT_AFTER": "the mock's simulated world",

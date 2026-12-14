@@ -139,7 +139,7 @@ def test_the_summary_shows_each_value_and_how_old_it_is(sim_clock: SimClock) -> 
 
     summary = format_snapshot_summary(drone.take_snapshot(0.25))
 
-    assert "position 0.00, 0.00, 0.00 m (250 ms old)" in summary
+    assert "position 0.00, 0.00, 0.01 m (250 ms old)" in summary
     assert "velocity 0.00, 0.00, 0.00 m/s (250 ms old)" in summary
     assert "battery 4.00 V (250 ms old)" in summary
     assert "status armed no, flying no, crashed no, tumbled no" in summary
