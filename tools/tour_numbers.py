@@ -173,8 +173,8 @@ class CodeConstant:
     unit: str
     value: float
     code: str
-    """The assignment as the code writes it, such as `TICK_RATE = 20.0`, or a tuning group's field with its type,
-    `stale_after: float = 0.25`."""
+    """The name and its value as the tour names them, such as `TICK_RATE = 20.0`, or a tuning group's field as
+    `--set` names it, `reading_limits.stale_after = 0.25`."""
     first_line: int
     last_line: int
     """The end of its docstring, or of the assignment when it has none."""
@@ -329,11 +329,7 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
         path=spec.path,
         unit=spec.unit,
         value=evaluate(value_node, {}),
-        code=(
-            ast.get_source_segment(source, statement) or ""
-            if spec.group
-            else f"{spec.name} = {ast.get_source_segment(source, value_node)}"
-        ),
+        code=f"{spec.name} = {ast.get_source_segment(source, value_node)}",
         first_line=statement.lineno,
         last_line=end or statement.lineno,
         description=_PLACEHOLDER_SENTENCE.sub("", description).strip(),

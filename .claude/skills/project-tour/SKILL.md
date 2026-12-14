@@ -217,7 +217,7 @@ What didn't work:
   link test passes on a link whose lines have only shifted.
 - A number is shown in its shortest form, with a non-breaking space before
   its unit: "1 s", not "1.0 s". The script does this.
-- A number's pop-up shows its line of code (`stale_after: float = 0.25`), its docstring with ADR numbers as
+- A number's pop-up shows its name and value as `--set` names it (`reading_limits.stale_after = 0.25`), its docstring with ADR numbers as
   links (a "VERIFY" sentence dropped), and a link to its line. A worked-out
   number shows its formula, a sentence and the sum.
 

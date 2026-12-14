@@ -219,7 +219,7 @@ GROUP_SOURCE = '''class TickTuning(TuningGroup):
 def test_a_tuning_group_field_is_read_by_its_groups_name_and_its_own() -> None:
     hang = read_constant(GROUP_SOURCE, ConstantSpec("tick.hang_timeout", MODULE, "s"))
 
-    assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "hang_timeout: float = 1.0", 6, 8)
+    assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "tick.hang_timeout = 1.0", 6, 8)
     assert hang.description == "Seconds a tick may run before it's reported (ADR-0026)."
 
 

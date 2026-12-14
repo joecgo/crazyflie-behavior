@@ -760,7 +760,7 @@
   "reading_limits.stale_after": {
    "value": 0.25,
    "text": "0.25 s",
-   "code": "stale_after: float = 0.25",
+   "code": "reading_limits.stale_after = 0.25",
    "description": "Seconds. The age limit of every value but the battery voltage (ADR-0081).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/interface.py#L38-L39",
    "label": "interface.py 38"
@@ -768,7 +768,7 @@
   "reading_limits.touchdown_down_range": {
    "value": 0.05,
    "text": "0.05 m",
-   "code": "touchdown_down_range: float = 0.05",
+   "code": "reading_limits.touchdown_down_range = 0.05",
    "description": "Meters. A down range at or below this means the drone is resting on something (ADR-0012).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/interface.py#L40-L41",
    "label": "interface.py 40"
@@ -776,7 +776,7 @@
   "reading_limits.flow_velocity_uncertainty": {
    "value": 0.03,
    "text": "0.03 m/s",
-   "code": "flow_velocity_uncertainty: float = 0.03",
+   "code": "reading_limits.flow_velocity_uncertainty = 0.03",
    "description": "Meters per second. A velocity uncertainty under this means flow is arriving (ADR-0054). In flight, the safety pre-check's limit grows from this with height (ADR-0064).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/interface.py#L42-L44",
    "label": "interface.py 42"
@@ -784,7 +784,7 @@
   "reading_limits.floor_max_speed": {
    "value": 0.05,
    "text": "0.05 m/s",
-   "code": "floor_max_speed: float = 0.05",
+   "code": "reading_limits.floor_max_speed = 0.05",
    "description": "Meters per second. A drone on the floor is still, so with flow arriving its horizontal speed estimate is under this (ADR-0054, ADR-0060).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/interface.py#L45-L47",
    "label": "interface.py 45"
@@ -792,7 +792,7 @@
   "take_off_and_landing.initial_climb_speed": {
    "value": 0.4,
    "text": "0.4 m/s",
-   "code": "initial_climb_speed: float = 0.4",
+   "code": "take_off_and_landing.initial_climb_speed = 0.4",
    "description": "Meters per second: up in the level initial climb (ADR-0070, ADR-0077).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L21-L22",
    "label": "adapter_tuning.py 21"
@@ -800,7 +800,7 @@
   "take_off_and_landing.final_descent_speed": {
    "value": 0.3,
    "text": "0.3 m/s",
-   "code": "final_descent_speed: float = 0.3",
+   "code": "take_off_and_landing.final_descent_speed = 0.3",
    "description": "Meters per second: down in the final descent, level or by one high-level move; it also sets the final descent's time limit (ADR-0072, ADR-0099).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L23-L25",
    "label": "adapter_tuning.py 23"
@@ -808,7 +808,7 @@
   "take_off_and_landing.final_descent_height": {
    "value": 0.15,
    "text": "0.15 m",
-   "code": "final_descent_height: float = 0.15",
+   "code": "take_off_and_landing.final_descent_height = 0.15",
    "description": "Meters, by the down range: the initial climb ends here and the final descent starts here. Take-off targets must be above it.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L26-L28",
    "label": "adapter_tuning.py 26"
@@ -816,7 +816,7 @@
   "take_off_and_landing.initial_climb_time_limit": {
    "value": 1.5,
    "text": "1.5 s",
-   "code": "initial_climb_time_limit: float = 1.5",
+   "code": "take_off_and_landing.initial_climb_time_limit = 1.5",
    "description": "Seconds from the take-off to the end of the initial climb, or the drone lands.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L29-L30",
    "label": "adapter_tuning.py 29"
@@ -824,7 +824,7 @@
   "take_off_and_landing.landing_approach_aim_below": {
    "value": 0.05,
    "text": "0.05 m",
-   "code": "landing_approach_aim_below: float = 0.05",
+   "code": "take_off_and_landing.landing_approach_aim_below = 0.05",
    "description": "How far below the final descent height the landing approach aims, in meters (ADR-0068).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L32-L33",
    "label": "adapter_tuning.py 32"
@@ -832,7 +832,7 @@
   "take_off_and_landing.landing_approach_backup_time": {
    "value": 1.0,
    "text": "1 s",
-   "code": "landing_approach_backup_time: float = 1.0",
+   "code": "take_off_and_landing.landing_approach_backup_time = 1.0",
    "description": "Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if the down range hasn't started it (ADR-0068).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L34-L36",
    "label": "adapter_tuning.py 34"
@@ -840,7 +840,7 @@
   "take_off_and_landing.landing_approach_speed": {
    "value": 0.3,
    "text": "0.3 m/s",
-   "code": "landing_approach_speed: float = 0.3",
+   "code": "take_off_and_landing.landing_approach_speed = 0.3",
    "description": "Meters per second: down in the landing approach's high-level move (ADR-0099).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L37-L38",
    "label": "adapter_tuning.py 37"
@@ -848,7 +848,7 @@
   "take_off_and_landing.take_off_height_speed": {
    "value": 0.3,
    "text": "0.3 m/s",
-   "code": "take_off_height_speed: float = 0.3",
+   "code": "take_off_and_landing.take_off_height_speed = 0.3",
    "description": "Meters per second: the high-level move to a take-off height, up or down (ADR-0099).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L39-L40",
    "label": "adapter_tuning.py 39"
@@ -856,7 +856,7 @@
   "take_off_and_landing.hover_settle_duration": {
    "value": 1.0,
    "text": "1 s",
-   "code": "hover_settle_duration: float = 1.0",
+   "code": "take_off_and_landing.hover_settle_duration = 1.0",
    "description": "Seconds to settle into a hover.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L41-L42",
    "label": "adapter_tuning.py 41"
@@ -864,7 +864,7 @@
   "take_off_and_landing.min_move_duration": {
    "value": 0.5,
    "text": "0.5 s",
-   "code": "min_move_duration: float = 0.5",
+   "code": "take_off_and_landing.min_move_duration = 0.5",
    "description": "Seconds. The shortest move ever requested from the high-level commander.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L43-L44",
    "label": "adapter_tuning.py 43"
@@ -872,7 +872,7 @@
   "take_off_and_landing.take_off_status_grace": {
    "value": 1.0,
    "text": "1 s",
-   "code": "take_off_status_grace: float = 1.0",
+   "code": "take_off_and_landing.take_off_status_grace = 1.0",
    "description": "Seconds after a take-off is sent during which the drone may be flying before its status shows it (ADR-0032).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L45-L47",
    "label": "adapter_tuning.py 45"
@@ -880,7 +880,7 @@
   "take_off_and_landing.touchdown_hold": {
    "value": 0.3,
    "text": "0.3 s",
-   "code": "touchdown_hold: float = 0.3",
+   "code": "take_off_and_landing.touchdown_hold = 0.3",
    "description": "Seconds the down range must stay at or below the reading limits' `touchdown_down_range` to confirm touchdown, so one noisy reading can't.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L50-L52",
    "label": "adapter_tuning.py 50"
@@ -888,7 +888,7 @@
   "take_off_and_landing.recent_down_range_window": {
    "value": 1.0,
    "text": "1 s",
-   "code": "recent_down_range_window: float = 1.0",
+   "code": "take_off_and_landing.recent_down_range_window = 1.0",
    "description": "Seconds of down range history used to set the final descent's time limit.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L53-L54",
    "label": "adapter_tuning.py 53"
@@ -896,7 +896,7 @@
   "take_off_and_landing.final_descent_time_margin": {
    "value": 2.0,
    "text": "2 s",
-   "code": "final_descent_time_margin: float = 2.0",
+   "code": "take_off_and_landing.final_descent_time_margin = 2.0",
    "description": "Seconds added to the final descent's time limit.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L55-L56",
    "label": "adapter_tuning.py 55"
@@ -904,7 +904,7 @@
   "take_off_and_landing.height_if_unknown": {
    "value": 2.0,
    "text": "2 m",
-   "code": "height_if_unknown: float = 2.0",
+   "code": "take_off_and_landing.height_if_unknown = 2.0",
    "description": "Meters. The most the drone could be above the floor (about the ceiling), assumed when its height is unknown.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L57-L59",
    "label": "adapter_tuning.py 57"
@@ -912,7 +912,7 @@
   "take_off_and_landing.last_resort_landing_speed": {
    "value": 0.3,
    "text": "0.3 m/s",
-   "code": "last_resort_landing_speed: float = 0.3",
+   "code": "take_off_and_landing.last_resort_landing_speed = 0.3",
    "description": "Meters per second: sets the last-resort landing's fixed time, the time to come down from the highest height assumed (ADR-0084, ADR-0099).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L61-L63",
    "label": "adapter_tuning.py 61"
@@ -920,7 +920,7 @@
   "link.open_link_time_limit": {
    "value": 15.0,
    "text": "15 s",
-   "code": "open_link_time_limit: float = 15.0",
+   "code": "link.open_link_time_limit = 15.0",
    "description": "Seconds to open the link and get the drone's variable lists. A first connect, with nothing cached, downloads more.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L78-L80",
    "label": "adapter_tuning.py 78"
@@ -928,7 +928,7 @@
   "link.parameters_time_limit": {
    "value": 10.0,
    "text": "10 s",
-   "code": "parameters_time_limit: float = 10.0",
+   "code": "link.parameters_time_limit = 10.0",
    "description": "Seconds to read the parameter values.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L81-L82",
    "label": "adapter_tuning.py 81"
@@ -936,7 +936,7 @@
   "link.telemetry_wait_time_limit": {
    "value": 3.0,
    "text": "3 s",
-   "code": "telemetry_wait_time_limit: float = 3.0",
+   "code": "link.telemetry_wait_time_limit = 3.0",
    "description": "Seconds for telemetry to arrive for the first time, in each of connect's two waits: for the drone status (ADR-0038), then for every value (ADR-0031). The battery voltage comes last: it streams least often (`battery_period_ms`).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L86-L89",
    "label": "adapter_tuning.py 86"
@@ -944,7 +944,7 @@
   "link.not_flying_time_limit": {
    "value": 3.0,
    "text": "3 s",
-   "code": "not_flying_time_limit: float = 3.0",
+   "code": "link.not_flying_time_limit = 3.0",
    "description": "Seconds that closing the link waits, after a motor stop, for the drone to report not flying (ADR-0058). Its status keeps saying flying for 2 s after the motors stop.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L90-L92",
    "label": "adapter_tuning.py 90"
@@ -952,7 +952,7 @@
   "link.wait_after_silence": {
    "value": 1.0,
    "text": "1 s",
-   "code": "wait_after_silence: float = 1.0",
+   "code": "link.wait_after_silence = 1.0",
    "description": "Seconds the link stays open after the silence at disconnect: closing it throws away writes not yet sent (ADR-0085).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L93-L95",
    "label": "adapter_tuning.py 93"
@@ -960,7 +960,7 @@
   "log_periods.state_period_ms": {
    "value": 20,
    "text": "20 ms",
-   "code": "state_period_ms: int = 20",
+   "code": "log_periods.state_period_ms = 20",
    "description": "Position, velocity and drone status. The estimate itself updates at 100 Hz (ADR-0023).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L105-L106",
    "label": "adapter_tuning.py 105"
@@ -968,7 +968,7 @@
   "log_periods.down_range_period_ms": {
    "value": 20,
    "text": "20 ms",
-   "code": "down_range_period_ms: int = 20",
+   "code": "log_periods.down_range_period_ms = 20",
    "description": "The Flow deck reads the down range every 25 ms (ADR-0023).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L107-L108",
    "label": "adapter_tuning.py 107"
@@ -976,7 +976,7 @@
   "log_periods.multiranger_period_ms": {
    "value": 100,
    "text": "100 ms",
-   "code": "multiranger_period_ms: int = 100",
+   "code": "log_periods.multiranger_period_ms = 100",
    "description": "The firmware reads the Multi-ranger every 100 ms (ADR-0022); faster only repeats.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L109-L110",
    "label": "adapter_tuning.py 109"
@@ -984,7 +984,7 @@
   "log_periods.battery_period_ms": {
    "value": 1000,
    "text": "1,000 ms",
-   "code": "battery_period_ms: int = 1000",
+   "code": "log_periods.battery_period_ms = 1000",
    "description": "",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L111",
    "label": "adapter_tuning.py 111"
@@ -992,7 +992,7 @@
   "safety.battery_stale_after": {
    "value": 3.0,
    "text": "3 s",
-   "code": "battery_stale_after: float = 3.0",
+   "code": "safety.battery_stale_after = 3.0",
    "description": "Seconds. The battery voltage streams once a second. Every other value's age limit is the reading limits' `stale_after` (ADR-0081).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L60-L62",
    "label": "safety_layer.py 60"
@@ -1000,7 +1000,7 @@
   "safety.low_battery_voltage": {
    "value": 3.2,
    "text": "3.2 V",
-   "code": "low_battery_voltage: float = 3.2",
+   "code": "safety.low_battery_voltage = 3.2",
    "description": "Volts. The low-battery limit: the safety pre-check fails when two readings in a row are below it (ADR-0069).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L64-L65",
    "label": "safety_layer.py 64"
@@ -1008,7 +1008,7 @@
   "safety.battery_sag_voltage": {
    "value": 0.42,
    "text": "0.42 V",
-   "code": "battery_sag_voltage: float = 0.42",
+   "code": "safety.battery_sag_voltage = 0.42",
    "description": "Volts. The sag value the take-off limit allows for.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L66-L67",
    "label": "safety_layer.py 66"
@@ -1016,7 +1016,7 @@
   "safety.take_off_max_distance_from_reset_point": {
    "value": 0.05,
    "text": "0.05 m",
-   "code": "take_off_max_distance_from_reset_point: float = 0.05",
+   "code": "safety.take_off_max_distance_from_reset_point = 0.05",
    "description": "Meters: on a take-off request with flow arriving, how far from the reset point (0, 0) the horizontal position estimate may be (ADR-0054). Its speed limit is the reading limits' `floor_max_speed` (ADR-0060).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L68-L70",
    "label": "safety_layer.py 68"
@@ -1024,7 +1024,7 @@
   "safety.velocity_uncertainty_limit_per_meter": {
    "value": 0.1,
    "text": "0.1 m/s",
-   "code": "velocity_uncertainty_limit_per_meter: float = 0.1",
+   "code": "safety.velocity_uncertainty_limit_per_meter = 0.1",
    "description": "Meters per second, per meter of height: the in-flight check's velocity uncertainty limit grows with height from the reading limits' `flow_velocity_uncertainty` up to a cap (ADR-0064).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L71-L73",
    "label": "safety_layer.py 71"
@@ -1032,7 +1032,7 @@
   "safety.max_velocity_uncertainty_limit": {
    "value": 0.1,
    "text": "0.1 m/s",
-   "code": "max_velocity_uncertainty_limit: float = 0.1",
+   "code": "safety.max_velocity_uncertainty_limit = 0.1",
    "description": "Meters per second: that cap.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/safety/safety_layer.py#L74-L75",
    "label": "safety_layer.py 74"
@@ -1040,7 +1040,7 @@
   "tick.flight_end_time_limit": {
    "value": 60.0,
    "text": "60 s",
-   "code": "flight_end_time_limit: float = 60.0",
+   "code": "tick.flight_end_time_limit = 60.0",
    "description": "Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and `disconnect()` lands it (ADR-0083).",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/loop/tick_step.py#L25-L27",
    "label": "tick_step.py 25"
@@ -1048,7 +1048,7 @@
   "tick.hang_timeout": {
    "value": 1.0,
    "text": "1 s",
-   "code": "hang_timeout: float = 1.0",
+   "code": "tick.hang_timeout = 1.0",
    "description": "Seconds a tick may run before the hang watchdog reports it (ADR-0026). Well below the firmware's ~2 s setpoint timeout, so the report comes before a drop.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/9cdca5f45c4132c2a80bd829575c9ebf466cb23e/src/crazyflie_behavior/loop/tick_step.py#L28-L30",
    "label": "tick_step.py 28"
