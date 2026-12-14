@@ -476,6 +476,9 @@ pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed
 .btn.next { margin-top: 0.7rem; }
 h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .next-chapter { border-bottom: 0; }
+/* The overview's list of the published chapters, in its top box and at its end */
+.chapter-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+.next-chapter .chapter-list { max-width: var(--measure); margin-top: 0.6rem; }
 /* The overview's snapshot: its fields as a tree, a dot for who made each value */
 @media (min-width: 861px) { .split.snap-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .tree-label { display: block; margin: 0 0 0.55rem; }
@@ -790,3 +793,50 @@ rect { rx: 0; ry: 0; }
 @keyframes bp-flight-end-mark { 0%, 78.4% { opacity: 0; } 79.4%, 97% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bp-flight-battery { 0% { transform: scaleX(1); fill: var(--own-project); } 42.5%, 50% { transform: scaleX(0.55); fill: var(--own-project); } 72.9% { fill: var(--own-project); } 75.9% { fill: var(--caution); } 78.9%, 97% { transform: scaleX(0.25); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
 #vu-chart { cursor: crosshair; }
+/* Chapter 3: its drawings, logs, the wait switch, the recording's lines, and its phone layouts */
+svg.s { display: block; width: 100%; height: auto; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+svg.s path, svg.s rect, svg.s circle { fill: none; }
+svg.s text { font-family: var(--font-mono); stroke: none; }
+svg.s .n { font: 600 12px var(--font-display); fill: var(--accent); }
+.stop-head svg.s.ico { width: 160px; }
+.sheet svg.s { background: var(--bg); }
+.tick-log { font: 0.8rem/1.55 var(--font-mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; white-space: pre-wrap; overflow-x: auto; min-height: 5.5em; margin: 0; }
+.lg-at { color: var(--ink-3); }
+.lg-warn { color: var(--caution); font-weight: 700; }
+.lg-err { color: var(--critical); font-weight: 700; }
+.lg-quiet { color: var(--ink-3); }
+.mod.skipped { opacity: 0.4; }
+.mod.skipped .lines { color: var(--critical); }
+.checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.8rem 0 0; font-size: 0.9rem; color: var(--ink-2); }
+.checks label { display: inline-flex; gap: 0.4rem; align-items: center; }
+.checks input { accent-color: var(--accent); }
+.stage-list { display: grid; gap: 0.5rem; }
+.pic-fig svg { width: 100%; height: auto; display: block; }
+.mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding-bottom: 0.8rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+.mode-row .label { margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; padding: 3px; background: rgba(0,0,0,0.25); }
+.seg button { font: 600 0.85rem/1 var(--font-mono); color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 0.5rem 0.95rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ex-label { margin: 0 0.3rem 0 0; align-self: center; }
+.jview { font: 0.82rem/1.65 var(--font-mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; white-space: pre-wrap; overflow-x: auto; margin: 0; }
+.jview .jk { font: inherit; color: var(--blueprint); background: none; border: 0; border-bottom: 1px dotted var(--blueprint); padding: 0; cursor: pointer; }
+.jview .jk.sel { color: var(--accent); border-bottom: 1px solid var(--accent); }
+.j-str { color: #a8d8b9; } .j-num { color: var(--caution); } .j-null { color: var(--ink-3); }
+.panel .when { color: var(--ink-2); font-size: 0.92rem; }
+.result { margin-top: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.6rem; font-size: 0.93rem; color: var(--ink-2); }
+.result b { color: var(--ink); }
+.ps-controls .btn { min-width: 6rem; }
+#ps-stop { border-color: var(--critical); color: var(--critical); }
+#ps-stop:disabled { border-color: var(--line-2); color: var(--ink-3); }
+@media (max-width: 760px) { .stop-head svg.s.ico { width: 110px; } }
+.pic-narrow { display: none; }
+@media (max-width: 600px) {
+  .pic-wide { display: none; }
+  .pic-narrow { display: block; }
+  .stop-head svg.s.ico { width: 140px; }
+  .tick-chapter .fig-frame .btn { font-size: 0.8rem; padding: 0.45rem 0.65rem; }
+  .seg button { font-size: 0.78rem; padding: 0.45rem 0.7rem; }
+  .tick-chapter .fig-frame .label { font-size: 0.72rem; letter-spacing: 0.1em; }
+  .tick-chapter .fig-frame .scrub output { font-size: 0.8rem; min-width: 3.8rem; }
+}

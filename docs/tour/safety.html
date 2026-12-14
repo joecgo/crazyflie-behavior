@@ -22,6 +22,7 @@
       <a href="#s5">5 Requests</a>
       <a href="#s6">6 Slots</a>
       <a href="#s7">7 Flight End</a>
+      <a href="tick.html">Chapter 3 →</a>
     </nav>
   </div>
 </header>
@@ -40,6 +41,7 @@
       <div><dt>Code</dt><dd>Every link opens commit <code>74b3cc0</code></dd></div>
       <div><dt>Start</dt><dd><a href="index.html">The overview, Data In, Commands Out</a></dd></div>
       <div><dt>Before</dt><dd><a href="adapter.html">Chapter 1, the Crazyflie adapter</a></dd></div>
+      <div><dt>Next</dt><dd><a href="tick.html">Chapter 3, the tick</a></dd></div>
     </dl>
     <figure class="sheet" aria-hidden="true">
       <svg class="blueprint hero-sketch" viewBox="0 0 480 230">
@@ -733,6 +735,10 @@
   <p>The <span class="term" tabindex="0" data-term="Failsafe low / Failsafe high">Failsafe low and Failsafe high</span> <span class="term" tabindex="0" data-term="Field test">field tests</span> fly a <span class="term" tabindex="0" data-term="Forged low battery drone">forged low battery drone</span>: once its trigger fires, every snapshot says the battery is low, so the pre-check fails and the failsafe must land it. In First flight 6 both passed. Failsafe low fired during the initial climb, and touchdown was confirmed 1.2 s later. Failsafe high fired after a hover, and touchdown was confirmed 2.3 s later. Both drones landed 7 cm from the mark (test logs: <a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/field-testing/field-tests/2026-11-14-first-flight-6-failsafe-low.md">Failsafe low</a>, <a href="https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/docs/field-testing/field-tests/2026-11-14-first-flight-6-failsafe-high.md">Failsafe high</a>).</p>
 </section>
 
+<section class="stop next-chapter">
+  <p class="prose">Next: <a href="tick.html">chapter 3, the tick</a>, the loop that keeps the beat, and what one tick does.</p>
+</section>
+
 </main>
 
 <footer>
@@ -920,6 +926,14 @@
    "description": "Seconds per wait, so the interrupt signal gets through within this long, even on Windows.",
    "url": "https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/drone/crazyflie/time_limit.py#L17-L18",
    "label": "time_limit.py 17"
+  },
+  "TICK_RATE": {
+   "value": 20.0,
+   "text": "20 Hz",
+   "code": "TICK_RATE = 20.0",
+   "description": "Ticks per second (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/74b3cc00cf94bad6d8eaa21376660baf0793c181/src/crazyflie_behavior/timing/tick_rate.py#L4-L5",
+   "label": "tick_rate.py 4"
   },
   "BATTERY_STALE_AFTER": {
    "value": 3.0,
