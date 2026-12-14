@@ -73,16 +73,16 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 31 | 122 |
-| testing | 3 | 56 |
+| communication | 32 | 122 |
+| testing | 4 | 57 |
 | process | 14 | 81 |
-| **Total** | **74** | **360** |
+| **Total** | **76** | **361** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 96 |
+| said-without-checking | 99 |
 | how-I-work | 70 |
 | records-ahead-of-code | 54 |
 | weak-test | 45 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-437 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
+| M-436 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
+| [M-435](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
 | M-434 | 2026-12-14 | A choice dialog miscounted the plants and offered "notes" without saying where | communication | message-misstates-outcome | working rule 12: an option shows the exact text it would write, and where |
 | M-433 | 2026-12-14 | The plant script reported three caught plants as not caught | testing | message-misstates-outcome | none yet |
 | M-432 | 2026-12-14 | The next-up brief called backlog #190 "ADR-0113's two untested spots" | communication | said-without-checking | working rule 2: read a row before summing it up |
@@ -729,6 +732,15 @@ times so far).
 - **Pattern:** records-ahead-of-code.
 - **Guard:** Q-35.
 - **Takeaway:** records-ahead-of-code is past its third entry; Q-35's search for old wording covers a constant that gains a use, too.
+
+### M-437, 2026-12-02: A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other
+
+- **What happened:** Chapter 1's "seam" mock-up drew three of this project's calls above the adapter and the cflib call each becomes below it. The third pair put `drone.take_snapshot(dt)` over `log.add_config(…)` with an arrow between them. `take_snapshot()` makes no cflib call: it copies the telemetry buffer, which cflib fills by calling the adapter's log callbacks (registered on `log_config.data_received_cb`) on its receive thread, and `log.add_config()` runs once, at connect. Joe asked what the call did and whether the pairing was right. Fixed before commit: the pair shows `log_config.data_received_cb`, with a line saying no call goes down.
+- **Caught at:** Joe's choice dialog on the mock-ups.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1: a fact about the code is read in the source first, or said to be unchecked.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-311, 2026-12-02: The battery's log variable name written twice
 
@@ -1677,3 +1689,11 @@ times so far).
 - **Guard:** `tests/drone/crazyflie/test_adapter_landing.py` (`test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit`).
 - **Takeaway:** weak-test is past its third entry, and bug planting (Q-53) is its mechanism: a test of a time limit plants a longer limit as well as a shorter one.
 
+### M-436, 2026-12-01: A hero drawing's range-beam animation lost to an older rule with the same specificity
+
+- **What happened:** Chapter 1's landing drawing gave its range beam two animations in one new rule, `.blueprint .bp-range`. The existing `.blueprint .bp-beam` rule, later in `tour.css` and as specific, set only the dash animation, so the beam stayed at its still length while the drone hovered. Seen in a stepped screenshot of the animation; fixed with `.blueprint .bp-beam.bp-range` before Joe saw the page. That drawing was later replaced.
+- **Caught at:** Claude's frame-by-frame screenshots.
+- **Kind:** testing.
+- **Pattern:** said-without-checking.
+- **Guard:** the project-tour skill's check step: look at a new animation at several moments, not one still.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
