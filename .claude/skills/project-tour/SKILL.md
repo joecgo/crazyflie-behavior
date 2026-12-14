@@ -341,18 +341,24 @@ Joe approved these on 2026-11-30, on the overview and chapter 1.
    (doctype, `html`, `head`, the two `meta` lines for charset and viewport,
    `body` and their closing tags), with `tour.css` and `tour.js`.
 
-## Copy to the portfolio
+## Publish to the portfolio
 
-The live tour, `https://joecgo.com/crazyflie-project-tour`, is a copy in
-`joecgo/portfolio`. No test notices a stale copy, so run these steps after
-any tour change Joe accepts, once it's committed.
+The live tour, `https://joecgo.com/crazyflie-project-tour`, is built by
+`joecgo/portfolio` from this repository's `docs/tour/` at one pinned commit,
+the one in its `crazyflie-project-tour.commit`. Its `build-site.sh` fetches
+that commit and writes each tour file byte for byte as committed, and its
+GitHub Actions workflow deploys the site on a push to `main`. Nothing is
+copied by hand. No test notices a stale pin, so run these steps after any
+tour change Joe accepts, once it's on `main`.
 
 1. Clone `joecgo/portfolio` into the scratchpad.
-2. Write the four files into its `crazyflie-project-tour/` from the commit,
-   not the working tree, whose line endings differ, each under its own name:
-   `git show <commit>:docs/tour/index.html`, then `adapter.html`,
-   `tour.css` and `tour.js`.
-3. Show Joe what changed, and commit and push only after Joe's OK.
-4. Download the four live files and compare each one's SHA-256 with
-   `git show`'s. If they differ, the site may not have updated yet: compare
-   again later, and don't report it live until they match.
+2. Set `crazyflie-project-tour.commit` to the full hash of the `main` commit
+   to publish.
+3. Run `./build-site.sh`, and check that `_site/crazyflie-project-tour/`'s
+   files match `git show <commit>:docs/tour/<file>` (SHA-256).
+4. Show Joe the change, and commit and push only after Joe's OK. The push
+   to `main` deploys.
+5. Once the workflow's deploy passes, download the live files and compare
+   each one's SHA-256 with `git show`'s. If they differ, the site may not
+   have updated yet: compare again later, and don't report it live until
+   they match.
