@@ -12,7 +12,8 @@ move the item, renumber "Next three", and update "Last commit" and
 - **Last commit:** the review queue emptied into pull request #49, after
   `a691090` (the record of the project review of `70aa283..8178ea5`) and
   `8178ea5` (the `format_` verb in the Names rule). All pushed.
-  Uncommitted: nothing.
+  Uncommitted: the records of closing #49 (`REVIEW.md`,
+  this page).
 - **The tour:** chapter 2 (the safety layer) is done, linked from chapter 1
   and the overview (closed, Joe, 2026-12-11). Chapter 3 (the tick) is in
   the next milestone.
@@ -58,14 +59,9 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Joe's review of everything after `70aa283`, pull request #49:
-`format_yes_or_no`, the fixes for 13 of pull request #48's open
-findings, and the
-`format_` verb. Project review at high with the fresh-context read: 31
-findings, no correctness bugs, posted as comments; the packet is
-`drafts/review-packets/2026-12-13-2.md`. Explain-backs E59 and E60 are
-unanswered, and pull request #48's two glossary findings still wait for Joe's OK on the
-text.
+Nothing. Pull request #49's project-review findings are still open, posted as
+its comments. Explain-backs E59 and E60 are unanswered, and pull request
+#48's two glossary findings still wait for Joe's OK on the text.
 
 ## Next three
 
@@ -102,7 +98,7 @@ Also in Airworthy, order not set:
 
 ## Last reviewed
 
-`70aa283`, pull request #48 (names after the UE coding standard), closed
-2026-12-13. The next code review covers everything after it.
+`a691090`, pull request #49 (fixes for pull request #48's findings, the `format_` verb),
+closed 2026-12-14. The next code review covers everything after it.
 
 Review queue: see `docs/review-queue.md`.
