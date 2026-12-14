@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** backlog row 190 closed (its commit message holds the reasons).
-  Uncommitted: none.
+- **Last commit:** backlog row 183 closed: the one-way import rules get
+  their fitness functions. Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
   hang) is merged. A draft pull request moves the overview's, chapter 1's and
@@ -19,6 +19,12 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
+- **#183, the one-way imports out of `drone/` and `safety/`** (Joe,
+  2026-12-14): an added line in ADR-0008, `ARCHITECTURE.md` rule 9 now
+  [fitness], and two tests in `tests/architecture/test_import_rules.py`,
+  `test_the_drone_package_never_imports_a_higher_layer` and
+  `test_the_safety_package_never_imports_a_higher_layer`, each proven by a
+  planted import (any form, `from crazyflie_behavior import safety` too).
 - **Backlog row 190 closed, no new tests** (Joe, 2026-12-14). The 2026-12-14 rerun's
   plants that failed no test: 164, 167 and 180 are caught after all (the
   plant script misread them, M-433); the other ten need no test. The reasons
@@ -82,17 +88,7 @@ pass): left as they are, Joe's call.
 1. The mock runs the real take-off and landing code (#159, needs an ADR;
    it also answers #64 and #122).
 
-2. Section 4's unenforced import rules (#183).
-
-3. The regression flights and the bench test (below), which reach Airworthy.
-
-**#183, proposed, waiting for Joe's yes:** an added line in ADR-0008 (`drone/`
-imports nothing from `safety/`, `behaviors/`, `loop/` or `programs/`; `safety/`
-nothing from `behaviors/`, `loop/` or `programs/`), `ARCHITECTURE.md` rule 9
-from [target] to [fitness] (ADR-0008), and two tests in
-`tests/architecture/test_import_rules.py`:
-`test_the_drone_package_imports_no_higher_layer` and
-`test_the_safety_package_imports_no_higher_layer`.
+2. The regression flights and the bench test (below), which reach Airworthy.
 
 ## The next milestone
 
