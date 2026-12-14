@@ -1365,6 +1365,7 @@
     setupFlowLimit();
     setupTakeOff();
     setupSlots();
+    setupTickChapter();
   });
 
   // Chapter 1's assembly drawing: the parts drop into their slots in turn, play their own pictures while seated,
@@ -1403,5 +1404,574 @@
       tick = (tick + 1) % 100000;
       counter.textContent = String(tick).padStart(5, "0");
     }, 1000 / value("TICK_RATE"));
+  }
+
+  // --- Chapter 3, the tick: its interactive diagrams and section images ---------------------------
+  // Each diagram models the tick loop at the tick rate, with the hang watchdog's time limit, from the code.
+  function setupTickChapter() {
+    if (!document.getElementById("wt-svg")) return;
+    const P = "#3fc1a8", Y = "#f7e07a", F = "#ff8f84", B = "#8fc3ff", R = "#ef6a5e", A = "#f4a261", INK = "#e9edec", I2 = "#c3cfcc", I3 = "#9fb0ae", LINE = "#3a4649";
+    const PERIOD = 1 / value("TICK_RATE");
+    const HANG = value("HANG_TIMEOUT");
+
+    const ms = (s) => (s * 1000).toFixed(2) + " ms";
+    const ms0 = (s) => Math.round(s * 1000) + " ms";
+    function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+    function tabs(root, attr, onPick) {
+      const items = root.querySelectorAll("[" + attr + "]");
+      items.forEach((b) => b.addEventListener("click", () => {
+        items.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        onPick(b.getAttribute(attr), b);
+      }));
+    }
+    // Phones get their own layout for each diagram: a narrow drawing, lane names above the lanes, larger text.
+    const NARROW_Q = window.matchMedia ? window.matchMedia("(max-width: 600px)") : null;
+    const isNarrow = () => !!(NARROW_Q && NARROW_Q.matches);
+    function onNarrowChange(fn) {
+      if (!NARROW_Q) return;
+      if (NARROW_Q.addEventListener) NARROW_Q.addEventListener("change", fn);
+      else if (NARROW_Q.addListener) NARROW_Q.addListener(fn);
+    }
+    // Text placed at x, flipped to end at x - gap when it would run past the right edge, and kept off the left edge.
+    function fitText(svg, x, y, s, attrs, W, size, gap) {
+      const w = s.length * size * 0.58;
+      let anchor = attrs["text-anchor"] || "start", xx = x;
+      if (anchor === "start" && x + w > W - 4) { anchor = "end"; xx = x - (gap || 8); }
+      if (anchor === "middle") xx = Math.min(Math.max(x, 4 + w / 2), W - 4 - w / 2);
+      if (anchor === "end" && xx - w < 4) { anchor = "start"; xx = 4; }
+      return el("text", Object.assign({}, attrs, { x: xx, y, "font-size": size, "text-anchor": anchor }), svg, s);
+    }
+
+    // ---------------------------------------------------------------- Section 1: two ways to wait, and the GIL
+    function setupWait() {
+      const svg = document.getElementById("wt-svg");
+      if (!svg) return;
+      const late = document.getElementById("wt-late"), lateOut = document.getElementById("wt-late-out");
+      const arr = document.getElementById("wt-arr"), arrOut = document.getElementById("wt-arr-out");
+      const readout = document.getElementById("wt-readout");
+      let mode = "sleep";
+      // Times in ms. Modeled: the due time, the tick's work and cflib's hand-off time are made up; the 5 ms is Python's switch interval.
+      const DUE = 50, SPIN_EARLY = 2, WORK = 3, HANDOFF = 0.4, SWITCH = 5, BLOCK = 20;
+      // Two layouts: wide (lane names on the left) and narrow for phones (lane names above the lanes, larger text).
+      const WIDE = { W: 760, H: 220, T0: 38, T1: 59, X0: 150, X1: 744, step: 2, fs: 11, axis: 10, name: 13,
+        axisY: 15, markY: [20, 26], dueTop: 30, bottom: 196, dueY: 40, snapTop: 46,
+        tick: { y: 72, bar: 58, sleepY: 66, asleepY: 60, spinY: 54, workY: 69, snapY: 92 },
+        cf: { y: 126, dot: 120, labelY: 106, waitY: 142, bar: 114 }, gil: { y: 176, bar: 170 }, verdictY: 212 };
+      const NARROW = { W: 340, H: 244, T0: 40, T1: 58, X0: 10, X1: 330, step: 4, fs: 13, axis: 13, name: 14,
+        axisY: 16, markY: [21, 27], dueTop: 30, bottom: 216, dueY: 44, snapTop: 50,
+        tick: { y: 62, bar: 77, sleepY: 84, asleepY: 79, spinY: 106, workY: 106, snapY: 106 },
+        cf: { y: 126, dot: 152, labelY: 143, waitY: 172, bar: 146 }, gil: { y: 194, bar: 202 }, verdictY: 238 };
+      let G = WIDE;
+      const x = (t) => G.X0 + ((t - G.T0) / (G.T1 - G.T0)) * (G.X1 - G.X0);
+      const f1 = (t) => t.toFixed(1) + " ms";
+      function model(L, A) {
+        // When the tick thread holds the GIL: spinning (sleep then spin) and the tick's work.
+        const wake = mode === "spin" ? DUE - SPIN_EARLY + L : DUE + L;
+        const spinFrom = mode === "spin" && wake < DUE ? wake : null;
+        const holdFrom = spinFrom !== null ? spinFrom : wake;
+        // cflib's threads want the GIL at A. They get it when it's free, or when the switch interval forces a hand-over.
+        let cbStart = A, waited = false, forced = false;
+        // The tick thread holds the GIL from holdFrom until the tick's work ends (the tick starts at max(due, wake)).
+        let tickStart = mode === "spin" ? Math.max(DUE, wake) : wake;
+        let workEnd = tickStart + WORK;
+        if (A >= holdFrom && A < workEnd) {
+          waited = true;
+          cbStart = Math.min(workEnd, A + SWITCH);
+          forced = cbStart < workEnd;
+        }
+        const cbEnd = cbStart + HANDOFF;
+        // If the tick wakes while cflib holds the GIL, it waits for it.
+        let spinAt = spinFrom;
+        if (!waited && A < holdFrom && cbEnd > holdFrom) {
+          if (spinAt !== null) spinAt = cbEnd;
+          tickStart = Math.max(tickStart, cbEnd);
+          workEnd = tickStart + WORK;
+        }
+        const inSnap = cbEnd <= tickStart + 1e-9;
+        return { wake, spinFrom: spinAt !== null && spinAt < tickStart ? spinAt : null, holdFrom, tickStart, workEnd, cbStart, cbEnd, waited, forced, inSnap };
+      }
+      function lane(yy, label, sub, lineY) {
+        if (G === WIDE) {
+          el("text", { x: 8, y: yy - 2, fill: INK, "font-size": 13, "font-weight": 600 }, svg, label);
+          if (sub) el("text", { x: 8, y: yy + 13, fill: I3, "font-size": 11 }, svg, sub);
+          el("line", { x1: G.X0, x2: G.X1, y1: yy, y2: yy, stroke: LINE }, svg);
+        } else {
+          const tx = el("text", { x: G.X0, y: yy, "font-size": G.name }, svg);
+          el("tspan", { fill: INK, "font-weight": 600 }, tx, label);
+          if (sub) el("tspan", { fill: I3, "font-size": 13 }, tx, " · " + sub);
+          el("line", { x1: G.X0, x2: G.X1, y1: lineY, y2: lineY, stroke: LINE }, svg);
+        }
+      }
+      function draw() {
+        G = isNarrow() ? NARROW : WIDE;
+        svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H);
+        const L = Number(late.value), A = Number(arr.value);
+        lateOut.textContent = f1(L);
+        arrOut.textContent = f1(A);
+        const m = model(L, A);
+        const k = G.tick, c = G.cf, fs = G.fs;
+        clear(svg);
+        for (let t = 40; t <= G.T1; t += G.step) {
+          el("line", { x1: x(t), x2: x(t), y1: G.markY[0], y2: G.markY[1], stroke: I3 }, svg);
+          el("text", { x: x(t), y: G.axisY, fill: I3, "font-size": G.axis, "text-anchor": G === NARROW && t === 40 ? "start" : "middle" }, svg, t + " ms");
+        }
+        el("line", { x1: x(DUE), x2: x(DUE), y1: G.dueTop, y2: G.bottom, stroke: B, "stroke-opacity": 0.6, "stroke-dasharray": "3 3" }, svg);
+        el("text", { x: x(DUE), y: G.dueY, fill: B, "font-size": fs, "text-anchor": "middle" }, svg, "due time");
+        lane(k.y, "Tick thread", mode === "spin" ? "sleep, then spin" : "plain sleep", k.sleepY);
+        lane(c.y, "cflib's threads", "radio to callback", c.dot);
+        lane(G.gil.y, "The GIL", "only its holder runs", G.gil.bar + 6);
+        // tick thread: asleep, spinning, working
+        const sleepEnd = Math.min(m.wake, m.tickStart);
+        el("line", { x1: x(G.T0), x2: x(sleepEnd), y1: k.sleepY, y2: k.sleepY, stroke: I3, "stroke-dasharray": "2 4" }, svg);
+        el("text", { x: x(G.T0) + 4, y: k.asleepY, fill: I3, "font-size": fs }, svg, G === NARROW ? "asleep, GIL free" : "asleep: the GIL is free");
+        if (m.spinFrom !== null) {
+          el("rect", { x: x(m.spinFrom), y: k.bar, width: Math.max(2, x(m.tickStart) - x(m.spinFrom)), height: 14, fill: Y, "fill-opacity": 0.85, rx: 1.5 }, svg);
+          if (G === WIDE) el("text", { x: x(m.spinFrom) - 4, y: k.spinY, fill: Y, "font-size": fs, "text-anchor": "end" }, svg, "spin");
+          else el("text", { x: x(m.tickStart) - 5, y: k.spinY, fill: Y, "font-size": fs, "text-anchor": "end" }, svg, "spin");
+        }
+        const busyFrom = m.spinFrom !== null ? m.spinFrom : m.tickStart;
+        if (busyFrom > m.wake + 0.05) {
+          el("line", { x1: x(m.wake), x2: x(busyFrom), y1: k.sleepY - 1, y2: k.sleepY - 1, stroke: R, "stroke-dasharray": "3 2" }, svg);
+        }
+        el("rect", { x: x(m.tickStart), y: k.bar, width: x(m.workEnd) - x(m.tickStart), height: 14, fill: P, rx: 1.5 }, svg);
+        if (G === WIDE) el("text", { x: x(m.workEnd) + 4, y: k.workY, fill: P, "font-size": fs }, svg, "the tick's work");
+        else el("text", { x: (x(m.tickStart) + x(m.workEnd)) / 2, y: k.bar + 11, fill: "#1a2022", "font-size": 11.5, "font-weight": 700, "text-anchor": "middle" }, svg, "work");
+        el("line", { x1: x(m.tickStart), x2: x(m.tickStart), y1: G.snapTop, y2: G.bottom, stroke: P, "stroke-width": 1.2 }, svg);
+        el("text", { x: x(m.tickStart) + (G === WIDE ? 3 : 5), y: k.snapY, fill: P, "font-size": fs }, svg, "snapshot");
+        el("line", { x1: x(m.workEnd), x2: x(G.T1), y1: k.sleepY, y2: k.sleepY, stroke: I3, "stroke-dasharray": "2 4" }, svg);
+        // cflib: the packet, any wait for the GIL, the hand-off
+        el("circle", { cx: x(A), cy: c.dot, r: 4, fill: F }, svg);
+        fitText(svg, x(A), c.labelY, "packet arrives", { fill: F, "text-anchor": "middle" }, G.W, fs);
+        if (m.waited) {
+          el("line", { x1: x(A), x2: x(m.cbStart), y1: c.dot, y2: c.dot, stroke: R, "stroke-width": 1.4, "stroke-dasharray": "3 2" }, svg);
+          fitText(svg, (x(A) + x(m.cbStart)) / 2, c.waitY, "waits " + f1(m.cbStart - A), { fill: R, "text-anchor": "middle" }, G.W, fs);
+        }
+        el("rect", { x: x(m.cbStart), y: c.bar, width: Math.max(3, x(m.cbEnd) - x(m.cbStart)), height: 12, fill: F, rx: 1.5 }, svg);
+        // the GIL's holders: the spin, the tick's work, cflib's hand-off
+        [[m.spinFrom, m.tickStart, Y], [m.tickStart, m.workEnd, P], [m.cbStart, m.cbEnd, F]].forEach(([a, b, cc]) => {
+          if (a !== null && b > a) el("rect", { x: x(a), y: G.gil.bar, width: Math.max(1.5, x(b) - x(a)), height: 12, fill: cc, "fill-opacity": 0.85 }, svg);
+        });
+        // the verdict
+        el("text", { x: G.X1, y: G.verdictY, fill: m.inSnap ? P : R, "font-size": G === WIDE ? 12 : 14, "text-anchor": "end", "font-weight": 600 }, svg,
+          m.inSnap ? "in this tick's snapshot" : "misses this tick's snapshot");
+        let s = "";
+        if (m.waited) s += "The tick thread was " + (m.spinFrom !== null && A < m.tickStart ? "spinning" : "working") + " and held the GIL, so cflib's threads waited " + f1(m.cbStart - A) + ". ";
+        else s += "The tick thread was " + (A < m.holdFrom ? "asleep" : "done") + ", so cflib's threads took the GIL at once. ";
+        s = (m.inSnap ? "<b>In the snapshot.</b> " : "<b>Misses the snapshot:</b> the next tick sees it. ") + s;
+        readout.innerHTML = s;
+      }
+      onNarrowChange(draw);
+      late.addEventListener("input", draw);
+      arr.addEventListener("input", draw);
+      tabs(document.getElementById("wt-modes"), "data-mode", (v) => { mode = v; draw(); });
+      tabs(document.getElementById("wt-examples"), "data-arr", (v) => { arr.value = v; draw(); });
+      draw();
+    }
+
+    // ---------------------------------------------------------------- Section 2: a late tick, and the hang watchdog
+    function setupLate() {
+      const svg = document.getElementById("late-svg");
+      if (!svg) return;
+      const range = document.getElementById("late-work"), out = document.getElementById("late-work-out");
+      const log = document.getElementById("late-log"), card = document.getElementById("late-card");
+      let mode = "once";
+      const WORK = 0.003, LONG = 4, SPAN = 2.4;
+      // Wide: lane names on the left. Narrow (phones): lane names above the lanes, larger text, and each lane moved down by dy.
+      const WIDE = { W: 760, H: 230, X0: 130, X1: 748, step: 2, fs: 11, axis: 10, name: 12 };
+      const NARROW = { W: 340, H: 266, X0: 10, X1: 330, step: 4, fs: 13, axis: 13, name: 14 };
+      let G = WIDE, X0 = G.X0, X1 = G.X1;
+      const x = (t) => X0 + (t / SPAN) * (X1 - X0);
+      // where a wide-layout y lands: the due times, ticks, watchdog and sends lanes each move down by their own amount
+      const LY = (y) => (G === WIDE ? y : y + (y <= 60 ? 16 : y <= 100 ? 34 : y <= 160 ? 40 : 38));
+      function simulate(longWork) {
+        const ticks = [];
+        let due = 0;
+        for (let n = 0; ticks.length < 80; n++) {
+          const start = mode === "catch" ? Math.max(due, ticks.length ? ticks[ticks.length - 1].end : 0) : due;
+          if (start > SPAN) break;
+          const work = n === LONG ? longWork : WORK;
+          const end = start + work;
+          const nextDue = due + PERIOD;
+          const overrun = end > nextDue + 1e-12;
+          ticks.push({ n, due, start, end, work, overrun, past: end - nextDue });
+          if (!overrun) due = nextDue;
+          else if (mode === "once") due = end;                                   // the beat restarts from here
+          else if (mode === "wait") due = Math.ceil((end - 1e-12) / PERIOD) * PERIOD; // the next slot on the old grid
+          else due = nextDue;                                                     // catch up: every missed due time still runs
+        }
+        return ticks;
+      }
+      function draw() {
+        const longWork = Number(range.value) / 1000;
+        out.textContent = longWork >= 1 ? longWork.toFixed(2) + " s" : Math.round(longWork * 1000) + " ms";
+        const ticks = simulate(longWork);
+        G = isNarrow() ? NARROW : WIDE; X0 = G.X0; X1 = G.X1;
+        svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H);
+        const fs = G.fs;
+        clear(svg);
+        for (let i = 0; i <= 24; i += G.step) {
+          el("line", { x1: x(i / 10), x2: x(i / 10), y1: G === WIDE ? 18 : 21, y2: G === WIDE ? 24 : 27, stroke: I3 }, svg);
+          el("text", { x: x(i / 10), y: G === WIDE ? 14 : 16, fill: I3, "font-size": G.axis, "text-anchor": G === NARROW && i === 0 ? "start" : G === NARROW && i === 24 ? "end" : "middle" }, svg, G === WIDE || i === 24 ? (i / 10).toFixed(1) + " s" : i === 0 ? "0" : (i / 10).toFixed(1));
+        }
+        const lanes = [["Due times", 46], ["Ticks", 86], ["Hang watchdog", 136], ["Sends", 186]];
+        lanes.forEach(([name, y]) => {
+          if (G === WIDE) el("text", { x: 8, y: y + 4, fill: I2, "font-size": 12, "font-weight": 600 }, svg, name);
+          else el("text", { x: X0, y: LY(y + 10) - (y === 46 ? 26 : y === 86 ? 32 : y === 136 ? 26 : 12), fill: I2, "font-size": G.name, "font-weight": 600 }, svg, name);
+          el("line", { x1: X0, x2: X1, y1: LY(y + 10), y2: LY(y + 10), stroke: LINE }, svg);
+        });
+        // the ideal 20 Hz grid, faint, under the due times
+        for (let t = 0; t <= SPAN + 1e-9; t += PERIOD) el("line", { x1: x(t), x2: x(t), y1: LY(40), y2: LY(56), stroke: B, "stroke-opacity": 0.12 }, svg);
+        const long = ticks.find((t) => t.n === LONG);
+        ticks.forEach((t) => {
+          el("line", { x1: x(t.due), x2: x(t.due), y1: LY(36), y2: LY(56), stroke: B, "stroke-opacity": 0.85 }, svg);
+          const c = t.n === LONG ? (t.overrun ? Y : P) : P;
+          el("rect", { x: x(t.start), y: LY(74), width: Math.max(2.5, x(t.end) - x(t.start)), height: 22, rx: 1.5, fill: c, "fill-opacity": t.n === LONG ? 0.85 : 1 }, svg);
+          // the watchdog is armed at the tick's start and disarmed at its end
+          el("rect", { x: x(t.start), y: LY(140), width: Math.max(1.5, x(Math.min(t.end, t.start + HANG)) - x(t.start)), height: 6, fill: P, "fill-opacity": 0.35 }, svg);
+          el("circle", { cx: x(t.end), cy: LY(196), r: 2.6, fill: P }, svg);
+        });
+        // the long tick's details
+        if (long) {
+          if (long.overrun) {
+            fitText(svg, x(long.end) + 4, G === WIDE ? 70 : 146, "overrun", { fill: Y }, G.W, fs);
+            // ticks the project skips
+            if (mode !== "catch") {
+              for (let t = long.due + 2 * PERIOD; t < long.end - 1e-9; t += PERIOD) {
+                el("path", { d: `M${x(t) - 3},${LY(44)} l6,6 m0,-6 l-6,6`, stroke: Y, "stroke-opacity": 0.8 }, svg);
+              }
+            }
+          }
+          // the hang watchdog's time limit, from the long tick's start
+          const fire = long.start + HANG;
+          el("line", { x1: x(long.start), x2: x(fire), y1: LY(132), y2: LY(132), stroke: B, "stroke-dasharray": "3 3", "stroke-opacity": 0.8 }, svg);
+          el("line", { x1: x(fire), x2: x(fire), y1: LY(126), y2: LY(152), stroke: long.work > HANG ? R : B, "stroke-opacity": long.work > HANG ? 1 : 0.6 }, svg);
+          fitText(svg, x(fire) + 4, G === WIDE ? 130 : 206, long.work > HANG ? text("HANG_TIMEOUT") + ": stack traces to the log" : text("HANG_TIMEOUT"), { fill: long.work > HANG ? R : I3 }, G.W, fs);
+        }
+        // the gap with no sends, against the firmware's limits
+        let gap = 0, gapAt = 0;
+        for (let i = 1; i < ticks.length; i++) { const g = ticks[i].end - ticks[i - 1].end; if (g > gap) { gap = g; gapAt = ticks[i - 1].end; } }
+        if (gap > PERIOD * 1.5) {
+          el("line", { x1: x(gapAt), x2: x(gapAt + gap), y1: LY(206), y2: LY(206), stroke: gap > 0.5 ? R : I3 }, svg);
+          fitText(svg, x(gapAt + gap / 2), LY(220), "no sends for " + ms0(gap), { fill: gap > 0.5 ? R : I3, "text-anchor": "middle" }, G.W, fs);
+        }
+        // a burst: sends closer together than a quarter of a tick
+        if (mode === "catch") {
+          const burst = ticks.filter((t, i) => i > 0 && t.n > LONG && t.start - ticks[i - 1].end < 1e-9);
+          if (burst.length) {
+            const s = burst.length + " ticks back to back";
+            if (G === WIDE) fitText(svg, x(burst[burst.length - 1].end) + 6, 192, s, { fill: Y }, G.W, fs);
+            else el("text", { x: X1, y: 222, fill: Y, "font-size": fs, "text-anchor": "end" }, svg, s);
+          }
+        }
+        // the log and the card
+        const lines = [];
+        ticks.forEach((t) => {
+          if (t.n === LONG && t.work > HANG) {
+            lines.push(`<span class="lg-at">${(t.start + HANG).toFixed(2)} s</span> <span class="lg-err">Timeout (0:00:01)!</span>\nThread 0x00002a8c (most recent call first):\n  File "…\\behaviors\\…py", line …, in tick\n  File "…\\loop\\tick_step.py", line 84, in run\n  File "…\\loop\\tick_loop.py", line 240, in _run_ticks\nThread 0x00001f04 (most recent call first):\n  File "…\\cflib\\crtp\\radiodriver.py", line …, in receive_packet\n  …`);
+          }
+          if (t.overrun) {
+            lines.push(`<span class="lg-at">${t.end.toFixed(2)} s</span> <span class="lg-warn">WARNING</span> Overrun on tick ${t.n}: work time ${ms(t.work)}, ${ms(t.past)} past the next due time`);
+          }
+        });
+        if (lines.length > 6) { const more = lines.length - 5; lines.splice(5, more, `<span class="lg-quiet">… and ${more} more overrun warnings, one for each tick that ran late</span>`); }
+        log.innerHTML = lines.length ? lines.join("\n") : '<span class="lg-quiet">Nothing at warning level: every tick finished before the next due time.</span>';
+        const skipped = long && long.overrun && mode !== "catch" ? Math.max(0, Math.ceil((long.end - long.due - 1e-9) / PERIOD) - 1) : 0;
+        const sends = ticks.filter((t) => t.end <= SPAN).length;
+        const msg = [];
+        if (!long.overrun) msg.push("Tick " + LONG + " finished before the next due time, so it isn't an overrun. The beat goes on.");
+        else if (mode === "once") msg.push("The next tick starts the moment tick " + LONG + " ends, on a fresh snapshot, and the beat restarts from there. " + (skipped ? skipped + " missed tick" + (skipped > 1 ? "s are" : " is") + " skipped, never caught up." : "No tick is skipped."));
+        else if (mode === "wait") msg.push("The next tick waits for the next slot on the old beat, up to one tick period later than it needs to. " + (skipped ? skipped + " tick" + (skipped > 1 ? "s are" : " is") + " skipped." : ""));
+        else msg.push("Every missed due time still runs, back to back, until the loop is on time again. Those ticks read snapshots taken a few milliseconds apart, so they decide nearly the same commands and send them as a burst.");
+        if (long.work > HANG) msg.push("The hang watchdog fired " + text("HANG_TIMEOUT") + " after the tick started and wrote every thread's stack trace to the log. It only reports: the tick runs on until it ends.");
+        else if (long.work > 0.3) msg.push("The hang watchdog was armed the whole time, but the tick ended before its " + text("HANG_TIMEOUT") + " ran out, so it wrote nothing.");
+        if (gap > 2) msg.push("No sends for over 2 s: on the drone, the firmware cuts the motors.");
+        else if (gap > 0.5) msg.push("No sends for over 0.5 s: on the drone, the firmware stops following the last command.");
+        card.innerHTML = msg.map((m) => "<p>" + m + "</p>").join("") + `<p class="lg-quiet">Sends in the window: ${sends}.</p>`;
+      }
+      range.addEventListener("input", () => { document.querySelectorAll("#late [data-work]").forEach((o) => o.setAttribute("aria-pressed", "false")); draw(); });
+      tabs(document.getElementById("late-modes"), "data-mode", (m) => { mode = m; draw(); });
+      document.querySelectorAll("#late [data-work]").forEach((b) => b.addEventListener("click", () => {
+        range.value = b.getAttribute("data-work");
+        document.querySelectorAll("#late [data-work]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        draw();
+      }));
+      onNarrowChange(draw);
+      draw();
+    }
+
+    // ---------------------------------------------------------------- Section 3: one tick, stage by stage
+    function setupStages() {
+      const root = document.getElementById("stg");
+      if (!root) return;
+      const failBox = document.getElementById("stg-fail"), endBox = document.getElementById("stg-end"), errBox = document.getElementById("stg-err");
+      const result = document.getElementById("stg-result");
+      let picked = "snapshot";
+      function state() {
+        const ended = endBox.checked, fail = failBox.checked && !ended, err = errBox.checked;
+        const behaviorRuns = !ended && !fail;
+        const s = {
+          snapshot: "runs",
+          "pre-check": ended ? "returns at once" : "runs",
+          update: "runs",
+          behavior: behaviorRuns ? "runs" : "skipped",
+          send: err && behaviorRuns ? "skipped" : "runs",
+          record: "runs",
+        };
+        return { s, ended, fail, err: err && behaviorRuns };
+      }
+      function render() {
+        const st = state();
+        root.querySelectorAll(".mod[data-stage]").forEach((b) => {
+          const k = b.getAttribute("data-stage");
+          b.classList.toggle("skipped", st.s[k] === "skipped");
+          b.querySelector(".lines").textContent = st.s[k];
+        });
+        root.querySelectorAll(".stg-card").forEach((c) => { c.hidden = c.getAttribute("data-for") !== picked; });
+        root.querySelectorAll("[data-when]").forEach((p) => {
+          const w = p.getAttribute("data-when");
+          p.hidden = !((w === "fail" && st.fail) || (w === "end" && st.ended) || (w === "err" && st.err) || (w === "normal" && !st.fail && !st.ended && !st.err));
+        });
+        let r;
+        if (st.err) r = "The error rises out of <code>run()</code> after the recorder gets this tick's record. The tick loop doesn't catch it; the program disconnects, which lands the drone (section 4).";
+        else if (st.ended) r = "Returns <b>True</b> once the snapshot says the drone isn't flying, and <b>False</b> while it may be, so the landing keeps getting ticks.";
+        else if (st.fail) r = "The failed pre-check sets the flight end. Returns <b>False</b>: the drone may be flying, so the ticks go on and the failsafe's landing is flown.";
+        else r = "Returns whatever the behavior said: <b>True</b> when it's done, on the floor.";
+        result.innerHTML = r;
+      }
+      root.querySelectorAll(".mod[data-stage]").forEach((b) => b.addEventListener("click", () => {
+        picked = b.getAttribute("data-stage");
+        root.querySelectorAll(".mod[data-stage]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        render();
+      }));
+      [failBox, endBox, errBox].forEach((c) => c.addEventListener("change", render));
+      render();
+    }
+
+    // ---------------------------------------------------------------- Section 4: press stop
+    // A modeled flight. The speeds are the adapter's tuning defaults; the heights and the behavior's timing are made up.
+    function setupPress() {
+      const svg = document.getElementById("ps-svg");
+      if (!svg) return;
+      const stopBtn = document.getElementById("ps-stop"), playBtn = document.getElementById("ps-play");
+      const log = document.getElementById("ps-log");
+      const SPAN = 8, H0 = 150, HM = 70;
+      // Wide: lane names on the left. Narrow (phones): lane names above the lanes, larger text, long labels on two lines.
+      const WIDE = { W: 760, H: 266, X0: 110, X1: 748, step: 1, fs: 11, axis: 10, name: 12, axisY: 18, mark: [24, 30],
+        droneY: 106, ticks: 200, tickTop: 190, signal: 232, sigTop: 220, sigBot: 244, redTop: 184, redY: [178], ctrlY: 248, ignY: 260, landY: 60 };
+      const NARROW = { W: 340, H: 322, X0: 10, X1: 330, step: 2, fs: 13, axis: 13, name: 14, axisY: 16, mark: [21, 27],
+        droneY: 48, ticks: 234, tickTop: 224, signal: 270, sigTop: 258, sigBot: 282, redTop: 204, redY: [180, 196], ctrlY: 298, ignY: 314, landY: 66 };
+      let G = WIDE, X0 = G.X0, X1 = G.X1;
+      const x = (t) => X0 + (t / SPAN) * (X1 - X0);
+      const ZONE = 0.2, HEIGHT = 0.5;              // the initial climb's top, and the take-off height (made up)
+      const CLIMB_SPEED = 0.4, RISE_SPEED = 0.3, DOWN_SPEED = 0.3; // initial_climb_speed, take_off_height_speed, landing speed
+      const ZONE_AT = ZONE / CLIMB_SPEED, TOP_AT = ZONE_AT + (HEIGHT - ZONE) / RISE_SPEED;
+      const BEHAVIOR_LANDS = 5.0, DONE_AFTER = 0.3;
+      const y = (h) => H0 - (h / HEIGHT) * (H0 - HM);
+      let t = 0, last = null, raf = null, stopAt = null, extra = [], running = false;
+      const climbHeight = (s) => s < ZONE_AT ? CLIMB_SPEED * s : Math.min(HEIGHT, ZONE + RISE_SPEED * (s - ZONE_AT));
+      const nextTick = (s) => Math.ceil((s + 1e-9) / PERIOD) * PERIOD;
+      // The stop request reaches the tick step at the next tick's start; if the behavior is already landing, the landing goes on.
+      const passAt = () => (stopAt === null ? null : nextTick(stopAt));
+      function landingStart() {
+        const p = passAt();
+        return p !== null && p < BEHAVIOR_LANDS ? p : BEHAVIOR_LANDS;
+      }
+      const startHeight = () => climbHeight(landingStart());
+      const touchdown = () => landingStart() + startHeight() / DOWN_SPEED;
+      const doneAt = () => touchdown() + DONE_AFTER;
+      function heightAt(s) {
+        const ls = landingStart();
+        if (s < ls) return climbHeight(s);
+        return Math.max(0, startHeight() - DOWN_SPEED * (s - ls));
+      }
+      function lane(label, yy) {
+        if (G === WIDE) el("text", { x: 8, y: yy + 4, fill: I2, "font-size": 12, "font-weight": 600 }, svg, label);
+        else el("text", { x: X0, y: yy - (yy === G.ticks ? 18 : 14), fill: I2, "font-size": G.name, "font-weight": 600 }, svg, label);
+        el("line", { x1: X0, x2: X1, y1: yy, y2: yy, stroke: LINE }, svg);
+      }
+      function frame() {
+        G = isNarrow() ? NARROW : WIDE; X0 = G.X0; X1 = G.X1;
+        svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H);
+        const fs = G.fs;
+        clear(svg);
+        el("path", { d: `M${X0},${H0 + 6} H${X1}`, stroke: I3 }, svg);
+        for (let i = X0 + 8; i < X1; i += 12) el("path", { d: `M${i},${H0 + 6} l-6,7`, stroke: I3, "stroke-opacity": 0.5 }, svg);
+        for (let s = 0; s <= SPAN; s += G.step) {
+          el("line", { x1: x(s), x2: x(s), y1: G.mark[0], y2: G.mark[1], stroke: I3 }, svg);
+          el("text", { x: x(s), y: G.axisY, fill: I3, "font-size": G.axis, "text-anchor": G === NARROW && s === 0 ? "start" : G === NARROW && s === SPAN ? "end" : "middle" }, svg, s + " s");
+        }
+        el("text", { x: G === WIDE ? 8 : X0, y: G.droneY, fill: I2, "font-size": G.name, "font-weight": 600 }, svg, "The drone");
+        // the initial climb's height band, faint
+        el("rect", { x: X0, y: y(ZONE), width: X1 - X0, height: y(0) - y(ZONE), fill: B, "fill-opacity": 0.05 }, svg);
+        el("text", { x: X1 - 4, y: y(ZONE) + (G === WIDE ? 11 : 14), fill: I3, "font-size": G === WIDE ? 10 : 12.5, "text-anchor": "end" }, svg, "initial climb");
+        lane("Ticks", G.ticks); lane("Signal", G.signal);
+        const end = Math.min(t, doneAt());
+        let d = "";
+        for (let s = 0; s <= end + 1e-9; s += 0.025) d += (d ? " L" : "M") + x(s).toFixed(1) + "," + y(heightAt(s)).toFixed(1);
+        if (d) el("path", { d, stroke: P, "stroke-width": 2, fill: "none" }, svg);
+        const ls = landingStart();
+        for (let s = 0; s <= end + 1e-9; s += PERIOD) {
+          const landing = s >= ls;
+          el("line", { x1: x(s), x2: x(s), y1: G.tickTop, y2: G.ticks, stroke: landing ? R : P, "stroke-opacity": landing ? 0.9 : 0.55, "stroke-width": G === WIDE ? 1 : 0.8 }, svg);
+        }
+        const g = el("g", { transform: `translate(${x(end)} ${y(heightAt(end)) - 8})` }, svg);
+        el("path", { d: "M-9,-4 L9,4 M-9,4 L9,-4", stroke: F, "stroke-width": 1.6 }, g);
+        [[-9, -4], [9, -4], [-9, 4], [9, 4]].forEach(([cx, cy]) => el("ellipse", { cx, cy: cy - 2, rx: 5, ry: 1.6, stroke: F, fill: "none" }, g));
+        el("circle", { cx: 0, cy: 0, r: 2.4, fill: F }, g);
+        const p = passAt();
+        if (stopAt !== null && stopAt <= end) {
+          // the interrupt: a thin yellow line on the signal thread, where it arrives
+          el("line", { x1: x(stopAt), x2: x(stopAt), y1: G.sigTop, y2: G.sigBot, stroke: Y, "stroke-width": 1.2 }, svg);
+          fitText(svg, x(stopAt) + 6, G.ctrlY, "Ctrl+C: the flag is set", { fill: Y }, G.W, fs);
+          if (p <= end) {
+            // the tick that takes the stop request: a thin red line through both threads
+            el("line", { x1: x(p), x2: x(p), y1: G.redTop, y2: G.sigBot, stroke: R, "stroke-width": 1.2 }, svg);
+            const tail = p < BEHAVIOR_LANDS ? "land" : "the landing goes on";
+            if (G === WIDE) el("text", { x: x(p), y: G.redY[0], fill: R, "font-size": fs, "text-anchor": "middle" }, svg, "next tick: the flight end, " + tail);
+            else {
+              fitText(svg, x(p), G.redY[0], "next tick: the flight end,", { fill: R, "text-anchor": "middle" }, G.W, fs);
+              fitText(svg, x(p), G.redY[1], tail, { fill: R, "text-anchor": "middle" }, G.W, fs);
+            }
+          }
+        }
+        extra.filter((s) => s <= end).forEach((s) => {
+          el("line", { x1: x(s), x2: x(s), y1: G.sigTop, y2: G.sigBot, stroke: I3, "stroke-width": 1.2 }, svg);
+          fitText(svg, x(s) + 6, G.ignY, "ignored", { fill: I3 }, G.W, fs);
+        });
+        if (BEHAVIOR_LANDS <= end && (p === null || p >= BEHAVIOR_LANDS)) {
+          fitText(svg, x(BEHAVIOR_LANDS), G.landY, "the behavior asks to land", { fill: P }, G.W, fs, 4);
+        }
+        if (t >= doneAt()) fitText(svg, x(doneAt()) + 6, 146, "done: the loop stops", { fill: INK }, G.W, fs, 12);
+        writeLog(end);
+      }
+      function writeLog(end) {
+        const at = (s) => `<span class="lg-at">${s.toFixed(2)} s</span> `;
+        const items = [[0, 0, at(0) + "Tick loop starting at " + text("TICK_RATE")]];
+        const p = passAt();
+        const behaviorLands = p === null || p >= BEHAVIOR_LANDS;
+        if (behaviorLands && BEHAVIOR_LANDS <= end) items.push([BEHAVIOR_LANDS, 0, at(BEHAVIOR_LANDS) + "Sending Land()"]);
+        if (p !== null && p <= end) {
+          items.push([p, 1, at(p) + "Stop request: passed to the tick step (ticks run: " + Math.round(p / PERIOD) + ")"]);
+          items.push([p, 2, at(p) + "The flight is over: a stop request. Landing."]);
+          items.push([p, 3, at(p) + "Sending Land()"]);
+          if (p < ZONE_AT) items.push([p, 4, at(p) + "Landing during the initial climb: no landing approach."]);
+          if (p >= BEHAVIOR_LANDS) items.push([p, 4, '<span class="lg-quiet">The drone is already landing, so the adapter starts no new landing and logs nothing: the descent goes on unchanged. The behavior is no longer ticked.</span>']);
+        }
+        if (end >= doneAt() - 1e-9) {
+          const d = doneAt();
+          items.push([d, 5, at(d) + "Tick step done: tick loop stopping (ticks run: " + Math.round(d / PERIOD + 1) + ")"]);
+          if (stopAt !== null) items.push([d, 6, at(d) + "The interrupt signal made the stop request"]);
+          if (extra.length) items.push([d, 7, at(d) + `<span class="lg-warn">WARNING</span> The interrupt signal came again while stopping and was ignored (times: ${extra.length}), so stopping wasn't cut short`]);
+          items.push([d, 8, '<span class="lg-quiet">Then the program disconnects.</span>']);
+        }
+        items.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        log.innerHTML = items.map((i) => i[2]).join("\n");
+      }
+      function step(now) {
+        if (last === null) last = now;
+        t += (now - last) / 1000;
+        last = now;
+        frame();
+        if (t < doneAt() && t < SPAN) raf = requestAnimationFrame(step);
+        else { running = false; stopBtn.disabled = true; playBtn.textContent = "Play again"; }
+      }
+      function play() {
+        cancelAnimationFrame(raf);
+        t = 0; last = null; stopAt = null; extra = []; running = true;
+        stopBtn.disabled = false; playBtn.textContent = "Restart";
+        if (reduceMotion) { t = SPAN; frame(); return; }
+        raf = requestAnimationFrame(step);
+      }
+      stopBtn.addEventListener("click", () => {
+        if (!running || t >= doneAt()) return;
+        if (stopAt === null) stopAt = t;
+        else extra.push(t);
+      });
+      playBtn.addEventListener("click", play);
+      onNarrowChange(frame);
+      t = SPAN; frame(); stopBtn.disabled = true; playBtn.textContent = "Play";
+    }
+
+    // ---------------------------------------------------------------- Section 4: every way a run ends
+    function setupEnds() {
+      const root = document.getElementById("ends3");
+      if (!root) return;
+      root.querySelectorAll(".mod[data-end]").forEach((b) => b.addEventListener("click", () => {
+        const k = b.getAttribute("data-end");
+        root.querySelectorAll(".mod[data-end]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        root.querySelectorAll(".end3-card").forEach((c) => { c.hidden = c.getAttribute("data-for") !== k; });
+      }));
+    }
+
+    // ---------------------------------------------------------------- Section 5: read a line
+    const FIELDS = {
+      kind: ["The recorder", "When it writes the line", "Says which of the three kinds of line this is: the header, a tick, or the last line."],
+      format_version: ["The recorder", "Before the first tick", "Which version of the format the file is in, so an older recording can still be read."],
+      code_version: ["The program", "Before the first tick", "The commit the run's code came from, and whether it had uncommitted changes, so a recording can be replayed through the same code."],
+      program: ["The program", "Before the first tick", "Which program ran: here, the hover program."],
+      adapter: ["The program", "Before the first tick", "Which adapter flew: the Crazyflie, or the mock."],
+      arguments: ["The program", "Before the first tick", "The command line, as given."],
+      tuning: ["The program", "Before the first tick", "Every tuning value the run used, grouped with its owner."],
+      tick_number: ["The recorder", "When it writes the line", "Counts every tick from 0, even one it couldn't write, so a gap in the numbers shows a lost line."],
+      snapshot: ["The tick step", "First thing in the tick", "The tick's snapshot, every value with when it arrived. Replay feeds these back through the code. Tick 0 here has none: taking the snapshot raised, so the line has only the timing."],
+      requests: ["The tick step", "During the behavior, as each is asked", "Every command request the behavior made this tick, in order, each with its verdict. Here a velocity request is refused: no speed envelope yet."],
+      pre_check_failures: ["The tick step", "After the send", "Why the safety pre-check failed this tick, every reason, as the safety layer logs them. Empty when it passed."],
+      replaced_requests: ["The tick step", "After the send", "Approved requests that a later one replaced in the same command slot, so only the last reached the drone."],
+      flight_end_reason: ["The tick step", "After the send", "Set only on the tick the flight end was set: a failed pre-check, a stop request, or a behavior done in flight. Null on every other tick."],
+      lateness: ["The tick loop", "After the tick, once it's measured", "How late the tick started, in seconds, against its due time (section 1)."],
+      work_time: ["The tick loop", "After the tick, once it's measured", "How long the tick took, in seconds. Over one tick period, it was an overrun (section 2)."],
+      error: ["The program", "After the last tick", "How the run ended: null for a normal end, or the error that ended it. This one ended on a lost link."],
+    };
+    function setupLine() {
+      const root = document.getElementById("rl");
+      if (!root) return;
+      const lines = JSON.parse(document.getElementById("golden").textContent);
+      const view = document.getElementById("rl-view"), card = document.getElementById("rl-card");
+      let lineIdx = 2, field = "requests";
+      function short(v, depth) {
+        if (v === null) return '<span class="j-null">null</span>';
+        if (typeof v === "string") return '<span class="j-str">"' + escapeHtml(v) + '"</span>';
+        if (typeof v !== "object") return '<span class="j-num">' + v + "</span>";
+        if (Array.isArray(v)) {
+          if (!v.length) return "[]";
+          if (depth > 0) return "[ " + v.length + " … ]";
+          return "[\n" + v.slice(0, 4).map((e) => "      " + short(e, 1)).join(",\n") + (v.length > 4 ? ",\n      … " + (v.length - 4) + " more" : "") + "\n  ]";
+        }
+        const keys = Object.keys(v);
+        if (depth >= 0) return "{ " + keys.slice(0, 3).map((k) => k + ": " + (typeof v[k] === "object" && v[k] !== null ? "…" : short(v[k], 2))).join(", ") + (keys.length > 3 ? ", …" : "") + " }";
+        return "{ " + keys.slice(0, 4).join(", ") + (keys.length > 4 ? ", … " + (keys.length - 4) + " more" : "") + " }";
+      }
+      function render() {
+        const obj = lines[lineIdx];
+        const keys = Object.keys(obj);
+        if (!keys.includes(field)) field = keys.includes("requests") ? "requests" : keys[1] || keys[0];
+        view.innerHTML = "{\n" + keys.map((k) =>
+          `  <button type="button" class="jk${k === field ? " sel" : ""}" data-k="${k}">"${k}"</button>: ${short(obj[k], 0)}`).join(",\n") + "\n}";
+        view.querySelectorAll(".jk").forEach((b) => b.addEventListener("click", () => { field = b.getAttribute("data-k"); render(); }));
+        const f = FIELDS[field] || ["The recorder", "", ""];
+        card.innerHTML = `<span class="label">${escapeHtml(field)}</span><h3>${f[0]}</h3><p class="when"><b>When:</b> ${f[1]}</p><p>${f[2]}</p>`;
+      }
+      tabs(document.getElementById("rl-lines"), "data-line", (k) => { lineIdx = Number(k); render(); });
+      render();
+    }
+
+    // The section images' small tick counters, as in the options page.
+    function setupCounters() {
+      const ctrs = Array.from(document.querySelectorAll("[data-ctr]"));
+      if (!ctrs.length || reduceMotion) return;
+      let n = 0;
+      setInterval(() => {
+        n++;
+        ctrs.forEach((e) => { const v = (Number(e.getAttribute("data-ctr")) + n) % 100000; e.textContent = (e.getAttribute("data-bare") ? "" : "tick ") + String(v).padStart(5, "0"); });
+      }, 500);
+    }
+
+    setupCounters();
+    setupWait();
+    setupLate();
+    setupStages();
+    setupPress();
+    setupEnds();
+    setupLine();
   }
 })();

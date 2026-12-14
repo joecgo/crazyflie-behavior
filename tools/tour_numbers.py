@@ -37,6 +37,9 @@ class ConstantSpec:
     name: str
     path: str
     unit: str
+    group: str = ""
+    """The tuning group class it's a field of, such as `TickTuning` (ADR-0115), whose field is the name in lower
+    case; empty for a constant at the module's top level."""
 
 
 # The tour's pages are pinned to older commits, and each constant is read at its page's commit: most of
@@ -72,6 +75,7 @@ CONSTANTS = (
     ConstantSpec("WAIT_AFTER_SILENCE", ADAPTER + "adapter.py", "s"),
     ConstantSpec("WAIT_SLICE", ADAPTER + "time_limit.py", "s"),
     ConstantSpec("TICK_RATE", "src/crazyflie_behavior/loop/tick_loop.py", "Hz"),
+    ConstantSpec("TICK_RATE", "src/crazyflie_behavior/timing/tick_rate.py", "Hz"),
     ConstantSpec("BATTERY_STALE_AFTER", SAFETY_LAYER, "s"),
     ConstantSpec("LOW_BATTERY_VOLTAGE", SAFETY_LAYER, "V"),
     ConstantSpec("BATTERY_SAG_VOLTAGE", SAFETY_LAYER, "V"),
@@ -80,7 +84,10 @@ CONSTANTS = (
     ConstantSpec("MAX_VELOCITY_UNCERTAINTY_LIMIT", SAFETY_LAYER, "m/s"),
     ConstantSpec("FLOOR_MAX_SPEED", "src/crazyflie_behavior/drone/interface.py", "m/s"),
     ConstantSpec("FLIGHT_END_TIME_LIMIT", "src/crazyflie_behavior/loop/tick_step.py", "s"),
+    ConstantSpec("FLIGHT_END_TIME_LIMIT", "src/crazyflie_behavior/loop/tick_step.py", "s", group="TickTuning"),
+    ConstantSpec("HANG_TIMEOUT", "src/crazyflie_behavior/loop/tick_step.py", "s", group="TickTuning"),
 )
+"""A name may have more than one spec, for a constant that moved: each page reads the one its commit has."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,16 +250,42 @@ def _get_docstring(statement: ast.stmt | None) -> str | None:
     return None
 
 
+def _get_spec_body(source: str, spec: ConstantSpec) -> list[ast.stmt]:
+    """The statements `spec` is assigned among: the module's top level, or its tuning group's class body. A group
+    the module doesn't define once gives none."""
+    body = ast.parse(source).body
+    if not spec.group:
+        return body
+    groups = [statement for statement in body if isinstance(statement, ast.ClassDef) and statement.name == spec.group]
+    return groups[0].body if len(groups) == 1 else []
+
+
+def get_assigned_name(spec: ConstantSpec) -> str:
+    """The name the code assigns: a tuning group's field is the constant's name in lower case."""
+    return spec.name.lower() if spec.group else spec.name
+
+
+def is_assigned(source: str, spec: ConstantSpec) -> bool:
+    """Whether the module's source assigns `spec`, at its top level or in its tuning group."""
+    name = get_assigned_name(spec)
+    return any(
+        (assignment := _find_assignment(statement)) is not None and assignment[0] == name
+        for statement in _get_spec_body(source, spec)
+    )
+
+
 def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     """`spec`'s value, lines and docstring from a module's source, without running it."""
-    body = ast.parse(source).body
+    body = _get_spec_body(source, spec)
+    name = get_assigned_name(spec)
     found = [
         (index, assignment[1])
         for index, statement in enumerate(body)
-        if (assignment := _find_assignment(statement)) is not None and assignment[0] == spec.name
+        if (assignment := _find_assignment(statement)) is not None and assignment[0] == name
     ]
     if len(found) != 1:
-        raise TourNumbersError(f"{spec.path}: {spec.name} is assigned {len(found)} times at the top level, not once")
+        where = f"in {spec.group}" if spec.group else "at the top level"
+        raise TourNumbersError(f"{spec.path}: {name} is assigned {len(found)} times {where}, not once")
     index, value_node = found[0]
     statement = body[index]
     following = body[index + 1] if index + 1 < len(body) else None
@@ -264,7 +297,11 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
         path=spec.path,
         unit=spec.unit,
         value=evaluate(value_node, {}),
-        code=f"{spec.name} = {ast.get_source_segment(source, value_node)}",
+        code=(
+            ast.get_source_segment(source, statement) or ""
+            if spec.group
+            else f"{spec.name} = {ast.get_source_segment(source, value_node)}"
+        ),
         first_line=statement.lineno,
         last_line=end or statement.lineno,
         description=_PLACEHOLDER_SENTENCE.sub("", description).strip(),
@@ -546,13 +583,6 @@ def run_git(*args: str) -> str:
     return result.stdout.decode("utf-8")
 
 
-def find_assigned_names(source: str) -> set[str]:
-    """The names a module's source assigns at the top level."""
-    return {
-        assignment[0] for statement in ast.parse(source).body if (assignment := _find_assignment(statement)) is not None
-    }
-
-
 def get_formula_names(spec: FormulaSpec) -> tuple[str, ...]:
     """The constants `spec`'s formula uses, in order."""
     tree = ast.parse(spec.formula, mode="eval")
@@ -567,11 +597,13 @@ def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
     """
     files = set(run_git("ls-tree", "-r", "--name-only", commit).splitlines())
     sources = {path: run_git("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS} & files)}
-    constants = {
-        spec.name: read_constant(sources[spec.path], spec)
-        for spec in CONSTANTS
-        if spec.path in sources and spec.name in find_assigned_names(sources[spec.path])
-    }
+    constants: dict[str, CodeConstant] = {}
+    for spec in CONSTANTS:
+        if spec.path not in sources or not is_assigned(sources[spec.path], spec):
+            continue
+        if spec.name in constants:
+            raise TourNumbersError(f"{spec.name} is assigned in two places at {commit[:7]}: give it one spec there")
+        constants[spec.name] = read_constant(sources[spec.path], spec)
     formulas = {
         spec.key: work_out(spec, constants) for spec in FORMULAS if set(get_formula_names(spec)) <= set(constants)
     }
