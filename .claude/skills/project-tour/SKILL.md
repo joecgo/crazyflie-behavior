@@ -201,6 +201,9 @@ What didn't work:
   `span`, and `data-module-bar="PATH"` on a bar's `i`, whose width the script
   writes beside the longest module with a bar on the page. `PATH` is from the
   repository's root.
+- `NAME` is a tuning group's field as `--set` names it, `GROUP.FIELD`
+  (`reading_limits.stale_after`), found by the group's `NAME`, or a module
+  constant's own name (`TICK_RATE`).
 - `tour.js` reads a constant with `value("NAME")` or `text("NAME")`, never a
   copy.
 - A constant not in the script's `CONSTANTS` list gets a row there, with its
@@ -214,7 +217,7 @@ What didn't work:
   link test passes on a link whose lines have only shifted.
 - A number is shown in its shortest form, with a non-breaking space before
   its unit: "1 s", not "1.0 s". The script does this.
-- A number's pop-up shows `NAME = value`, its docstring with ADR numbers as
+- A number's pop-up shows its line of code (`stale_after: float = 0.25`), its docstring with ADR numbers as
   links (a "VERIFY" sentence dropped), and a link to its line. A worked-out
   number shows its formula, a sentence and the sum.
 

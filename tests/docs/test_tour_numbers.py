@@ -125,9 +125,19 @@ def test_tour_js_keeps_no_copy_of_a_definition() -> None:
 
 def test_every_number_tour_js_reads_is_one_the_page_holds() -> None:
     script = (TOUR_ROOT / "tour.js").read_text(encoding="utf-8")
-    names = set(re.findall(r'"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)"', script))
+    # A tuning group's field, named as `--set` names it, or a module constant, read with value() or text().
+    names = set(re.findall(r'"([a-z_]+\.[a-z_][a-z0-9_]*)"', script))
+    names |= set(re.findall(r'\b(?:value|text)\("([^"]+)"\)', script))
     assert len(names) >= 15, "the scanner found too few: has tour.js stopped reading numbers by name?"
     assert names - {spec.name for spec in CONSTANTS} == set()
+
+
+def test_every_bar_a_page_sizes_by_a_constant_names_one_tools_tour_numbers_reads() -> None:
+    """tour.js sizes each `data-bar` by the constant it names, so a name the script doesn't read draws nothing."""
+    pages = [path.read_text(encoding="utf-8") for path in find_tour_pages()]
+    named = {name for page in pages for name in re.findall(r'\bdata-bar="([^"]*)"', page)}
+    assert named, "no page has a bar: has the attribute been renamed?"
+    assert named - {spec.name for spec in CONSTANTS} == set()
 
 
 def test_each_unit_agrees_with_the_constants_docstring_or_name() -> None:
@@ -137,7 +147,7 @@ def test_each_unit_agrees_with_the_constants_docstring_or_name() -> None:
     said = {"Meters per second": "m/s", "Meters": "m", "Seconds": "s", "Ticks per second": "Hz"}
     checked = 0
     for constant in numbers.constants.values():
-        unit = "ms" if constant.name.endswith("_MS") else None
+        unit = "ms" if constant.name.lower().endswith("_ms") else None
         for words, symbol in said.items():
             if constant.description.startswith(words):
                 unit = symbol
@@ -206,33 +216,24 @@ GROUP_SOURCE = '''class TickTuning(TuningGroup):
 '''
 
 
-def test_a_tuning_group_field_is_read_by_its_name_in_lower_case() -> None:
-    hang = read_constant(GROUP_SOURCE, ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="TickTuning"))
+def test_a_tuning_group_field_is_read_by_its_groups_name_and_its_own() -> None:
+    hang = read_constant(GROUP_SOURCE, ConstantSpec("tick.hang_timeout", MODULE, "s"))
 
     assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "hang_timeout: float = 1.0", 6, 8)
     assert hang.description == "Seconds a tick may run before it's reported (ADR-0026)."
 
 
-def test_a_tuning_group_field_counts_as_assigned_only_in_its_group() -> None:
-    in_group = ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="TickTuning")
-    other_group = ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="SafetyTuning")
-    top_level = ConstantSpec("HANG_TIMEOUT", MODULE, "s")
+def test_a_tuning_group_field_counts_as_assigned_only_in_the_group_with_that_name() -> None:
+    """The group is found by its `NAME`, the name `--set` takes (ADR-0116), not by its class's name."""
+    in_group = ConstantSpec("tick.hang_timeout", MODULE, "s")
+    other_group = ConstantSpec("safety.hang_timeout", MODULE, "s")
+    by_class_name = ConstantSpec("TickTuning.hang_timeout", MODULE, "s")
+    top_level = ConstantSpec("hang_timeout", MODULE, "s")
 
-    assert [is_assigned(GROUP_SOURCE, spec) for spec in (in_group, other_group, top_level)] == [True, False, False]
+    assigned = [is_assigned(GROUP_SOURCE, spec) for spec in (in_group, other_group, by_class_name, top_level)]
+    assert assigned == [True, False, False, False]
     with pytest.raises(TourNumbersError):
         read_constant(GROUP_SOURCE, other_group)
-
-
-def test_a_constant_that_moved_is_read_where_each_commit_has_it() -> None:
-    """The tick rate moved out of tick_loop.py, and the flight end time limit into a tuning group (ADR-0115):
-    chapter 1 and chapter 3 still show both."""
-    chapter_1 = load_numbers(get_pinned_commit((TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")))
-    chapter_3 = load_numbers(get_pinned_commit((TOUR_ROOT / "tick.html").read_text(encoding="utf-8")))
-
-    assert chapter_1.constants["TICK_RATE"].path.endswith("loop/tick_loop.py")
-    assert chapter_3.constants["TICK_RATE"].path.endswith("timing/tick_rate.py")
-    assert chapter_1.constants["FLIGHT_END_TIME_LIMIT"].code == "FLIGHT_END_TIME_LIMIT = 60.0"
-    assert chapter_3.constants["FLIGHT_END_TIME_LIMIT"].code == "flight_end_time_limit: float = 60.0"
 
 
 def test_a_formulas_names_are_read_once_each_in_order() -> None:
@@ -242,15 +243,17 @@ def test_a_formulas_names_are_read_once_each_in_order() -> None:
 
 
 def test_a_constant_the_code_doesnt_have_at_a_pages_commit_is_left_out_and_showing_it_raises() -> None:
-    """Chapter 2 is pinned after constants chapter 1 shows were renamed (LINK_TIME_LIMIT, FINAL_DESCENT_MARGIN):
-    its numbers still load, without them and the formulas using them."""
-    numbers = load_numbers(get_pinned_commit((TOUR_ROOT / "safety.html").read_text(encoding="utf-8")))
+    """A commit from before the tuning groups (ADR-0115) has none of their fields: its numbers still load, without
+    them and the formulas using them."""
+    before_the_groups = load_numbers("f2234082242f6fa5e0eeb423b51b225982c95e93")
+    chapter_3 = load_numbers(get_pinned_commit((TOUR_ROOT / "tick.html").read_text(encoding="utf-8")))
 
-    assert "LOW_BATTERY_VOLTAGE" in numbers.constants
-    assert "LINK_TIME_LIMIT" not in numbers.constants
-    assert "deadline-at-final-descent-height" not in numbers.formulas
+    assert "WAIT_SLICE" in before_the_groups.constants
+    assert "reading_limits.stale_after" not in before_the_groups.constants
+    assert "reading_limits.stale_after" in chapter_3.constants
+    assert "deadline-at-final-descent-height" not in before_the_groups.formulas
     with pytest.raises(TourNumbersError):
-        render_page(fake_page('<span data-const="LINK_TIME_LIMIT">?</span>'), numbers)
+        render_page(fake_page('<span data-const="reading_limits.stale_after">?</span>'), before_the_groups)
 
 
 def test_a_formula_is_worked_out_from_the_constants() -> None:
