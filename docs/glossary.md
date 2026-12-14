@@ -50,6 +50,7 @@ only an example: "For example, about 43,300 for this drone".
 | **Controller block** | The Crazyflie adapter's log block for the debug log only: the attitude and rate controllers' integrals, the controller's commands and attitude setpoint, and the gyro, at 10 Hz ([ADR-0063](decisions/0063-take-off-and-controller-log-blocks.md)). |
 | **Parameter** | Named firmware setting you can read or write at run time, e.g. `kalman.resetEstimation`. |
 | **Callback** | Function cflib calls when an event or data arrives. Runs on cflib's background thread. |
+| **GIL** (global interpreter lock) | Python's global interpreter lock. Only the thread holding it runs Python code, so Python's threads take turns. A thread that wants it gets it when the holder sleeps or blocks, or after Python's switch interval, 5 ms by default ([ADR-0024](decisions/0024-tick-timing-strategy.md)). |
 
 ## Space and motion
 
