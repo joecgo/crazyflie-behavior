@@ -73,24 +73,24 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 31 | 120 |
-| testing | 3 | 55 |
+| communication | 31 | 122 |
+| testing | 3 | 56 |
 | process | 14 | 81 |
-| **Total** | **74** | **357** |
+| **Total** | **74** | **360** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 95 |
+| said-without-checking | 96 |
 | how-I-work | 70 |
 | records-ahead-of-code | 54 |
 | weak-test | 45 |
 | vocabulary | 41 |
 | environment | 25 |
 | recommendation | 21 |
+| message-misstates-outcome | 21 |
 | safety-judgment | 21 |
-| message-misstates-outcome | 19 |
 | window-between-steps | 19 |
 | reading-field-data | 15 |
 | leftover-state | 6 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-434 | 2026-12-14 | A choice dialog miscounted the plants and offered "notes" without saying where | communication | message-misstates-outcome | working rule 12: an option shows the exact text it would write, and where |
+| M-433 | 2026-12-14 | The plant script reported three caught plants as not caught | testing | message-misstates-outcome | none yet |
+| M-432 | 2026-12-14 | The next-up brief called backlog #190 "ADR-0113's two untested spots" | communication | said-without-checking | working rule 2: read a row before summing it up |
 | M-431 | 2026-12-14 | A code move in the safety layer was recorded as docstrings and names | communication | message-misstates-outcome | none yet |
 | M-430 | 2026-12-13 | The rename sweep left ADR bodies on old names, and a queue line said more than it meant | communication | records-ahead-of-code | Q-35: a rename's search covers the ADRs too |
 | M-429 | 2026-12-13 | Local renames chose names without checking the value's type and the names around it | communication | vocabulary | Q-41 and Q-58 |
@@ -739,6 +742,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-434, 2026-12-14: A choice dialog miscounted the plants and offered "notes" without saying where
+
+- **What happened:** #190's first question said six plants pass every test and then "eight plants in all" (it is eight), and its options and the hang question offered "notes" whose place only the third question named. Joe asked what notes, and where.
+- **Caught at:** re-reading the dialog after Joe asked.
+- **Kind:** communication.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** working rule 12: an option shows the exact text it would write, and where.
+- **Takeaway:** count a list from the list before writing its number, and keep a dialog's questions independent.
+
+### M-433, 2026-12-14: The plant script reported three caught plants as not caught
+
+- **What happened:** `drafts/190/plants.py` matched failed tests with `\S+`, so a parametrized test whose id holds a space (`[at the limit]`) didn't count, and plants 164 and 167 read "exit 1" with no failed test. Its 90 s run limit called plant 180 a hang, though the run fails 10 tests after about two minutes (the stuck test steps release after 10 s). The next-up brief listed all three among the plants to judge.
+- **Caught at:** rerunning each "exit" and "hang" plant by hand for #190.
+- **Kind:** testing.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** none yet.
+- **Takeaway:** a plant's "exit" or "hang" outcome is rerun with its output shown before anyone judges it.
+
+### M-432, 2026-12-14: The next-up brief called backlog #190 "ADR-0113's two untested spots"
+
+- **What happened:** `docs/next-up.md` named #190 by ADR-0113's two spots, which Joe had already decided need no test. The row's open work is the longer list from ADR-0107's plants. Joe asked how important the row was.
+- **Caught at:** reading row 190 and ADR-0113 to answer him.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: read a row before summing it up.
+- **Takeaway:** a brief's short name for a row says what is still open in it.
 
 ### M-431, 2026-12-14: A code move in the safety layer was recorded as docstrings and names
 
