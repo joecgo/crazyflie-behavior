@@ -13,7 +13,9 @@ move the item, renumber "Next three", and update "Last commit" and
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
-  hang) is open.
+  hang) is open. A draft pull request moves the overview's, chapter 1's and
+  chapter 2's pins to today's code and reads tuning fields by group name;
+  nothing publishes until Joe previews it.
 
 ## Done last
 
@@ -32,7 +34,7 @@ move the item, renumber "Next three", and update "Last commit" and
   where one fits (domain verbs need no approval; Joe checks names in his
   code reviews); `get_` plus the value for a getter, `compute_` for math,
   `make_` for a small struct. 44 functions in `src/` renamed; test helpers
-  get renamed when a change touches them. The tour's old names: #198.
+  get renamed when a change touches them. The tour's pages use the new names.
 - **ADR-0117 built and reviewed** (high, not max, Joe's call; six findings,
   all fixed): take-off and landing holds its phase in one field, one frozen
   object per phase; the touchdown detector stays a field;
@@ -41,7 +43,8 @@ move the item, renumber "Next three", and update "Last commit" and
 - **ADR-0115's phase 2 and ADR-0116 built and reviewed** (high, 5 findings,
   all fixed): tuning groups are frozen dataclasses beside their owners,
   passed in; `--set GROUP.NAME=VALUE` overrides a value within its override
-  range, with its unit in a refusal. The tour's numbers after phase 2: #198.
+  range, with its unit in a refusal. The tour names a field as `--set` does
+  (`reading_limits.stale_after`).
 - **Walked through ADR-0115 with Joe.** The log now gives each tuning value
   its own line. Phase 3 (per-run overrides) is next after phase 2, with its
   own ADR; ideas to vet are in `drafts/phase-3-ideas.md`.
@@ -49,13 +52,11 @@ move the item, renumber "Next three", and update "Last commit" and
   start-up logs the versions, the log file gets the tuning values, and the
   header keeps them (format version 2). The hover program records the height
   it flew. Glossary *Tuning value* and *Tuning group*. Five constants renamed;
-  the tour's next pin move follows (#180).
+  the tour follows them.
 - **ADR-0114 built and reviewed** (max, 17 findings, 16 fixed): the link close
   has a 5 s time limit through `run_with_time_limit`; a close counts as done
   however it ends. `OPEN_LINK_TIME_LIMIT`, `CLOSE_LINK_TIME_LIMIT`, glossary
-  *Abandoned call*. The tour reads `LINK_TIME_LIMIT` at its pinned commit: when
-  the adapter page's pin moves, `tools/tour_numbers.py` and the pages'
-  `data-const` names become `OPEN_LINK_TIME_LIMIT`.
+  *Abandoned call*. The tour reads it as `link.open_link_time_limit`.
 - **#193:** closing only the radio link has no time limit (checked in source);
   a bench probe of the Crazyradio's USB calls when unplugged is committed, and
   the unplug bench test joined #185.
