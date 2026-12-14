@@ -27,7 +27,7 @@ GLOSSARY = "docs/glossary.md"
 
 
 class TourNumbersError(Exception):
-    """A page or the code can't give the tour a number it names, or a git command failed."""
+    """An error in one of the tour tools: a page or the code can't give what the page names, or a git command failed."""
 
 
 @dataclass(frozen=True, slots=True)

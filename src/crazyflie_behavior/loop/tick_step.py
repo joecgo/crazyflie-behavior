@@ -37,7 +37,7 @@ class BehaviorTickStep(TickStep):
     2. Safety pre-check. If it fails, the behavior is skipped and the
        failsafe takes over.
     3. The drone updates a take-off or landing under way. Always, a failed
-       pre-check too: the level parts' setpoint stream must not stop.
+       pre-check too: the stream of level setpoints must not stop.
     4. The behavior makes command requests, each answered at once.
     5. Send: the safety layer sends this tick's commands.
 

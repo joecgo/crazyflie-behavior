@@ -107,6 +107,10 @@ durations, and commands that have no snapshot.
 - **Name what the code receives, not the raw input that usually sends it:**
   the interrupt signal, not Ctrl+C; a command, not its key. Only instructions
   for the operator name the key to press.
+- **A name can leave detail to its docstring.** A small gap between a name
+  and what its code does is fine when the docstring explains it: `is_airborne`
+  is true from the moment a take-off is sent, and its docstring says so.
+  Rename for a Names rule a name breaks, not for detail its docstring gives.
 - **Full words, not abbreviations:** `crazyflie`, not `cf`; `reading`, not
   `rdg`. Standard abbreviations are fine: unit suffixes (`_ms`, `_mm`,
   `_rad`), and well-known ones such as `dt`, `uri` and `id`. Names that
@@ -174,6 +178,13 @@ each.
 - **Comments explain *why***, not what the next line does. A good comment
   records a non-obvious constraint ("cflib callbacks run on its receive
   thread, so only copy data here").
+- **Everyday words keep their everyday sense.** A word in its ordinary
+  English meaning (run, arm, link, part, hold, drone time) needs no glossary
+  row, and neither does a word only one docstring uses and explains
+  (`_is_drone_state_unknown`). Where a glossary term says the same thing, use
+  it: the tick period, not a tick's length. A word the code defines for itself
+  keeps its meaning: a step in `time_limit.py` is a piece of work that can be
+  abandoned, not just a call.
 - **A comment describes the code it's on.** A fact another module, an ADR or
   the glossary owns gets a pointer there, not a copy that can go stale.
 - **Name both places in a contrast.** A comment that contrasts with another

@@ -94,6 +94,8 @@ class ForgedLowBatteryDrone(FaultDrone):
         return self._has_forged
 
     def take_snapshot(self, dt: float) -> Snapshot:
+        """Also updates the fault trigger: once it has fired, the snapshot's battery readings are forged low
+        (ADR-0049)."""
         snapshot = super().take_snapshot(dt)
         if not self._update_fault_trigger(snapshot):
             return snapshot

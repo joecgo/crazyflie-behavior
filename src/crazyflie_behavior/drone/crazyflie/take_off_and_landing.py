@@ -243,7 +243,7 @@ class TakeOffAndLanding:
     def take_over_flight(self) -> None:
         """Count the drone as airborne, as after a take-off, but with no take-off grace (ADR-0038)."""
         self._is_airborne = True
-        # No take-off of ours, so no status lag to wait out: the status just read is the truth. A land
+        # No take-off of ours, so no status lag to wait out: the drone status can be trusted at once. A land
         # request for a drone that reports it's on the floor then only stops the motors (ADR-0039).
         self._take_off_sent_at = -math.inf
 

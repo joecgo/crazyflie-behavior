@@ -249,7 +249,8 @@ class HoverTest(Behavior):
 
     def _chirp_in_flight(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
         if self._ask_or_fail(ask_safety_layer, Chirp(), now):
-            # On the period's beat, unless a long gap between ticks has already passed the next one.
+            # The next chirp is due one chirp period after the last one was, unless a long gap between ticks has
+            # already passed that time.
             self._next_chirp_at += self._tuning.chirp_period
             if self._next_chirp_at <= now:
                 self._next_chirp_at = now + self._tuning.chirp_period

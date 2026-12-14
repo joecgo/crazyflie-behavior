@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_URI = "radio://0/80/2M/E7E7E7E7E7"
 
 LANDING_AT_DISCONNECT_PASS_PERIOD = 1.0 / TICK_RATE
-"""Seconds between the passes of the landing at disconnect: a tick's length (ADR-0104, ADR-0105)."""
+"""Seconds between the passes of the landing at disconnect: a tick period (ADR-0104, ADR-0105)."""
 
 
 class CrazyflieAdapter(DroneInterface):
@@ -103,8 +103,8 @@ class CrazyflieAdapter(DroneInterface):
             self._commands, reading_limits=self._reading_limits, tuning=self._take_off_and_landing_tuning
         )
         """Take-off and landing (ADR-0093), with no flight under way and no snapshot, so every drone interface command
-        but the emergency stop raises until the first tick (ADR-0104). It keeps the commands it's built with, so it's
-        built right after them."""
+        but the emergency stop raises until the first tick (ADR-0104). It's given the commands part, so it's built
+        after it."""
         self._log_blocks = LogBlocks(
             self._clock,
             lambda: self._link.crazyflie,
@@ -112,8 +112,8 @@ class CrazyflieAdapter(DroneInterface):
             log_periods=self._log_periods,
         )
         """The log blocks, which own the telemetry buffer (ADR-0093), with no values: the wait for the first telemetry
-        can't pass on values from an earlier link (ADR-0031), and there's no earlier drone timestamp, since the drone
-        may have rebooted."""
+        can't pass on values from an earlier link (ADR-0031), and it keeps no drone timestamp from an earlier
+        link, since the drone may have rebooted and restarted its clock."""
         self._link = CrazyflieLink(
             self._clock,
             self._uri,
@@ -124,7 +124,7 @@ class CrazyflieAdapter(DroneInterface):
         )
         """The radio link (ADR-0093), with no lost link and no thrust base confirmed yet (ADR-0061)."""
         self._ignored_hover_streak = Streak()
-        """Hovers ignored because the drone isn't one that may be flying: the log line comes once per streak."""
+        """Hovers ignored while `may_be_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
         """Estimate resets ignored because the drone may be flying: the warning comes once per streak."""
 
@@ -135,9 +135,9 @@ class CrazyflieAdapter(DroneInterface):
         the floor, and waits for the drone's first telemetry (ADR-0031, ADR-0038). Raises if a link is already open,
         also after a lost link: `disconnect()` comes first (ADR-0102).
 
-        After a lost link, a step that fails ends it with the lost link's error, raised while handling the step's
-        error so the traceback shows the step's error first. When the step was a wait that raised the lost link's error,
-        that error passes through (ADR-0095)."""
+        After a lost link, a step of connect's that fails ends connect with the lost link's error, raised while
+        handling the step's error so the traceback shows the step's error first. When the step was a wait that raised
+        the lost link's error, that error passes through (ADR-0095)."""
         if self._link.has_link_to_close:
             # Before anything changes: new parts would lose track of the open link, and the except branch below
             # would close it.
@@ -226,7 +226,7 @@ class CrazyflieAdapter(DroneInterface):
         lands, or keeps a landing under way going, cutting short any take-off. It blocks until the motors are stopped,
         so only `disconnect()` may run it.
 
-        Each pass stands in for a tick, and starts a tick's length after the previous one did (ADR-0104, ADR-0105).
+        Each pass stands in for a tick, and starts a tick period after the previous one did (ADR-0104, ADR-0105).
         """
         start = self._clock.now()
         self._take_off_and_landing.update(self.take_snapshot(self._compute_time_since_the_latest_update(start)))
@@ -368,8 +368,8 @@ class CrazyflieAdapter(DroneInterface):
         """Raises after a lost link (ADR-0084). Every tick starts with a snapshot, so nothing else a tick calls
         needs its own check (ADR-0086)."""
         self._link.raise_if_lost()
-        # "May be flying" is judged on the new copy's drone status and time (ADR-0104). Until then it says flying,
-        # the safe side when unsure (ADR-0039).
+        # The copy says may be flying, the safe side when unsure (ADR-0039), until the line below judges it on the
+        # copy's own drone status and time (ADR-0104).
         copy = self._log_blocks.telemetry_buffer.make_snapshot(
             dt, is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb, may_be_flying=True
         )

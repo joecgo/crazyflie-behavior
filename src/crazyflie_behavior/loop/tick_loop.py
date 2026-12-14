@@ -159,7 +159,7 @@ class TickLoop:
 
     Due times follow ADR-0024: each one is the previous due time plus one tick
     period, so a late start shortens the next wait instead of adding up. After
-    an overrun the next tick starts at once and the beat restarts from there;
+    an overrun the next tick starts at once and the due times restart from there;
     missed ticks are skipped, never caught up.
 
     A stop request doesn't end the loop. The loop calls the tick step's
@@ -274,7 +274,7 @@ class TickLoop:
         next_due_time = due_time + self._tick_period
         if end <= next_due_time:
             return next_due_time
-        # Overrun: start the next tick at once and restart the beat from here,
+        # Overrun: start the next tick at once and restart the due times from here,
         # never catching up (ADR-0024). Every overrun gets its own warning, even
         # several in a row, and even on the last tick (ADR-0026).
         record.overrun_count += 1

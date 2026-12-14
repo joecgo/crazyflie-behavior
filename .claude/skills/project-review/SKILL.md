@@ -74,7 +74,10 @@ file, a line, the claim, and what it costs if it stays.
    contradict what the code now does. A comment that copies a fact owned by
    another module, an ADR or the glossary should point to it instead
    (`docs/coding-style.md`). Read each new docstring as someone who knows only
-   the code and the glossary: would it make sense to them?
+   the code and the glossary: would it make sense to them? Use common sense
+   (`docs/coding-style.md`): an everyday word in its ordinary sense isn't a
+   term, a word its one docstring explains needs no glossary row, and a gap
+   between a name and its code that its docstring explains isn't a finding.
 5. **Failure handling.** For each failure or refusal the changed code handles,
    say whether it stops, retries or carries on, and check that against the
    rules. Most code follows ADR-0020: keep going when it's safe, fail safe
@@ -91,9 +94,11 @@ file, a line, the claim, and what it costs if it stays.
    with this brief and nothing else from the conversation: the paths of the
    touched files, and "You haven't seen any discussion of this code. Read
    these files and `docs/glossary.md`. Report every docstring or comment you
-   can't understand from the code and the glossary alone, every term that
-   isn't in the glossary, and every name that says more or less than its code
-   does. Don't look for bugs." Add what it reports to the findings. The point
+   can't understand from the code and the glossary alone, every word used in
+   a project sense that the glossary doesn't define (not everyday words in
+   their ordinary sense, nor a word its docstring explains), and every name
+   that says more or less than its code does when its docstring doesn't
+   explain the gap. Don't look for bugs." Add what it reports to the findings. The point
    is a reader without the author's context, which is what the user brings.
 8. **Report.** A finding that cites a rule (the coding style, an ADR, a
    checklist question) is read against the rule's plain words before it's

@@ -50,8 +50,8 @@ _HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE = _get_hover_take_off_height_override_rang
 
 @dataclass(frozen=True, slots=True)
 class FailsafeTestTuning(TuningGroup):
-    """The failsafe test's tuning values (ADR-0115). Its take-off height and first two time limits default to the
-    hover test's."""
+    """The failsafe test's tuning values (ADR-0115). Its take-off height, `arm_time_limit` and `take_off_time_limit`
+    default to the hover test's."""
 
     NAME: ClassVar[str] = "failsafe_test"
 

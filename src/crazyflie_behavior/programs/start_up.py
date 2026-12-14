@@ -435,7 +435,7 @@ def run_tick_loop(
 
     Disconnecting always happens, also after an error or a failed connect (it
     does nothing if nothing is connected), and after an error it lands a
-    flying drone. Once connected, the interrupt signal is a stop request: a
+    flying drone if the link isn't lost. Once connected, the interrupt signal is a stop request: a
     flying drone lands inside the tick loop, and a later signal can't cut the
     landing short (ADR-0083). While connecting, nothing is commanded, so the
     interrupt signal stops the program (ADR-0028, ADR-0029, ADR-0038).

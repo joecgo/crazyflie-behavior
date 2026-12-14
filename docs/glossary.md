@@ -43,9 +43,9 @@ only an example: "For example, about 43,300 for this drone".
 | **Link** | An open connection to one drone. |
 | **TOC** (table of contents) | List of every log variable and parameter the firmware exposes, by name, downloaded on connect. |
 | **Telemetry** | Data streamed from the drone to the PC. |
-| **Log block** | A cflib `LogConfig`: a named group of variables streamed at a fixed period (max 26 bytes per block). |
+| **Log block** | A cflib `LogConfig`: a named group of variables streamed at a fixed period (max 26 bytes per block). "Block" alone means a log block. The adapter names its blocks for what they carry, such as the battery block, the down block and the multiranger block; the ones below have a role of their own. |
 | **State block** | The Crazyflie adapter's log block that carries the position estimate, velocity estimate and drone status together (6 floats and a 2-byte bitfield: the full 26 bytes), so all three come from the same moment ([ADR-0021](decisions/0021-drone-status-streams-with-the-state.md)). |
-| **Diagnostic block** | The Crazyflie adapter's log block for the debug log only: attitude, motor power and Flow deck quality at 10 Hz, never in the snapshot ([ADR-0050](decisions/0050-diagnostic-log-block-to-the-debug-log.md)). |
+| **Diagnostic block** | The Crazyflie adapter's log block for the debug log only: attitude, motor power, Flow deck quality and the battery voltage in millivolts, at 10 Hz, never in the snapshot ([ADR-0050](decisions/0050-diagnostic-log-block-to-the-debug-log.md)). |
 | **Take-off block** | The Crazyflie adapter's log block for the debug log only: attitude and motor power every 10 ms, on only with `--take-off-log`: from the end of connect until 2 s after the first tick, and for the first 2 s of each take-off ([ADR-0063](decisions/0063-take-off-and-controller-log-blocks.md), [ADR-0065](decisions/0065-take-off-block-runs-from-connect-and-each-take-off.md)). |
 | **Controller block** | The Crazyflie adapter's log block for the debug log only: the attitude and rate controllers' integrals, the controller's commands and attitude setpoint, and the gyro, at 10 Hz ([ADR-0063](decisions/0063-take-off-and-controller-log-blocks.md)). |
 | **Parameter** | Named firmware setting you can read or write at run time, e.g. `kalman.resetEstimation`. |

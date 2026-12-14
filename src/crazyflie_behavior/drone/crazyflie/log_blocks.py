@@ -173,6 +173,9 @@ class LogBlocks:
         self._create_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)
 
     def start_remaining_blocks(self, has_multiranger: bool) -> None:
+        """Create and start the log blocks after the state block: battery, down and, when attached, the multiranger's;
+        the diagnostic and controller blocks too, unless the flight is taken over (ADR-0067). The take-off block has
+        its own start."""
         periods = self._log_periods
         self._create_log_block("battery", periods.battery_period_ms, [_BATTERY_VARIABLE], self._on_battery)
         self._create_log_block("down", periods.down_range_period_ms, list(_DOWN_VARIABLES), self._on_down_block)

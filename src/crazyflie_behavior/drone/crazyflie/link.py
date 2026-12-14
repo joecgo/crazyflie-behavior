@@ -123,8 +123,8 @@ class CrazyflieLink:
     def close(self, *, radio_link_only: bool) -> None:
         """Close the link if there is one, only its radio link when `radio_link_only` (ADR-0038). Blocks.
 
-        cflib's close has a time limit: past it, the close is abandoned with a warning. A close counts as done however
-        it ends, so no link is closed twice (ADR-0114)."""
+        A full close has a time limit (cflib's own has none): past it, the close is abandoned with a warning. A close
+        counts as done however it ends, so no link is closed twice (ADR-0114)."""
         if self._sync_crazyflie is None:
             return
         try:
@@ -141,11 +141,12 @@ class CrazyflieLink:
                         advice="Abandoned: the drone is on the floor, and the Crazyradio is freed when the program "
                         "exits.",
                         clock=self._clock,
-                        # No on_abandon: close_radio_link_only() would close the radio link again, a wait with no
-                        # time limit that a stuck close may be in too.
+                        # No on_abandon calling close_radio_link_only(): that close has no time limit, and could hang
+                        # in the same wait as the stuck close.
                     )
                 except TimeoutError as error:
-                    # Only the time limit's: the close's own error, and a sim clock failing the test, still rise.
+                    # Only the time limit's error is caught: the close's own error, or a sim clock failing the test,
+                    # still propagates.
                     logger.warning("%s", error)
         finally:
             # Also after the interrupt signal or the close's own error, so disconnect() doesn't close it again.
