@@ -19,12 +19,12 @@ from tools.tour_numbers import (
     TourNumbersError,
     compute_formula_value,
     count_lines,
-    find_assigned_names,
     find_tour_pages,
     format_constant_in_form,
     get_formula_names,
     get_pinned_commit,
     get_written_page,
+    is_assigned,
     load_numbers,
     read_constant,
     read_glossary,
@@ -185,10 +185,54 @@ def test_a_constant_the_tour_cant_read_raises(source: str) -> None:
         read_constant(source, ConstantSpec("SPEED", "src/module.py", "m/s"))
 
 
-def test_the_names_a_module_assigns_are_read_at_its_top_level_only() -> None:
+def test_a_constant_counts_as_assigned_at_its_top_level_only() -> None:
     source = "SPEED = 0.4\nPERIOD_MS: int = 20\nif True:\n    HIDDEN = 1\n"
 
-    assert find_assigned_names(source) == {"SPEED", "PERIOD_MS"}
+    assigned = [
+        name for name in ("SPEED", "PERIOD_MS", "HIDDEN") if is_assigned(source, ConstantSpec(name, MODULE, "s"))
+    ]
+
+    assert assigned == ["SPEED", "PERIOD_MS"]
+
+
+GROUP_SOURCE = '''class TickTuning(TuningGroup):
+    """The tick's time limits."""
+
+    NAME: ClassVar[str] = "tick"
+
+    hang_timeout: float = 1.0
+    """Seconds a tick may run
+    before it's reported (ADR-0026)."""
+'''
+
+
+def test_a_tuning_group_field_is_read_by_its_name_in_lower_case() -> None:
+    hang = read_constant(GROUP_SOURCE, ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="TickTuning"))
+
+    assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "hang_timeout: float = 1.0", 6, 8)
+    assert hang.description == "Seconds a tick may run before it's reported (ADR-0026)."
+
+
+def test_a_tuning_group_field_counts_as_assigned_only_in_its_group() -> None:
+    in_group = ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="TickTuning")
+    other_group = ConstantSpec("HANG_TIMEOUT", MODULE, "s", group="SafetyTuning")
+    top_level = ConstantSpec("HANG_TIMEOUT", MODULE, "s")
+
+    assert [is_assigned(GROUP_SOURCE, spec) for spec in (in_group, other_group, top_level)] == [True, False, False]
+    with pytest.raises(TourNumbersError):
+        read_constant(GROUP_SOURCE, other_group)
+
+
+def test_a_constant_that_moved_is_read_where_each_commit_has_it() -> None:
+    """The tick rate moved out of tick_loop.py, and the flight end time limit into a tuning group (ADR-0115):
+    chapter 1 and chapter 3 still show both."""
+    chapter_1 = load_numbers(get_pinned_commit((TOUR_ROOT / "adapter.html").read_text(encoding="utf-8")))
+    chapter_3 = load_numbers(get_pinned_commit((TOUR_ROOT / "tick.html").read_text(encoding="utf-8")))
+
+    assert chapter_1.constants["TICK_RATE"].path.endswith("loop/tick_loop.py")
+    assert chapter_3.constants["TICK_RATE"].path.endswith("timing/tick_rate.py")
+    assert chapter_1.constants["FLIGHT_END_TIME_LIMIT"].code == "FLIGHT_END_TIME_LIMIT = 60.0"
+    assert chapter_3.constants["FLIGHT_END_TIME_LIMIT"].code == "flight_end_time_limit: float = 60.0"
 
 
 def test_a_formulas_names_are_read_once_each_in_order() -> None:

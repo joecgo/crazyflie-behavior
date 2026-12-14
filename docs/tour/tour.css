@@ -356,6 +356,24 @@ figure.code figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.
 figure.code[data-excerpt] { display: flex; flex-direction: column; }
 figure.code[data-excerpt] figcaption { order: -1; margin: 0 0 0.35rem; }
 figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap: anywhere; }
+/* On a PC, a code box shows 120 characters a line. Every box keeps the text column's left edge, and a drop-down
+   keeps the column's width while it is closed, so the boxes line up. An open drop-down with code, and a code box of
+   its own in a section, grow to the right: wide enough for 121 of the code font's characters (JetBrains Mono's are
+   0.6em; one spare for rounding) plus padding and border, but no further than the window's right edge less 16px
+   (the 17px allows for a scrollbar). Text in an open drop-down keeps the column's measure. Phones, and code in a
+   card, keep their width and scroll. */
+@media (min-width: 900px) {
+  :root {
+    --code-box-120: calc(121 * 0.6 * 0.88em + 1.8rem + 2px);
+    --room-right: calc(100vw - 17px - 32px - max(0px, (100vw - 17px - var(--wide)) / 2));
+  }
+  .stop > details.more[open]:has(figure.code) {
+    width: min(calc(var(--code-box-120) + 1.8rem + 2px), var(--room-right));
+    max-width: none;
+  }
+  .stop > details.more[open]:has(figure.code) > .body > :not(figure) { max-width: var(--measure); }
+  .stop > figure.code { width: min(var(--code-box-120), var(--room-right)); }
+}
 
 /* Pop-overs: glossary terms, and numbers from the code */
 .term, .from-code { border-bottom: 1px dotted var(--ink-3); cursor: help; }
@@ -459,7 +477,8 @@ table.cmds td:first-child { white-space: nowrap; }
 .label.own.project::before { background: var(--own-project); }
 .label.own.cflib::before { background: var(--own-cflib); }
 .label.own.firmware::before { background: var(--own-firmware); }
-pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #e9edec; }
+pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; color: #e9edec; }
+/* A command wraps rather than scrolls, so it always shows from its start. */
 /* Example data: typed by hand, unlike the excerpts, so it looks different from code. */
 pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed var(--line-2); border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; color: var(--ink-2); }
 .mod.reading { border-left-width: 3px; }
@@ -476,6 +495,9 @@ pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed
 .btn.next { margin-top: 0.7rem; }
 h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .next-chapter { border-bottom: 0; }
+/* The overview's list of the published chapters, in its top box and at its end */
+.chapter-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+.next-chapter .chapter-list { max-width: var(--measure); margin-top: 0.6rem; }
 /* The overview's snapshot: its fields as a tree, a dot for who made each value */
 @media (min-width: 861px) { .split.snap-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .tree-label { display: block; margin: 0 0 0.55rem; }
@@ -790,3 +812,78 @@ rect { rx: 0; ry: 0; }
 @keyframes bp-flight-end-mark { 0%, 78.4% { opacity: 0; } 79.4%, 97% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bp-flight-battery { 0% { transform: scaleX(1); fill: var(--own-project); } 42.5%, 50% { transform: scaleX(0.55); fill: var(--own-project); } 72.9% { fill: var(--own-project); } 75.9% { fill: var(--caution); } 78.9%, 97% { transform: scaleX(0.25); fill: var(--critical); } 100% { transform: scaleX(1); fill: var(--own-project); } }
 #vu-chart { cursor: crosshair; }
+/* Chapter 3: its drawings, logs, the wait switch, the recording's lines, and its phone layouts */
+svg.s { display: block; width: 100%; height: auto; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+svg.s path, svg.s rect, svg.s circle { fill: none; }
+svg.s text { font-family: var(--font-mono); stroke: none; }
+svg.s .n { font: 600 12px var(--font-display); fill: var(--accent); }
+.stop-head svg.s.ico { width: 160px; }
+.sheet svg.s { background: var(--bg); }
+.tick-log { font: 0.8rem/1.55 var(--font-mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; white-space: pre-wrap; overflow-x: auto; min-height: 5.5em; margin: 0; }
+.lg-at { color: var(--ink-3); }
+.lg-warn { color: var(--caution); font-weight: 700; }
+.lg-err { color: var(--critical); font-weight: 700; }
+.lg-quiet { color: var(--ink-3); }
+.mod.skipped { opacity: 0.4; }
+.mod.skipped .lines { color: var(--critical); }
+.checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.8rem 0 0; font-size: 0.9rem; color: var(--ink-2); }
+.checks label { display: inline-flex; gap: 0.4rem; align-items: center; }
+.checks input { accent-color: var(--accent); }
+.stage-list { display: grid; gap: 0.5rem; }
+.pic-fig svg { width: 100%; height: auto; display: block; }
+.mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding-bottom: 0.8rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+.mode-row .label { margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; padding: 3px; background: rgba(0,0,0,0.25); }
+.seg button { font: 600 0.85rem/1 var(--font-mono); color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 0.5rem 0.95rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ex-label { margin: 0 0.3rem 0 0; align-self: center; }
+.jview { font: 0.82rem/1.65 var(--font-mono); color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; white-space: pre-wrap; overflow-x: auto; margin: 0; }
+.jview .jk { font: inherit; color: var(--blueprint); background: none; border: 0; border-bottom: 1px dotted var(--blueprint); padding: 0; cursor: pointer; }
+.jview .jk.sel { color: var(--accent); border-bottom: 1px solid var(--accent); }
+.j-str { color: #a8d8b9; } .j-num { color: var(--caution); } .j-null { color: var(--ink-3); }
+.panel .when { color: var(--ink-2); font-size: 0.92rem; }
+.result { margin-top: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.6rem; font-size: 0.93rem; color: var(--ink-2); }
+.result b { color: var(--ink); }
+.ps-controls .btn { min-width: 6rem; }
+#ps-stop { border-color: var(--critical); color: var(--critical); }
+#ps-stop:disabled { border-color: var(--line-2); color: var(--ink-3); }
+@media (max-width: 760px) { .stop-head svg.s.ico { width: 110px; } }
+.pic-narrow { display: none; }
+@media (max-width: 600px) {
+  .pic-wide { display: none; }
+  .pic-narrow { display: block; }
+  .stop-head svg.s.ico { width: 140px; }
+  .tick-chapter .fig-frame .btn { font-size: 0.8rem; padding: 0.45rem 0.65rem; }
+  .seg button { font-size: 0.78rem; padding: 0.45rem 0.7rem; }
+  .tick-chapter .fig-frame .label { font-size: 0.72rem; letter-spacing: 0.1em; }
+  .tick-chapter .fig-frame .scrub output { font-size: 0.8rem; min-width: 3.8rem; }
+}
+
+/* --- Code in a card: the wide view ------------------------------------------------------------------------ */
+figure.code.has-wide-view { position: relative; }
+figure.code.has-wide-view > figcaption { display: flex; align-items: center; gap: 0.6rem; }
+figure.code.has-wide-view > figcaption .code-wide-open { margin-left: auto; flex: none; }
+figure.code.has-wide-view > .code-wide-open { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 1; }
+.code-wide-open {
+  font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.04em; color: var(--ink-2);
+  background: rgba(26, 32, 34, 0.92); border: 1px solid var(--line-2); border-radius: 6px; padding: 0.35rem 0.5rem; cursor: pointer;
+}
+.code-wide-open:hover, .code-wide-open:focus-visible { color: var(--ink); border-color: var(--accent); }
+dialog.code-wide {
+  width: min(calc(121 * 0.6 * 0.88em + 1.8rem + 2px + 2.4rem), calc(100vw - 32px));
+  max-width: none; max-height: calc(100vh - 48px); overflow: auto;
+  padding: 2.6rem 1.2rem 1.2rem; border: 1px solid var(--line-2); border-radius: 10px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+dialog.code-wide::backdrop { background: rgba(8, 10, 11, 0.72); }
+dialog.code-wide figure.code { margin: 0; }
+.code-wide-close {
+  position: absolute; top: 0.6rem; right: 0.7rem;
+  font: 600 0.8rem/1 var(--font-display); color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line-2); border-radius: 6px; padding: 0.45rem 0.65rem; cursor: pointer;
+}
+.code-wide-close:hover, .code-wide-close:focus-visible { border-color: var(--accent); }
+@media (max-width: 700px) {
+  dialog.code-wide { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 3rem 0.8rem 1rem; }
+}
