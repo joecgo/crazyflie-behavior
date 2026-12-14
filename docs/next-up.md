@@ -13,7 +13,7 @@ move the item, renumber "Next three", and update "Last commit" and
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
-  hang) is open. A draft pull request moves the overview's, chapter 1's and
+  hang) is merged. A draft pull request moves the overview's, chapter 1's and
   chapter 2's pins to today's code and reads tuning fields by group name;
   nothing publishes until Joe previews it.
 
