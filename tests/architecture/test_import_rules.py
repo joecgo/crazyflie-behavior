@@ -51,6 +51,10 @@ TICK_STEP = PACKAGE_ROOT / "loop" / "tick_step.py"
 RECORDING_ROOT = PACKAGE_ROOT / "recording"
 RECORDING_PACKAGE = "crazyflie_behavior.recording"
 PROGRAMS_ROOT = PACKAGE_ROOT / "programs"
+ABOVE_THE_SAFETY_PACKAGE = [f"crazyflie_behavior.{package}" for package in ["behaviors", "loop", "programs"]]
+"""The layers above the safety layer: the behaviors, the tick loop and steps, and the programs (ADR-0008)."""
+ABOVE_THE_DRONE_PACKAGE = ["crazyflie_behavior.safety", *ABOVE_THE_SAFETY_PACKAGE]
+"""The layers above the drone package: the safety layer and everything above it (ADR-0008)."""
 FAILSAFE_PROGRAM = PROGRAMS_ROOT / "failsafe.py"
 FAULTS_ROOT = PROGRAMS_ROOT / "faults"
 FAULTS_PACKAGE = "crazyflie_behavior.programs.faults"
@@ -340,6 +344,27 @@ def test_behaviors_use_only_the_request_types_from_the_safety_package() -> None:
             for name in imported_modules(path)
         )
     ]
+
+    assert relative_paths(offenders) == []
+
+
+def imports_any_in_any_form(path: Path, module_names: list[str]) -> bool:
+    """Whether a source file imports any of `module_names` or anything inside one of them, in any form: `from
+    crazyflie_behavior import safety` too, which `imported_modules` records only as `crazyflie_behavior`."""
+    return any(imports_any_of(name, module_names) for name in modules_named_by_imports(path))
+
+
+def test_the_drone_package_never_imports_a_higher_layer() -> None:
+    """ADR-0008: imports point one way. `drone/` imports nothing from `safety/`, `behaviors/`, `loop/` or
+    `programs/`."""
+    offenders = [path for path in python_files(DRONE_ROOT) if imports_any_in_any_form(path, ABOVE_THE_DRONE_PACKAGE)]
+
+    assert relative_paths(offenders) == []
+
+
+def test_the_safety_package_never_imports_a_higher_layer() -> None:
+    """ADR-0008: imports point one way. `safety/` imports nothing from `behaviors/`, `loop/` or `programs/`."""
+    offenders = [path for path in python_files(SAFETY_ROOT) if imports_any_in_any_form(path, ABOVE_THE_SAFETY_PACKAGE)]
 
     assert relative_paths(offenders) == []
 

@@ -154,8 +154,7 @@ Forbidden:
 7. A dataclass that isn't frozen with slots (ADR-0018). **[fitness]**
 8. A clock in the safety layer (ADR-0030). By review: no fitness function.
 9. `safety/`, `behaviors/`, `loop/` or `programs/` from `drone/`; `behaviors/`,
-   `loop/` or `programs/` from `safety/`. True of the code today, with no ADR
-   line or fitness function of its own. **[target]** give it both.
+   `loop/` or `programs/` from `safety/` (ADR-0008). **[fitness]**, both.
 10. `recording/` imported by anything but the tick steps and the programs, or
     importing more than its row above (ADR-0088). **[fitness]**, both.
 11. In the drone package: `time` or `datetime`, so the clock is its only way
