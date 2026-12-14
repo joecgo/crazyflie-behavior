@@ -164,8 +164,57 @@
         });
         document.querySelectorAll(cardSelector).forEach(function (card) {
           card.hidden = card.getAttribute("data-for") !== key;
+          // a card that shows starts each code line at its beginning, whatever it was scrolled to before
+          if (!card.hidden) card.querySelectorAll("pre").forEach(function (pre) { pre.scrollLeft = 0; });
         });
         if (onPick) onPick(key);
+      });
+    });
+  }
+
+  // --- Code in a card: a wide view -----------------------------------------------------
+  // A card is too narrow for long code lines, so each code box in one has a button that opens the same code in a
+  // view as wide as 120 characters (the whole screen on a phone). Esc, the Close button or a click outside closes it.
+  function setupCodeWideView() {
+    const boxes = document.querySelectorAll(".panel figure.code");
+    if (!boxes.length || typeof HTMLDialogElement === "undefined") return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "code-wide";
+    dialog.setAttribute("aria-label", "Code, wide view");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "code-wide-close";
+    close.textContent = "Close ✕";
+    const holder = document.createElement("div");
+    dialog.append(close, holder);
+    document.body.appendChild(dialog);
+    let opener = null;
+    close.addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close(); }); // the backdrop
+    dialog.addEventListener("close", function () {
+      holder.replaceChildren();
+      if (opener) opener.focus({ preventScroll: true });
+    });
+    boxes.forEach(function (figure) {
+      const pre = figure.querySelector("pre");
+      if (!pre) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "code-wide-open";
+      button.textContent = "Wide view ⤢";
+      button.setAttribute("aria-label", "Open this code in a wide view");
+      figure.classList.add("has-wide-view");
+      const caption = figure.querySelector("figcaption");
+      if (caption) caption.appendChild(button); // beside the source link, above the code
+      else pre.before(button);
+      button.addEventListener("click", function () {
+        const copy = figure.cloneNode(true);
+        copy.querySelectorAll(".code-wide-open").forEach(function (b) { b.remove(); });
+        copy.classList.remove("has-wide-view");
+        holder.replaceChildren(copy);
+        opener = button;
+        dialog.showModal();
+        close.focus();
       });
     });
   }
@@ -1351,6 +1400,7 @@
     setupSelect("#ends .mod", "data-end", ".end-card");
     setupNext("#reading .reading", "data-reading", "data-reading-next");
     setupNext("#cmd .cmd", "data-cmd", "data-cmd-next");
+    setupCodeWideView();
     setupTree();
     setupTimeline();
     setupFlight();

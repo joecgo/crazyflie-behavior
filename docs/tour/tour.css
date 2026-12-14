@@ -356,24 +356,23 @@ figure.code figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.
 figure.code[data-excerpt] { display: flex; flex-direction: column; }
 figure.code[data-excerpt] figcaption { order: -1; margin: 0 0 0.35rem; }
 figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap: anywhere; }
-/* On a PC, a code box shows 120 characters a line: a drop-down with code, and a code box of its own in a section,
-   are as wide as that and centred on the page, past the text column if they must be. The width counts 121 of the
-   code font's characters (JetBrains Mono's are 0.6em; one spare for rounding), plus the box's padding and border.
-   Text in such a drop-down keeps the column's measure. Phones, and code in a card, keep their width and scroll. */
+/* On a PC, a code box shows 120 characters a line. Every box keeps the text column's left edge, and a drop-down
+   keeps the column's width while it is closed, so the boxes line up. An open drop-down with code, and a code box of
+   its own in a section, grow to the right: wide enough for 121 of the code font's characters (JetBrains Mono's are
+   0.6em; one spare for rounding) plus padding and border, but no further than the window's right edge less 16px
+   (the 17px allows for a scrollbar). Text in an open drop-down keeps the column's measure. Phones, and code in a
+   card, keep their width and scroll. */
 @media (min-width: 900px) {
-  :root { --code-box-120: calc(121 * 0.6 * 0.88em + 1.8rem + 2px); }
-  .stop > details.more:has(figure.code) {
-    --box: min(calc(var(--code-box-120) + 1.8rem + 2px), calc(100vw - 48px));
-    width: var(--box);
+  :root {
+    --code-box-120: calc(121 * 0.6 * 0.88em + 1.8rem + 2px);
+    --room-right: calc(100vw - 17px - 32px - max(0px, (100vw - 17px - var(--wide)) / 2));
+  }
+  .stop > details.more[open]:has(figure.code) {
+    width: min(calc(var(--code-box-120) + 1.8rem + 2px), var(--room-right));
     max-width: none;
-    margin-left: calc(50% - var(--box) / 2);
   }
-  .stop > details.more:has(figure.code) > .body > :not(figure) { max-width: var(--measure); }
-  .stop > figure.code {
-    --box: min(var(--code-box-120), calc(100vw - 48px));
-    width: var(--box);
-    margin-left: calc(50% - var(--box) / 2);
-  }
+  .stop > details.more[open]:has(figure.code) > .body > :not(figure) { max-width: var(--measure); }
+  .stop > figure.code { width: min(var(--code-box-120), var(--room-right)); }
 }
 
 /* Pop-overs: glossary terms, and numbers from the code */
@@ -478,7 +477,8 @@ table.cmds td:first-child { white-space: nowrap; }
 .label.own.project::before { background: var(--own-project); }
 .label.own.cflib::before { background: var(--own-cflib); }
 .label.own.firmware::before { background: var(--own-firmware); }
-pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #e9edec; }
+pre.cmd { margin: 0.4rem 0 0.5rem; padding: 0.55rem 0.8rem; background: #1a2022; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; color: #e9edec; }
+/* A command wraps rather than scrolls, so it always shows from its start. */
 /* Example data: typed by hand, unlike the excerpts, so it looks different from code. */
 pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed var(--line-2); border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; color: var(--ink-2); }
 .mod.reading { border-left-width: 3px; }
@@ -858,4 +858,32 @@ svg.s .n { font: 600 12px var(--font-display); fill: var(--accent); }
   .seg button { font-size: 0.78rem; padding: 0.45rem 0.7rem; }
   .tick-chapter .fig-frame .label { font-size: 0.72rem; letter-spacing: 0.1em; }
   .tick-chapter .fig-frame .scrub output { font-size: 0.8rem; min-width: 3.8rem; }
+}
+
+/* --- Code in a card: the wide view ------------------------------------------------------------------------ */
+figure.code.has-wide-view { position: relative; }
+figure.code.has-wide-view > figcaption { display: flex; align-items: center; gap: 0.6rem; }
+figure.code.has-wide-view > figcaption .code-wide-open { margin-left: auto; flex: none; }
+figure.code.has-wide-view > .code-wide-open { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 1; }
+.code-wide-open {
+  font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.04em; color: var(--ink-2);
+  background: rgba(26, 32, 34, 0.92); border: 1px solid var(--line-2); border-radius: 6px; padding: 0.35rem 0.5rem; cursor: pointer;
+}
+.code-wide-open:hover, .code-wide-open:focus-visible { color: var(--ink); border-color: var(--accent); }
+dialog.code-wide {
+  width: min(calc(121 * 0.6 * 0.88em + 1.8rem + 2px + 2.4rem), calc(100vw - 32px));
+  max-width: none; max-height: calc(100vh - 48px); overflow: auto;
+  padding: 2.6rem 1.2rem 1.2rem; border: 1px solid var(--line-2); border-radius: 10px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+dialog.code-wide::backdrop { background: rgba(8, 10, 11, 0.72); }
+dialog.code-wide figure.code { margin: 0; }
+.code-wide-close {
+  position: absolute; top: 0.6rem; right: 0.7rem;
+  font: 600 0.8rem/1 var(--font-display); color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line-2); border-radius: 6px; padding: 0.45rem 0.65rem; cursor: pointer;
+}
+.code-wide-close:hover, .code-wide-close:focus-visible { border-color: var(--accent); }
+@media (max-width: 700px) {
+  dialog.code-wide { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 3rem 0.8rem 1rem; }
 }
