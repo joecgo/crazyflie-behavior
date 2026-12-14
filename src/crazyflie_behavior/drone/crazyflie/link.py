@@ -51,7 +51,7 @@ class CrazyflieLink:
         self._sync_crazyflie: SyncCrazyflie | None = None
         self._is_thrust_base_confirmed = False
         """The drone's latest report of its thrust base was the drone profile's `thrust_base` (ADR-0061). Written on
-        cflib's receive thread."""
+        cflib's background thread."""
         self._lost_link_message: str | None = None
         """cflib's message for a lost link (ADR-0084). Written on whichever thread cflib reports it from."""
         self._is_lost_link_raised = False
@@ -206,7 +206,7 @@ class CrazyflieLink:
             logger.warning("Thrust base not sent: %s.", cause)
 
     def _on_thrust_base_reported(self, name: str, value: str) -> None:
-        # cflib calls this on its receive thread, inside its parameter writer: an exception here would block
+        # cflib calls this on its background thread, inside its parameter writer: an exception here would block
         # every later parameter write. So the value is compared as text, never parsed.
         thrust_base = self._drone_profile.thrust_base
         self._is_thrust_base_confirmed = value == str(thrust_base)

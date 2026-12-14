@@ -39,7 +39,7 @@ class _InitialClimb:
 
 @dataclass(frozen=True, slots=True)
 class _LandingApproach:
-    """A high-level move down to the final descent height (ADR-0068)."""
+    """A high-level move down, aimed just below the final descent height (ADR-0068)."""
 
     ends_at: float
     """When the landing approach's backup time ends it, if the down range hasn't ended it first (ADR-0068)."""
@@ -97,14 +97,15 @@ class TakeOffAndLanding:
         self._ignored_command_streak = Streak()
         """Commands ignored while crossing the bad-flow zone: the log line comes once per streak (ADR-0111)."""
         self._touchdown_detector = TouchdownDetector(reading_limits, tuning)
-        """Spans phases, so it's no phase's: the initial climb's readings set a final descent's time limit
-        (ADR-0049, ADR-0117)."""
+        """Kept outside the phases, since one detector can span two: the initial climb's readings set the time limit
+        of a final descent that starts during it (ADR-0049, ADR-0117)."""
 
     # --- What the adapter reads ---------------------------------------------
 
     @property
     def is_airborne(self) -> bool:
-        """A take-off was sent (or the flight was taken over) and the motors haven't been stopped since."""
+        """A take-off was sent (or the flight was taken over) and the motors haven't been stopped since. So it's
+        true from the moment a take-off is sent, while the drone is still on the floor."""
         return self._is_airborne
 
     @property
@@ -140,7 +141,7 @@ class TakeOffAndLanding:
     def get_snapshot_for_commands(self) -> Snapshot:
         """The snapshot every command decides from: the one the latest `update()` handed over (ADR-0104).
 
-        Raises before the first, so no command goes out of order.
+        Raises before the first, so no command is sent before the first tick.
         """
         if self._snapshot is None:
             raise RuntimeError(NO_SNAPSHOT_MESSAGE)
@@ -224,22 +225,23 @@ class TakeOffAndLanding:
                 pass
 
     def stop_motors(self) -> None:
-        """Stop the motors and clear the flight state together: a stop that left the state would leave "may be
-        flying" true (ADR-0093)."""
+        """Stop the motors, and clear `is_airborne` and the phase with them: a stop that left them would leave "may
+        be flying" true (ADR-0093)."""
         self._commands.stop_motors()
         self._has_stopped_motors = True
         self._is_airborne = False
         self._phase = None
 
     def emergency_stop(self) -> None:
-        """Cut the motors at once and clear the flight state, as `stop_motors` does, but record no motor stop: the
-        emergency stop locks the drone on purpose (ADR-0058). Needs no snapshot (ADR-0013, ADR-0104)."""
+        """Cut the motors at once and clear `is_airborne` and the phase, as `stop_motors` does, but leave
+        `has_stopped_motors` alone: disconnect waits for not flying only after a motor stop, and the emergency stop
+        locks the drone on purpose (ADR-0058). Needs no snapshot (ADR-0013, ADR-0104)."""
         self._commands.emergency_stop()
         self._is_airborne = False
         self._phase = None
 
     def take_over_flight(self) -> None:
-        """Treat the drone as airborne, as if this adapter had sent its take-off (ADR-0038)."""
+        """Count the drone as airborne, as after a take-off, but with no take-off grace (ADR-0038)."""
         self._is_airborne = True
         # No take-off of ours, so no status lag to wait out: the status just read is the truth. A land
         # request for a drone that reports it's on the floor then only stops the motors (ADR-0039).
@@ -369,7 +371,7 @@ class TakeOffAndLanding:
 
     def _update_final_descent(self, snapshot: Snapshot, descent: _FinalDescent) -> None:
         # Stop the motors only once touchdown is confirmed, or at the final descent's time limit.
-        if self._touchdown_detector.touchdown_confirmed(snapshot):
+        if self._touchdown_detector.is_touchdown_confirmed(snapshot):
             logger.info("Touchdown confirmed; stopping the motors.")
             self.stop_motors()
         elif snapshot.time >= descent.deadline:
@@ -384,7 +386,7 @@ class TakeOffAndLanding:
     def _start_final_descent(self, snapshot: Snapshot) -> None:
         """Level with a fresh down range distance, else one high-level move down (ADR-0019, ADR-0048, ADR-0099).
         Stops the motors at once if touchdown is already confirmed."""
-        if self._touchdown_detector.touchdown_confirmed(snapshot):
+        if self._touchdown_detector.is_touchdown_confirmed(snapshot):
             logger.info("Touchdown confirmed; stopping the motors.")
             self.stop_motors()
             return

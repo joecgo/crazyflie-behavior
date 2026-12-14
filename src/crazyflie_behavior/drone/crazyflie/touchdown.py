@@ -1,4 +1,5 @@
-"""Deciding whether a landing has really touched down (ADR-0012, ADR-0019).
+"""Deciding whether a landing has really touched down, and when the final descent must be over (ADR-0012,
+ADR-0019). Every down range the take-off and landing code reads goes through `get_fresh_down_distance` here.
 
 The Crazyflie adapter stops the motors only once touchdown is confirmed, so a
 landing planned from a stale or drifted height estimate can't cut the motors
@@ -37,17 +38,18 @@ def compute_final_descent_deadline(
 ) -> float:
     """When the final descent must be over: by then the drone is on the floor.
 
-    Set once, when the final descent starts, from the highest recent down range
+    Computed when the final descent starts, from the highest recent down range
     (so a short outlier can't shorten it), or `height_if_unknown` without one, at
-    the final descent's speed.
+    the final descent's speed, plus `final_descent_time_margin`.
     """
     height = tuning.height_if_unknown if highest_recent_distance is None else highest_recent_distance
     return start + height / tuning.final_descent_speed + tuning.final_descent_time_margin
 
 
 class TouchdownDetector:
-    """Watches the down range during one initial climb or one landing: take-off and landing builds a new one at
-    the start of each.
+    """Watches the down range from the start of an initial climb or a landing: take-off and landing builds a new one
+    at the start of each, except a landing during the initial climb, which keeps the climb's: its readings set the
+    final descent's time limit (ADR-0049).
 
     It remembers readings across ticks, so it's an ordinary class, not a
     dataclass (ADR-0018). Give it every snapshot from then on.
@@ -77,7 +79,7 @@ class TouchdownDetector:
             if recent_reading.compute_age(snapshot.time) <= self._tuning.recent_down_range_window
         ]
 
-    def touchdown_confirmed(self, snapshot: Snapshot) -> bool:
+    def is_touchdown_confirmed(self, snapshot: Snapshot) -> bool:
         """True once the down range has stayed low for `touchdown_hold` by the snapshot's time."""
         return self._low_since is not None and snapshot.time - self._low_since >= self._tuning.touchdown_hold
 

@@ -15,7 +15,8 @@ from crazyflie_behavior.timing.clock import Clock
 logger = logging.getLogger(__name__)
 
 WAIT_SLICE = 0.1
-"""Seconds per wait, so the interrupt signal gets through within this long, even on Windows."""
+"""Seconds a blocking wait sleeps between its checks (the glossary's Wait slice). A wait for a helper thread checks
+this often so the interrupt signal gets through, even on Windows."""
 
 
 class _HelperStep:
@@ -40,14 +41,15 @@ class _HelperStep:
         self._thread.start()
 
     def abandon(self) -> None:
-        """Stop waiting for the step. An error it raised, or raises later, is logged (ADR-0020)."""
+        """Mark the step abandoned: the caller has stopped waiting for it. An error it raised, or raises later, is
+        logged (ADR-0020)."""
         with self._lock:
             self._is_abandoned = True
             error = self._error
         if error is not None:
             _log_abandoned_error(self.name, error)
 
-    def raise_error(self) -> None:
+    def raise_error_if_any(self) -> None:
         """Raise the step's own error, if it had one, on the waiting thread."""
         if self._error is not None:
             raise self._error
@@ -82,8 +84,9 @@ def run_with_time_limit(
 
     Past the limit, raises TimeoutError naming the step, followed by `advice`, such as what to check.
     The action's own error rises here, as if it had run on this thread. On a
-    timeout or KeyboardInterrupt (the interrupt signal), `on_abandon` runs
-    before the error rises, for example to stop a connection still under way.
+    timeout, the interrupt signal (KeyboardInterrupt) or any other error while
+    waiting, `on_abandon` runs before the error rises, for example to stop a
+    connection still under way.
     The interrupt signal is noticed within one wait slice; `on_abandon` may
     take longer. An interrupt signal that CPython hid in a threading lock
     error still rises as KeyboardInterrupt (ADR-0094).
@@ -115,7 +118,7 @@ def run_with_time_limit(
         # Raised outside the except: inside it, the threading lock error would become its context, and the
         # interrupt signal would read as one that came while an error was being handled (ADR-0094).
         raise hidden_interrupt
-    step.raise_error()
+    step.raise_error_if_any()
 
 
 def _find_interrupt_hidden_in(error: BaseException) -> KeyboardInterrupt | None:

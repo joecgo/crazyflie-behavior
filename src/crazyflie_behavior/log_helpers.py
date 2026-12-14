@@ -1,5 +1,5 @@
-"""Helpers for log messages, shared by the drone package and the programs: their words, and when a once-per-streak
-line comes (ADR-0100, ADR-0111)."""
+"""Helpers for log messages, shared by the drone package and the programs: the text of a value, such as "yes" or
+"no", and whether a once-per-streak line is due (ADR-0100, ADR-0111)."""
 
 
 def format_yes_or_no(is_yes: bool) -> str:

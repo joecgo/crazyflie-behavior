@@ -150,7 +150,10 @@ def test_dropped_estimates_are_warned_once_per_streak(
 
     assert [record.levelno for record in caplog.records] == [logging.WARNING, logging.INFO, logging.WARNING]
     assert "isn't finite" in caplog.messages[0]
-    assert caplog.messages[1] == "Finite estimates are back after 3 dropped state packets"
+    assert (
+        caplog.messages[1]
+        == "Finite estimates are back after 3 packets of the state block with an estimate that wasn't finite"
+    )
 
 
 def test_drone_status_is_unknown_until_the_first_state_arrives(clock: StreamingSimClock) -> None:

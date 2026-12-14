@@ -96,7 +96,7 @@ def test_one_low_reading_does_not_confirm_touchdown() -> None:
 
     detector.observe(snapshot_with(down=RangeReading.at_distance(0.02)))
 
-    assert not detector.touchdown_confirmed(snapshot_at(NOW))
+    assert not detector.is_touchdown_confirmed(snapshot_at(NOW))
 
 
 def test_a_down_range_that_stays_low_confirms_touchdown() -> None:
@@ -106,7 +106,7 @@ def test_a_down_range_that_stays_low_confirms_touchdown() -> None:
 
     detector.observe(low_reading_at(later))
 
-    assert detector.touchdown_confirmed(snapshot_at(later))
+    assert detector.is_touchdown_confirmed(snapshot_at(later))
 
 
 # The limit tests below are timed from 0.0, so each subtraction comes out exact.
@@ -118,7 +118,7 @@ def test_touchdown_is_confirmed_at_exactly_the_hold() -> None:
 
     detector.observe(low_reading_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
 
-    assert detector.touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
+    assert detector.is_touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
 
 
 def test_touchdown_is_not_confirmed_just_before_the_hold() -> None:
@@ -128,7 +128,7 @@ def test_touchdown_is_not_confirmed_just_before_the_hold() -> None:
 
     detector.observe(low_reading_at(just_before))
 
-    assert not detector.touchdown_confirmed(snapshot_at(just_before))
+    assert not detector.is_touchdown_confirmed(snapshot_at(just_before))
 
 
 def test_a_down_range_of_exactly_the_touchdown_down_range_is_low() -> None:
@@ -137,7 +137,7 @@ def test_a_down_range_of_exactly_the_touchdown_down_range_is_low() -> None:
 
     detector.observe(down_reading_at(READING_LIMITS.touchdown_down_range, TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
 
-    assert detector.touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
+    assert detector.is_touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
 
 
 def test_a_down_range_1_mm_over_the_touchdown_down_range_is_high() -> None:
@@ -148,7 +148,7 @@ def test_a_down_range_1_mm_over_the_touchdown_down_range_is_high() -> None:
         down_reading_at(READING_LIMITS.touchdown_down_range + 0.001, TAKE_OFF_AND_LANDING_TUNING.touchdown_hold)
     )
 
-    assert not detector.touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
+    assert not detector.is_touchdown_confirmed(snapshot_at(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold))
 
 
 @pytest.mark.parametrize(
@@ -165,7 +165,7 @@ def test_any_other_reading_restarts_the_hold(interruption: RangeReading) -> None
 
     detector.observe(low_reading_at(later))
 
-    assert not detector.touchdown_confirmed(snapshot_at(later))
+    assert not detector.is_touchdown_confirmed(snapshot_at(later))
 
 
 def test_a_height_estimate_alone_never_confirms() -> None:
@@ -176,7 +176,7 @@ def test_a_height_estimate_alone_never_confirms() -> None:
         time = NOW + step * 0.05
         detector.observe(snapshot_with(down=RangeReading.invalid(), height=0.0, height_arrived=time, time=time))
 
-    assert not detector.touchdown_confirmed(snapshot_at(NOW + 1.0))
+    assert not detector.is_touchdown_confirmed(snapshot_at(NOW + 1.0))
 
 
 def test_the_highest_recent_distance_ignores_short_outliers() -> None:

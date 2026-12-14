@@ -3,7 +3,7 @@
 # exposes is fully typed; the looseness stays inside this file.
 """The Crazyflie adapter's log blocks, and their callbacks that write the telemetry buffer (ADR-0093).
 
-Owns the telemetry buffer: the adapter and its other parts read `telemetry` on every call and keep no reference
+Owns the telemetry buffer: the adapter and its other parts read `telemetry_buffer` on every call and keep no reference
 to it.
 """
 
@@ -52,7 +52,8 @@ _DOWN_VARIABLES = (_DOWN_RANGE_VARIABLE, *_VELOCITY_VARIANCE_VARIABLES)
 _IMAGE_QUALITY_VARIABLE = "motion.squal"
 # The diagnostic block (ADR-0050, ADR-0053): 3 floats, 4 uint16, a uint8 and two uint16, 25 bytes.
 _ATTITUDE_VARIABLES = ("stateEstimate.roll", "stateEstimate.pitch", "stateEstimate.yaw")
-"""Degrees. The firmware logs pitch with its sign inverted, a legacy choice; which way is positive isn't checked."""
+"""Degrees. The firmware is said to log pitch with its sign inverted, a legacy choice; neither that nor which way
+is positive is in the facts register."""
 _MOTOR_VARIABLES = ("motor.m1", "motor.m2", "motor.m3", "motor.m4")
 """Motor power, 0-65535."""
 _FLOW_QUALITY_VARIABLES = (_IMAGE_QUALITY_VARIABLE, "motion.shutter")
@@ -70,9 +71,9 @@ _DIAGNOSTIC_VARIABLES = (
 _CONTROLLER_VARIABLES = (
     "pid_attitude.roll_outI",  # the attitude controllers' integrals: degrees per second of rate setpoint
     "pid_attitude.pitch_outI",
-    "pid_rate.roll_outI",  # the rate controllers' integrals, in the same units as the commands below
+    "pid_rate.roll_outI",  # the rate controllers' integrals, in the same units as the commands below (unchecked)
     "pid_rate.pitch_outI",
-    "controller.cmd_roll",  # the controller's commands: 16-bit, signed
+    "controller.cmd_roll",  # the controller's commands, stored as 16-bit signed integers; their unit isn't checked
     "controller.cmd_pitch",
     "controller.roll",  # the attitude setpoint: degrees
     "controller.pitch",
@@ -95,11 +96,11 @@ type _LogCallback = Callable[[int, _LogData, LogConfig], None]
 """cflib's log callback signature: (timestamp in ms, data, the log block)."""
 
 
-def make_drone_status_from_flags(status_flags: int) -> DroneStatus:
+def make_drone_status_from_flags(drone_status_flags: int) -> DroneStatus:
     """Decode the drone status from its flags, the supervisor's state bitfield (bit positions from cflib)."""
 
     def bit(position: int) -> bool:
-        return bool((status_flags >> position) & 1)
+        return bool((drone_status_flags >> position) & 1)
 
     return DroneStatus(
         is_armed=bit(BIT_IS_ARMED),
@@ -112,9 +113,9 @@ def make_drone_status_from_flags(status_flags: int) -> DroneStatus:
 
 
 class LogBlocks:
-    """The log blocks, and their callbacks that write the telemetry buffer on cflib's receive thread (ADR-0093).
+    """The log blocks, and their callbacks that write the telemetry buffer on cflib's background thread (ADR-0093).
 
-    Looks up the drone on every call and keeps no reference to it (ADR-0093).
+    Looks up cflib's Crazyflie object on every call and keeps no reference to it (ADR-0093).
     """
 
     def __init__(
@@ -134,30 +135,31 @@ class LogBlocks:
         self._log_configs: list[LogConfig] = []
         self._last_drone_time: float | None = None
         self._non_finite_estimate_count = 0
-        """State packets in a row with an estimate that isn't finite."""
-        self._latest_status_flags: int | None = None
-        """The status flags of the latest state packet, for bits `DroneStatus`
-        doesn't carry (auto-arming, ADR-0037). Written on cflib's receive thread."""
+        """Packets of the state block in a row with an estimate that isn't finite."""
+        self._latest_drone_status_flags: int | None = None
+        """The drone status's flags from the latest packet of the state block: `connect()` decodes the first drone
+        status from them, and they hold bits `DroneStatus` doesn't carry (auto-arming, ADR-0037). Written on cflib's
+        background thread."""
         self._latest_image_quality: Stamped[int] | None = None
         """The latest image quality (`motion.squal`), for the low-light warning (ADR-0054).
-        Written on cflib's receive thread."""
+        Written on cflib's background thread."""
         self._take_off_block: LogConfig | None = None
         """None until `create_take_off_block()`, which runs only with `--take-off-log` (ADR-0065)."""
-        self._is_take_off_block_start_sent = False
+        self._is_take_off_block_on = False
         """A start or create was sent for the take-off block, and no stop since."""
         self._take_off_block_stops_at: float | None = None
         """When the take-off block's run is over. Meaningful while it runs. None for the run that starts at connect,
         until the first tick, which it counts from (ADR-0104)."""
 
     @property
-    def telemetry(self) -> TelemetryBuffer:
+    def telemetry_buffer(self) -> TelemetryBuffer:
         """The telemetry buffer the callbacks write now. Read it on every use: `replace_telemetry_buffer()`
         replaces it."""
         return self._telemetry
 
     @property
-    def latest_status_flags(self) -> int | None:
-        return self._latest_status_flags
+    def latest_drone_status_flags(self) -> int | None:
+        return self._latest_drone_status_flags
 
     @property
     def latest_image_quality(self) -> Stamped[int] | None:
@@ -167,19 +169,19 @@ class LogBlocks:
         """Start a new, empty telemetry buffer: the callbacks write the new one from their next sample."""
         self._telemetry = TelemetryBuffer(self._clock)
 
-    def start_state_logging(self) -> None:
-        self._add_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)
+    def start_state_block(self) -> None:
+        self._create_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)
 
-    def start_remaining_logging(self, has_multiranger: bool) -> None:
+    def start_remaining_blocks(self, has_multiranger: bool) -> None:
         periods = self._log_periods
-        self._add_log_block("battery", periods.battery_period_ms, [_BATTERY_VARIABLE], self._on_battery)
-        self._add_log_block("down", periods.down_range_period_ms, list(_DOWN_VARIABLES), self._on_down_block)
+        self._create_log_block("battery", periods.battery_period_ms, [_BATTERY_VARIABLE], self._on_battery)
+        self._create_log_block("down", periods.down_range_period_ms, list(_DOWN_VARIABLES), self._on_down_block)
         # A take-over connects to a drone that may be flying: a missing debug-only variable mustn't fail it (ADR-0067).
         if not self._take_over_flight:
-            self._add_log_block(
+            self._create_log_block(
                 "diagnostic", periods.diagnostic_period_ms, list(_DIAGNOSTIC_VARIABLES), self._on_diagnostic
             )
-            self._add_log_block(
+            self._create_log_block(
                 "controller",
                 periods.controller_period_ms,
                 list(_CONTROLLER_VARIABLES),
@@ -187,7 +189,7 @@ class LogBlocks:
                 fetch_as=_CONTROLLER_FETCH_AS,
             )
         if has_multiranger:
-            self._add_log_block(
+            self._create_log_block(
                 "multiranger",
                 periods.multiranger_period_ms,
                 list(_MULTIRANGER_VARIABLES.values()),
@@ -205,24 +207,25 @@ class LogBlocks:
             log_config.stop()
 
     # The take-off block (ADR-0063, ADR-0065). Nothing waits for it. cflib sends one packet for each start
-    # or stop, and sets `started` on its receive thread once the drone confirms a start.
+    # or stop, and sets `started` on its background thread once the drone confirms a start.
 
     def create_take_off_block(self) -> None:
         """At the end of connect. cflib starts it once the drone confirms the create, and its run counts from the first
         tick (ADR-0065, ADR-0104)."""
-        self._take_off_block = self._add_log_block(
+        self._take_off_block = self._create_log_block(
             "take_off", self._log_periods.take_off_block_period_ms, list(_TAKE_OFF_VARIABLES), self._on_take_off_block
         )
-        self._is_take_off_block_start_sent = True
+        self._is_take_off_block_on = True
         self._take_off_block_stops_at = None
 
-    def run_take_off_block(self, snapshot: Snapshot) -> None:
-        """Run it from the snapshot's time: a start, or just a later stop for a run under way."""
+    def start_take_off_block(self, snapshot: Snapshot) -> None:
+        """Start the block if it isn't on, and set it to stop `take_off_block_duration` after the snapshot's time:
+        if it's already on, only its stop moves later."""
         if self._take_off_block is None:
             return
-        if not self._is_take_off_block_start_sent:
+        if not self._is_take_off_block_on:
             self._take_off_block.start()  # the drone kept the block from connect, so no create
-            self._is_take_off_block_start_sent = True
+            self._is_take_off_block_on = True
         self._take_off_block_stops_at = snapshot.time + self._log_periods.take_off_block_duration
 
     def update_take_off_block(self, snapshot: Snapshot) -> None:
@@ -230,7 +233,7 @@ class LogBlocks:
         and a run that's over stops. Only once the drone has confirmed its start, so the stop can't overtake cflib's
         start."""
         block = self._take_off_block
-        if block is None or not self._is_take_off_block_start_sent:
+        if block is None or not self._is_take_off_block_on:
             return
         stops_at = self._take_off_block_stops_at
         if stops_at is None:
@@ -240,11 +243,11 @@ class LogBlocks:
             self.stop_take_off_block()
 
     def stop_take_off_block(self) -> None:
-        if self._take_off_block is not None and self._is_take_off_block_start_sent:
+        if self._take_off_block is not None and self._is_take_off_block_on:
             self._take_off_block.stop()
-            self._is_take_off_block_start_sent = False
+            self._is_take_off_block_on = False
 
-    def _add_log_block(
+    def _create_log_block(
         self, name: str, period_ms: int, variables: list[str], on_data: _LogCallback, fetch_as: str | None = None
     ) -> LogConfig:
         """Create and start a log block. `fetch_as`: the cflib type to fetch every variable as; by default,
@@ -263,11 +266,11 @@ class LogBlocks:
         self._log_configs.append(log_config)
         return log_config
 
-    # Log callbacks run on cflib's receive thread. Keep them tiny: convert, write
+    # Log callbacks run on cflib's background thread. Keep them tiny: convert, write
     # to the telemetry buffer or a field read on the tick's thread, and log.
 
     def _update_drone_time(self, timestamp: int) -> float:
-        # Every log callback runs on cflib's single receive thread, so this
+        # Every log callback runs on cflib's one background thread, so this
         # state needs no lock.
         self._last_drone_time = compute_drone_time_from_timestamp(timestamp, self._last_drone_time)
         return self._last_drone_time
@@ -276,21 +279,24 @@ class LogBlocks:
         drone_time = self._update_drone_time(timestamp)
         position = Vector3(*(data[variable] for variable in _POSITION_VARIABLES))
         velocity = Vector3(*(data[variable] for variable in _VELOCITY_VARIABLES))
-        status_flags = int(data[_STATUS_VARIABLE])
-        self._latest_status_flags = status_flags
-        status = make_drone_status_from_flags(status_flags)
+        drone_status_flags = int(data[_STATUS_VARIABLE])
+        self._latest_drone_status_flags = drone_status_flags
+        status = make_drone_status_from_flags(drone_status_flags)
         if position.is_finite() and velocity.is_finite():
             self._telemetry.write_estimates_and_status(position, velocity, status, drone_time)
             if self._non_finite_estimate_count > 0:
-                logger.info("Finite estimates are back after %d dropped state packets", self._non_finite_estimate_count)
+                logger.info(
+                    "Finite estimates are back after %d packets of the state block with an estimate that wasn't finite",
+                    self._non_finite_estimate_count,
+                )
                 self._non_finite_estimate_count = 0
             return
         # A position or velocity estimate that isn't finite isn't written, so the
         # last finite one stays in the telemetry buffer and goes stale. The safety
         # pre-check fails on a stale position estimate (ADR-0030); a stale velocity
         # estimate only refuses a take-off (ADR-0101). The drone's own controller
-        # flies on this estimate, so it can't fly the failsafe's landing either
-        # (ADR-0045, backlog #45).
+        # flies on this estimate too, so the drone can't fly the failsafe's landing
+        # without it (ADR-0045, backlog #45).
         if position.is_finite():
             self._telemetry.write_position_estimate(position, drone_time)
         if velocity.is_finite():
@@ -318,7 +324,8 @@ class LogBlocks:
         )
 
     def _on_diagnostic(self, timestamp: int, data: _LogData, log_config: LogConfig) -> None:
-        """One debug line, nothing in the telemetry buffer (ADR-0050)."""
+        """One debug line, and the latest image quality for the low-light warning; nothing in the telemetry buffer
+        (ADR-0050, ADR-0054)."""
         roll_deg, pitch_deg, yaw_deg = (data[variable] for variable in _ATTITUDE_VARIABLES)
         image_quality, shutter = (int(data[variable]) for variable in _FLOW_QUALITY_VARIABLES)
         drone_time = self._update_drone_time(timestamp)

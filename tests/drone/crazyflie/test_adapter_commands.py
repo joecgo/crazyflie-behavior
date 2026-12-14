@@ -16,7 +16,7 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
+from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
@@ -92,7 +92,7 @@ def test_move_to_never_asks_for_a_move_shorter_than_the_minimum(
     adapter.move_to(Vector3(1.0, 0.0, 0.5), duration=0.1)
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
-        call(1.0, 0.0, 0.5, DEFAULT_YAW_RAD, TAKE_OFF_AND_LANDING_TUNING.min_move_duration)
+        call(1.0, 0.0, 0.5, MOVE_YAW_RAD, TAKE_OFF_AND_LANDING_TUNING.min_move_duration)
     ]
 
 
@@ -114,7 +114,7 @@ def test_hover_is_a_relative_zero_go_to(
             0.0,
             0.0,
             0.0,
-            DEFAULT_YAW_RAD,
+            MOVE_YAW_RAD,
             TAKE_OFF_AND_LANDING_TUNING.hover_settle_duration,
             relative=True,
             linear=False,

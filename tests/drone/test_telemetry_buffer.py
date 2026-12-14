@@ -44,7 +44,7 @@ def test_snapshot_carries_its_clocks_time_and_dt() -> None:
 class ClockThatLetsAValueArrive(SimClock):
     """A clock that, once armed, stores a newer battery voltage the next time it's read.
 
-    It stands in for cflib's receive thread storing a value at the moment the
+    It stands in for cflib's background thread storing a value at the moment the
     snapshot's time is read. It bypasses the lock, so it also shows a bug that
     reads the time before taking the lock.
     """

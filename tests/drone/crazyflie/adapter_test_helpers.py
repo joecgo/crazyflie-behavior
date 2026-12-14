@@ -47,7 +47,8 @@ def send_state(
     position: Vector3 | None = None,
     velocity: Vector3 | None = None,
 ) -> None:
-    """One state packet: the position, velocity and status arrive together. Each one not given repeats the latest."""
+    """One packet of the state block: the position, velocity and status arrive together. Each one not given repeats
+    the latest."""
     sample = dict(fake_cflib.samples["state"])
     if status is not None:
         sample["supervisor.info"] = status_flags(status)

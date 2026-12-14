@@ -36,7 +36,7 @@ from tests.limit_test_helpers import limit_cases_in_seconds
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning, TakeOffAndLandingTuning
-from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
+from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.geometry import Vector3
@@ -244,7 +244,7 @@ def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_no
             0.5,
             -0.25,
             height,
-            DEFAULT_YAW_RAD,
+            MOVE_YAW_RAD,
             pytest.approx((1.0 - height) / TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed),
         )
     ]
@@ -260,7 +260,7 @@ def test_the_landing_approach_goes_at_its_own_speed(adapter: CrazyflieAdapter, f
     adapter.land()
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
-        call(0.5, -0.25, height, DEFAULT_YAW_RAD, pytest.approx((1.0 - height) / speed))
+        call(0.5, -0.25, height, MOVE_YAW_RAD, pytest.approx((1.0 - height) / speed))
     ]
 
 
@@ -278,7 +278,7 @@ def test_after_an_estimate_that_isnt_finite_the_landing_approach_goes_to_the_las
             0.5,
             -0.25,
             height,
-            DEFAULT_YAW_RAD,
+            MOVE_YAW_RAD,
             pytest.approx((1.0 - height) / TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed),
         )
     ]
@@ -343,7 +343,7 @@ def test_the_landing_approach_does_not_climb_to_its_aim(adapter: CrazyflieAdapte
     adapter.land()
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
-        call(0.5, -0.25, below_the_aim, DEFAULT_YAW_RAD, TAKE_OFF_AND_LANDING_TUNING.min_move_duration)
+        call(0.5, -0.25, below_the_aim, MOVE_YAW_RAD, TAKE_OFF_AND_LANDING_TUNING.min_move_duration)
     ]
 
 

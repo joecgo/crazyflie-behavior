@@ -24,7 +24,7 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
-from crazyflie_behavior.drone.crazyflie.commands import DEFAULT_YAW_RAD
+from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, make_alt_hold_packet_data
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
@@ -98,8 +98,8 @@ def climb_tick(
     velocity_uncertainty: float = 0.01,
     at: float | None = None,
 ) -> None:
-    """One tick of the initial climb: the drone sends a state packet at `height` and a down-range packet, then the
-    adapter updates.
+    """One tick of the initial climb: the drone sends a packet of the state block at `height` and a down-range
+    packet, then the adapter updates.
 
     `down`: the down range in meters; None means equal to the height.
     `velocity_uncertainty`: m/s; the default means flow is arriving.
@@ -216,7 +216,7 @@ def test_the_climb_hands_over_at_the_final_descent_height_last_setpoint_then_go_
             0.5,
             -0.25,
             1.0,
-            DEFAULT_YAW_RAD,
+            MOVE_YAW_RAD,
             pytest.approx((1.0 - heights[-1]) / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed),
         )
     ]
@@ -545,7 +545,7 @@ def test_a_take_off_while_flying_above_the_bad_flow_zone_is_a_high_level_climb(
 
     assert fake_cflib.call_names_since_mark() == ["cf.high_level_commander.go_to"]
     assert go_to_calls(fake_cflib) == [
-        call(0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed))
+        call(0.5, -0.25, 1.5, MOVE_YAW_RAD, pytest.approx(0.5 / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed))
     ]
 
 
@@ -567,7 +567,7 @@ def test_a_take_off_while_flying_moves_at_its_own_speed(
 
     adapter.take_off(1.5)
 
-    assert go_to_calls(fake_cflib) == [call(0.5, -0.25, 1.5, DEFAULT_YAW_RAD, pytest.approx(0.5 / speed))]
+    assert go_to_calls(fake_cflib) == [call(0.5, -0.25, 1.5, MOVE_YAW_RAD, pytest.approx(0.5 / speed))]
 
 
 # --- The flow and the estimate reset (ADR-0054) ---------------------------------------

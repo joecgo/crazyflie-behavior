@@ -3,8 +3,9 @@
 # exposes is fully typed; the looseness stays inside this file.
 """The commands sent to a Crazyflie, and the setpoint stream's state (ADR-0093).
 
-Setpoints, high-level moves, the motor stop, arming, the emergency stop, the buzzer and the estimate reset. Opening
-and closing the link and the thrust base write are in `link.py`, the log blocks in `log_blocks.py`.
+Setpoints, high-level moves, the motor stop, arming, the emergency stop, the buzzer, the estimate reset and the
+last-resort landing. Opening and closing the link and the thrust base write are in `link.py`, the log blocks in
+`log_blocks.py`.
 """
 
 import logging
@@ -29,7 +30,7 @@ from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_YAW_RAD = 0.0
+MOVE_YAW_RAD = 0.0
 """Radians: the yaw the move commands send. In `go_to` it's world +x, where the drone faced at take-off; in
 `go_to_relative` it's an offset, so the yaw stays as it is."""
 
@@ -43,13 +44,13 @@ _SOUND_EFFECT_OFF = 0
 _SOUND_EFFECT_CHIRP = 4
 """The firmware's "charging done" tune: two notes, then it switches itself off."""
 _SOUND_EFFECT_TONE = 12
-"""A steady tone at `sound.freq`. The parameter's own description numbers it wrongly."""
+"""A steady tone at `sound.freq`. The firmware's own description of `sound.effect` numbers it wrongly."""
 
 
 class CrazyflieCommands:
     """The commands sent to the drone, and the setpoint stream's state (ADR-0093).
 
-    Looks up the drone on every call: `connect()` replaces it after building this.
+    Looks up cflib's Crazyflie object on every call: `connect()` replaces it after building this.
     """
 
     def __init__(self, current_crazyflie: Callable[[], Crazyflie], *, reading_limits: ReadingLimits) -> None:
@@ -88,23 +89,25 @@ class CrazyflieCommands:
         """A high-level move to `position` in `duration` seconds."""
         commander = self._current_crazyflie().high_level_commander
         with self._handing_over_to_high_level():
-            commander.go_to(position.x, position.y, position.z, DEFAULT_YAW_RAD, duration)
+            commander.go_to(position.x, position.y, position.z, MOVE_YAW_RAD, duration)
 
     def go_to_relative(self, offset: Vector3, duration: float, *, linear: bool = False) -> None:
         """A high-level move by `offset` from the commander's own position, in `duration` seconds. `linear`
         asks for a constant speed instead of the smooth curve that slows to a stop."""
         commander = self._current_crazyflie().high_level_commander
         with self._handing_over_to_high_level():
-            commander.go_to(offset.x, offset.y, offset.z, DEFAULT_YAW_RAD, duration, relative=True, linear=linear)
+            commander.go_to(offset.x, offset.y, offset.z, MOVE_YAW_RAD, duration, relative=True, linear=linear)
 
     @contextmanager
     def _handing_over_to_high_level(self) -> Iterator[None]:
         """Wraps a high-level command so it takes over from a setpoint stream (ADR-0048, ADR-0056).
 
-        The order: a level stream's last setpoint, the high-level command, then the
-        release. A setpoint stops the high-level commander, and a stopped high-level
-        commander commands the motors off once the stream is released. It plans the
-        command from the current estimate (sources in ADR-0056).
+        The order: a level stream's last setpoint again, the high-level command, then the
+        release of the setpoint priority. A low-level setpoint stops the high-level
+        commander, and a stopped high-level commander commands the motors off once the
+        stream is released, so the command goes between the two. The high-level
+        commander plans the command from the drone's current estimate (sources in
+        ADR-0056).
         """
         # 1. The level stream's last setpoint.
         if self._level_vertical_speed is not None:
@@ -120,11 +123,11 @@ class CrazyflieCommands:
     # --- Motors ---------------------------------------------------------------
 
     def stop_motors(self) -> None:
-        """Stop the motors, then release the setpoint priority (ADR-0058). Sends only: the caller clears its
-        flight state.
+        """Stop the motors, then release the setpoint priority (ADR-0058). Sends only: `TakeOffAndLanding.stop_motors`
+        clears `is_airborne` and the phase.
 
         Without the release, the stopped high-level commander's motors-off setpoints are refused, and a
-        drone that still counts as flying locks once its setpoint is 2 s old.
+        drone whose status still says flying locks once its last setpoint is 2 s old.
         """
         crazyflie = self._current_crazyflie()
         commander = crazyflie.commander
@@ -224,7 +227,7 @@ class CrazyflieCommands:
             return
         p, v = position.value, velocity.value
         speed = math.hypot(v.x, v.y)
-        # The comparison is false for NaN too: an estimate that isn't finite is implausible.
+        # The comparison is false for NaN too: a horizontal speed that isn't finite is implausible.
         floor_max_speed = self._reading_limits.floor_max_speed
         is_plausible = speed < floor_max_speed
         logger.log(
@@ -246,9 +249,9 @@ def land_as_a_last_resort(
     clock: Clock,
     close_radio_link_only: Callable[[], None],
 ) -> None:
-    """The last-resort landing (ADR-0084): the firmware's land, the release, a wait with the link open, then
-    the radio link closes. It reads no telemetry and no landing state, and logs its errors instead of
-    raising them. It blocks, so only `disconnect()` may run it.
+    """The last-resort landing (ADR-0084): the firmware's land, then, if it was sent, the release and a wait
+    with the link open; then the radio link closes. It reads no telemetry and no landing state, and logs its
+    errors instead of raising them. It blocks, so only `disconnect()` may run it.
 
     `duration`: seconds, for the firmware's land and for the wait.
     """
