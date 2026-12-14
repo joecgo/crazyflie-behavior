@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** backlog row 183 closed: the one-way import rules get
-  their fitness functions. Uncommitted: none.
+- **Last commit:** the regression flights' session drafted (Airworthy 1).
+  Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
   hang) is merged. A draft pull request moves the overview's, chapter 1's and
@@ -105,6 +105,10 @@ After "Next three", in this order:
   flown on hardware (part of #105), and the Crazyradio unplug bench test
   (#193). Passing them reaches Airworthy. Their debrief checks the recordings
   and drops the snapshot line (#155).
+- Their session is drafted as
+  [Airworthy 1](field-testing/sessions/YYYY-MM-DD-airworthy-1.md), with a
+  test log per test. Joe sets its date (in the file names too), its pass
+  criteria and the items marked **Open** before flying.
 
 ## Last reviewed
 

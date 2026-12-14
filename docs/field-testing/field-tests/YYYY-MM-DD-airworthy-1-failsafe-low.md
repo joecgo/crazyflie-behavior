@@ -1,0 +1,58 @@
+# YYYY-MM-DD-airworthy-1-failsafe-low
+
+> Drafted 2026-12-14 by Claude, before flying. Goal and pass criteria are
+> proposals until Joe sets them; observations and results come only from Joe
+> or the recordings.
+
+- **Session:** [Airworthy 1](../sessions/YYYY-MM-DD-airworthy-1.md)
+- **Test:** safety: Failsafe low
+- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night (**Open:** the session doc's "Low light"). Time of day / sunlight: ___
+- **Git commit:** `<hash>` (must be committed before flying)
+- **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
+- **Firmware / cflib:** ___ / 0.1.34
+
+## Goal and pass criteria
+*Written before flying.*
+
+- Goal: the failsafe lands the drone from the initial climb. No regression from First flight 6, where it landed 7 cm from
+  the mark.
+- Pass if (**Open:** Joe sets it; proposed from First flight 6's): the fault
+  fires, the drone lands and its motors stop, within 15 cm of the mark, exit
+  code 0.
+  - [ ] `FAULT INJECTED: battery voltage forged`
+  - [ ] Touchdown confirmed; `The drone reports not flying and isn't locked`
+  - [ ] Within 15 cm: ___ cm (Joe)
+- Simulator prediction, if simulated: none (the mock adapter has no physics).
+
+## Pre-flight checklist
+
+- [ ] Code committed, hash recorded above, the same commit as the session doc's mock runs
+- [ ] Propellers undamaged, battery charged (voltage: ___; below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
+- [ ] Flight area clear of people and pets
+- [ ] E-stop tested on the ground this session
+- [ ] Recording on (telemetry + video)
+
+## During the test
+
+- [ ] `.venv\Scripts\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at climb`
+
+## Flights
+
+| # | What was run | Result | Data file | Notes |
+|---|---|---|---|---|
+| 1 | | | | |
+
+### Measured by Joe
+
+- Landing from the mark, forward or back (cm): ___
+- Landing from the mark, left or right (cm): ___
+- Exit code (PyCharm's Run window): ___
+
+## Observations
+What happened, especially anything surprising. Include numbers.
+
+## Next
+- Code changes:
+- Simulator model changes:
+- ADRs to write or revisit:
+- Next session's goal:
