@@ -5,15 +5,16 @@ It answers commands instantly with no physics: `move_to` teleports, and
 through the same `TelemetryBuffer` as every other adapter.
 
 It mocks the Crazyflie adapter, so it uses that adapter's take-off and landing
-group for the bad-flow zone (ADR-0048, ADR-0055, ADR-0077, ADR-0115). A take-off
+tuning group for the bad-flow zone (ADR-0048, ADR-0055, ADR-0077, ADR-0115). A take-off
 climbs level at `initial_climb_speed` to the final descent height. There, with flow, it
 teleports to its height; without flow it lands, as the Crazyflie adapter does.
 A test can darken the floor with `set_dark_floor` (no flow below a height) or
 cut the flow with `cut_flow`: the velocity uncertainty is then high (ADR-0054).
 A landing teleports down to the final descent height, then descends level at
-`final_descent_speed` to the floor. During those level parts it ignores the movement
-commands, as the Crazyflie adapter does (ADR-0056); land, the motor stops, arm,
-the buzzer and the estimate reset still go through.
+`final_descent_speed` to the floor. During those level parts it ignores the commands
+the Crazyflie adapter ignores there (ADR-0056); land, the motor stop, arm and
+buzzer commands still go through. The estimate reset is ignored all through a flight, as in
+the Crazyflie adapter.
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`,
 under the command it's following, and streams every value again. So a snapshot shows the drone as
@@ -26,17 +27,19 @@ Every command but `emergency_stop` raises `RuntimeError` until the first
 do (ADR-0104).
 
 Like real hardware, it ignores commands it can't carry out (e.g. taking off
-while disarmed) instead of raising; the outcome shows up in the snapshot.
+while disarmed) instead of raising; the result shows up in the snapshot.
 
-Also like real hardware, it stops following velocity setpoints that stop
-arriving (ADR-0011): a stream someone forgot to send every tick fails in tests
-the way it would in the air.
+Also like real hardware, it levels out when velocity setpoints stop arriving,
+keeping their vertical speed, and drops once they've stopped for
+`SETPOINT_CUT_MOTORS_AFTER` (ADR-0011): a stream someone forgot to send every
+tick fails in tests the way it would in the air.
 
 The room is empty: every range reading but the down one is out of range
 (clear) unless a test sets it with `set_range_reading`. The floor is flat at
-height 0, so the down range reads the drone's height, never less than its
-reading on the floor (ADR-0052). Like a real drone, it streams every value
-again each tick, until a test makes it go quiet with `stop_telemetry`.
+height 0 and stops a descent, and the down range reads the drone's height,
+never less than its reading on the floor (ADR-0052). Like a real drone, it
+streams every value again each tick, until a test makes it go quiet with
+`stop_telemetry`.
 
 A test can lose the link with `lose_link`: from then on `take_snapshot()`
 raises, as the Crazyflie adapter's does, and so does `disconnect()` if no
@@ -77,15 +80,18 @@ VELOCITY_UNCERTAINTY_WITHOUT_FLOW = 0.5
 
 # From the firmware source. VERIFY at the bench that the drone's firmware
 # matches (ADR-0011).
-SETPOINT_STOP_FOLLOWING_AFTER = 0.5
-"""Seconds without a set_velocity before the drone stops following it."""
+SETPOINT_LEVEL_OUT_AFTER = 0.5
+"""Seconds without a set_velocity before the drone levels out: it keeps the setpoint's vertical speed, as the
+firmware does. The mock also drops the horizontal speed at once, a simplification: the firmware only levels the
+drone."""
 SETPOINT_CUT_MOTORS_AFTER = 2.0
 """Seconds without a setpoint (set_velocity, or a level part's update) before the motors are cut
 and the drone drops."""
 
 
 class MockAdapter(DroneInterface):
-    """A fake drone that does exactly what it's told, instantly."""
+    """A fake drone that does what it's told with no physics: at once, but for the level parts of a take-off or
+    landing."""
 
     def __init__(
         self, clock: Clock, *, take_off_and_landing_tuning: TakeOffAndLandingTuning, take_over_flight: bool = False
@@ -99,7 +105,8 @@ class MockAdapter(DroneInterface):
         self._tuning = take_off_and_landing_tuning
         self._take_over_flight = take_over_flight
         self._telemetry = TelemetryBuffer(clock)
-        # Names of the commands received, in order, for tests to check.
+        # Names of the commands received, in order, for tests to check, with connect and disconnect, and a land
+        # that `disconnect()` adds itself.
         self.command_log: list[str] = []
         self.tone_pitches: list[float] = []
         """Hertz: the pitch of each tone received, in order, for tests to check. The buzzer makes no sound."""
@@ -113,9 +120,9 @@ class MockAdapter(DroneInterface):
         self._velocity = Vector3.ZERO
         # When the last set_velocity arrived; None when not in steering mode.
         self._last_velocity_setpoint_time: float | None = None
-        self._climb_height: float | None = None
-        """Meters: the take-off's height during the initial climb, else None, so it also says whether one is under
-        way."""
+        self._take_off_height: float | None = None
+        """Meters: the take-off height while an initial climb is under way, else None, so it also says whether one
+        is."""
         self._is_in_final_descent = False
         self._last_level_setpoint_time: float | None = None
         """When the last level setpoint went out; None outside the level parts."""
@@ -123,7 +130,7 @@ class MockAdapter(DroneInterface):
         self._is_down_range_set_by_test = False
         """Once a test sets the down range, it stays as set instead of following the height."""
         self._battery_voltage = CHARGED_BATTERY_VOLTAGE
-        self._is_streaming = True
+        self._is_telemetry_streaming = True
         self._dark_floor_height = 0.0
         """Meters: no flow below this height."""
         self._is_flow_cut = False
@@ -147,12 +154,12 @@ class MockAdapter(DroneInterface):
         self._range_readings[direction] = reading
         if direction is RangeDirection.DOWN:
             self._is_down_range_set_by_test = True
-        if self._is_streaming:
+        if self._is_telemetry_streaming:
             self._telemetry.write_range_readings({direction: reading}, self._clock.now())
 
     def set_battery_voltage(self, voltage: float) -> None:
         self._battery_voltage = voltage
-        if self._is_streaming:
+        if self._is_telemetry_streaming:
             self._telemetry.write_battery_voltage(voltage, self._clock.now())
 
     def set_dark_floor(self, height: float) -> None:
@@ -167,12 +174,12 @@ class MockAdapter(DroneInterface):
 
     def stop_telemetry(self) -> None:
         """Stop streaming, as if the link went quiet: every value goes stale from now on."""
-        self._is_streaming = False
+        self._is_telemetry_streaming = False
 
     def lose_link(self) -> None:
         """A fault: the link is lost from now on (ADR-0084). The telemetry stops, and the next snapshot raises."""
         self._is_link_lost = True
-        self._is_streaming = False
+        self._is_telemetry_streaming = False
         logger.error("The radio link to the drone was lost: the mock adapter lost it on cue")
 
     # --- DroneInterface ---------------------------------------------------------
@@ -236,7 +243,7 @@ class MockAdapter(DroneInterface):
             )
         if self._is_armed and not self._is_flying:
             self._is_flying = True
-            self._climb_height = height
+            self._take_off_height = height
             self._start_level_part(self._tuning.initial_climb_speed, sent_at)
 
     @after_first_snapshot
@@ -252,7 +259,7 @@ class MockAdapter(DroneInterface):
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
         sent_at = self._get_time_for_commands()
         self.command_log.append("set_velocity")
-        # Yaw is held fixed (ADR-0008), so the mock ignores the yaw rate.
+        # The mock models no yaw, so it ignores the yaw rate; the Crazyflie adapter sends it.
         if self._is_flying and not self._is_in_level_part():
             self._velocity = velocity
             self._last_velocity_setpoint_time = sent_at
@@ -311,11 +318,12 @@ class MockAdapter(DroneInterface):
         """Raises after a lost link, as the Crazyflie adapter's does (ADR-0086)."""
         self._raise_if_the_link_is_lost()
         return self._telemetry.make_snapshot(
-            dt, is_in_initial_climb=self._climb_height is not None, may_be_flying=self._is_flying
+            dt, is_in_initial_climb=self._take_off_height is not None, may_be_flying=self._is_flying
         )
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        """Also moves the fake drone by the snapshot's `dt`, for every command, and streams every value (ADR-0055).
+        """Also moves the fake drone by the snapshot's `dt`, under the command it's following, and streams every value
+        (ADR-0055).
         The buzzer commands sent since the last call reach the fake buzzer. Commands may run from now on
         (ADR-0104)."""
         self._snapshot_time = snapshot.time
@@ -323,12 +331,15 @@ class MockAdapter(DroneInterface):
         self._apply_setpoint_timeout(snapshot.time)
         if self._is_flying:
             self._position = self._position + self._velocity * snapshot.dt
-        if self._climb_height is not None and self._position.z >= self._tuning.final_descent_height:
+            if self._position.z < 0.0:  # the floor stops a descent: still flying, with no vertical speed
+                self._position = Vector3(self._position.x, self._position.y, 0.0)
+                self._velocity = Vector3(self._velocity.x, self._velocity.y, 0.0)
+        if self._take_off_height is not None and self._position.z >= self._tuning.final_descent_height:
             if self._has_flow():
                 # The initial climb is over: the high-level climb to the height, teleported.
-                self._position = Vector3(self._position.x, self._position.y, self._climb_height)
+                self._position = Vector3(self._position.x, self._position.y, self._take_off_height)
                 self._velocity = Vector3.ZERO
-                self._climb_height = None
+                self._take_off_height = None
                 self._last_level_setpoint_time = None
             else:
                 # No flow at the final descent height: the drone lands (ADR-0077).
@@ -376,7 +387,7 @@ class MockAdapter(DroneInterface):
         # where the drone is, at most the final descent height (ADR-0049).
         height = min(self._position.z, self._tuning.final_descent_height)
         self._position = Vector3(self._position.x, self._position.y, height)
-        self._climb_height = None
+        self._take_off_height = None
         self._is_in_final_descent = True
         self._start_level_part(-self._tuning.final_descent_speed, sent_at)
 
@@ -384,7 +395,7 @@ class MockAdapter(DroneInterface):
         return not self._is_flow_cut and self._position.z >= self._dark_floor_height
 
     def _is_in_level_part(self) -> bool:
-        return self._climb_height is not None or self._is_in_final_descent
+        return self._take_off_height is not None or self._is_in_final_descent
 
     def _start_level_part(self, vertical_speed: float, sent_at: float) -> None:
         """`sent_at`: when its first level setpoint goes out."""
@@ -394,7 +405,7 @@ class MockAdapter(DroneInterface):
 
     def _apply_setpoint_timeout(self, now: float) -> None:
         if self._last_level_setpoint_time is not None:
-            # A level part's setpoint isn't dropped after 0.5 s like a velocity setpoint: only the motor cut applies.
+            # A level part's setpoint is level already, so the level-out changes nothing: only the motor cut applies.
             if now - self._last_level_setpoint_time > SETPOINT_CUT_MOTORS_AFTER:
                 self._drop_to_ground()
             return
@@ -403,20 +414,20 @@ class MockAdapter(DroneInterface):
         time_since_setpoint = now - self._last_velocity_setpoint_time
         if time_since_setpoint > SETPOINT_CUT_MOTORS_AFTER:
             self._drop_to_ground()
-        elif time_since_setpoint > SETPOINT_STOP_FOLLOWING_AFTER:
-            self._velocity = Vector3.ZERO
+        elif time_since_setpoint > SETPOINT_LEVEL_OUT_AFTER:
+            self._velocity = Vector3(0.0, 0.0, self._velocity.z)  # the level-out keeps the setpoint's z
 
     def _drop_to_ground(self) -> None:
         self._is_flying = False
         self._position = Vector3(self._position.x, self._position.y, 0.0)
         self._velocity = Vector3.ZERO
         self._last_velocity_setpoint_time = None
-        self._climb_height = None
+        self._take_off_height = None
         self._is_in_final_descent = False
         self._last_level_setpoint_time = None
 
     def _publish_state(self) -> None:
-        if not self._is_streaming:
+        if not self._is_telemetry_streaming:
             return
         drone_time = self._clock.now()
         if not self._is_down_range_set_by_test:

@@ -11,7 +11,7 @@ from tests.default_tuning import (
 from crazyflie_behavior.drone.mock_adapter import (
     FLOOR_DOWN_RANGE,
     SETPOINT_CUT_MOTORS_AFTER,
-    SETPOINT_STOP_FOLLOWING_AFTER,
+    SETPOINT_LEVEL_OUT_AFTER,
     TAKEN_OVER_HEIGHT,
     MockAdapter,
 )
@@ -301,11 +301,26 @@ def test_the_drone_stops_following_a_velocity_that_stops_arriving() -> None:
     update_from_a_new_snapshot(drone)  # the command's tick: commands take its snapshot's time (ADR-0104)
 
     drone.set_velocity(Vector3(0.2, 0.0, 0.0))
-    tick(drone, clock, SETPOINT_STOP_FOLLOWING_AFTER + 0.01)  # no new set_velocity for longer than the drone waits
+    tick(drone, clock, SETPOINT_LEVEL_OUT_AFTER + 0.01)  # no new set_velocity for longer than the drone waits
 
     snapshot = snapshot_now(drone)
     assert snapshot.velocity_estimate is not None
     assert snapshot.velocity_estimate.value == Vector3.ZERO
+    assert status_of(snapshot).is_flying
+
+
+def test_the_level_out_keeps_the_vertical_speed() -> None:
+    clock = SimClock()
+    drone = flying_drone(clock)
+    skip_to_a_whole_second(clock)
+    update_from_a_new_snapshot(drone)  # the command's tick: commands take its snapshot's time (ADR-0104)
+
+    drone.set_velocity(Vector3(0.2, 0.0, 0.1))
+    tick(drone, clock, SETPOINT_LEVEL_OUT_AFTER + 0.01)
+
+    snapshot = snapshot_now(drone)
+    assert snapshot.velocity_estimate is not None
+    assert snapshot.velocity_estimate.value == Vector3(0.0, 0.0, 0.1)
     assert status_of(snapshot).is_flying
 
 
@@ -316,7 +331,7 @@ def test_the_drone_still_follows_a_velocity_for_exactly_its_wait_before_it_stops
     update_from_a_new_snapshot(drone)  # the command's tick: commands take its snapshot's time (ADR-0104)
 
     drone.set_velocity(Vector3(0.2, 0.0, 0.0))
-    tick(drone, clock, SETPOINT_STOP_FOLLOWING_AFTER)
+    tick(drone, clock, SETPOINT_LEVEL_OUT_AFTER)
 
     snapshot = snapshot_now(drone)
     assert snapshot.velocity_estimate is not None
@@ -348,6 +363,20 @@ def test_the_drone_drops_when_velocities_stop_arriving_for_too_long() -> None:
     assert height_now(drone) == 0.0
 
 
+def test_a_descent_stops_at_the_floor() -> None:
+    clock = SimClock()
+    drone = flying_drone(clock, height=0.5)
+
+    drone.set_velocity(Vector3(0.0, 0.0, -1.5))
+    tick(drone, clock, 0.4)  # 0.6 m down from 0.5 m
+
+    snapshot = snapshot_now(drone)
+    assert position_of(snapshot).z == 0.0
+    assert snapshot.velocity_estimate is not None
+    assert snapshot.velocity_estimate.value.z == 0.0
+    assert status_of(snapshot).is_flying
+
+
 WORK_TIME = 0.02
 """Seconds of a tick's work time between its snapshot and its update: a time read from the clock in the update would
 be this much late."""
@@ -370,7 +399,7 @@ def test_the_update_judges_a_velocitys_wait_at_its_snapshots_time() -> None:
     update_from_a_new_snapshot(drone)  # the command's tick: commands take its snapshot's time (ADR-0104)
 
     drone.set_velocity(Vector3(0.2, 0.0, 0.0))
-    update_after_the_work_time(drone, clock, SETPOINT_STOP_FOLLOWING_AFTER)  # its snapshot: exactly the wait
+    update_after_the_work_time(drone, clock, SETPOINT_LEVEL_OUT_AFTER)  # its snapshot: exactly the wait
 
     snapshot = snapshot_now(drone)
     assert snapshot.velocity_estimate is not None
@@ -657,14 +686,14 @@ def test_after_landing_the_down_range_reads_the_floor_again() -> None:
 
 
 def test_the_down_range_never_reads_less_than_the_floor_reading() -> None:
-    """The mock has no floor to stop it: a velocity can take its height below 0, the reading can't follow."""
+    """On the floor the height is 0, but the down range reads the floor reading."""
     clock = SimClock()
     drone = flying_drone(clock, height=0.5)
 
     drone.set_velocity(Vector3(0.0, 0.0, -1.5))
-    tick(drone, clock, 0.4)  # 0.6 m down from 0.5 m
+    tick(drone, clock, 0.4)  # 0.6 m down from 0.5 m: it stops at the floor
 
-    assert height_now(drone) < 0.0
+    assert height_now(drone) < FLOOR_DOWN_RANGE
     assert down_range_of(snapshot_now(drone)) == FLOOR_DOWN_RANGE
 
 
