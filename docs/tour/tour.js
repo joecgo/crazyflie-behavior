@@ -874,7 +874,7 @@
 
   // --- Section 8: the link lost before each cflib call of connect() ---------------------
   // The cases are written into the page's link-loss data by tools/tour_link_loss.py, from the pinned commit.
-  const LL_W = 760, LL_X0 = 8, LL_GAP = 2, LL_GROUP_GAP = 14, LL_Y = 32, LL_H = 40;
+  const LL_W = 760, LL_X0 = 8, LL_GAP = 2, LL_GROUP_GAP = 14, LL_Y = 32, LL_H = 40, LL_ROW_H = 84;
   const LL_ENDINGS = {
     radio_link_only: {
       short: "The drone may be flying: only the radio link closes",
@@ -922,23 +922,49 @@
       if (last && last.ending === c.ending) last.last = i;
       else groups.push({ ending: c.ending, first: i, last: i });
     });
-    const tickW = (LL_W - 2 * LL_X0 - (groups.length - 1) * LL_GROUP_GAP + LL_GAP) / cases.length - LL_GAP;
-    const xs = [];
-    let x = LL_X0;
-    groups.forEach(function (g, n) {
-      if (n > 0) x += LL_GROUP_GAP;
-      g.x0 = x;
-      for (let i = g.first; i <= g.last; i++) { xs.push(x); x += tickW + LL_GAP; }
-      g.x1 = x - LL_GAP;
-      const mid = (g.x0 + g.x1) / 2;
-      el("line", { class: "bracket e-" + g.ending, x1: g.x0, x2: g.x1, y1: LL_Y - 6, y2: LL_Y - 6 }, svg);
-      el("circle", { class: "marker e-" + g.ending, cx: mid, cy: 13, r: 11 }, svg);
-      el("text", { class: "marker-n", x: mid, y: 18, "text-anchor": "middle" }, svg, String(n + 1));
-    });
-    const ticks = cases.map(function (c, i) {
-      return el("rect", { class: "tick e-" + c.ending, x: xs[i], y: LL_Y, width: tickW, height: LL_H, rx: 1.5 }, svg);
-    });
-    const cutLine = el("line", { class: "cut", y1: LL_Y - 3, y2: LL_Y + LL_H + 8 }, svg);
+    // A phone gets two rows on a narrower sheet, so its ticks and numbered markers are about twice as big.
+    const narrow = window.matchMedia("(max-width: 600px)");
+    let xs = [], ys = [], tickW = 0, ticks = [], cutLine = null, rowOf = [];
+    function layOut() {
+      const rows = narrow.matches ? 2 : 1;
+      const w = LL_W / rows;
+      const perRow = Math.ceil(cases.length / rows);
+      svg.textContent = "";
+      svg.setAttribute("viewBox", "0 0 " + w + " " + LL_ROW_H * rows);
+      rowOf = cases.map(function (c, i) { return Math.floor(i / perRow); });
+      // A gap between groups is wider than between calls; the row with the most gaps sets the tick width.
+      let gaps = 0;
+      for (let r = 0; r < rows; r++) {
+        gaps = Math.max(gaps, groups.filter(function (g) { return g.first > 0 && rowOf[g.first] === r && rowOf[g.first - 1] === r; }).length);
+      }
+      tickW = (w - 2 * LL_X0 - gaps * LL_GROUP_GAP + LL_GAP) / perRow - LL_GAP;
+      xs = []; ys = [];
+      let x = LL_X0;
+      cases.forEach(function (c, i) {
+        if (i > 0 && rowOf[i] !== rowOf[i - 1]) x = LL_X0;
+        else if (i > 0 && c.ending !== cases[i - 1].ending) x += LL_GROUP_GAP;
+        xs.push(x);
+        ys.push(rowOf[i] * LL_ROW_H);
+        x += tickW + LL_GAP;
+      });
+      groups.forEach(function (g, n) {
+        // A group split across rows gets a bracket on each row, and its number once, over its first part.
+        for (let r = rowOf[g.first]; r <= rowOf[g.last]; r++) {
+          const first = Math.max(g.first, r * perRow), last = Math.min(g.last, (r + 1) * perRow - 1);
+          const x0 = xs[first], x1 = xs[last] + tickW, y = r * LL_ROW_H;
+          el("line", { class: "bracket e-" + g.ending, x1: x0, x2: x1, y1: y + LL_Y - 6, y2: y + LL_Y - 6 }, svg);
+          if (r === rowOf[g.first]) {
+            el("circle", { class: "marker e-" + g.ending, cx: (x0 + x1) / 2, cy: y + 13, r: 11 }, svg);
+            el("text", { class: "marker-n", x: (x0 + x1) / 2, y: y + 18, "text-anchor": "middle" }, svg, String(n + 1));
+          }
+        }
+      });
+      ticks = cases.map(function (c, i) {
+        return el("rect", { class: "tick e-" + c.ending, x: xs[i], y: ys[i] + LL_Y, width: tickW, height: LL_H, rx: 1.5 }, svg);
+      });
+      cutLine = el("line", { class: "cut" }, svg);
+    }
+    layOut();
 
     const endings = document.getElementById("ll-endings");
     const groupButtons = groups.map(function (g, n) {
@@ -961,6 +987,8 @@
       const cx = xs[cut] - LL_GAP / 2;
       cutLine.setAttribute("x1", cx);
       cutLine.setAttribute("x2", cx);
+      cutLine.setAttribute("y1", ys[cut] + LL_Y - 3);
+      cutLine.setAttribute("y2", ys[cut] + LL_Y + LL_H + 8);
       svg.setAttribute("aria-valuenow", String(cut + 1));
       svg.setAttribute("aria-valuemax", String(cases.length));
       svg.setAttribute("aria-valuetext", "Lost before " + c.call);
@@ -973,9 +1001,12 @@
     function setCut(i) { cut = Math.max(0, Math.min(cases.length - 1, i)); render(); }
     function fromPointer(event) {
       const box = svg.getBoundingClientRect();
-      const vx = (event.clientX - box.left) * LL_W / box.width;
+      const view = svg.viewBox.baseVal;
+      const vx = (event.clientX - box.left) * view.width / box.width;
+      const row = Math.max(0, Math.min(rowOf[rowOf.length - 1], Math.floor((event.clientY - box.top) * view.height / box.height / LL_ROW_H)));
       let best = 0, bestDistance = Infinity;
       xs.forEach(function (tx, i) {
+        if (rowOf[i] !== row) return;
         const d = Math.abs(tx + tickW / 2 - vx);
         if (d < bestDistance) { bestDistance = d; best = i; }
       });
@@ -997,6 +1028,7 @@
       while (i === cut) i = Math.floor(Math.random() * cases.length);
       setCut(i);
     });
+    narrow.addEventListener("change", function () { layOut(); render(); });
     // Opens on the first call where the loss leads to cflib's own close.
     const start = cases.findIndex(function (c) { return c.ending === "cflib_close"; });
     setCut(start < 0 ? 0 : start);
