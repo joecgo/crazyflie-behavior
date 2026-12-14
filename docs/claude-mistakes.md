@@ -73,10 +73,10 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 31 | 119 |
+| communication | 31 | 120 |
 | testing | 3 | 55 |
 | process | 14 | 81 |
-| **Total** | **74** | **356** |
+| **Total** | **74** | **357** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -90,8 +90,8 @@ entries go at the top of their section without an ID.
 | environment | 25 |
 | recommendation | 21 |
 | safety-judgment | 21 |
+| message-misstates-outcome | 19 |
 | window-between-steps | 19 |
-| message-misstates-outcome | 18 |
 | reading-field-data | 15 |
 | leftover-state | 6 |
 <!-- end generated -->
@@ -112,6 +112,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-431 | 2026-12-14 | A code move in the safety layer was recorded as docstrings and names | communication | message-misstates-outcome | none yet |
 | M-430 | 2026-12-13 | The rename sweep left ADR bodies on old names, and a queue line said more than it meant | communication | records-ahead-of-code | Q-35: a rename's search covers the ADRs too |
 | M-429 | 2026-12-13 | Local renames chose names without checking the value's type and the names around it | communication | vocabulary | Q-41 and Q-58 |
 | M-428 | 2026-12-13 | Local names that said how a value was got, against the Names rule | communication | vocabulary | Q-58 (M-329) |
@@ -738,6 +739,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-431, 2026-12-14: A code move in the safety layer was recorded as docstrings and names
+
+- **What happened:** commit `7a8bd17` moved the take-off's floor check from `_judge_take_off_estimate` into `judge`. Its message says "docstrings and names", and the review packet for pull request #54 says `safety_layer.py`'s docstrings were reworded, so the review had no reason to look at the move. The order of the checks is unchanged.
+- **Caught at:** listing the renames and other code changes of the range, comparing its Python tokens without comments and docstrings.
+- **Kind:** communication.
+- **Pattern:** message-misstates-outcome.
+- **Guard:** none yet.
+- **Takeaway:** before a packet calls a file's change docstrings or renames, compare its code without them.
 
 ### M-430, 2026-12-13: The rename sweep left ADR bodies on old names, and a queue line said more than it meant
 
