@@ -9,8 +9,7 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** the records of pull request #54 and pull request #55, after `09e8ab8`,
-  the merge of main's tour chapter 3 (pull requests 50 to 52). All pushed.
+- **Last commit:** the wrap-up after the reviews of pull request #54 and pull request #55.
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
@@ -20,7 +19,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - **The fix pass for pull request #49's 31 findings** (Joe: "All 31, your
   calls first"), and its project review (high, fresh, 25 findings: 21 fixed,
-  2 kept as built by Joe's call, 2 open). In review as pull request #54 and pull request #55,
+  2 kept as built by Joe's call, 2 open). Joe approved it as pull request #54 and pull request #55,
   with one packet `drafts/review-packets/2026-12-14.md`. The mock's level-out
   keeps the vertical speed until the motor cut; the floor stops a descent;
   every floor height is 1 cm. Glossary: Wait slice, Level-out (new),
@@ -67,7 +66,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Pull request #54 and pull request #55 wait for Joe's review (one packet for both). Explain-backs E59, E60 and E61 are
+Explain-backs E59, E60 and E61 are
 unanswered (E61 is in pull request #54's packet), and pull request #48's two glossary
 findings still wait for Joe's OK on the text. Two commits on main fail two
 architecture tests each on their own (`995e57a`, `4464d89`; the next commits
@@ -108,7 +107,7 @@ Also in Airworthy, order not set:
 
 ## Last reviewed
 
-`a691090`, pull request #49 (fixes for pull request #48's findings, the `format_` verb),
-closed 2026-12-14. The next code review covers everything after it.
+`0657caf`, pull request #54 and pull request #55, approved and closed 2026-12-14. The next code
+review covers everything after it.
 
 Review queue: see `docs/review-queue.md`.
