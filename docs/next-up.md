@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** the records after backlog row 190 closed (its own commit holds the
-  reasons). Uncommitted: none.
+- **Last commit:** backlog row 190 closed (its commit message holds the reasons).
+  Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
   hang) is open.
