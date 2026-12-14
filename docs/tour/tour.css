@@ -476,6 +476,9 @@ pre.shape { margin: 0.2rem 0 0.6rem; padding: 0.55rem 0.8rem; border: 1px dashed
 .btn.next { margin-top: 0.7rem; }
 h3.sub { margin: 2.6rem 0 0; font-size: 1.35rem; }
 .next-chapter { border-bottom: 0; }
+/* The overview's list of the published chapters, in its top box and at its end */
+.chapter-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+.next-chapter .chapter-list { max-width: var(--measure); margin-top: 0.6rem; }
 /* The overview's snapshot: its fields as a tree, a dot for who made each value */
 @media (min-width: 861px) { .split.snap-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .tree-label { display: block; margin: 0 0 0.55rem; }
