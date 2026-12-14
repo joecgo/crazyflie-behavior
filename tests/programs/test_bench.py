@@ -13,7 +13,7 @@ from tests.default_tuning import MockAdapterWithDefaults
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import bench as bench_module
-from crazyflie_behavior.programs.bench import BenchTickStep, get_snapshot_summary, main
+from crazyflie_behavior.programs.bench import BenchTickStep, format_snapshot_summary, main
 from crazyflie_behavior.programs.tuning_values import SharedTuning
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, RangeReadings, Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
@@ -137,7 +137,7 @@ def test_the_summary_shows_each_value_and_how_old_it_is(sim_clock: SimClock) -> 
     drone.stop_telemetry()  # nothing more arrives
     sim_clock.advance(0.125)
 
-    summary = get_snapshot_summary(drone.take_snapshot(0.25))
+    summary = format_snapshot_summary(drone.take_snapshot(0.25))
 
     assert "position 0.00, 0.00, 0.00 m (250 ms old)" in summary
     assert "velocity 0.00, 0.00, 0.00 m/s (250 ms old)" in summary
@@ -163,7 +163,7 @@ def test_the_summary_says_when_a_value_has_not_arrived_yet() -> None:
         may_be_flying=False,
     )
 
-    summary = get_snapshot_summary(snapshot)
+    summary = format_snapshot_summary(snapshot)
 
     assert "position no reading yet" in summary
     assert "battery no reading yet" in summary
@@ -171,7 +171,7 @@ def test_the_summary_says_when_a_value_has_not_arrived_yet() -> None:
 
 
 def test_the_summary_covers_every_range_direction(sim_clock: SimClock) -> None:
-    summary = get_snapshot_summary(connected_mock(sim_clock).take_snapshot(0.0))
+    summary = format_snapshot_summary(connected_mock(sim_clock).take_snapshot(0.0))
 
     for direction in RangeDirection:
         assert f"| {direction.value} " in summary
@@ -182,7 +182,7 @@ def test_the_summary_marks_an_invalid_range_reading(sim_clock: SimClock) -> None
     drone = connected_mock(sim_clock)
     drone.set_range_reading(RangeDirection.UP, RangeReading.invalid())
 
-    summary = get_snapshot_summary(drone.take_snapshot(0.0))
+    summary = format_snapshot_summary(drone.take_snapshot(0.0))
 
     assert "up invalid" in summary
 

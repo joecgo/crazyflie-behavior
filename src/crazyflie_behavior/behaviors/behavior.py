@@ -20,6 +20,7 @@ class Behavior(ABC):
         """Decide this tick, making command requests through `ask_safety_layer`. Returns True when done.
 
         Only runs after the safety pre-check passed, so every value the safety
-        pre-check checks is present and fresh, and the position estimate, battery
-        voltage and down range distance are finite (see `get_safety_pre_check_failures`).
+        pre-check checks is present and fresh, and the position estimate and battery
+        voltage are finite, as is the down range distance when there is one: an
+        out-of-range reading has none (see `get_safety_pre_check_failures`).
         """

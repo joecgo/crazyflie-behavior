@@ -26,7 +26,7 @@ CONSTANT_NAME = re.compile(r"_?[A-Z][A-Z0-9_]*")
 
 NOT_TUNING_VALUES: dict[str, str] = {
     "drone/crazyflie/adapter.py::LANDING_AT_DISCONNECT_PASS_PERIOD": "derived from TICK_RATE",
-    "drone/crazyflie/commands.py::DEFAULT_YAW_RAD": "the world frame's convention",
+    "drone/crazyflie/commands.py::MOVE_YAW_RAD": "the world frame's convention",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_OFF": "the firmware's sound effect number",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_CHIRP": "the firmware's sound effect number",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_TONE": "the firmware's sound effect number",
@@ -40,7 +40,7 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "drone/mock_adapter.py::FLOOR_DOWN_RANGE": "the mock's simulated world",
     "drone/mock_adapter.py::VELOCITY_UNCERTAINTY_WITH_FLOW": "the mock's simulated world",
     "drone/mock_adapter.py::VELOCITY_UNCERTAINTY_WITHOUT_FLOW": "the mock's simulated world",
-    "drone/mock_adapter.py::SETPOINT_STOP_FOLLOWING_AFTER": "the mock's simulated world",
+    "drone/mock_adapter.py::SETPOINT_LEVEL_OUT_AFTER": "the mock's simulated world",
     "drone/mock_adapter.py::SETPOINT_CUT_MOTORS_AFTER": "the mock's simulated world",
     "behaviors/hover_test.py::CHARGE_OCTAVE": "the Charge melody's notes",
     "behaviors/hover_test.py::CHARGE": "the Charge melody's notes",

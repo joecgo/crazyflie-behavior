@@ -112,10 +112,10 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         return exit_code
     # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the
     # safety pre-check failed, and the test didn't fail by its own rules.
-    test_passed = (
+    has_test_passed = (
         drone.has_forged_battery_voltage and safety_layer.pre_check_has_failed and not failsafe_test.has_failed
     )
-    return EXIT_OK if test_passed else EXIT_ERROR
+    return EXIT_OK if has_test_passed else EXIT_ERROR
 
 
 if __name__ == "__main__":

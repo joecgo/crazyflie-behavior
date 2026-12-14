@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ForgedLowBatteryTuning(TuningGroup):
-    """The forged low battery's tuning values (ADR-0115)."""
+    """The forged low battery drone's tuning values (ADR-0115)."""
 
     NAME: ClassVar[str] = "forged_low_battery"
 
@@ -40,11 +40,12 @@ class ForgedLowBatteryTuning(TuningGroup):
     forged_battery_voltage: float = SafetyTuning().low_battery_voltage - 0.2
     """Volts: 0.2 V below the default low-battery limit, so the safety pre-check fails on it."""
     climb_fault_down_range: float = 0.05
-    """Meters: the climb trigger needs the down range at least this far (ADR-0049, ADR-0057). The reading dips
-    to 0.000-0.003 m at spin-up, so the floor itself never counts."""
+    """Meters: the climb trigger needs the down range at least this far, above what the down range reads on the
+    floor, so the floor itself never counts (ADR-0049, ADR-0057)."""
     climb_fault_readings: int = 2
     """Down range readings in a row that must be at least `climb_fault_down_range`, so one bad sample doesn't
-    fire it. Counted by reading, not by snapshot: a late reading can show up in two snapshots."""
+    fire it. Counted by reading, not by snapshot: when the next reading is late, the same one shows up in two
+    snapshots."""
 
 
 class FaultTrigger(Enum):
@@ -58,7 +59,8 @@ class FaultTrigger(Enum):
 
 
 class ForgedLowBatteryDrone(FaultDrone):
-    """Passes everything to a real drone, but forges a low battery when its trigger fires."""
+    """Passes everything to the drone it wraps, the Crazyflie adapter or the mock, but forges a low battery when its
+    trigger fires."""
 
     def __init__(
         self,
@@ -74,11 +76,12 @@ class ForgedLowBatteryDrone(FaultDrone):
         self._trigger = trigger
         self._tuning = tuning
         self._failsafe_test_tuning = failsafe_test_tuning
-        self._clear_of_floor_readings = 0
+        self._clear_of_floor_reading_count = 0
         """How many down range readings in a row have been at least `climb_fault_down_range`, while flying."""
         self._last_down_range_arrival: float | None = None
         """The arrival time of the last down range reading counted, so a repeated one isn't counted twice."""
-        self._has_climb_fault_started = False
+        self._has_climb_trigger_fired = False
+        """Whether the climb trigger has fired. Once fired, it stays fired."""
         self._take_off_height: float | None = None
         """The height of the latest take-off sent."""
         self._hover_started_at: float | None = None
@@ -118,7 +121,7 @@ class ForgedLowBatteryDrone(FaultDrone):
         """Updates the trigger with this snapshot; returns whether it has fired. Once fired, it stays fired."""
         if self._trigger is FaultTrigger.CLIMB:
             self._update_climb_trigger(snapshot)
-            return self._has_climb_fault_started
+            return self._has_climb_trigger_fired
         if self._hover_started_at is None and self._is_hovering(snapshot):
             self._hover_started_at = snapshot.time
         return (
@@ -131,7 +134,7 @@ class ForgedLowBatteryDrone(FaultDrone):
         down = snapshot.range_readings.down
         if down is not None:
             if down.arrival_time == self._last_down_range_arrival:
-                return  # the same reading as last time: neither a new one nor a break in the run
+                return  # the same reading as last time: it neither adds to the streak nor breaks it
             self._last_down_range_arrival = down.arrival_time
         is_clear_of_floor = (
             self._take_off_height is not None
@@ -142,9 +145,9 @@ class ForgedLowBatteryDrone(FaultDrone):
             and down.value.distance is not None
             and down.value.distance >= self._tuning.climb_fault_down_range
         )
-        self._clear_of_floor_readings = self._clear_of_floor_readings + 1 if is_clear_of_floor else 0
-        if self._clear_of_floor_readings >= self._tuning.climb_fault_readings:
-            self._has_climb_fault_started = True
+        self._clear_of_floor_reading_count = self._clear_of_floor_reading_count + 1 if is_clear_of_floor else 0
+        if self._clear_of_floor_reading_count >= self._tuning.climb_fault_readings:
+            self._has_climb_trigger_fired = True
 
     def _is_hovering(self, snapshot: Snapshot) -> bool:
         status = snapshot.drone_status

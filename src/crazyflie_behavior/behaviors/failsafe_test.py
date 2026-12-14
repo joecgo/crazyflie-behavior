@@ -2,12 +2,12 @@
 
 Arm, take off to the height it's given, hover, and wait for the failsafe to
 land the drone. The failsafe is the safety layer's: the program forges a low
-battery during the initial climb (Failsafe low) or after a hover (Failsafe
-high), the safety pre-check fails, and
-the safety layer lands the drone and ends the flight. From then on the safety
-layer skips this behavior, so it never sees the landing: the tick step keeps
-ticking while the drone lands, inside the tick loop, and ends the run once
-it's down (ADR-0083). So the only ways this behavior reports done are the
+battery during the initial climb (Failsafe low) or during the hover,
+`hover_duration_before_fault` after it starts (Failsafe high); the safety
+pre-check fails, and the safety layer lands the drone and ends the flight. From
+then on the tick step no longer runs this behavior, so it never sees the
+landing: the tick loop goes on ticking while the drone lands, and the run ends
+once it's down (ADR-0083). So the only ways this behavior reports done are the
 ways the test failed.
 
 Failure rule (ADR-0033): the first refused request ends the test, since the
@@ -15,7 +15,7 @@ basic sequence is what's tested and an unexpected state is the finding. So do
 its time limits: arming too slowly ends it at once, a take-off that doesn't
 reach the height lands first, and a hover that goes on past `hover_time_limit`
 (the injected fault never took effect) lands the drone normally. Every failure
-is logged as an error with its reason and counts in `has_failed`.
+is logged as an error with its reason and makes `has_failed` true.
 """
 
 import logging
@@ -36,15 +36,16 @@ _HOVER_TEST_DEFAULTS = HoverTestTuning()
 """The hover test's defaults. The failsafe test's tuning copies values from them, such as its take-off height."""
 
 
-def _get_hover_take_off_height_range() -> OverrideRange:
-    """The hover test's take-off height range (ADR-0071). The failsafe test's take-off height has the same range."""
-    take_off_height_range = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
-    if take_off_height_range is None:
+def _get_hover_take_off_height_override_range() -> OverrideRange:
+    """The override range of the hover test's take-off height (ADR-0071). The failsafe test's take-off height has the
+    same override range."""
+    override_range = get_override_range_for(_HOVER_TEST_DEFAULTS, "take_off_height")
+    if override_range is None:
         raise RuntimeError("The hover test's take-off height has no override range")
-    return take_off_height_range
+    return override_range
 
 
-_HOVER_TAKE_OFF_HEIGHT_RANGE = _get_hover_take_off_height_range()
+_HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE = _get_hover_take_off_height_override_range()
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,9 +57,9 @@ class FailsafeTestTuning(TuningGroup):
 
     take_off_height: float = make_overridable_field(
         _HOVER_TEST_DEFAULTS.take_off_height,
-        lowest=_HOVER_TAKE_OFF_HEIGHT_RANGE.lowest,
-        highest=_HOVER_TAKE_OFF_HEIGHT_RANGE.highest,
-        unit=_HOVER_TAKE_OFF_HEIGHT_RANGE.unit,
+        lowest=_HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE.lowest,
+        highest=_HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE.highest,
+        unit=_HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE.unit,
     )
     """Meters: both failsafe tests' take-off height, by default the Hover test's (ADR-0049). Failsafe low's fault fires
     during the initial climb, so the drone gets there only if the fault never fires. Its override range is the
@@ -73,12 +74,13 @@ class FailsafeTestTuning(TuningGroup):
     """Seconds to reach the take-off height."""
     hover_time_limit: float = 10.0
     """Seconds of hovering after which the injected fault is taken never to have worked. Longer
-    than the failsafe program's default wait before it forges the battery (`hover_duration_before_fault`
-    in `programs/faults/forged_low_battery.py`, ADR-0041): a test keeps it so."""
+    than the forged low battery drone's default wait before it forges the battery (`hover_duration_before_fault`
+    in `programs/faults/forged_low_battery.py`, ADR-0041): `tests/programs/faults/test_forged_low_battery.py`
+    checks that it stays longer."""
 
 
 def is_at_take_off_height(height: float, take_off_height: float, height_tolerance: float) -> bool:
-    """Whether `height` is within `height_tolerance` of `take_off_height`, so it counts as hovering there (meters)."""
+    """Whether `height` is within `height_tolerance` of `take_off_height` (meters)."""
     return abs(height - take_off_height) <= height_tolerance
 
 
@@ -95,7 +97,8 @@ class FailsafeTest(Behavior):
     """Arm, take off to a height, hover, and wait for the failsafe to land the drone."""
 
     def __init__(self, tuning: FailsafeTestTuning) -> None:
-        """`tuning`'s take-off height is the height the failsafe is tested from."""
+        """`tuning`'s take-off height is the height the drone takes off to: Failsafe high's fault fires there,
+        Failsafe low's during the initial climb below it."""
         self._tuning = tuning
         self._take_off_height = tuning.take_off_height
         self._step = _Step.START
@@ -117,12 +120,12 @@ class FailsafeTest(Behavior):
         time_in_step = now - self._step_started_at
         match self._step:
             case _Step.START:
-                if self._ask(ask_safety_layer, Arm(), now):
+                if self._ask_or_fail(ask_safety_layer, Arm(), now):
                     logger.info("Failsafe test: arming")
                     self._start_step(_Step.ARMING, now)
             case _Step.ARMING:
                 if status.value.is_armed:
-                    if self._ask(ask_safety_layer, TakeOff(self._take_off_height), now):
+                    if self._ask_or_fail(ask_safety_layer, TakeOff(self._take_off_height), now):
                         logger.info("Failsafe test: armed. Taking off to %.2f m", self._take_off_height)
                         self._start_step(_Step.TAKING_OFF, now)
                 elif time_in_step > self._tuning.arm_time_limit:
@@ -157,10 +160,10 @@ class FailsafeTest(Behavior):
         return self._step is _Step.DONE
 
     def _land(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
-        if self._ask(ask_safety_layer, Land(), now):
+        if self._ask_or_fail(ask_safety_layer, Land(), now):
             self._start_step(_Step.LANDING, now)
 
-    def _ask(
+    def _ask_or_fail(
         self,
         ask_safety_layer: Callable[[CommandRequest], Verdict],
         command_request: CommandRequest,

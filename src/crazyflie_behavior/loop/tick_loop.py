@@ -129,17 +129,17 @@ class _TimingRecord:
         self.lateness.append(lateness)
         self.work_time.append(work_time)
 
-    def get_summary(self, pauses: _GarbageCollectorPauses) -> str:
+    def format_summary(self, pauses: _GarbageCollectorPauses) -> str:
         if self.tick_count == 0:
             return "no ticks ran"
         return (
             f"ticks: {self.tick_count}, overruns: {self.overrun_count}. "
-            f"Lateness: worst {_get_ms(max(self.lateness))}, "
-            f"99th percentile {_get_ms(_compute_percentile_99(self.lateness))}. "
-            f"Work time: worst {_get_ms(max(self.work_time))}, "
-            f"99th percentile {_get_ms(_compute_percentile_99(self.work_time))}. "
-            f"Garbage collector: pauses: {pauses.count}, worst {_get_ms(pauses.worst)}, "
-            f"total {_get_ms(pauses.total)}."
+            f"Lateness: worst {_format_ms(max(self.lateness))}, "
+            f"99th percentile {_format_ms(_compute_percentile_99(self.lateness))}. "
+            f"Work time: worst {_format_ms(max(self.work_time))}, "
+            f"99th percentile {_format_ms(_compute_percentile_99(self.work_time))}. "
+            f"Garbage collector: pauses: {pauses.count}, worst {_format_ms(pauses.worst)}, "
+            f"total {_format_ms(pauses.total)}."
         )
 
 
@@ -149,7 +149,7 @@ def _compute_percentile_99(values: list[float]) -> float:
     return ordered[math.ceil(0.99 * len(ordered)) - 1]
 
 
-def _get_ms(seconds: float) -> str:
+def _format_ms(seconds: float) -> str:
     """Seconds shown as milliseconds, for log messages."""
     return f"{seconds * 1000.0:.2f} ms"
 
@@ -215,7 +215,7 @@ class TickLoop:
             # Also on an error, so the log shows how the loop was keeping time.
             if pauses.on_collection in gc.callbacks:
                 gc.callbacks.remove(pauses.on_collection)
-            logger.info("Tick loop summary: %s", record.get_summary(pauses))
+            logger.info("Tick loop summary: %s", record.format_summary(pauses))
 
     def _run_ticks(self, record: _TimingRecord, pauses: _GarbageCollectorPauses) -> None:
         due_time = self._clock.now()
@@ -262,9 +262,11 @@ class TickLoop:
         work_time = end - start  # includes arming the hang watchdog
         record.add(lateness, work_time)
         if logger.isEnabledFor(logging.DEBUG):
-            message = f"Tick {tick_number}: lateness {_get_ms(lateness)}, work time {_get_ms(work_time)}"
+            message = f"Tick {tick_number}: lateness {_format_ms(lateness)}, work time {_format_ms(work_time)}"
             if pauses.count_this_tick > 0:
-                message += f", garbage collector {_get_ms(pauses.total_this_tick)} (pauses: {pauses.count_this_tick})"
+                message += (
+                    f", garbage collector {_format_ms(pauses.total_this_tick)} (pauses: {pauses.count_this_tick})"
+                )
             logger.debug(message)
         if self._on_tick_measured is not None:
             self._on_tick_measured(lateness, work_time)
@@ -279,7 +281,7 @@ class TickLoop:
         logger.warning(
             "Overrun on tick %d: work time %s, %s past the next due time",
             tick_number,
-            _get_ms(work_time),
-            _get_ms(end - next_due_time),
+            _format_ms(work_time),
+            _format_ms(end - next_due_time),
         )
         return end

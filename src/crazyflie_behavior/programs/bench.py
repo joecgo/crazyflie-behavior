@@ -69,30 +69,30 @@ class BenchTickStep(TickStep):
             self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), None)
         self._drone.update_take_off_and_landing(snapshot)
         if self._next_summary_time is None or time >= self._next_summary_time:
-            logger.info("%s", get_snapshot_summary(snapshot))
+            logger.info("%s", format_snapshot_summary(snapshot))
             self._next_summary_time = time + SUMMARY_PERIOD
         return self._is_stop_requested  # runs until stopped
 
 
-def get_snapshot_summary(snapshot: Snapshot) -> str:
+def format_snapshot_summary(snapshot: Snapshot) -> str:
     """One line describing a snapshot, with how old each value is."""
     now = snapshot.time
     parts = [
-        _describe_stamped(
+        _format_stamped(
             "position",
             snapshot.position_estimate,
             now,
             lambda p: f"{p.x:.2f}, {p.y:.2f}, {p.z:.2f} m",
         ),
-        _describe_stamped(
+        _format_stamped(
             "velocity",
             snapshot.velocity_estimate,
             now,
             lambda v: f"{v.x:.2f}, {v.y:.2f}, {v.z:.2f} m/s",
         ),
-        _describe_stamped("velocity uncertainty", snapshot.velocity_uncertainty, now, lambda u: f"{u:.3f} m/s"),
-        _describe_stamped("battery", snapshot.battery_voltage, now, lambda v: f"{v:.2f} V"),
-        _describe_stamped(
+        _format_stamped("velocity uncertainty", snapshot.velocity_uncertainty, now, lambda u: f"{u:.3f} m/s"),
+        _format_stamped("battery", snapshot.battery_voltage, now, lambda v: f"{v:.2f} V"),
+        _format_stamped(
             "status",
             snapshot.drone_status,
             now,
@@ -111,19 +111,19 @@ def get_snapshot_summary(snapshot: Snapshot) -> str:
         ("up", readings.up),
         ("down", readings.down),
     ]:
-        parts.append(_describe_stamped(name, reading, now, _describe_range))
+        parts.append(_format_stamped(name, reading, now, _format_range))
     return " | ".join(parts)
 
 
-def _describe_stamped[T](name: str, stamped: Stamped[T] | None, now: float, describe: Callable[[T], str]) -> str:
+def _format_stamped[T](name: str, stamped: Stamped[T] | None, now: float, format_value: Callable[[T], str]) -> str:
     if stamped is None:
         return f"{name} no reading yet"
     # `now` is the snapshot's time, so the age isn't negative (ADR-0046); max() is only a guard.
     age_ms = max(0.0, stamped.compute_age(now)) * 1000.0
-    return f"{name} {describe(stamped.value)} ({age_ms:.0f} ms old)"
+    return f"{name} {format_value(stamped.value)} ({age_ms:.0f} ms old)"
 
 
-def _describe_range(reading: RangeReading) -> str:
+def _format_range(reading: RangeReading) -> str:
     if reading.status is RangeStatus.DISTANCE and reading.distance is not None:
         return f"{reading.distance:.2f} m"
     return "out of range" if reading.status is RangeStatus.OUT_OF_RANGE else "invalid"

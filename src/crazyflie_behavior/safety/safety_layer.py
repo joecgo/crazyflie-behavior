@@ -62,7 +62,7 @@ class SafetyTuning(TuningGroup):
     limits' `stale_after` (ADR-0081)."""
     # Battery limits (ADR-0051). TODO: revisit after the first flight down to the limit (backlog #57).
     low_battery_voltage: float = 3.2
-    """Volts. The low-battery limit: the safety pre-check fails below this."""
+    """Volts. The low-battery limit: the safety pre-check fails when two readings in a row are below it (ADR-0069)."""
     battery_sag_voltage: float = 0.42
     """Volts. The sag value the take-off limit allows for."""
     take_off_max_distance_from_reset_point: float = 0.05
@@ -82,7 +82,7 @@ class SafetyTuning(TuningGroup):
 
 
 class _CheckedValue(NamedTuple):
-    """A snapshot value whose freshness the safety pre-check checks."""
+    """A snapshot value whose freshness is checked, by the safety pre-check or by `judge` for a take-off."""
 
     name: str
     stamped: Stamped[object] | None
@@ -216,9 +216,11 @@ def judge(
     """Approve or refuse a behavior's command request (ADR-0030, ADR-0039, ADR-0051, ADR-0053).
 
     Arm is judged on the drone status, and take off on the drone status, the
-    take-off limit and the estimate (ADR-0054). An estimate reset only on the
-    floor. Hover and land are always approved, and the adapter decides whether
-    to act on them. Buzzer requests are always approved.
+    take-off limit, whether the drone is on the floor, and the estimate
+    (ADR-0054). An estimate reset only on the floor. Hover and land are always
+    approved, and the adapter decides whether to act on them. Buzzer requests
+    are always approved. TODO: `SetVelocity` and `MoveTo` are refused until
+    the speed envelope exists (backlog #30).
     """
     # The drone status lags: it says "not flying" just after a take-off, and
     # "flying" for a while after the motors stop. Only the adapter, which
@@ -244,6 +246,9 @@ def judge(
             battery_verdict = _judge_take_off_battery(snapshot, safety)
             if not battery_verdict.is_approved:
                 return battery_verdict
+            floor_refusal = _judge_on_the_floor(snapshot, reading_limits)
+            if floor_refusal is not None:
+                return floor_refusal
             return _judge_take_off_estimate(snapshot, safety, reading_limits)
         case ResetEstimate():
             if status.value.is_flying:
@@ -272,7 +277,7 @@ def _judge_take_off_battery(snapshot: Snapshot, safety: SafetyTuning) -> Verdict
 
 
 def _judge_on_the_floor(snapshot: Snapshot, reading_limits: ReadingLimits) -> Verdict | None:
-    """A refusal unless the down range reads the floor (ADR-0054)."""
+    """A refusal unless the down range reads the floor, else None (ADR-0054)."""
     down = snapshot.range_readings.down
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return Verdict.refused("the down range doesn't read the floor: no distance")
@@ -286,15 +291,12 @@ def _judge_on_the_floor(snapshot: Snapshot, reading_limits: ReadingLimits) -> Ve
 
 
 def _judge_take_off_estimate(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> Verdict:
-    """On the floor, with a fresh, finite velocity uncertainty and velocity estimate (ADR-0101, ADR-0110).
+    """Approved only with a fresh, finite velocity uncertainty and velocity estimate (ADR-0101, ADR-0110).
 
     With flow arriving, the position and velocity estimates must also show the drone still, at the reset
     point (ADR-0054). Without flow, the take-off goes ahead: the initial climb checks the flow at the final
     descent height (ADR-0077).
     """
-    floor_refusal = _judge_on_the_floor(snapshot, reading_limits)
-    if floor_refusal is not None:
-        return floor_refusal
     uncertainty = snapshot.velocity_uncertainty
     if uncertainty is None:
         return Verdict.refused("no velocity uncertainty yet")
@@ -412,7 +414,8 @@ class SafetyEvents:
 
 
 class SafetyLayer:
-    """The only code that sends commands to the drone, apart from the kill switch (ADR-0013).
+    """The only code that sends commands to the drone, apart from the kill switch (ADR-0013) and fault drones,
+    which only pass them on (ADR-0112).
 
     Once the flight end is set, the flight is over: it never resumes, and every
     later request is refused (ADR-0083).
@@ -469,7 +472,8 @@ class SafetyLayer:
         Never once the flight end is set. On the first failure it sets the
         flight end, so the failsafe takes the movement slot: land, whatever the
         drone status says. The adapter decides whether the drone may be flying,
-        which the status alone can't tell (ADR-0039).
+        which the status alone can't tell (ADR-0039). It also keeps the snapshot
+        to judge this tick's requests on, and starts the tick's events empty.
         """
         self._snapshot = snapshot
         # Each tick starts here, so this tick's events start empty.
@@ -528,8 +532,8 @@ class SafetyLayer:
             self._drone.reset_estimate()
 
     def _set_flight_end(self, flight_end_reason: FlightEndReason) -> None:
-        """Ends the flight for `flight_end_reason`, a failsafe's or not: a land takes the movement slot (ADR-0030,
-        ADR-0083)."""
+        """Ends the flight for `flight_end_reason`: a failed safety pre-check, a stop request, or a behavior done
+        while the drone may be flying. A land takes the movement slot (ADR-0030, ADR-0083)."""
         self._flight_end_reason = flight_end_reason
         self._fill(self._movement_slot, Land())
 

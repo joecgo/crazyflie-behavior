@@ -43,7 +43,7 @@ BUFFER_READER_CALLERS = {
 """The telemetry buffer's three readers (ADR-0104)."""
 
 READ_OUTSIDE_SNAPSHOTS = {
-    "latest_status_flags": {
+    "latest_drone_status_flags": {
         f"{ADAPTER}._wait_for_drone_status": "connect()'s first status, before there's a snapshot (ADR-0038)",
         f"{ADAPTER}._log_whether_the_drone_arms_itself": "a bit the drone status doesn't carry (ADR-0037)",
     },

@@ -209,12 +209,12 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: FlightTuning) -> 
     )
     for group in tuning.get_groups():
         lines = "\n".join(
-            _get_tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
+            _format_tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
         )
         logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
 
 
-def _get_tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
+def _format_tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
     override = tuning.get_override_for(group.NAME, name)
     marker = "" if override is None else f" (default {override.default!r})"
     return f"    {name} = {value!r}{marker}"

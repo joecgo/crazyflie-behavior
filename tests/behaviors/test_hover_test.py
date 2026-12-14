@@ -405,13 +405,13 @@ def on_its_tick(time: float, due: float) -> bool:
 def test_with_chirps_it_chirps_on_the_floor_first() -> None:
     safety_layer = SafetyLayerStandIn()
 
-    HoverTest(HOVER_TEST_TUNING, chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    HoverTest(HOVER_TEST_TUNING, should_chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert safety_layer.requests == [Chirp()]
 
 
 def test_with_chirps_it_arms_once_the_floor_wait_is_over() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
 
@@ -420,7 +420,7 @@ def test_with_chirps_it_arms_once_the_floor_wait_is_over() -> None:
 
 
 def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_status_says_landed() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -434,7 +434,9 @@ def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_st
 
 def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flying() -> None:
     """The status lags a landing (glossary: Drone status)."""
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True), landing_lag=8.0)
+    flight = ScriptedFlight(
+        HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), should_chirp=True), landing_lag=8.0
+    )
 
     flight.run(until=60.0)
 
@@ -446,7 +448,7 @@ def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flyin
 
 
 def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -465,7 +467,7 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
 
 
 def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -475,7 +477,7 @@ def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
 
 
 def test_with_chirps_a_full_run_passes() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -484,7 +486,7 @@ def test_with_chirps_a_full_run_passes() -> None:
 
 
 def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog: pytest.LogCaptureFixture) -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), should_chirp=True))
     after_landing = (
         HOVER_TEST_TUNING.floor_chirp_wait + HOVER_TEST_TUNING.landed_chirp_delay / 2
     )  # landed, and the chirp after landing not yet due
@@ -509,10 +511,10 @@ def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
 
 
 def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), should_chirp=True))
     flight.run(until=60.0)
     first_note = flight.buzzer_requests()[-len(CHARGE) - 1]
-    replay = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), chirp=True))
+    replay = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=0.0), should_chirp=True))
     replay.run(until=first_note.time)
 
     replay.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
@@ -521,7 +523,7 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
 
 
 def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_instead_of_catching_up() -> None:
-    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=60.0), chirp=True))
+    flight = ScriptedFlight(HoverTest(replace(HOVER_TEST_TUNING, hover_duration=60.0), should_chirp=True))
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
     take_off = flight.time_of(TakeOff(HOVER_TEST_TUNING.take_off_height))
     late_tick = take_off + 2.5 * HOVER_TEST_TUNING.chirp_period  # two chirps late
@@ -538,7 +540,7 @@ def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_inst
 def test_a_refused_chirp_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="made-up reason")
 
-    is_done = HoverTest(HOVER_TEST_TUNING, chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
+    is_done = HoverTest(HOVER_TEST_TUNING, should_chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert is_done
     assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up reason"]

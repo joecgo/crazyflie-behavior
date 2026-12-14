@@ -55,6 +55,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     )
     parser.add_argument(
         "--chirp",
+        dest="should_chirp",
         action="store_true",
         help=(
             f"chirp on the floor, every {HoverTestTuning().chirp_period:g} s in flight and after landing, "
@@ -65,11 +66,11 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     add_set_option(parser)
     parsed_arguments = parser.parse_args(arguments)
     use_crazyflie: bool = parsed_arguments.crazyflie
-    chirp: bool = parsed_arguments.chirp
+    should_chirp: bool = parsed_arguments.should_chirp
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     hover_tuning = tuning.get_own_group(HoverTestTuning)
-    hover_test = HoverTest(hover_tuning, chirp=chirp)
+    hover_test = HoverTest(hover_tuning, should_chirp=should_chirp)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     shared_tuning = tuning.shared
@@ -82,7 +83,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         f"Hover program, {adapter_name}, hovering {hover_tuning.hover_duration:g} s "
         f"at {hover_tuning.take_off_height:g} m"
     )
-    if chirp:
+    if should_chirp:
         description += ", with chirps"
     if is_take_off_log_enabled:
         description += get_take_off_log_description(use_crazyflie)
