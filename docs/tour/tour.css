@@ -356,6 +356,25 @@ figure.code figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.
 figure.code[data-excerpt] { display: flex; flex-direction: column; }
 figure.code[data-excerpt] figcaption { order: -1; margin: 0 0 0.35rem; }
 figure.code[data-excerpt] figcaption a.src { white-space: normal; overflow-wrap: anywhere; }
+/* On a PC, a code box shows 120 characters a line: a drop-down with code, and a code box of its own in a section,
+   are as wide as that and centred on the page, past the text column if they must be. The width counts 121 of the
+   code font's characters (JetBrains Mono's are 0.6em; one spare for rounding), plus the box's padding and border.
+   Text in such a drop-down keeps the column's measure. Phones, and code in a card, keep their width and scroll. */
+@media (min-width: 900px) {
+  :root { --code-box-120: calc(121 * 0.6 * 0.88em + 1.8rem + 2px); }
+  .stop > details.more:has(figure.code) {
+    --box: min(calc(var(--code-box-120) + 1.8rem + 2px), calc(100vw - 48px));
+    width: var(--box);
+    max-width: none;
+    margin-left: calc(50% - var(--box) / 2);
+  }
+  .stop > details.more:has(figure.code) > .body > :not(figure) { max-width: var(--measure); }
+  .stop > figure.code {
+    --box: min(var(--code-box-120), calc(100vw - 48px));
+    width: var(--box);
+    margin-left: calc(50% - var(--box) / 2);
+  }
+}
 
 /* Pop-overs: glossary terms, and numbers from the code */
 .term, .from-code { border-bottom: 1px dotted var(--ink-3); cursor: help; }
