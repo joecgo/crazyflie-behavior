@@ -8,9 +8,9 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-14 (Pacific)
-- **Last commit:** this page caught up with the tour and backlog work.
-  On pull request #59's branch: ADR-0118 built, with its records.
+- **Date:** 2026-12-15 (Pacific)
+- **Last commit:** pull request #59 merged (`5c27c8c`): ADR-0118 built. On
+  pull request #66's branch: the review checks and this page.
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published, their pins on
   today's code (pull request #56). The portfolio site builds the tour from
@@ -20,9 +20,18 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
-- **ADR-0118:** the mock runs the Crazyflie adapter's take-off and landing
-  (pull request #59, not merged), closing three backlog rows; the vertical
-  controller model is now #202.
+- **ADR-0118 built** (pull request #59, merged 2026-12-15 as `5c27c8c`): the
+  mock runs the Crazyflie adapter's take-off and landing on the fake drone,
+  closing #159, #64 and #122; the vertical controller model is now #202, and
+  the fake drone's 2 s status difference is #203. Joe kept the choices made
+  while building. The fake drone has its own module, `drone/fake_drone.py`,
+  with its `ARCHITECTURE.md` rows and an import fitness function, refuses a
+  move of no duration, and has a glossary row.
+- **Airworthy 1 made simpler for Joe** (pull requests #63, #64 and #65,
+  2026-12-15): the rescue hover is started and hard-killed from the field
+  test app's watch; the unplug probe writes its own log; a log file check
+  prints "go on" or "wait" after each flight, so Joe enters only each
+  flight's landing.
 - **The Airworthy 1 session planned** (pull request #60, Joe, 2026-12-14):
   see "The rest of Airworthy".
 - **Publishing the tour by a pinned commit** (pull request #61, Joe,
@@ -95,6 +104,11 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
+Pull request #66 waits on Joe: review checks for a division by 0
+(`docs/coding-style.md`, `REVIEW.md` Q-60), a new class that should be split
+out (Q-61) and a new object's glossary row (Q-38), from the three things Joe
+found in pull request #59 (M-439 to M-441).
+
 Explain-backs E59, E60 and E61 are
 unanswered (E61 is in pull request #54's packet), and pull request #48's two glossary
 findings still wait for Joe's OK on the text. Two commits on main fail two
@@ -103,7 +117,11 @@ pass): left as they are, Joe's call.
 
 ## Next three
 
-1. The regression flights and the bench test (below), which reach Airworthy.
+1. The Airworthy 1 session: the regression flights and the bench test
+   (below), which reach Airworthy.
+2. Their debrief: the results, and the recordings checked against the text
+   logs (#155).
+3. The next milestone (below).
 
 ## The next milestone
 
