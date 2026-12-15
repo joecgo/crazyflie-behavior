@@ -53,7 +53,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
 | `drone/telemetry_buffer.py` | The latest telemetry: written from any thread, and copied out as a snapshot at the start of each tick, or by `connect()` and `disconnect()`, which run outside the tick loop. Read no other way, apart from `connect()`'s check that every value has arrived. The only lock in the data path (ADR-0007, ADR-0104). |
 | `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, take-off, landing, touchdown, and "may be flying" (ADR-0039). Take-off and landing reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). The adapter's tuning groups are in `adapter_tuning.py` (ADR-0115). Crazyflie-only concepts stop here (ADR-0006). |
-| `drone/mock_adapter.py` | A fake drone with no physics, behind the same interface and the same buffer (ADR-0010, ADR-0011, ADR-0052). |
+| `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
 | `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
 | `behaviors/` | Decisions: a snapshot in, command requests out. Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). |
@@ -76,9 +76,9 @@ of it:
    logic needs no cflib, but it sat in a file that imports cflib, so it could
    only run with cflib present, until ADR-0093 moved it out. This one is
    checkable by the import fitness tests.
-2. **Another module needs it.** The section 7 target has the mock adapter
-   running the Crazyflie adapter's take-off and landing code, which it could
-   not do while the code sat inside `CrazyflieAdapter`.
+2. **Another module needs it.** The mock adapter runs the Crazyflie
+   adapter's take-off and landing code (ADR-0118), which it could not do
+   while the code sat inside `CrazyflieAdapter`.
 3. **It runs on a different thread.** Code called from cflib callbacks and
    code called from the tick should not share a file's worth of private state.
    Putting the cross-thread part in one small module makes what crosses the
@@ -124,7 +124,7 @@ layer, then the drone, then the shared values.
 | `drone/interface.py` | `geometry`, `snapshot`, `tuning` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
 | `drone/crazyflie/` | the four rows above, its own modules, and cflib |
-| `drone/mock_adapter.py` | the same four rows, and `drone/crazyflie/adapter_tuning.py` for the numbers it mimics |
+| `drone/mock_adapter.py` | the same four rows, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118), and `adapter_tuning.py` for the numbers it mimics. **[fitness]** |
 | `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
 | `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors |
 | `recording/` | `snapshot`, `geometry`, `safety` |
@@ -159,6 +159,10 @@ Forbidden:
     importing more than its row above (ADR-0088). **[fitness]**, both.
 11. In the drone package: `time` or `datetime`, so the clock is its only way
     to read time (ADR-0009, ADR-0104). **[fitness]**
+12. A mock adapter command that calls take-off and landing differently from
+    the Crazyflie adapter's: each drone interface method but `connect()` and
+    `disconnect()` uses the same members of `TakeOffAndLanding` in both
+    (ADR-0118). **[fitness]**
 
 ## 5. Timing and threads
 
@@ -259,7 +263,7 @@ the repository until they're decided. Module names are working names.
 | A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open |
 | Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are open |
 | Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
-| The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | An ADR |
+| The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |
 
 During a refactor, structure moves only toward this table, and only for a row
 whose ADR is accepted. A move-only commit changes no behavior, no boundary

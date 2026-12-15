@@ -1,13 +1,16 @@
 # 0118: The mock adapter runs the Crazyflie adapter's take-off and landing code
 
-- **Status:** Proposed. Would close backlog #159, #64 and #122. Would amend
+- **Status:** Accepted. Closes backlog #159, #64 and #122. Amends
   [ADR-0052](0052-the-mock-down-range-follows-its-height.md) (the mock no
-  longer teleports on take-off and landing) and
+  longer teleports on take-off and landing),
   [ADR-0055](0055-take-off-and-landing-update-each-tick.md) (the mock's
-  update runs take-off and landing as well as moving the fake drone).
+  update runs take-off and landing as well as moving the fake drone) and
+  [ADR-0011](0011-mock-models-setpoint-timeout.md) (the motor cut also
+  disarms the fake drone).
 - **Date:** 2026-12-14
-- **Origin:** To fill in when Joe decides. Taking #159 up now was Joe's
-  (2026-12-14); the options and the recommendation are Claude's.
+- **Origin:** AI recommendation accepted: Joe chose A with the straight line
+  (2026-12-14). Taking #159 up now was Joe's; the choices made while
+  building are Claude's, listed below for Joe to cut.
 
 ## Context
 
@@ -58,20 +61,28 @@ the mock's `move_to` and hover too):
 
 ## Decision
 
-Proposed: **A with 1.** A, because B changes safety code to save a copy with
-no decisions in it, and the fitness function catches the copy drifting; B can
+**A with 1.** A, because B changes safety code to save a copy with no
+decisions in it, and the fitness function catches the copy drifting; B can
 come later if it does. 1, because the landing approach's timing and #64's
 climb are what the mock should show.
 
-Choices made while writing, for Joe to confirm:
+Choices made while building, for Joe to cut:
 
 - **The landing at disconnect** stays instant in the mock: it is
   `adapter.py`'s loop, not take-off and landing code.
-- **A relative move** starts from the target of a move under way, else from
-  the drone's position, as the firmware's does (`docs/verified-facts.md`).
+- **A relative move** starts from where the drone is. On the straight line
+  that's where a move under way has got to, which is where the firmware
+  starts one too: from the move's setpoint now (`docs/verified-facts.md`).
+- **The setpoint timeout's motor cut disarms the fake drone**, so take-off
+  and landing's next level setpoint can't start it again: the firmware's
+  free-fall state, simplified.
+- **The fitness function** compares the members of `TakeOffAndLanding` each
+  drone interface method uses, through the private methods it calls. It
+  skips `connect()` and `disconnect()`, whose waits and landing differ, and
+  reads of the latest snapshot, which change nothing.
 - **The firmware's vertical controller** (#84, folded into #159 by PR #56)
   isn't built here. It would go in the fake drone's answer to a level
-  setpoint, and gets a backlog row of its own when #159 closes.
+  setpoint, and has a backlog row of its own (#202).
 
 ## Failure modes
 
@@ -89,11 +100,16 @@ The mock isn't flight code, but a mock run rehearses every session's programs.
 ## Consequences
 
 - `test_mock_adapter.py`'s take-off and landing tests pin the real code's
-  steps on the fake drone; new tests cover #64 and #122. A 0.5 m flight takes
-  about 2 to 3 s more on the mock (the climb after the hand-over and the landing
-  approach), so program tests' real-clock runs
-  ([ADR-0076](0076-program-tests-run-on-the-sim-clock.md)) slow by that much.
+  steps on the fake drone; new tests cover #64 and #122, the straight line,
+  and a final descent's relative move. A 0.5 m flight takes about 2 to 3 s
+  more of simulated time on the mock (the climb after the hand-over and the
+  landing approach). Program tests run on the sim clock
+  ([ADR-0076](0076-program-tests-run-on-the-sim-clock.md)), so the test suite
+  took about 3 s longer.
+- Two fitness functions: the mock imports only `take_off_and_landing.py` and
+  `adapter_tuning.py` from `drone/crazyflie/`, and both adapters call the
+  same take-off and landing members for each command.
 - `ARCHITECTURE.md`: section 2's mock row loses "no physics"; section 4's
   lets the mock import `drone/crazyflie/take_off_and_landing.py`; section 7's
   last row goes.
-- Glossary: *Mock adapter* reworded (proposed in the pull request).
+- Glossary: *Mock adapter* reworded.
