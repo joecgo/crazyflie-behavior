@@ -1,12 +1,12 @@
-# YYYY-MM-DD-airworthy-1-failsafe-low
+# 2026-12-15-airworthy-1-failsafe-high
 
-> Drafted 2026-12-14 by Claude, before flying. Goal and pass criteria are
-> proposals until Joe sets them; observations and results come only from Joe
-> or the recordings.
+> Drafted 2026-12-14 by Claude, before flying; the date is tentative. Goal and
+> pass criteria set by Joe on 2026-12-14 ("as recommended"); observations and
+> results come only from Joe or the recordings.
 
-- **Session:** [Airworthy 1](../sessions/YYYY-MM-DD-airworthy-1.md)
-- **Test:** safety: Failsafe low
-- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night (**Open:** the session doc's "Low light"). Time of day / sunlight: ___
+- **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
+- **Test:** safety: Failsafe high
+- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
 - **Git commit:** `<hash>` (must be committed before flying)
 - **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
 - **Firmware / cflib:** ___ / 0.1.34
@@ -14,9 +14,9 @@
 ## Goal and pass criteria
 *Written before flying.*
 
-- Goal: the failsafe lands the drone from the initial climb. No regression from First flight 6, where it landed 7 cm from
+- Goal: the failsafe lands the drone after a hover of about 3 s at 0.5 m. No regression from First flight 6, where it landed 7 cm from
   the mark.
-- Pass if (**Open:** Joe sets it; proposed from First flight 6's): the fault
+- Pass if (Joe, 2026-12-14, First flight 6's): the fault
   fires, the drone lands and its motors stop, within 15 cm of the mark, exit
   code 0.
   - [ ] `FAULT INJECTED: battery voltage forged`
@@ -34,7 +34,7 @@
 
 ## During the test
 
-- [ ] `.venv\Scripts\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at climb`
+- [ ] `.venv\Scripts\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover`
 
 ## Flights
 

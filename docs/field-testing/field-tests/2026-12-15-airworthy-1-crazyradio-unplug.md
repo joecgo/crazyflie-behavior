@@ -1,10 +1,10 @@
-# YYYY-MM-DD-airworthy-1-crazyradio-unplug
+# 2026-12-15-airworthy-1-crazyradio-unplug
 
-> Drafted 2026-12-14 by Claude, before flying. Goal and pass criteria are
-> proposals until Joe sets them; observations and results come only from Joe
-> or the recordings.
+> Drafted 2026-12-14 by Claude, before flying; the date is tentative. Goal and
+> pass criteria set by Joe on 2026-12-14 ("as recommended"); observations and
+> results come only from Joe or the recordings.
 
-- **Session:** [Airworthy 1](../sessions/YYYY-MM-DD-airworthy-1.md)
+- **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** calibration: Bench, with no drone: the Crazyradio unplug probe (backlog #193)
 - **Environment:** the desk, with only the Crazyradio plugged in and nothing else using the radio. Time of day / sunlight: not needed
 - **Git commit:** `<hash>` (must be committed before flying)

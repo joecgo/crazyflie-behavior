@@ -1,12 +1,12 @@
-# YYYY-MM-DD-airworthy-1-hover
+# 2026-12-15-airworthy-1-hover
 
-> Drafted 2026-12-14 by Claude, before flying. Goal and pass criteria are
-> proposals until Joe sets them; observations and results come only from Joe
-> or the recordings.
+> Drafted 2026-12-14 by Claude, before flying; the date is tentative. Goal and
+> pass criteria set by Joe on 2026-12-14 ("as recommended"); observations and
+> results come only from Joe or the recordings.
 
-- **Session:** [Airworthy 1](../sessions/YYYY-MM-DD-airworthy-1.md)
+- **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** flight: Hover, at 0.5 m for 5 s: flight 1 the hardware check, flight 2 the regression hover with chirps
-- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night (**Open:** the session doc's "Low light"). Time of day / sunlight: ___
+- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
 - **Git commit:** `<hash>` (must be committed before flying)
 - **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
 - **Firmware / cflib:** ___ / 0.1.34
@@ -18,11 +18,11 @@
   log before the measured flights.
 - Goal, flight 2 (*Airworthy* goal 5): no regression from First flight 6's
   hovers, which landed 8-10 cm from the mark at 0.3 m/s.
-- Pass if (**Open:** Joe sets it; proposed from First flight 6's): flight 2
+- Pass if (Joe, 2026-12-14, First flight 6's): flight 2
   takes off, hovers 5 s at 0.5 m, chirps, and lands within 15 cm of the mark,
   exit code 0. Flight 1 has no pass or fail: if the hover thrust is over about
-  44,500 or M1 is more than about 5% above or below M3 (**Open:** First flight
-  6's proposed limits), the measured flights wait.
+  44,500 or M1 is more than about 5% above or below M3 (First flight 6's
+  proposed limits, set by Joe on 2026-12-14), the measured flights wait.
 - Simulator prediction, if simulated: none (the mock adapter has no physics).
 
 ## Pre-flight checklist
@@ -37,11 +37,11 @@
 
 - [ ] Flight 1, the hardware check: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=5 --take-off-log`
 - [ ] Hover thrust and M1-M3 balance read from flight 1's log before test 3
-- [ ] Flight 2, the regression hover, after both failsafes: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --chirp --set hover_test.hover_duration=5`
+- [ ] Flight 2, the regression hover, after both failsafes: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --chirp --set hover_test.hover_duration=5 --take-off-log`
 
-The hover lasts 10 s unless `--set` says otherwise. **Open:** whether flight 2
-also runs `--take-off-log`, as First flight 6's hovers did (backlog #87's
-risk, accepted then).
+The hover lasts 10 s unless `--set` says otherwise. Both flights run
+`--take-off-log`, as First flight 6's hovers did (Joe, 2026-12-14); backlog
+#87's risk is accepted knowingly again.
 
 ## Flights
 

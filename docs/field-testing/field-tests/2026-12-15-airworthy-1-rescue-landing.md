@@ -1,12 +1,12 @@
-# YYYY-MM-DD-airworthy-1-rescue-landing
+# 2026-12-15-airworthy-1-rescue-landing
 
-> Drafted 2026-12-14 by Claude, before flying. Goal and pass criteria are
-> proposals until Joe sets them; observations and results come only from Joe
-> or the recordings.
+> Drafted 2026-12-14 by Claude, before flying; the date is tentative. Goal and
+> pass criteria set by Joe on 2026-12-14 ("as recommended"); observations and
+> results come only from Joe or the recordings.
 
-- **Session:** [Airworthy 1](../sessions/YYYY-MM-DD-airworthy-1.md)
+- **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** safety: Rescue landing ([ADR-0038](../../decisions/0038-connecting-to-a-flying-drone.md)), first time on hardware
-- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night (**Open:** the session doc's "Low light"). Time of day / sunlight: ___
+- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
 - **Git commit:** `<hash>` (must be committed before flying)
 - **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
 - **Firmware / cflib:** ___ / 0.1.34
@@ -16,7 +16,7 @@
 
 - Goal (#105): the rescue landing lands a drone a stopped program left
   hovering. Built, never flown (planned in sessions 4 to 6).
-- Pass if (**Open:** Joe sets it; proposed): the program connects to the
+- Pass if (Joe, 2026-12-14): the program connects to the
   flying drone, lands it with the normal landing and its motors stop, exit
   code 0. The landing distance is recorded, with no pass or fail on it.
 - Simulator prediction, if simulated: none (the mock adapter has no physics).
@@ -32,9 +32,12 @@
 
 ## During the test
 
-- [ ] Start a long hover: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=60`
-- [ ] Once it hovers, stop the program so it doesn't land (**Open:** how; see the session doc's "Before the session")
-- [ ] The drone still hovering, run the rescue landing: `.venv\Scripts\python -m crazyflie_behavior.programs.rescue_landing --crazyflie`
+- [ ] Joe starts a long hover from a terminal, not a run button: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=60`
+- [ ] Claude, in a Claude Code session on the laptop, finds the hover program's process ids at once and tells Joe it's ready (see the session doc's "The rescue landing's set-up")
+- [ ] Joe waits for "Hover test: at 0.50 m. Hovering for 60 s", then about 5 s more, so the drone is in the high-level hold, and says "kill the hover"
+- [ ] Claude runs `taskkill /F` on those process ids only, and nothing else
+- [ ] The drone still hovering, Joe runs the rescue landing: `.venv\Scripts\python -m crazyflie_behavior.programs.rescue_landing --crazyflie`
+- [ ] Fallback, only if the kill can't be done: Joe pulls the Crazyradio during the hold, and the session doc's "Fallback: pulling the Crazyradio" says what comes next
 - [ ] If it fails with "Still missing: position estimate" (or "velocity estimate"), or can't bring the drone down: something soft under it, then `.venv\Scripts\python tools\emergency_stop.py`
 
 ## Flights
@@ -49,6 +52,7 @@
 - Landing from the mark, left or right (cm): ___
 - Exit code (PyCharm's Run window): ___
 - Seconds between stopping the hover program and starting the rescue landing: ___
+- How the hover program was stopped (the kill, or the fallback's pulled Crazyradio): ___
 
 ## Observations
 What happened, especially anything surprising. Include numbers.
