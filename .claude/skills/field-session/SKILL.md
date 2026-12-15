@@ -40,9 +40,9 @@ waits for `/debrief`, unless the user asks for it.
      recommendation marked. What the user doesn't set stays marked
      **Open**, never filled in.
    - One variable changes per session. If the plan changes two, say so.
-   - The pre-flight checklist: the template's, minus what the user flies
-     without (no geofence, soft landing patch or video). A line the user may
-     not do, ask about rather than drop.
+   - No every-flight checks (Joe, 2026-12-15): only a test's own set-up,
+     such as a soft surface or a terminal ready, goes in its steps. Per
+     flight, the test log asks for the landing distance and the exit code.
 2. **How the last flight ended** (M-151). The newest log in `logs/` whose
    program line, near the top, says "the Crazyflie", not "the mock adapter"
    (mock runs write their logs there too). Its
@@ -54,8 +54,8 @@ waits for `/debrief`, unless the user asks for it.
    `tools/`: a result is only worth something if it traces to its code. If
    code is uncommitted, list it and ask; commit only on the user's yes, with
    the `Co-Authored-By: Claude` trailer and the noreply author
-   (`CLAUDE.local.md`, "Git"). Write the hash in the session doc and each
-   test log.
+   (`CLAUDE.local.md`, "Git"). The hash isn't written in the docs: each
+   flight's recording carries it (ADR-0088).
 4. **The code review, one line.** If anything under `src/` or `tools/`
    changed between the last "Reviewed up to" in `REVIEW.md`'s review log and
    the commit to fly, say so in one line and suggest the user's code review
@@ -93,7 +93,7 @@ waits for `/debrief`, unless the user asks for it.
 7. **Before each run.** The user's terminal is back at its prompt
    (`read_terminal`): a program still waiting to connect holds the radio,
    and the next one times out opening the link (session 6, 14:43). The
-   checklist's lines for this flight are done. Then the user clicks the run
+   test's set-up lines for this flight, if any, are done. Then the user clicks the run
    button. The user starts every program on the drone: the terminal tool
    sends Ctrl-C before the link opens, so Claude never starts one.
 8. **After each flight, before the next.**

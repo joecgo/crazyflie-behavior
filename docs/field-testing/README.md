@@ -1,6 +1,6 @@
 # Field testing
 
-> **Status, updated 2026-11-14:** a vertical slice: two rooms (the living
+> **Status, updated 2026-12-15:** a vertical slice: two rooms (the living
 > room and the kitchen), working toward hide-and-seek. Pass criteria are light for now. First
 > hardware session on 2026-11-04 ([First flight 1](sessions/2026-11-04-first-flight-1.md)):
 > the Bench; Failsafe high with the forged fault; a 60 s Hover through the
@@ -48,6 +48,10 @@
 > because the firmware restarts the controller's trim when the level final
 > descent starts, and a landing target needs 25 cm clear in every direction
 > ([ADR-0073](../decisions/0073-landing-drift-accepted-25-cm-clearance.md)).
+> From [Airworthy 1](sessions/2026-12-15-airworthy-1.md) on, test logs have
+> no every-flight checks: each flight notes its landing distance and exit
+> code, and the battery and commit are read from its recording (Joe,
+> 2026-12-15).
 
 Real flights are where the design gets proven or broken. This folder is the
 record: every field test gets a test log and every session a session doc,
@@ -60,8 +64,8 @@ room", is the portfolio story.
 
 ```
    ┌─► Plan ──► Rehearse ──► Fly ──► Record ──► Analyze ──┐
-   │   (goal,    (mock run,    (follow    (telemetry,  (prediction vs
-   │   checklist) sim if used) checklist)  video, notes) real, surprises)
+   │   (goal,    (mock run,    (follow    (recording,  (prediction vs
+   │   steps)     sim if used) steps)      notes)       real, surprises)
    └──────────────── Change: code, sim model, or ADR ◄────┘
 ```
 
@@ -71,8 +75,10 @@ room", is the portfolio story.
    on the commit that will fly, and listed in the session doc's *Before the
    session*; if any code changes after them, they run again. A simulator run
    is optional.
-3. **Fly.** Follow the pre-flight checklist. One variable changes per session.
-4. **Record.** Telemetry logs, video, and notes written during the session, not after.
+3. **Fly.** Follow each test log's steps. One variable changes per session.
+4. **Record.** The program writes each run's recording and log. Per flight,
+   the operator notes only the landing distance from the mark and the exit
+   code, during the session, not after.
 5. **Analyze.** Compare with what was predicted. When the simulator was used,
    the **sim-to-real gap** is the most interesting thing to write about.
 6. **Change.** Fix code, improve the simulator's noise and drift model from the
