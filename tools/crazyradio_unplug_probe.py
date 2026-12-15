@@ -99,7 +99,9 @@ class _Probe:
                 kind, duration_ms = self._timed(name, call)
                 count += 1
                 if kind != last_kind:
-                    self._say(f"t={time.monotonic() - self._start_s:6.2f} s  call {count}  {kind} ({duration_ms:.0f} ms)")
+                    self._say(
+                        f"t={time.monotonic() - self._start_s:6.2f} s  call {count}  {kind} ({duration_ms:.0f} ms)"
+                    )
                     last_kind = kind
 
     def _timed(self, name: str, call: Callable[[], Any]) -> tuple[str, float]:

@@ -44,7 +44,7 @@ def test_each_line_goes_to_the_terminal_and_the_log(probe: ModuleType, tmp_path:
     assert console.getvalue() == "t=  1.02 s  call 3  read: returned 0 bytes (2 ms)\n\n"
 
 
-def test_nothing_is_printed_past_the_log(probe: ModuleType) -> None:
+def test_nothing_is_printed_past_the_log() -> None:
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
     printed = [
         node.lineno
