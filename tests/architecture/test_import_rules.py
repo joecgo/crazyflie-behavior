@@ -495,6 +495,17 @@ def test_the_mock_imports_only_cflib_free_modules_from_the_crazyflie_package() -
     assert offenders == []
 
 
+def test_the_fake_drone_imports_only_geometry_from_the_project() -> None:
+    """ARCHITECTURE.md section 4: the mock adapter's fake drone needs only `Vector3` from the project (ADR-0118)."""
+    offenders = sorted(
+        name
+        for name in imported_modules(DRONE_ROOT / "fake_drone.py")
+        if imports_any_of(name, ["crazyflie_behavior"]) and name != "crazyflie_behavior.geometry"
+    )
+
+    assert offenders == []
+
+
 def test_the_import_scanner_sees_real_imports() -> None:
     """Guards the fitness functions themselves: if the scanner silently found
     nothing, every rule above would pass for the wrong reason."""
@@ -503,6 +514,7 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert imports_any(CRAZYFLIE_ADAPTER_ROOT / "adapter.py", ["cflib"])
     assert imports_any(PACKAGE_ROOT / "timing" / "clock.py", ["time"])
     assert imports_any(PACKAGE_ROOT / "drone" / "mock_adapter.py", ["crazyflie_behavior.drone"])
+    assert imports_any(DRONE_ROOT / "fake_drone.py", ["crazyflie_behavior.geometry"])
     assert imports_any(TICK_LOOP, ["crazyflie_behavior.timing"])
     assert imports_any(TICK_STEP, [RECORDING_PACKAGE])
     assert imports_any(RECORDING_ROOT / "recorder.py", ["crazyflie_behavior.snapshot"])
