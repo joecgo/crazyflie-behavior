@@ -274,3 +274,13 @@ it was found.
   or declare the rule on each method with a decorator and a fitness function
   that checks it's there, as `@after_first_snapshot` does
   ([ADR-0105](decisions/0105-commands-declare-the-first-snapshot-rule-with-a-decorator-and-disconnects-waits-measure-dt.md)).
+- **A division by a value that can be 0.** A duration, a speed, a count or
+  a tuning value can be 0 (a tuning change, a test's tuning, an empty list),
+  and the division then raises in the middle of a tick, far from the cause.
+  Refuse it where it enters: the method that takes the value raises
+  `ValueError` naming it, as both adapters' `move_to` refuse a duration of 0
+  or less ("Move duration must be positive"). A tuning value with an
+  override range keeps its `lowest` above 0 instead (ADR-0116). Where 0 is a
+  valid input, handle it before the division and say what it means. Found in
+  the fake drone's high-level move, which divided by its duration unchecked
+  (Joe, 2026-12-15).

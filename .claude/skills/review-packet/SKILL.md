@@ -73,6 +73,9 @@ the packet: say so, as step 1 does, and let the user choose.
       project files it imports.
    2. **What changed.** Two plain lines per file in the reading order, with
       its ADR, under the same rule against a bare "the same". Then one line naming the ADRs the range adds or amends.
+      Then one line for each new class or module-level object: whether it
+      stays in its module by ARCHITECTURE.md's "When to split a module"
+      (`REVIEW.md` Q-61).
    3. **New log messages**, each beside the condition that prints it.
    4. **New and changed tests**, by name, grouped by file. The user reads
       them as a spec.

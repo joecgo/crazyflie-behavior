@@ -78,11 +78,17 @@ file, a line, the claim, and what it costs if it stays.
    (`docs/coding-style.md`): an everyday word in its ordinary sense isn't a
    term, a word its one docstring explains needs no glossary row, and a gap
    between a name and its code that its docstring explains isn't a finding.
+   Each new class, module or other object the docs or comments name needs a
+   glossary row of its own (`REVIEW.md` Q-38), and each new class or
+   module-level object is checked against ARCHITECTURE.md's "When to split a
+   module" (Q-61).
 5. **Failure handling.** For each failure or refusal the changed code handles,
    say whether it stops, retries or carries on, and check that against the
    rules. Most code follows ADR-0020: keep going when it's safe, fail safe
    when it isn't, and always log. A behavior written for a field test chooses
-   its own rule and says which in its docstring (ADR-0033).
+   its own rule and says which in its docstring (ADR-0033). Check each new
+   division too: can its divisor be 0, and is that refused where the value
+   enters (Q-60)?
 6. **The checklist.** Read `REVIEW.md` now, since it grows with every review.
    Find the sections for the touched paths in the map at its top, and walk
    only those. If a touched path matches no row, stop and ask. Name each
