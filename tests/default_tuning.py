@@ -44,7 +44,10 @@ class MockAdapterWithDefaults(MockAdapter):
 
     def __init__(self, clock: Clock, *, take_over_flight: bool = False) -> None:
         super().__init__(
-            clock, take_off_and_landing_tuning=TAKE_OFF_AND_LANDING_TUNING, take_over_flight=take_over_flight
+            clock,
+            reading_limits=READING_LIMITS,
+            take_off_and_landing_tuning=TAKE_OFF_AND_LANDING_TUNING,
+            take_over_flight=take_over_flight,
         )
 
 

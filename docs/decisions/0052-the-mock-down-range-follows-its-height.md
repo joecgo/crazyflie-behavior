@@ -1,6 +1,6 @@
 # 0052: The mock adapter's down range follows its height
 
-- **Status:** Accepted. Closes backlog #34.
+- **Status:** Accepted. Closes backlog #34. Amended by [ADR-0118](0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md) (2026-12-14): the mock no longer teleports on take-off and landing; its fake drone flies each high-level move in a straight line.
 - **Date:** 2026-11-06
 - **Origin:** AI recommendation accepted: #34's first option, with the floor reading and the test override.
 

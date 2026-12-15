@@ -12,8 +12,9 @@ from tests.default_tuning import (
     MockAdapterWithDefaults,
 )
 
+from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone.mock_adapter import FLOOR_HEIGHT, MockAdapter
+from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs import failsafe as failsafe_module
 from crazyflie_behavior.programs.failsafe import main
