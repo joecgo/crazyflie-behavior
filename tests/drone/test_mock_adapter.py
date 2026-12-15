@@ -11,14 +11,8 @@ from tests.default_tuning import (
 )
 
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
-from crazyflie_behavior.drone.mock_adapter import (
-    FLOOR_DOWN_RANGE,
-    FLOOR_HEIGHT,
-    SETPOINT_CUT_MOTORS_AFTER,
-    SETPOINT_LEVEL_OUT_AFTER,
-    TAKEN_OVER_HEIGHT,
-    MockAdapter,
-)
+from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT, SETPOINT_CUT_MOTORS_AFTER, SETPOINT_LEVEL_OUT_AFTER
+from crazyflie_behavior.drone.mock_adapter import FLOOR_DOWN_RANGE, TAKEN_OVER_HEIGHT, MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import (
     DroneStatus,

@@ -18,7 +18,8 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.behaviors.behavior import Behavior
 from crazyflie_behavior.behaviors.hover_test import HoverTest
-from crazyflie_behavior.drone.mock_adapter import FLOOR_HEIGHT, MockAdapter
+from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
+from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.recording.encoding import RequestAndVerdict

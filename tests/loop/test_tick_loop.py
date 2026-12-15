@@ -18,7 +18,7 @@ from typing import NamedTuple
 import pytest
 from tests.default_tuning import TICK_TUNING
 
-from crazyflie_behavior.drone.mock_adapter import SETPOINT_CUT_MOTORS_AFTER
+from crazyflie_behavior.drone.fake_drone import SETPOINT_CUT_MOTORS_AFTER
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.timing.clock import Clock, SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
