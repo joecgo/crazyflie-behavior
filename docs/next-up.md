@@ -9,16 +9,30 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** the regression flights' session drafted (Airworthy 1).
+- **Last commit:** this page caught up with the tour and backlog work.
   Uncommitted: none.
-- **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
-  came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
-  hang) is merged. A draft pull request moves the overview's, chapter 1's and
-  chapter 2's pins to today's code and reads tuning fields by group name;
-  nothing publishes until Joe previews it.
+- **The tour:** chapters 1 to 3 are done and published, their pins on
+  today's code (pull request #56). The portfolio site builds the tour from
+  `docs/tour/` at the commit in its `crazyflie-project-tour.commit`, so
+  publishing is changing that commit (pull request #61; portfolio pull
+  request #4).
 
 ## Done last
 
+- **The Airworthy 1 session planned** (pull request #60, Joe, 2026-12-14):
+  see "The rest of Airworthy".
+- **Publishing the tour by a pinned commit** (pull request #61, Joe,
+  2026-12-14): the tour-writing skill says so; no more hand copies.
+- **Six "needed by" values** (pull request #57, Joe, 2026-12-14): every
+  backlog row's "Needed by" is one of six, with its own trigger after a colon
+  where it adds something; the backlog's intro names them.
+- **Tour catch-up and backlog cleanup** (pull request #56, Joe, 2026-12-14):
+  the pins moved to today's code (#180); `tools/tour_numbers.py` reads tuning
+  fields by group name and the pop-ups show setting names (#198); the
+  lost-link strip splits in two on a phone (#188); the old tour branch's
+  leftovers brought to main (#189). Removed without fixing: #13, #14, #28,
+  #62, #96, #107, #109, #118, #156, #173, #174, #197; #84 folded into #159;
+  #8, #70 and #83 re-dated.
 - **#183, the one-way imports out of `drone/` and `safety/`** (Joe,
   2026-12-14): an added line in ADR-0008, `ARCHITECTURE.md` rule 9 now
   [fitness], and two tests in `tests/architecture/test_import_rules.py`,
@@ -85,8 +99,9 @@ pass): left as they are, Joe's call.
 
 ## Next three
 
-1. The mock runs the real take-off and landing code (#159, needs an ADR;
-   it also answers #64 and #122).
+1. The mock runs the real take-off and landing code (#159; it also answers
+   #64 and #122). ADR-0118 and its build are in draft pull request #59,
+   not merged yet.
 
 2. The regression flights and the bench test (below), which reach Airworthy.
 
