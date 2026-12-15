@@ -37,6 +37,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-15 | ~1.5 | Airworthy | **ADR-0118 merged, and review checks.** Pull request #59 merged: Joe's five review picks built (a move on the floor starts an armed fake drone; the 2 s status difference is #203; glossary *High-level move*), the fake drone moved to `drone/fake_drone.py` with its `ARCHITECTURE.md` rows and an import fitness function, a guard against a move of no duration, and glossary *Fake drone*. Pull request #66: review checks for a division by 0 (Q-60, `coding-style.md`), a new class that should be split out (Q-61, also in the review packet) and a new object's glossary row (Q-38), from M-439 to M-441; the next-up brief refreshed. The log file check gets no glossary row (#68). |
 | 2026-12-14 | ~6.75 | Airworthy | **Review fixes and tour chapter 3.** Chapter 3, the tick (pull requests #50 to #52); pull request #49's 31 findings fixed, with the mock's level-out and floor (ADR-0011); #54 and #55 reviewed and closed; backlog row 201 dropped, `ARCHITECTURE.md` unchanged; ADR-0102's reason corrected; the adapter's surviving bug plants judged, no new tests (row 190). **Later:** the Airworthy 1 session drafted (pull request #60); one-way imports (row 183); tour pins and backlog cleanup (#56, #57, #61); ADR-0118 built in pull request #59 (closes #159, #64 and #122; the vertical controller model is row 202); the field test remote's watch app and bridge set up. |
 | 2026-12-13 | ~2.5 | Airworthy | **Function names after the UE coding standard.** Tuning helpers renamed from pull request #46's comments; the Names rule and its verb list, 44 functions renamed (#199); pull request #48's review findings fixed; `get_yes_or_no` renamed `format_yes_or_no`; #46, #47 and #48 closed. |
 | 2026-12-11 | ~3.75 | Airworthy | **Tuning groups passed in, and `--set`.** The recording reader refuses any format version but its own (ADR-0034, amended); deferred explain-backs moved to the review queue. Decided ADR-0116 (a tuning value is overridden per run with `--set GROUP.NAME=VALUE`, only within its override range; `--take-off-height` and `--hover-seconds` gone) and built it with ADR-0115's phase 2 in one change: each tuning group a frozen dataclass beside its owner, passed in through constructors, the safety layer and the adapter sharing one `ReadingLimits`. Project review at high: five small findings, all fixed. |
@@ -202,5 +203,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~84.25 |
-| **Total** | **~164.0** |
+| Airworthy | ~85.75 |
+| **Total** | **~165.5** |
