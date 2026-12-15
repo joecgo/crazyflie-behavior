@@ -9,8 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** backlog row 183 closed: the one-way import rules get
-  their fitness functions. Uncommitted: none.
+- **Last commit:** on pull request #59's branch, ADR-0118's records: the
+  backlog, the work log and this page. Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
   hang) is merged. A draft pull request moves the overview's, chapter 1's and
@@ -18,6 +18,9 @@ move the item, renumber "Next three", and update "Last commit" and
   nothing publishes until Joe previews it.
 
 ## Done last
+- **ADR-0118:** the mock runs the Crazyflie adapter's take-off and landing
+  (pull request #59, not merged), closing three backlog rows; the vertical
+  controller model is now #202.
 
 - **#183, the one-way imports out of `drone/` and `safety/`** (Joe,
   2026-12-14): an added line in ADR-0008, `ARCHITECTURE.md` rule 9 now
@@ -85,10 +88,7 @@ pass): left as they are, Joe's call.
 
 ## Next three
 
-1. The mock runs the real take-off and landing code (#159, needs an ADR;
-   it also answers #64 and #122).
-
-2. The regression flights and the bench test (below), which reach Airworthy.
+1. The regression flights and the bench test (below), which reach Airworthy.
 
 ## The next milestone
 
