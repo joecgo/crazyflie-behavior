@@ -91,8 +91,8 @@ def test_both_adapters_call_the_same_take_off_and_landing_members_for_each_comma
     assert differences == {}
 
 
-def test_the_forwarding_scanner_sees_real_forwarding() -> None:
-    """Guards the fitness function itself: if the scanner silently found nothing, the rule above would pass for the
+def test_the_fitness_function_finds_real_calls_to_take_off_and_landing() -> None:
+    """Guards the fitness function itself: if it silently found nothing, the rule above would pass for the
     wrong reason."""
     crazyflie = members_used_by_each_method(find_class(CRAZYFLIE_ADAPTER, "CrazyflieAdapter"))
     assert {"cancel_landing", "log_if_ignored_while_crossing_the_bad_flow_zone"} <= crazyflie["move_to"]

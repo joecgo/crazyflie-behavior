@@ -10,7 +10,9 @@
 - **Date:** 2026-12-14
 - **Origin:** AI recommendation accepted: Joe chose A with the straight line
   (2026-12-14). Taking #159 up now was Joe's; the choices made while
-  building are Claude's, listed below for Joe to cut.
+  building were Claude's, and Joe kept them all after the review of pull
+  request #59 (2026-12-14), with the move on the floor and the known
+  difference below.
 
 ## Context
 
@@ -66,7 +68,7 @@ decisions in it, and the fitness function catches the copy drifting; B can
 come later if it does. 1, because the landing approach's timing and #64's
 climb are what the mock should show.
 
-Choices made while building, for Joe to cut:
+Choices made while building, kept by Joe (2026-12-14):
 
 - **The landing at disconnect** stays instant in the mock: it is
   `adapter.py`'s loop, not take-off and landing code. Whether to land is
@@ -83,6 +85,13 @@ Choices made while building, for Joe to cut:
   drone interface method uses, through the private methods it calls. It
   skips `connect()` and `disconnect()`, whose waits and landing differ, and
   reads of the latest snapshot, which change nothing.
+- **A move on the floor** (`move_to`, or take-off and landing's own
+  moves) starts an armed fake drone's motors, as the firmware's `go_to`
+  does (ADR-0039); a disarmed one stays put.
+- **One known difference:** the fake drone's status stops saying flying the
+  moment its motors stop, where the drone's keeps saying flying for about
+  2 s (ADR-0032). It has a backlog row (#203), needed only if something
+  reads the status in those 2 s.
 - **The firmware's vertical controller** (#84, folded into #159 by PR #56)
   isn't built here. It would go in the fake drone's answer to a level
   setpoint, and has a backlog row of its own (#202).

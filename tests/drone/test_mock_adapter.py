@@ -588,6 +588,24 @@ def test_a_high_level_move_reaches_its_target_at_the_end_of_its_duration_and_hol
     assert xyz(position_of(snapshot_now(drone))) == pytest.approx((1.0, 0.0, 0.5))
 
 
+@pytest.mark.parametrize("is_armed", [True, False])
+def test_a_move_on_the_floor_starts_the_motors_only_of_an_armed_drone_as_on_the_drone(is_armed: bool) -> None:
+    # The firmware's go_to spins up an armed drone's motors on the floor (ADR-0039); a disarmed one stays put.
+    clock = SimClock()
+    drone = MockAdapterWithDefaults(clock)
+    drone.connect()
+    update_from_a_new_snapshot(drone)
+    if is_armed:
+        drone.arm()
+
+    drone.move_to(Vector3(0.0, 0.0, 0.5), duration=1.0)
+    tick(drone, clock, 2.0)
+
+    snapshot = snapshot_now(drone)
+    assert status_of(snapshot).is_flying == is_armed
+    assert position_of(snapshot).z == pytest.approx(0.5 if is_armed else FLOOR_HEIGHT)
+
+
 def test_move_to_rejects_a_non_positive_duration_as_a_bug() -> None:
     drone = flying_drone(SimClock())
 

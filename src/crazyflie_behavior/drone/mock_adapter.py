@@ -9,8 +9,11 @@ flow below a height) or cut the flow with `cut_flow`: the velocity uncertainty i
 The fake drone has no physics. A setpoint moves it at once at the setpoint's speed (`set_velocity`, and the level
 setpoints of the initial climb and the final descent), and a high-level move (`move_to`, hover, and take-off and
 landing's own moves) flies a straight line at constant speed over the move's duration, then holds its target
-(ADR-0118). It flies only while its motors run: a level setpoint starts them on an armed drone, and the other
-setpoints and moves are ignored on the floor. The estimate reset is ignored while the drone may be flying, as in the
+(ADR-0118). It flies only while its motors run: a level setpoint or a high-level move starts them on an armed drone,
+as on the drone (ADR-0039), and a velocity setpoint is ignored on the floor.
+
+One known difference (backlog #203): its status stops saying flying the moment its motors stop, where the drone's
+keeps saying flying for about 2 s (ADR-0032). The estimate reset is ignored while the drone may be flying, as in the
 Crazyflie adapter.
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's
@@ -151,9 +154,11 @@ class _FakeDrone:
         self._last_level_setpoint_time = self._get_time()
 
     def go_to(self, position: Vector3, duration: float) -> None:
-        """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream."""
-        if not self.is_flying:
+        """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream. It starts
+        the motors of an armed drone on the floor, as on the drone (ADR-0039)."""
+        if not self.is_armed:
             return
+        self.is_flying = True
         self._move = _HighLevelMove(start=self.position, target=position, starts_at=self._get_time(), duration=duration)
         self.velocity = self._move.compute_velocity(self._get_time())
         self._last_velocity_setpoint_time = None
