@@ -82,7 +82,10 @@ class FakeDrone:
 
     def go_to(self, position: Vector3, duration: float) -> None:
         """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream. It starts
-        the motors of an armed drone on the floor, as on the drone (ADR-0039)."""
+        the motors of an armed drone on the floor, as on the drone (ADR-0039). A duration of 0 or less is a bug, as
+        in both adapters' `move_to`: the line's position divides by it."""
+        if duration <= 0.0:
+            raise ValueError(f"Move duration must be positive: {duration}")
         if not self.is_armed:
             return
         self.is_flying = True
