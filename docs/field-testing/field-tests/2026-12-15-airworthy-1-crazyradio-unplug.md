@@ -9,7 +9,7 @@
 - **Environment:** the desk, with only the Crazyradio plugged in and nothing else using the radio. Time of day / sunlight: not needed
 - **Git commit:** read from the first line of each pull's probe log at the debrief
 - **Hardware:** Crazyradio only; no drone
-- **Firmware / cflib:** ___ / 0.1.34
+- **Firmware / cflib:** read from the probe log at the debrief (Claude)
 
 ## Goal and pass criteria
 *Written before flying.*

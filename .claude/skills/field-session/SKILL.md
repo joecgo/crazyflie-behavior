@@ -42,7 +42,18 @@ waits for `/debrief`, unless the user asks for it.
    - One variable changes per session. If the plan changes two, say so.
    - No every-flight checks (Joe, 2026-12-15): only a test's own set-up,
      such as a soft surface or a terminal ready, goes in its steps. Per
-     flight, the test log asks for the landing distance and the exit code.
+     flight, the test log asks for the landing distance and has an exit code
+     line, which the field test app fills when the run ends.
+   - Nothing for the user to read or fill in but the landing (Joe,
+     2026-12-15: "i wont be looking through logs, i always expect claude or
+     a script to do it"). No step or pass criterion asks the user to read a
+     log or the console, and no blank asks for a version, a battery number,
+     a time of day or anything else a log or recording holds: Claude fills
+     those at the debrief. Where the next flight depends on a log (the
+     hardware check, a confirmed touchdown), the step runs
+     `.venv\Scripts\python -m crazyflie_behavior.programs.log_file_check`,
+     which prints go on or wait; if a test needs a check it can't do, say so
+     and propose adding it to that program.
 2. **How the last flight ended** (M-151). The newest log in `logs/` whose
    program line, near the top, says "the Crazyflie", not "the mock adapter"
    (mock runs write their logs there too). Its
@@ -62,7 +73,8 @@ waits for `/debrief`, unless the user asks for it.
    (`CLAUDE.md`'s review points). It's not a gate (W10). If the user flies
    without one, the session doc's "Before the session" records it as their
    call, as session 6's does.
-5. **Mock runs.** Offer them. On a yes, run each test's program with the
+5. **Mock runs.** The user can run them all with the field test app's Run
+   all mocks, which ticks each that exits 0. Otherwise offer them. On a yes, run each test's program with the
    PowerShell tool on the commit to fly: the command without `--crazyflie`,
    each to completion. A mock run catches a plain bug at the desk; it can't
    predict the flight (the mock adapter has no physics). Report them as mock

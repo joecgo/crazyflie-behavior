@@ -2,10 +2,10 @@
 
 - **Session:** [{milestone} {session#}](../sessions/YYYY-MM-DD-{milestone}-{session#}.md)
 - **Test:** calibration: Bench | Sensor characterization · safety: Failsafe low | Failsafe high | Safety validation · flight: Hover | Mapping run | Hide-and-seek
-- **Environment:** [{environment}](../environments/{environment}.md), {location}, {lighting setup}. Time of day / sunlight: ___
+- **Environment:** [{environment}](../environments/{environment}.md), {location}, {lighting setup}
 - **Git commit:** read from each flight's recording at the debrief ([ADR-0088](../../decisions/0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md))
-- **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger, battery #
-- **Firmware / cflib:** {firmware version} / {cflib version}
+- **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger
+- **Firmware / cflib, battery:** read from the logs and recordings at the debrief (Claude)
 
 ## Goal and pass criteria
 *Written before flying.*
@@ -19,7 +19,10 @@
 soft surface, a terminal) lists it here as its first step. No every-flight
 checks (Joe, 2026-12-15): the program refuses a take-off on a low battery
 ([ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-and records every run by itself.*
+and records every run by itself. Nothing for the operator to read in a log
+or the console (Joe, 2026-12-15): where a log has to answer something before
+the next flight, a step runs `.venv\Scripts\python -m crazyflie_behavior.programs.log_file_check`,
+which prints go on or wait.*
 
 - [ ]
 
@@ -31,9 +34,13 @@ and records every run by itself.*
 
 ### Measured by Joe
 
+*The landing is the operator's only entry. The field test app fills the exit
+code when the run ends; Claude fills one it can't (a killed run, a terminal
+run) from the log at the debrief.*
+
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
-- Exit code (the watch offers it): ___
+- Exit code (the field test app fills it when the run ends): ___
 
 ## Post-flight notes
 *From the recording, at the debrief, not at the drone.*
