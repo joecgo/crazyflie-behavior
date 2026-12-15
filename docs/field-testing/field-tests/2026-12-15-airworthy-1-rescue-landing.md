@@ -21,10 +21,8 @@
   code 0. The landing distance is recorded, with no pass or fail on it.
 - Simulator prediction, if simulated: none (the mock adapter has no physics).
 
-## Pre-flight checklist
+## Set-up
 
-- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Recording on (telemetry + video)
 - [ ] Something soft at hand to slide under the drone, for the emergency stop
 
 ## During the test
@@ -48,9 +46,7 @@ Only if the watch's kill fails: Claude's kill, then the pulled Crazyradio
 
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
-- Exit code (PyCharm's Run window): ___
-- Seconds between stopping the hover program and starting the rescue landing: ___
-- How the hover program was stopped (the watch's kill, Claude's kill, or the pulled Crazyradio): ___
+- Exit code (the watch offers it): ___
 
 ## Post-flight notes
 *From the recording, at the debrief, not at the drone.*

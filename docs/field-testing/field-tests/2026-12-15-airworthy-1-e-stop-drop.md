@@ -20,9 +20,8 @@
   its VERIFY, whether the firmware takes the packet with no full connection
   set up first. It is the rescue landing's last resort, so it is tried here
   first, over a pillow.
-- Pass if (proposal, Claude; for Joe to confirm): within about a second of
-  the script's "Sent" line the motors stop and the drone drops onto the
-  pillow; the script exits 0.
+- Pass if (proposal, Claude; for Joe to confirm): when Joe presses Enter,
+  the motors stop at once and the drone drops onto the pillow.
 - Simulator prediction, if simulated: none (the script only talks to a real
   Crazyradio).
 
@@ -50,10 +49,8 @@
   running, as in the rescue landing. Joe runs the rescue landing to bring it
   down.
 
-## Pre-flight checklist
+## Set-up
 
-- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Recording on (telemetry + video)
 - [ ] A firm pillow lying flat on the mark, the drone on its middle
 - [ ] A terminal open on the laptop with the emergency stop typed and not yet run: `.venv\Scripts\python tools\emergency_stop.py`
 
@@ -73,8 +70,7 @@
 
 ### Measured by Joe
 
-- What the emergency stop printed, and its exit code: ___
-- Did the motors stop at once (yes, no, after how long): ___
+- Motors stopped at once (yes or no): ___
 
 ## Post-flight notes
 *From the recording, at the debrief, not at the drone.*

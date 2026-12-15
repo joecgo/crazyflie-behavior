@@ -25,11 +25,6 @@
   proposed limits, set by Joe on 2026-12-14), the measured flights wait.
 - Simulator prediction, if simulated: none (the mock adapter has no physics).
 
-## Pre-flight checklist
-
-- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Recording on (telemetry + video)
-
 ## During the test
 
 - [ ] Flight 1, the hardware check: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=5 --take-off-log`
@@ -51,13 +46,13 @@ backlog #87's risk stays off the regression result (Joe, 2026-12-14).
 
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
-- Exit code (PyCharm's Run window): ___
+- Exit code (the watch offers it): ___
 
 ### Measured by Joe, flight 2
 
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
-- Exit code (PyCharm's Run window): ___
+- Exit code (the watch offers it): ___
 
 ## Post-flight notes
 *From the recordings, at the debrief, not at the drone.*

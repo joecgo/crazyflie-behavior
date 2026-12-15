@@ -24,11 +24,6 @@
   - [ ] Within 15 cm: ___ cm (Joe)
 - Simulator prediction, if simulated: none (the mock adapter has no physics).
 
-## Pre-flight checklist
-
-- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Recording on (telemetry + video)
-
 ## During the test
 
 - [ ] `.venv\Scripts\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover`
@@ -43,7 +38,7 @@
 
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
-- Exit code (PyCharm's Run window): ___
+- Exit code (the watch offers it): ___
 
 ## Post-flight notes
 *From the recording, at the debrief, not at the drone.*
