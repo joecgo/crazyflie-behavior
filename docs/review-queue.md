@@ -15,6 +15,12 @@ how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
 - 2026-12-14, [ADR-0102](decisions/0102-connect-raises-while-a-link-is-still-open.md), `src/crazyflie_behavior/drone/crazyflie/adapter.py:142`: the reason the link check comes first is corrected, in the ADR and the comment (my call, #187).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `src/crazyflie_behavior/drone/mock_adapter.py:115`: the mock runs `TakeOffAndLanding` on a fake drone that flies each high-level move in a straight line (my call: A with the straight line, from the AI's options).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `src/crazyflie_behavior/drone/mock_adapter.py:242`: the setpoint timeout's motor cut also disarms the fake drone (Claude's detail, my call to keep it, 2026-12-14).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `src/crazyflie_behavior/drone/mock_adapter.py:201`: the landing at disconnect stays instant (Claude's detail, my call to keep it, 2026-12-14).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `tests/architecture/test_adapter_rules.py:20`: the forwarding fitness function skips `connect()`, `disconnect()` and reads of the snapshot (Claude's detail, my call to keep it, 2026-12-14).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `src/crazyflie_behavior/drone/mock_adapter.py:156`: a move on the floor starts an armed fake drone's motors, as on the drone (my call, from the review of pull request #59).
+- 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md): the fake drone's status stops saying flying at once when its motors stop, a known difference listed as backlog #203 (my call, from the review of pull request #59).
 
 ## Project reviews
 

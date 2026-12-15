@@ -10,6 +10,7 @@ move the item, renumber "Next three", and update "Last commit" and
 
 - **Date:** 2026-12-14 (Pacific)
 - **Last commit:** this page caught up with the tour and backlog work.
+  On pull request #59's branch: ADR-0118 built, with its records.
   Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published, their pins on
   today's code (pull request #56). The portfolio site builds the tour from
@@ -19,6 +20,9 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## Done last
 
+- **ADR-0118:** the mock runs the Crazyflie adapter's take-off and landing
+  (pull request #59, not merged), closing three backlog rows; the vertical
+  controller model is now #202.
 - **The Airworthy 1 session planned** (pull request #60, Joe, 2026-12-14):
   see "The rest of Airworthy".
 - **Publishing the tour by a pinned commit** (pull request #61, Joe,
@@ -99,11 +103,7 @@ pass): left as they are, Joe's call.
 
 ## Next three
 
-1. The mock runs the real take-off and landing code (#159; it also answers
-   #64 and #122). ADR-0118 and its build are in draft pull request #59,
-   not merged yet.
-
-2. The regression flights and the bench test (below), which reach Airworthy.
+1. The regression flights and the bench test (below), which reach Airworthy.
 
 ## The next milestone
 

@@ -73,16 +73,16 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 33 | 122 |
+| communication | 33 | 123 |
 | testing | 4 | 57 |
 | process | 14 | 81 |
-| **Total** | **79** | **361** |
+| **Total** | **79** | **362** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 99 |
+| said-without-checking | 100 |
 | how-I-work | 71 |
 | records-ahead-of-code | 54 |
 | weak-test | 46 |
@@ -115,6 +115,7 @@ times so far).
 | M-441 | 2026-12-15 | The fake drone divided by a move's duration without checking it | design | weak-test | Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0 |
 | M-440 | 2026-12-15 | The fake drone stayed inside the mock adapter's file, though the split tests pointed out | design | how-I-work | Q-61 |
 | M-439 | 2026-12-15 | The fake drone had no glossary row | communication | vocabulary | Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone |
+| M-438 | 2026-12-14 | The proposed ADR-0118 said a relative move starts from the target of a move under way | communication | said-without-checking | working rule 1: a fact about the firmware is checked in the facts register first, or said to be unchecked |
 | M-437 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | M-436 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
 | [M-435](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
@@ -784,6 +785,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-438, 2026-12-14: The proposed ADR-0118 said a relative move starts from the target of a move under way
+
+- **What happened:** ADR-0118's proposal said the firmware starts a relative `go_to` "from the target of a move under way". `docs/verified-facts.md` says it starts from the move's setpoint now, where the move has got to. Found while building the fake drone, before Joe relied on it; the accepted ADR says where the move has got to, which the straight line gives as the drone's position.
+- **Caught at:** building the fake drone's `go_to_relative` against the facts register.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 1: a fact about the firmware is checked in the facts register first, or said to be unchecked.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-434, 2026-12-14: A choice dialog miscounted the plants and offered "notes" without saying where
 

@@ -87,7 +87,10 @@ def make_drone(
             is_take_off_log_enabled=is_take_off_log_enabled,
         )
     return MockAdapter(
-        clock, take_off_and_landing_tuning=shared_tuning.take_off_and_landing, take_over_flight=take_over_flight
+        clock,
+        reading_limits=shared_tuning.reading_limits,
+        take_off_and_landing_tuning=shared_tuning.take_off_and_landing,
+        take_over_flight=take_over_flight,
     )
 
 
