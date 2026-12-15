@@ -37,11 +37,11 @@
 
 - [ ] Flight 1, the hardware check: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=5 --take-off-log`
 - [ ] Hover thrust and M1-M3 balance read from flight 1's log before test 3
-- [ ] Flight 2, the regression hover, after both failsafes: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --chirp --set hover_test.hover_duration=5 --take-off-log`
+- [ ] Flight 2, the regression hover, after both failsafes: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --chirp --set hover_test.hover_duration=5`
 
-The hover lasts 10 s unless `--set` says otherwise. Both flights run
-`--take-off-log`, as First flight 6's hovers did (Joe, 2026-12-14); backlog
-#87's risk is accepted knowingly again.
+The hover lasts 10 s unless `--set` says otherwise. Only the hardware
+check runs `--take-off-log`; the regression hover flies without it, so
+backlog #87's risk stays off the regression result (Joe, 2026-12-14).
 
 ## Flights
 
