@@ -7,7 +7,7 @@
 - **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** calibration: Bench, with no drone: the Crazyradio unplug probe (backlog #193)
 - **Environment:** the desk, with only the Crazyradio plugged in and nothing else using the radio. Time of day / sunlight: not needed
-- **Git commit:** read from the probe's output or `git log` at the debrief
+- **Git commit:** read from the first line of each pull's probe log at the debrief
 - **Hardware:** Crazyradio only; no drone
 - **Firmware / cflib:** ___ / 0.1.34
 
@@ -39,11 +39,10 @@ one runs from PyCharm or a terminal.
 |---|---|---|---|---|
 | 1 | | | | |
 
-### Seen by Joe
+### The probe's lines
 
-- Pull 1, the probe's lines after "unplug now": ___
-- Pull 2, the probe's lines after "unplug now": ___
-- Pull 3, the probe's lines after "unplug now": ___
+Read at the debrief from each pull's probe log in `logs/`
+(`<date>_<time>_crazyradio_unplug_probe.log`), not copied by hand.
 
 ## Observations
 What happened, especially anything surprising. Include numbers.
