@@ -69,24 +69,24 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 8 | 34 |
+| design | 10 | 34 |
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 32 | 122 |
+| communication | 33 | 122 |
 | testing | 4 | 57 |
 | process | 14 | 81 |
-| **Total** | **76** | **361** |
+| **Total** | **79** | **361** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 99 |
-| how-I-work | 70 |
+| how-I-work | 71 |
 | records-ahead-of-code | 54 |
-| weak-test | 45 |
-| vocabulary | 41 |
+| weak-test | 46 |
+| vocabulary | 42 |
 | environment | 25 |
 | recommendation | 21 |
 | message-misstates-outcome | 21 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-441 | 2026-12-15 | The fake drone divided by a move's duration without checking it | design | weak-test | Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0 |
+| M-440 | 2026-12-15 | The fake drone stayed inside the mock adapter's file, though the split tests pointed out | design | how-I-work | Q-61 |
+| M-439 | 2026-12-15 | The fake drone had no glossary row | communication | vocabulary | Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone |
 | M-437 | 2026-12-02 | A tour mock-up paired `take_snapshot()` with `log.add_config()`, as if one called the other | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | M-436 | 2026-12-01 | A hero drawing's range-beam animation lost to an older rule with the same specificity | testing | said-without-checking | the project-tour skill's check step: look at a new animation at several moments, not one still |
 | [M-435](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
@@ -554,6 +557,33 @@ times so far).
 ---
 
 ## Mistakes I had to point out
+
+### M-441, 2026-12-15: The fake drone divided by a move's duration without checking it
+
+- **What happened:** pull request #59's fake drone (ADR-0118) found its place on a high-level move by dividing by the move's duration, with no check. Both adapters' `move_to` refuse a duration of 0 or less, but take-off and landing sends its own moves straight to the fake drone, so a tuning of 0 s for one of them would have raised in a tick. The guard was added in `2faac38`.
+- **Caught at:** my questions on pull request #59, 2026-12-15.
+- **Kind:** design.
+- **Pattern:** weak-test.
+- **Guard:** Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0.
+- **Takeaway:** a division needs its divisor refused where it enters, as the adapters' `move_to` already did.
+
+### M-440, 2026-12-15: The fake drone stayed inside the mock adapter's file, though the split tests pointed out
+
+- **What happened:** pull request #59 built the fake drone as `_FakeDrone` inside `mock_adapter.py`. It has its own state that the mock reaches through a few calls, and it changes when the firmware model changes, two of ARCHITECTURE.md's "When to split a module" tests (ADR-0074). The split was asked for after the review and done in `4490897`.
+- **Caught at:** my questions on pull request #59, 2026-12-15.
+- **Kind:** design.
+- **Pattern:** how-I-work.
+- **Guard:** Q-61.
+- **Takeaway:** each new class is checked against the split tests while it's built, not after.
+
+### M-439, 2026-12-15: The fake drone had no glossary row
+
+- **What happened:** pull request #59 named the fake drone in docstrings, ADR-0118 and the Mock adapter and Clock rows, but gave it no row of its own, against CLAUDE.md's rule to propose a term before using it. Q-38 asks about terms in new names and comments, but `/project-review` walks only "Fakes and the real drone" for `mock_adapter.py`, so Q-38 wasn't asked. The row was added in `3a5e03d`.
+- **Caught at:** my questions on pull request #59, 2026-12-15.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone. The ladder's third step would be a mechanism; none is cheap for a term the code doesn't name, so the question stays.
+- **Takeaway:** a thing the docs talk about by name needs its own row, even when it's only a part.
 
 ### M-428, 2026-12-13: Local names that said how a value was got, against the Names rule
 

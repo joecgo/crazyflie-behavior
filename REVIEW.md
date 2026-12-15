@@ -21,7 +21,7 @@ A review walks only the sections for the paths it touches:
 | `programs/` | Failures; Time; How I run things; Rules and records |
 | `recording/` | Failures; Rules and records |
 | `analysis/` (repository root) | Rules and records |
-| `drone/mock_adapter.py`, test fakes | Fakes and the real drone |
+| `drone/mock_adapter.py`, `drone/fake_drone.py`, test fakes | Fakes and the real drone; Rules and records |
 | `tests/` | Rules and records (the questions about tests) |
 | docs only | Rules and records |
 
@@ -144,7 +144,9 @@ A review walks only the sections for the paths it touches:
 - **Q-37.** Does each test an ADR lists say what the code does at that value
   (approves, refuses, skips a check), as its branches read? (M-141)
 - **Q-38.** Does every term in a new name or comment appear in the glossary, even one
-  that other docs already use? Does its definition still match the code? (M-028, M-031, M-131, M-379)
+  that other docs already use? Does its definition still match the code? Does each new
+  class, module or other object that docs and comments talk about by name (the fake
+  drone) have a row of its own, not only a mention inside another term's row? (M-028, M-031, M-131, M-379, M-439)
 - **Q-39.** A record that says a decision is built ("now runs", "already"): were its
   code and its test found, not taken from the ADR's status? (M-152)
 - **Q-40.** Does each new glossary row agree with its ADR, including the risks the ADR
@@ -200,6 +202,15 @@ A review walks only the sections for the paths it touches:
   "Patterns to avoid" in `docs/coding-style.md`: check once where every call
   already passes, or declare the rule with a decorator and a fitness function.
   (My review of pull request #35, ADR-0105)
+- **Q-60.** Each division: can its divisor be 0? A duration, a speed, a count
+  or a tuning value can be. Is it refused where it enters (a `ValueError`
+  naming it, or an override range whose `lowest` is above 0), as "Patterns to
+  avoid" in `docs/coding-style.md` says? (M-441)
+- **Q-61.** Each new class or module-level object: does any of ARCHITECTURE.md's
+  "When to split a module" tests (section 2) say it belongs in a module of its
+  own? Most often: it has its own state that the rest of the file reaches
+  through a few calls, or it changes for a different reason. A split adds the
+  module's rows to ARCHITECTURE.md. (M-440)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.
