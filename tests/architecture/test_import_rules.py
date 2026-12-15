@@ -457,6 +457,19 @@ def test_the_recording_package_imports_only_the_snapshot_the_geometry_and_the_sa
     assert offenders == []
 
 
+def test_the_mock_imports_only_cflib_free_modules_from_the_crazyflie_package() -> None:
+    """ADR-0118: the mock runs the Crazyflie adapter's take-off and landing, which is free of cflib (ADR-0093), and
+    takes the numbers it mimics from the adapter's tuning. Nothing else of the Crazyflie adapter."""
+    allowed = [f"crazyflie_behavior.drone.crazyflie.{name}" for name in ["take_off_and_landing", "adapter_tuning"]]
+    offenders = sorted(
+        name
+        for name in imported_modules(PACKAGE_ROOT / "drone" / "mock_adapter.py")
+        if imports_any_of(name, ["crazyflie_behavior.drone.crazyflie"]) and name not in allowed
+    )
+
+    assert offenders == []
+
+
 def test_the_import_scanner_sees_real_imports() -> None:
     """Guards the fitness functions themselves: if the scanner silently found
     nothing, every rule above would pass for the wrong reason."""

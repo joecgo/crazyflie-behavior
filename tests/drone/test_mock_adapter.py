@@ -147,6 +147,40 @@ def test_take_off_climbs_level_to_the_final_descent_height_then_moves_up_to_its_
     assert position_of(snapshot_now(drone)).x == 0.0
 
 
+def test_a_take_off_while_flying_climbs_to_the_new_height() -> None:
+    # As on the Crazyflie: a high-level climb from where the drone is (backlog #64, ADR-0118).
+    clock = SimClock()
+    drone = flying_drone(clock, height=0.5)
+
+    drone.take_off(0.8)
+    for _ in range(60):
+        tick(drone, clock)
+
+    assert height_now(drone) == 0.8
+
+
+def test_a_take_off_without_a_down_range_climbs_until_the_time_limit_then_lands() -> None:
+    # The initial climb ends by the down range, so without it the climb's time limit lands the drone (backlog #122,
+    # ADR-0077, ADR-0118).
+    clock = SimClock()
+    drone = armed_drone(clock)
+    drone.set_range_reading(RangeDirection.DOWN, RangeReading.invalid())
+
+    drone.take_off(0.8)
+    heights: list[float] = []
+    for _ in range(400):
+        tick(drone, clock)
+        heights.append(height_now(drone))
+        if not status_of(snapshot_now(drone)).is_flying:
+            break
+    else:
+        pytest.fail("the drone never landed")
+
+    climbed = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit
+    assert max(heights) == pytest.approx(FLOOR_HEIGHT + climbed, abs=CLIMB_STEP)
+    assert heights[-1] == FLOOR_HEIGHT
+
+
 @pytest.mark.parametrize("height", [0.0, 0.1, TAKE_OFF_AND_LANDING_TUNING.final_descent_height])
 def test_take_off_to_the_final_descent_height_or_below_is_a_bug(height: float) -> None:
     drone = MockAdapterWithDefaults(SimClock())
@@ -235,6 +269,38 @@ def test_land_moves_down_to_the_final_descent_height_then_descends_level_to_the_
     # The landing approach and the final descent move a little each tick: the drone never jumps.
     assert all(-(APPROACH_STEP * 1.05) <= step <= 0.0 for step in steps_between(TAKEN_OVER_HEIGHT, heights))
     assert heights[-1] == FLOOR_HEIGHT
+
+
+def test_the_landing_approach_ends_when_the_down_range_reaches_the_final_descent_height() -> None:
+    # The fake drone moves down on the approach's line, so the down range, not the move's end, starts the final
+    # descent, as on the Crazyflie (ADR-0068, ADR-0118). It decides from a snapshot a tick old.
+    clock = SimClock()
+    drone = flying_drone(clock)
+
+    drone.land()
+    tick_into_the_final_descent(drone, clock)
+
+    down_range = down_range_of(snapshot_now(drone))
+    assert down_range is not None
+    final_descent_height = TAKE_OFF_AND_LANDING_TUNING.final_descent_height
+    assert final_descent_height - 2 * APPROACH_STEP * 1.05 < down_range <= final_descent_height
+
+
+def test_a_final_descent_without_a_down_range_moves_down_from_where_the_landing_approach_ended() -> None:
+    # Without a down range, the landing approach ends at its time limit and the final descent is one relative
+    # high-level move down: it starts from where the drone holds the approach's target (ADR-0118).
+    clock = SimClock()
+    drone = flying_drone(clock)
+    drone.set_range_reading(RangeDirection.DOWN, RangeReading.invalid())
+
+    drone.land()
+    tick_into_the_final_descent(drone, clock)
+    height_at_the_start = height_now(drone)
+    tick(drone, clock)
+
+    tuning = TAKE_OFF_AND_LANDING_TUNING
+    assert height_at_the_start == pytest.approx(tuning.final_descent_height - tuning.landing_approach_aim_below)
+    assert height_now(drone) == pytest.approx(height_at_the_start - DESCENT_STEP)
 
 
 def test_land_during_the_initial_climb_descends_level_from_where_it_is() -> None:
@@ -460,6 +526,23 @@ def test_hover_stops_the_drone_where_it_is() -> None:
     tick(drone, clock, 1.0)
 
     assert position_of(snapshot_now(drone)) == Vector3(0.0, 0.0, 0.5)
+
+
+def test_a_high_level_move_reaches_its_target_at_the_end_of_its_duration_and_holds_it() -> None:
+    # A straight line at a steady speed: the firmware's move is a smooth curve, but it also ends on time (ADR-0118).
+    clock = SimClock()
+    drone = flying_drone(clock)
+
+    drone.move_to(Vector3(1.0, 0.0, 0.5), duration=2.0)
+    tick(drone, clock, 1.0)
+    halfway = position_of(snapshot_now(drone))
+    tick(drone, clock, 1.0)
+    at_the_end = position_of(snapshot_now(drone))
+    tick(drone, clock, 3.0)
+
+    assert xyz(halfway) == pytest.approx((0.5, 0.0, 0.5))
+    assert xyz(at_the_end) == pytest.approx((1.0, 0.0, 0.5))
+    assert xyz(position_of(snapshot_now(drone))) == pytest.approx((1.0, 0.0, 0.5))
 
 
 def test_move_to_rejects_a_non_positive_duration_as_a_bug() -> None:
