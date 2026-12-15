@@ -9,8 +9,9 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-14 (Pacific)
-- **Last commit:** on pull request #59's branch, ADR-0118's records: the
-  backlog, the work log and this page. Uncommitted: none.
+- **Last commit:** the regression flights' session drafted (Airworthy 1).
+  On pull request #59's branch: ADR-0118 built, with its records.
+  Uncommitted: none.
 - **The tour:** chapters 1 to 3 are done and published; chapter 3 (the tick)
   came in pull requests 50 to 52. Pull request #53 (chapter 3's wording on a
   hang) is merged. A draft pull request moves the overview's, chapter 1's and
@@ -18,6 +19,7 @@ move the item, renumber "Next three", and update "Last commit" and
   nothing publishes until Joe previews it.
 
 ## Done last
+
 - **ADR-0118:** the mock runs the Crazyflie adapter's take-off and landing
   (pull request #59, not merged), closing three backlog rows; the vertical
   controller model is now #202.
@@ -105,6 +107,10 @@ After "Next three", in this order:
   flown on hardware (part of #105), and the Crazyradio unplug bench test
   (#193). Passing them reaches Airworthy. Their debrief checks the recordings
   and drops the snapshot line (#155).
+- Their session is planned as
+  [Airworthy 1](field-testing/sessions/2026-12-15-airworthy-1.md), on
+  2026-12-15 (tentative), with a test log per test. Joe set its pass criteria
+  and choices on 2026-12-14; the commit to fly and the mock runs come next.
 
 ## Last reviewed
 
