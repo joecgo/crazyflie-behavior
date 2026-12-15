@@ -161,8 +161,8 @@ Forbidden:
     to read time (ADR-0009, ADR-0104). **[fitness]**
 12. A mock adapter command that calls take-off and landing differently from
     the Crazyflie adapter's: each drone interface method but `connect()` and
-    `disconnect()` uses the same members of `TakeOffAndLanding` in both
-    (ADR-0118). **[fitness]**
+    `disconnect()` uses the same set of members of `TakeOffAndLanding` in
+    both, not counting reads of the latest snapshot (ADR-0118). **[fitness]**
 
 ## 5. Timing and threads
 

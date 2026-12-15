@@ -13,7 +13,8 @@ landing's own moves) flies a straight line at constant speed over the move's dur
 setpoints and moves are ignored on the floor. The estimate reset is ignored while the drone may be flying, as in the
 Crazyflie adapter.
 
-`update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, under the command it's following, then
+`update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's
+following, then
 runs take-off and landing's update, and streams every value again. So a snapshot shows the drone as it was at the end
 of the previous tick (ADR-0055). The update takes its time from the snapshot, and the commands after it take theirs
 from the same snapshot, as the Crazyflie adapter's do (ADR-0104).
@@ -34,7 +35,9 @@ The room is empty: every range reading but the down one is out of range (clear) 
 down range reads the drone's height, never less than its reading on the floor (ADR-0052). Like a real drone, it
 streams every value again each tick, until a test makes it go quiet with `stop_telemetry`.
 
-`disconnect()` lands a flying drone at once, where the Crazyflie adapter lands it from snapshots of its own (ADR-0118).
+`disconnect()` lands at once a drone that take-off and landing counts as airborne, where the Crazyflie adapter lands it
+from snapshots of its own (ADR-0118). `connect()` refuses a drone still in the air unless it takes over the flight, as
+the Crazyflie adapter does (ADR-0038).
 
 A test can lose the link with `lose_link`: from then on `take_snapshot()` raises, as the Crazyflie adapter's does, and
 so does `disconnect()` if no snapshot has (ADR-0084, ADR-0086). A command sent after that still moves or stops the
@@ -95,7 +98,7 @@ class _HighLevelMove:
     start: Vector3
     target: Vector3
     starts_at: float
-    """When it was sent, by the time of the snapshot its command decided from."""
+    """When it was sent: the time of the tick's snapshot, which every command takes (ADR-0104)."""
     duration: float
 
     def compute_position(self, time: float) -> Vector3:
@@ -157,8 +160,9 @@ class _FakeDrone:
         self._last_level_setpoint_time = None
 
     def go_to_relative(self, offset: Vector3, duration: float, *, linear: bool = False) -> None:
-        """A high-level move by `offset` from where the drone is: on a straight line that's where a move under way
-        has got to, which the firmware starts from too. Every move here is a straight line, so `linear` changes
+        """A high-level move by `offset` from the fake drone's position now, which during a move is the point it has
+        reached on that move's line. The firmware also starts a relative move from the point its move under way has
+        reached. Every move here is a straight line, so `linear` (the firmware's straight-line option) changes
         nothing."""
         self.go_to(self.position + offset, duration)
 
@@ -205,7 +209,7 @@ class _FakeDrone:
     # --- Moving on by a tick ---------------------------------------------------
 
     def move_on(self, time: float, dt: float) -> None:
-        """Move on to `time`, `dt` after the previous call, under the command being followed."""
+        """Move on to `time`, `dt` after the previous call, under the setpoint or high-level move being followed."""
         self._time = time
         self._apply_setpoint_timeout(time)
         if not self.is_flying:
@@ -241,7 +245,8 @@ class _FakeDrone:
 
     def _cut_the_motors(self) -> None:
         """The setpoint timeout's motor cut. It disarms too, so take-off and landing's next level setpoint can't start
-        the motors again: the firmware's free-fall state, simplified."""
+        the motors again. On the drone, the setpoint timeout puts the supervisor in a state that keeps the motors off
+        whatever arrives; disarming is the mock's simple version of that."""
         self.is_armed = False
         self._drop_to_floor()
 
@@ -363,6 +368,11 @@ class MockAdapter(DroneInterface):
         if self._is_connected:
             raise RuntimeError("Already connected: call disconnect() first, also after a lost link.")
         self.command_log.append("connect")
+        if self._fake_drone.is_flying and not self._take_over_flight:
+            # As the Crazyflie adapter refuses it (ADR-0038).
+            raise RuntimeError(
+                "The drone is still flying: run the rescue landing, or wait a few seconds if it just landed."
+            )
         self._is_connected = True
         self._build_take_off_and_landing_and_streaks()
         if self._take_over_flight:
@@ -379,8 +389,9 @@ class MockAdapter(DroneInterface):
             if not self._is_lost_link_raised:
                 self._raise_if_the_link_is_lost()
             return
-        if self._fake_drone.is_flying:
-            # The Crazyflie adapter lands from snapshots of its own and waits for touchdown; the mock lands at once.
+        if self._take_off_and_landing.is_airborne:
+            # Decided as the Crazyflie adapter decides. It lands from snapshots of its own and waits for touchdown;
+            # the mock lands at once.
             self.command_log.append("land")
             self._fake_drone.land_at_once()
             self._publish_state()  # the last telemetry, so a test can see where the drone ended up
@@ -512,9 +523,9 @@ class MockAdapter(DroneInterface):
         return dataclasses.replace(copy, may_be_flying=self._take_off_and_landing.may_be_flying(copy))
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        """Moves the fake drone by the snapshot's `dt`, under the command it's following, then moves a take-off or
-        landing under way on by one tick, and streams every value (ADR-0055, ADR-0118). The buzzer commands sent since
-        the last call reach the fake buzzer. Commands may run from now on (ADR-0104)."""
+        """Moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's following, then
+        moves a take-off or landing under way on by one tick, and streams every value (ADR-0055, ADR-0118). The buzzer
+        commands sent since the last call reach the fake buzzer. Commands may run from now on (ADR-0104)."""
         self._deliver_buzzer_writes()
         self._fake_drone.move_on(snapshot.time, snapshot.dt)
         self._take_off_and_landing.update(snapshot)
@@ -528,8 +539,8 @@ class MockAdapter(DroneInterface):
             raise ConnectionError("The radio link to the drone was lost: the mock adapter lost it on cue")
 
     def _log_closing_after_the_lost_link(self) -> None:
-        # The Crazyflie adapter's lines.
-        if self._fake_drone.is_flying:
+        # The Crazyflie adapter's lines, judged as it judges them: on the snapshot the latest update was given.
+        if self._take_off_and_landing.may_be_flying(self._take_off_and_landing.snapshot):
             logger.error(
                 "Closing without landing: the link is lost and the drone may still be flying. "
                 "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."

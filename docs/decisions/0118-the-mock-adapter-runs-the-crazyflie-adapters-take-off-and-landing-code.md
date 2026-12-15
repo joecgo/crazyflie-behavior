@@ -69,7 +69,10 @@ climb are what the mock should show.
 Choices made while building, for Joe to cut:
 
 - **The landing at disconnect** stays instant in the mock: it is
-  `adapter.py`'s loop, not take-off and landing code.
+  `adapter.py`'s loop, not take-off and landing code. Whether to land is
+  decided as `adapter.py` decides it, by take-off and landing's "airborne",
+  and `connect()` refuses a drone still in the air, as `adapter.py` does
+  (ADR-0038).
 - **A relative move** starts from where the drone is. On the straight line
   that's where a move under way has got to, which is where the firmware
   starts one too: from the move's setpoint now (`docs/verified-facts.md`).
@@ -89,7 +92,9 @@ Choices made while building, for Joe to cut:
 The mock isn't flight code, but a mock run rehearses every session's programs.
 
 - **A forward that drifts:** a test passes on the mock that would fail on
-  the drone. Guarded by the fitness function in A.
+  the drone. Guarded by the fitness function in A, which compares the set of
+  members each command uses: it can't see their order, a call made only on
+  some branch, or which send reaches the fake drone.
 - **A fake drone kinder than the drone:** the straight line arrives on time,
   where the drone trails its move. The real rules still run (the down range
   ends the landing approach; touchdown stops the motors); only their timing

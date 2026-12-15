@@ -1,5 +1,6 @@
 import itertools
 import math
+from dataclasses import replace
 
 import pytest
 from tests.default_tuning import (
@@ -9,6 +10,7 @@ from tests.default_tuning import (
     safety_layer_with_defaults,
 )
 
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.mock_adapter import (
     FLOOR_DOWN_RANGE,
     FLOOR_HEIGHT,
@@ -36,6 +38,13 @@ CLIMB_MOVE_STEP = TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed * TICK
 """Meters climbed per tick in the high-level climb to the take-off height, at most."""
 APPROACH_STEP = TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed * TICK
 """Meters descended per tick in the landing approach, about: the snapshot it's planned from is a tick old."""
+FASTER_APPROACH = replace(
+    TAKE_OFF_AND_LANDING_TUNING, landing_approach_speed=2.0 * TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
+)
+"""Take-off and landing with a landing approach faster than the final descent, so a test can tell the two apart by
+their speed: by default both are 0.3 m/s."""
+FASTER_APPROACH_STEP = FASTER_APPROACH.landing_approach_speed * TICK
+"""Meters descended per tick in `FASTER_APPROACH`'s landing approach, about."""
 
 
 def tick(drone: MockAdapter, clock: SimClock, dt: float = TICK) -> None:
@@ -79,9 +88,11 @@ def skip_to_a_whole_second(clock: SimClock) -> None:
     clock.sleep_until(math.floor(clock.now()) + 1.0)
 
 
-def flying_drone(clock: SimClock, height: float = 0.5) -> MockAdapter:
+def flying_drone(
+    clock: SimClock, height: float = 0.5, tuning: TakeOffAndLandingTuning = TAKE_OFF_AND_LANDING_TUNING
+) -> MockAdapter:
     """A drone that took off and has reached `height`."""
-    drone = MockAdapterWithDefaults(clock)
+    drone = MockAdapter(clock, reading_limits=READING_LIMITS, take_off_and_landing_tuning=tuning)
     drone.connect()
     update_from_a_new_snapshot(drone)
     drone.arm()
@@ -99,7 +110,8 @@ def steps_between(start_height: float, heights: list[float]) -> list[float]:
 
 
 def tick_into_the_final_descent(drone: MockAdapter, clock: SimClock) -> None:
-    """Tick until the drone descends level at the final descent speed."""
+    """Tick until the drone descends at the final descent speed. The drone needs `FASTER_APPROACH`: with the
+    default tuning, the landing approach can fly at that speed too."""
     for _ in range(100):
         tick(drone, clock)
         velocity = snapshot_now(drone).velocity_estimate
@@ -273,9 +285,9 @@ def test_land_moves_down_to_the_final_descent_height_then_descends_level_to_the_
 
 def test_the_landing_approach_ends_when_the_down_range_reaches_the_final_descent_height() -> None:
     # The fake drone moves down on the approach's line, so the down range, not the move's end, starts the final
-    # descent, as on the Crazyflie (ADR-0068, ADR-0118). It decides from a snapshot a tick old.
+    # descent, as on the Crazyflie (ADR-0068, ADR-0118).
     clock = SimClock()
-    drone = flying_drone(clock)
+    drone = flying_drone(clock, tuning=FASTER_APPROACH)
 
     drone.land()
     tick_into_the_final_descent(drone, clock)
@@ -283,14 +295,17 @@ def test_the_landing_approach_ends_when_the_down_range_reaches_the_final_descent
     down_range = down_range_of(snapshot_now(drone))
     assert down_range is not None
     final_descent_height = TAKE_OFF_AND_LANDING_TUNING.final_descent_height
-    assert final_descent_height - 2 * APPROACH_STEP * 1.05 < down_range <= final_descent_height
+    # Take-off and landing decides from the tick's snapshot, which shows the drone a tick back, and the drone flies
+    # one more approach step in that tick: so two steps below at most. The approach is planned from a snapshot a tick
+    # old too, so it flies a little faster than its speed (about 1%): the 1.05 covers that.
+    assert final_descent_height - 2 * FASTER_APPROACH_STEP * 1.05 < down_range <= final_descent_height
 
 
 def test_a_final_descent_without_a_down_range_moves_down_from_where_the_landing_approach_ended() -> None:
     # Without a down range, the landing approach ends at its time limit and the final descent is one relative
     # high-level move down: it starts from where the drone holds the approach's target (ADR-0118).
     clock = SimClock()
-    drone = flying_drone(clock)
+    drone = flying_drone(clock, tuning=FASTER_APPROACH)
     drone.set_range_reading(RangeDirection.DOWN, RangeReading.invalid())
 
     drone.land()
@@ -322,7 +337,7 @@ def test_land_during_the_initial_climb_descends_level_from_where_it_is() -> None
 
 def test_commands_during_the_final_descent_are_ignored() -> None:
     clock = SimClock()
-    drone = flying_drone(clock)
+    drone = flying_drone(clock, tuning=FASTER_APPROACH)
     drone.land()
     tick_into_the_final_descent(drone, clock)
     height_before = height_now(drone)
@@ -348,6 +363,34 @@ def test_disconnecting_finishes_a_landing_at_once() -> None:
 
     assert height_now(drone) == FLOOR_HEIGHT
     assert not status_of(snapshot_now(drone)).is_flying
+
+
+def test_disconnecting_lands_a_drone_take_off_and_landing_counts_as_airborne_even_if_it_never_flew() -> None:
+    # Decided as the Crazyflie adapter decides it, by take-off and landing: a take-off sent to a disarmed drone
+    # leaves it on the floor, and the landing at disconnect still goes out.
+    clock = SimClock()
+    drone = MockAdapterWithDefaults(clock)
+    drone.connect()
+    update_from_a_new_snapshot(drone)
+    drone.take_off(0.5)
+    tick(drone, clock)
+
+    drone.disconnect()
+
+    assert drone.command_log == ["connect", "take_off", "disconnect", "land"]
+
+
+def test_connecting_again_to_a_drone_still_in_the_air_raises_as_the_crazyflie_adapter_does() -> None:
+    # After a lost link in flight, the drone is still flying (ADR-0038).
+    clock = SimClock()
+    drone = flying_drone(clock)
+    drone.lose_link()
+    with pytest.raises(ConnectionError):
+        drone.take_snapshot(TICK)
+    drone.disconnect()
+
+    with pytest.raises(RuntimeError, match="still flying"):
+        drone.connect()
 
 
 # --- Steering mode, fast mode, hover -----------------------------------------------
