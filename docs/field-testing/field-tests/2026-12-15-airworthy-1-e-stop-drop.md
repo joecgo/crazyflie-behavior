@@ -2,8 +2,8 @@
 
 > Drafted 2026-12-15 by Claude, before flying, at Joe's request (a low hover
 > and a pillow drop, in place of a check on the ground). The pass criteria
-> below are Claude's proposal, for Joe to confirm; observations and results
-> come only from Joe or the recordings.
+> and the 0.4 m height set by Joe on 2026-12-15, as proposed ("Keep them as
+> written"); observations and results come only from Joe or the recordings.
 
 - **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** safety: the emergency stop (`tools/emergency_stop.py`, [ADR-0038](../../decisions/0038-connecting-to-a-flying-drone.md)), first time on hardware
@@ -20,12 +20,12 @@
   its VERIFY, whether the firmware takes the packet with no full connection
   set up first. It is the rescue landing's last resort, so it is tried here
   first, over a pillow.
-- Pass if (proposal, Claude; for Joe to confirm): when Joe presses Enter,
+- Pass if (Joe, 2026-12-15, as proposed): when Joe presses Enter,
   the motors stop at once and the drone drops onto the pillow.
 - Simulator prediction, if simulated: none (the script only talks to a real
   Crazyradio).
 
-### The set-up (Claude, from the code)
+### The set-up (Claude, from the code; height kept by Joe, 2026-12-15)
 
 - **The low hover:** the hover program at 0.4 m, the lowest height its
   `--set hover_test.take_off_height` allows (0.4-1.0 m,
