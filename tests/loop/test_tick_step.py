@@ -186,16 +186,21 @@ def test_the_hover_test_arms_takes_off_hovers_and_lands(sim_clock: SimClock) -> 
     )
 
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
-    # Arm, the level initial climb, at the height for the hover duration, then the level final descent.
+    # Arm, the take-off (the level initial climb, then a high-level climb), at the height for the hover duration,
+    # then the landing (a high-level move down, then the level final descent).
     # Each snapshot shows the end of the previous tick (ADR-0055), so the landing shows a tick late.
-    first_at_height = heights.index(HOVER_TEST_TUNING.take_off_height)
-    ticks_at_height = heights.count(HOVER_TEST_TUNING.take_off_height)
-    climb, descent = heights[:first_at_height], heights[first_at_height + ticks_at_height :]
+    # The hover starts once the height is within its tolerance, and the high-level climb ends at the height itself.
+    hover_starts = next(
+        index
+        for index, height in enumerate(heights)
+        if abs(height - HOVER_TEST_TUNING.take_off_height) <= HOVER_TEST_TUNING.height_tolerance
+    )
+    last_at_height = len(heights) - 1 - heights[::-1].index(HOVER_TEST_TUNING.take_off_height)
+    climb, descent = heights[:hover_starts], heights[last_at_height + 1 :]
     assert climb == sorted(climb)
-    assert max(climb) < TAKE_OFF_AND_LANDING_TUNING.final_descent_height
-    assert ticks_at_height * TICK_PERIOD == pytest.approx(HOVER_DURATION + 2 * TICK_PERIOD)
+    assert (last_at_height + 1 - hover_starts) * TICK_PERIOD == pytest.approx(HOVER_DURATION + 2 * TICK_PERIOD)
     assert descent == sorted(descent, reverse=True)
-    assert descent[0] < TAKE_OFF_AND_LANDING_TUNING.final_descent_height
+    assert min(descent[:-1]) < TAKE_OFF_AND_LANDING_TUNING.final_descent_height
     assert heights[-1] == FLOOR_HEIGHT
     assert tick_count == len(heights)
 
