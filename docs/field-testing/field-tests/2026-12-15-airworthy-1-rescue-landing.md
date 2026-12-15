@@ -7,7 +7,7 @@
 - **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** safety: Rescue landing ([ADR-0038](../../decisions/0038-connecting-to-a-flying-drone.md)), first time on hardware
 - **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
-- **Git commit:** `<hash>` (must be committed before flying)
+- **Git commit:** read from each flight's recording at the debrief ([ADR-0088](../../decisions/0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md))
 - **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
 - **Firmware / cflib:** ___ / 0.1.34
 
@@ -23,22 +23,20 @@
 
 ## Pre-flight checklist
 
-- [ ] Code committed, hash recorded above, the same commit as the session doc's mock runs
-- [ ] Propellers undamaged, battery charged (voltage: ___; below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Flight area clear of people and pets
-- [ ] E-stop tested on the ground this session
+- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
 - [ ] Recording on (telemetry + video)
 - [ ] Something soft at hand to slide under the drone, for the emergency stop
 
 ## During the test
 
-- [ ] Joe starts a long hover from a terminal, not a run button: `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=60`
-- [ ] Claude, in a Claude Code session on the laptop, finds the hover program's process ids at once and tells Joe it's ready (see the session doc's "The rescue landing's set-up")
-- [ ] Joe waits for "Hover test: at 0.50 m. Hovering for 60 s", then about 5 s more, so the drone is in the high-level hold, and says "kill the hover"
-- [ ] Claude runs `taskkill /F` on those process ids only, and nothing else
+- [ ] Joe starts the long hover from the watch, a hard kill run (KILL in place of STOP): `.venv\Scripts\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.hover_duration=60`
+- [ ] After "Hover test: at 0.50 m. Hovering for 60 s", KILL unlocks about 5 s later, with the drone in the high-level hold: Joe holds KILL until the watch says "Killed, no landing"
 - [ ] The drone still hovering, Joe runs the rescue landing: `.venv\Scripts\python -m crazyflie_behavior.programs.rescue_landing --crazyflie`
-- [ ] Fallback, only if the kill can't be done: Joe pulls the Crazyradio during the hold, and the session doc's "Fallback: pulling the Crazyradio" says what comes next
+
 - [ ] If it fails with "Still missing: position estimate" (or "velocity estimate"), or can't bring the drone down: something soft under it, then `.venv\Scripts\python tools\emergency_stop.py`
+
+Only if the watch's kill fails: Claude's kill, then the pulled Crazyradio
+(the session doc's "Fallback 1" and "Fallback 2").
 
 ## Flights
 
@@ -52,7 +50,12 @@
 - Landing from the mark, left or right (cm): ___
 - Exit code (PyCharm's Run window): ___
 - Seconds between stopping the hover program and starting the rescue landing: ___
-- How the hover program was stopped (the kill, or the fallback's pulled Crazyradio): ___
+- How the hover program was stopped (the watch's kill, Claude's kill, or the pulled Crazyradio): ___
+
+## Post-flight notes
+*From the recording, at the debrief, not at the drone.*
+
+- Battery at rest before the flight (V):
 
 ## Observations
 What happened, especially anything surprising. Include numbers.

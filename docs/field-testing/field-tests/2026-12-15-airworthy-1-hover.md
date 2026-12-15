@@ -7,7 +7,7 @@
 - **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** flight: Hover, at 0.5 m for 5 s: flight 1 the hardware check, flight 2 the regression hover with chirps
 - **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
-- **Git commit:** `<hash>` (must be committed before flying)
+- **Git commit:** read from each flight's recording at the debrief ([ADR-0088](../../decisions/0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md))
 - **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
 - **Firmware / cflib:** ___ / 0.1.34
 
@@ -27,10 +27,7 @@
 
 ## Pre-flight checklist
 
-- [ ] Code committed, hash recorded above, the same commit as the session doc's mock runs
-- [ ] Propellers undamaged, battery charged (voltage: ___; below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
-- [ ] Flight area clear of people and pets
-- [ ] E-stop tested on the ground this session
+- [ ] Propellers undamaged, battery charged (below 3.62 V the take-off is refused, [ADR-0051](../../decisions/0051-battery-flight-limit-and-take-off-limit.md))
 - [ ] Recording on (telemetry + video)
 
 ## During the test
@@ -52,17 +49,21 @@ backlog #87's risk stays off the regression result (Joe, 2026-12-14).
 
 ### Measured by Joe, flight 1
 
-- Battery at rest before the flight (V): ___
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
 - Exit code (PyCharm's Run window): ___
 
 ### Measured by Joe, flight 2
 
-- Battery at rest before the flight (V): ___
 - Landing from the mark, forward or back (cm): ___
 - Landing from the mark, left or right (cm): ___
 - Exit code (PyCharm's Run window): ___
+
+## Post-flight notes
+*From the recordings, at the debrief, not at the drone.*
+
+- Flight 1, battery at rest before the flight (V):
+- Flight 2, battery at rest before the flight (V):
 
 ## Observations
 What happened, especially anything surprising. Include numbers.
