@@ -12,7 +12,8 @@ field test has its own log in [`../field-tests/`](../field-tests/).
 1. [{test}](../field-tests/YYYY-MM-DD-{milestone}-{session#}-{test-name}.md)
 
 ## Before the session
-*Done at the desk, not at the session. If any code changes after these runs, run them again.*
+*Done at the desk, not at the session. If any code changes after these runs, run them again.
+The field test app's Run all mocks runs them in one go and ticks each that exits 0.*
 
 - [ ] Mock adapter run of each test's program passed:
   - [ ] `{program command, without --crazyflie}`

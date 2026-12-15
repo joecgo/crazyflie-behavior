@@ -5,12 +5,16 @@
 > and the 0.4 m height set by Joe on 2026-12-15, as proposed ("Keep them as
 > written"); observations and results come only from Joe or the recordings.
 
+> Simplified on 2026-12-15 (Joe): Joe enters only each flight's landing. The
+> field test app fills the exit code, the log file check reads the log, and
+> Claude fills in the rest at the debrief.
+
 - **Session:** [Airworthy 1](../sessions/2026-12-15-airworthy-1.md)
 - **Test:** safety: the emergency stop (`tools/emergency_stop.py`, [ADR-0038](../../decisions/0038-connecting-to-a-flying-drone.md)), first time on hardware
-- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14). Time of day / sunlight: ___
+- **Environment:** [Kitchen](../environments/kitchen.md), center of the room, all lights on, at night: low light (Joe, 2026-12-14)
 - **Git commit:** read from the hover's recording at the debrief ([ADR-0088](../../decisions/0088-the-recorder-sits-in-the-tick-step-takes-timing-from-a-loop-callable-and-never-stops-a-flight.md))
-- **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer, battery #: ___
-- **Firmware / cflib:** ___ / 0.1.34
+- **Hardware:** Crazyflie 2.1+, decks: Flow / Multi-ranger / Buzzer
+- **Firmware / cflib, battery:** read from the logs and recordings at the debrief (Claude)
 
 ## Goal and pass criteria
 *Written before flying.*
@@ -68,9 +72,12 @@
 |---|---|---|---|---|
 | 1 | | | | |
 
-### Measured by Joe
+### Seen by Joe
 
-- Motors stopped at once (yes or no): ___
+Whether the motors stopped at once and the drone dropped onto the pillow:
+Claude asks Joe at the debrief and writes it in his words. The hover is
+killed and the emergency stop runs in a terminal, so no exit code is
+saved; Claude reads both from their logs at the debrief.
 
 ## Post-flight notes
 *From the recording, at the debrief, not at the drone.*

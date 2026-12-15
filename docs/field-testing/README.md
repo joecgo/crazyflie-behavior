@@ -51,7 +51,10 @@
 > From [Airworthy 1](sessions/2026-12-15-airworthy-1.md) on, test logs have
 > no every-flight checks: each flight notes its landing distance and exit
 > code, and the battery and commit are read from its recording (Joe,
-> 2026-12-15).
+> 2026-12-15). The operator reads no log and fills no blank but the landing:
+> the field test app fills the exit code, the log file check program reads a
+> log when the next flight depends on it, and Claude fills in the rest at the
+> debrief (Joe, 2026-12-15).
 
 Real flights are where the design gets proven or broken. This folder is the
 record: every field test gets a test log and every session a session doc,
@@ -77,8 +80,9 @@ room", is the portfolio story.
    is optional.
 3. **Fly.** Follow each test log's steps. One variable changes per session.
 4. **Record.** The program writes each run's recording and log. Per flight,
-   the operator notes only the landing distance from the mark and the exit
-   code, during the session, not after.
+   the operator enters only the landing distance from the mark, during the
+   session; the field test app saves the exit code. The operator never reads
+   a log or the console: a script (the log file check) or Claude does.
 5. **Analyze.** Compare with what was predicted. When the simulator was used,
    the **sim-to-real gap** is the most interesting thing to write about.
 6. **Change.** Fix code, improve the simulator's noise and drift model from the
