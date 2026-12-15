@@ -14,8 +14,7 @@ field test has its own log in [`../field-tests/`](../field-tests/).
 ## Before the session
 *Done at the desk, not at the session. If any code changes after these runs, run them again.*
 
-- **Commit to fly:** `<hash>`
-- [ ] Mock adapter run of each test's program on that commit passed:
+- [ ] Mock adapter run of each test's program passed:
   - [ ] `{program command, without --crazyflie}`
 
 ## Results
