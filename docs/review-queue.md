@@ -48,17 +48,4 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-- **E62, closing only the radio link (ADR-0119), 2026-12-15.** The Crazyradio
-  is pulled out while the drone hovers. The program's next commands report the
-  lost link, and `disconnect()` runs:
-
-  ```python
-  if radio_link_only:
-      self.close_radio_link_only()  # joins cflib's radio thread, with no time limit
-  ```
-
-  1. Why does this line never return after the unplug?
-  2. What do you do, in order, to get the drone down, and why does the first
-     step come first?
-
 The next one is E63.
