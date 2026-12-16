@@ -11,8 +11,8 @@ move the item, renumber "Next three", and update "Last commit" and
 - **Date:** 2026-12-16 (Pacific)
 - **Last commit:** `21c1667`, the merge of pull request #70 (the tour pinned to
   `f12d189`). Nothing uncommitted.
-- **Milestone:** milestone 3, its name still to pick. *Airworthy* was reached
-  2026-12-15 (`docs/worklog.md`).
+- **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16). *Airworthy* was
+  reached 2026-12-15 (`docs/worklog.md`).
 
 ## Done last
 
@@ -39,11 +39,13 @@ Nothing.
 
 Each needs Joe's design decisions first (`/decide`).
 
-## Milestone 3
+## Fetch
 
+- **Goal:** an interactive behavior, with no spatial analysis or point clouds
+  yet. The drone picks a location from a square grid of possible landing
+  points, the player picks it up, it plays fanfare, and the player puts it
+  back down at the launch point. It repeats until the battery runs out.
 - **First:** #204 and #146, then C8 with #112 (Joe, 2026-12-16).
-- **Then:** the first behavior and hide-and-seek, from the backlog rows with
-  that "Needed by" value.
 
 ## Last reviewed
 

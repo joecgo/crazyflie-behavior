@@ -35,6 +35,11 @@ Milestones so far:
      REVIEW.md's review log covers every file that isn't a test. Done
      (Joe, 2026-12-07: finished during the pull request reviews).
   - Reached 2026-12-15, when Airworthy 1 passed (Joe).
+- **Fetch:** an interactive behavior, with no spatial analysis or point
+  clouds yet (Joe, 2026-12-16). The drone picks a location from a square grid
+  of possible landing points, the player picks it up, it plays fanfare, and
+  the player puts it back down at the launch point. It repeats until the
+  battery runs out. It starts with #204 and #146, then C8 with #112.
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
