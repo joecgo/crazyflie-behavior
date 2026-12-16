@@ -12,7 +12,7 @@ range, such as the take-off height or the hover duration (ADR-0071, ADR-0116):
     .venv\\Scripts\\python -m crazyflie_behavior.programs.hover --crazyflie --set hover_test.take_off_height=1.0
     .venv\\Scripts\\python -m crazyflie_behavior.programs.hover --crazyflie --take-off-log
 
-Each snapshot goes to the log file; the console shows the hover test's steps
+Each snapshot goes to the recording (ADR-0034); the console shows the hover test's steps
 and each command sent. In a terminal, Ctrl+C sends the interrupt signal, which
 makes a stop request: the drone lands.
 

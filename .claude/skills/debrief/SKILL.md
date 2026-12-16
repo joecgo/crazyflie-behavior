@@ -29,6 +29,9 @@ Logs are long, and every step re-reads the conversation.
   the user asks. Other analysis waits; list it as a possible question.
 - Scripts print compact tables (a row per flight, or per part of a flight),
   never raw samples. One question per run.
+- Snapshots come from the recording (`read_recording`): text logs from after
+  2026-12-15 have no snapshot line, so `flightlog.py` finds only their events
+  and debug blocks (ADR-0092).
 - Build on the existing helpers (`drafts/ff3/flightlog.py`'s parser,
   `drafts/ff4/ff4.py`'s `event()` and friends) rather than writing a new
   parser.

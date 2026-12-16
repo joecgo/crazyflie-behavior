@@ -1,6 +1,5 @@
 """The tick step for flying (ADR-0026, ADR-0055): snapshot, safety pre-check, take-off and landing, behavior, send."""
 
-import logging
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -11,8 +10,6 @@ from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.requests import CommandRequest, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyLayer
 from crazyflie_behavior.tuning import TuningGroup
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +71,6 @@ class BehaviorTickStep(TickStep):
 
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
-        logger.debug("Snapshot: %s", snapshot)
         behavior_is_done = False
         try:
             behavior_may_run = self._safety_layer.pre_check(snapshot)

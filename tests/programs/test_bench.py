@@ -107,16 +107,6 @@ def test_the_bench_tick_step_updates_take_off_and_landing_with_each_snapshot(sim
     assert drone.updated_with == drone.snapshots
 
 
-def test_every_snapshot_goes_to_the_log_at_debug_level(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:
-    caplog.set_level(logging.DEBUG, logger=BENCH_LOGGER)
-
-    run_ticks(BenchTickStep(connected_mock(sim_clock)), sim_clock, tick_count=3)
-
-    debug_messages = [r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG]
-    assert len(debug_messages) == 3
-    assert all(message.startswith("Snapshot: Snapshot(") for message in debug_messages)
-
-
 def test_the_console_gets_a_summary_once_a_second(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:
     caplog.set_level(logging.INFO, logger=BENCH_LOGGER)
 
@@ -204,7 +194,7 @@ def test_the_bench_program_runs_with_the_mock_adapter_until_the_interrupt_signal
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Bench program, the mock adapter" in log_text
-    assert "Snapshot: Snapshot(" in log_text  # the debug lines reach the file
+    assert "Tick 0: lateness" in log_text  # the debug lines reach the file
     assert "The interrupt signal made the stop request" in log_text
     assert "Tick loop summary: ticks: 4" in log_text  # the stop request ends the run on the next tick
 
@@ -289,6 +279,6 @@ def test_the_bench_program_runs_as_a_program_and_stops_on_the_interrupt_signal(t
 
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
-    assert "Snapshot: Snapshot(" in log_text  # debug lines reach the file when run as a program
+    assert "Tick 0: lateness" in log_text  # debug lines reach the file when run as a program
     assert "The interrupt signal made the stop request" in log_text
     assert "Tick loop summary" in log_text

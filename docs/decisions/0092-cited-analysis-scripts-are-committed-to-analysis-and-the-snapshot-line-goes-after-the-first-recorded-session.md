@@ -56,6 +56,9 @@ them.
 - **Text-log analysis** (landing phases, debug blocks) stays in `drafts/`
   until #146 puts the landing phases in the recording.
 - The old scripts stay in `drafts/`: their logs aren't committed.
+- **Checked and removed, 2026-12-15:** in all 15 of Airworthy 1's runs the
+  recording had every tick of the text log with the same values (2,678 ticks),
+  so the snapshot line is gone from the tick step and the bench program.
 
 ## Consequences
 

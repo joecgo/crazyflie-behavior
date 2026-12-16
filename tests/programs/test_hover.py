@@ -40,7 +40,7 @@ def test_the_hover_program_flies_the_hover_test_on_the_mock_adapter(
     assert "Hovering for 0.1 s" in log_text
     assert "Sending Land()" in log_text
     assert "Hover test: landed. Done." in log_text
-    assert "Snapshot: Snapshot(" in log_text  # every snapshot reaches the file
+    assert "Tick 0: lateness" in log_text  # the debug lines reach the file
     assert "Tick loop summary" in log_text
     assert "Chirp()" not in log_text  # chirps are off by default
 

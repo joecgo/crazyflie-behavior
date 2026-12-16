@@ -76,11 +76,12 @@ setup works. In PyCharm, use the **first_flight** run configuration.
 .venv\Scripts\python -m crazyflie_behavior.programs.bench --crazyflie
 ```
 
-It connects, runs the tick loop and logs every snapshot, but never commands
+It connects, runs the tick loop and records every snapshot, but never commands
 the drone: the Bench field test, propellers on
 ([ADR-0044](docs/decisions/0044-the-bench-is-flown-with-propellers-on.md)). Without `--crazyflie` it uses
 the mock adapter. The console shows a summary every second, with how old each
-value is, and everything goes to a log file in `logs/`. (With the mock
+value is, which also goes to a log file in `logs/`; every snapshot is in the run's
+recording in `recordings/`. (With the mock
 adapter every value is 0 ms old: it streams them all again with each
 snapshot.) In PyCharm, use the **bench** or **bench (Crazyflie)** run
 configuration.

@@ -1,4 +1,4 @@
-"""The bench program (ADR-0028): connect, tick, and log every snapshot. Never commands the drone.
+"""The bench program (ADR-0028): connect, tick, and record every snapshot. Never commands the drone.
 
 For the Bench field test, with the propellers on (ADR-0044). It uses the mock
 adapter unless it's run with --crazyflie:
@@ -7,7 +7,7 @@ adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.bench --crazyflie
     .venv\\Scripts\\python -m crazyflie_behavior.programs.bench --crazyflie --take-off-log
 
-Each snapshot goes to the log file; the console gets a summary every second.
+Each snapshot goes to the recording (ADR-0034); the console and the log file get a summary every second.
 With --take-off-log, the take-off block runs for its time at connect, which
 shows its radio load on the data ages (ADR-0063, ADR-0065).
 """
@@ -46,7 +46,7 @@ OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = ()
 
 
 class BenchTickStep(TickStep):
-    """Takes a snapshot each tick and logs it. Never commands the drone.
+    """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
     It still updates take-off and landing each tick (ADR-0055), as every tick step does.
     With a recorder, each snapshot is recorded, with no requests or events (ADR-0088).
@@ -64,7 +64,6 @@ class BenchTickStep(TickStep):
 
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
-        logger.debug("Snapshot: %s", snapshot)
         if self._recorder is not None:
             self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), None)
         self._drone.update_take_off_and_landing(snapshot)
@@ -132,7 +131,7 @@ def _format_range(reading: RangeReading) -> str:
 def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> int:
     """Run the bench program until a stop request. Returns the program's exit code."""
     parser = argparse.ArgumentParser(
-        prog="bench", description="Connect, tick and log every snapshot (the Bench field test)."
+        prog="bench", description="Connect, tick and record every snapshot (the Bench field test)."
     )
     parser.add_argument(
         "--crazyflie",

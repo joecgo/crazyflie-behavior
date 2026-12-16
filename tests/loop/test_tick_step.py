@@ -1,7 +1,6 @@
 """The tick step for flying (ADR-0026, ADR-0055, ADR-0083): its order, the flight end, and whole hover tests on
 the mock adapter."""
 
-import logging
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -151,15 +150,6 @@ def test_a_failed_pre_check_skips_the_behavior_but_not_take_off_and_landing_and_
     # Take-off and landing still update: a level part's setpoint stream must not stop (ADR-0055).
     assert events == ["snapshot", "pre-check", "take-off and landing", "send"]
     assert is_done
-
-
-def test_every_snapshot_goes_to_the_log_at_debug_level(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:
-    caplog.set_level(logging.DEBUG, logger="crazyflie_behavior.loop.tick_step")
-    clock = sim_clock
-
-    hover_flight(connected_mock(clock)).run(clock.now(), TICK_PERIOD)
-
-    assert "Snapshot: Snapshot(" in caplog.text
 
 
 # --- Whole hover tests on the mock adapter ----------------------------------------
