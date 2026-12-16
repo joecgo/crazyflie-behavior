@@ -245,7 +245,7 @@ only an example: "For example, about 43,300 for this drone".
 |---|---|
 | **First flight** | The project's first milestone: everything up to the drone's first hover through the project's own code (the Hover field test). Code "minimal for First flight" does only what that hover needs. |
 | **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
-| **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, and the player puts it back down at the launch point and presses the launch button. It repeats until the battery runs out. |
+| **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, the player puts it back down at the launch point, and the operator presses the launch button. It repeats until the battery runs out. |
 
 ## Review and records
 
@@ -281,13 +281,13 @@ Terms for the third milestone, *Fetch*.
 | Term | Definition | ADR |
 |---|---|---|
 | **Player** | The person who interacts with the drone: the participant in a game or other interaction. In Fetch, the player picks up the landed drone; in hide-and-seek, the player looks for it. The player may also be the operator, but the two are separate roles. | |
-| **Round** | One pass of Fetch's loop: the drone takes off from the launch point, lands at a grid point, the player picks it up, fanfare plays, and the player puts it back at the launch point and presses the launch button. | |
+| **Round** | One pass of Fetch's loop: the drone takes off from the launch point, lands at a grid point, the player picks it up, fanfare plays, the player puts it back at the launch point, and the operator presses the launch button. | |
 | **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction. In hide-and-seek, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Landing grid** | The square grid of possible landing points the drone picks from in each round. | |
 | **Grid point** | One landing point on the landing grid. | |
 | **Pickup** | The player picks up the landed drone. It's the one event Fetch senses, as with *Found* in hide-and-seek, and it starts the fanfare. | |
 | **Fanfare** | The sound the PC plays at the pickup. | |
-| **Launch button** | The button in the field test app that the player presses once the drone is back at the launch point. It confirms the take-off is clear, so a person starts every take-off, never sensor data. | |
+| **Launch button** | The button in the field test app that the operator presses once the drone is back at the launch point. It confirms the take-off is clear, so a person starts every take-off, never sensor data. | |
 
 ## Hide-and-seek
 

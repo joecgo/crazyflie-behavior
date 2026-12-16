@@ -42,9 +42,9 @@ Each needs Joe's design decisions first (`/decide`).
 
 - **Goal:** an interactive behavior, with no spatial analysis or point clouds
   yet. The drone picks a location from a square grid of possible landing
-  points, the player picks it up, it plays fanfare, and the player puts it
-  back down at the launch point and presses the launch button. It repeats
-  until the battery runs out.
+  points, the player picks it up, it plays fanfare, the player puts it back
+  down at the launch point, and the operator presses the launch button. It
+  repeats until the battery runs out.
 - **First:** #146, then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
   wait until Fetch turns out to need them.
 
