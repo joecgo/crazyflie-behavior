@@ -10,7 +10,7 @@
 Each program's `main()` builds its own `RealClock`, so program tests run in
 real time: 23.3 of the suite's 38.5 s, with waits shortened by patching
 module constants. A laptop stall makes them fail now and then
-([backlog #70](../decision-backlog/070.md)). [ADR-0009](0009-clock-abstraction.md)
+([backlog #70, closed](../decision-backlog/070.md)). [ADR-0009](0009-clock-abstraction.md)
 gave every component an injected clock, but the programs never took one.
 This is D9 of `drafts/2026-11-13-code-recommendations.md`, item C5 part 1.
 
@@ -36,7 +36,7 @@ which a sim clock can't.
   `None` means a `RealClock`.
 - The tests named "runs as a program" and the tests that send a real
   interrupt signal stay on the real clock, and can still fail on a laptop
-  stall (#70).
+  stall (#70, closed).
 - A sim-clock test can't catch a bug that needs real threads or real timing.
 - Converted tests must still fail for the bug each was first proven with.
 - The failsafe program never had a "runs as a program" test, and none was

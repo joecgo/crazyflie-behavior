@@ -85,6 +85,6 @@ asked for no mock-up: each section was built in full, then checked with me.
   the shared address count the overview from then on.
 - The six-request version of section 3 waits in `drafts/` (not in the
   repository) for a later chapter.
-- Follow-ups: backlog #170 (chapter 2's place and the generator), #176
+- Follow-ups: backlog #170 (closed) (chapter 2's place and the generator), #176 (closed)
   (`ARCHITECTURE.md` section 5 names only the telemetry buffer as shared
   between threads).

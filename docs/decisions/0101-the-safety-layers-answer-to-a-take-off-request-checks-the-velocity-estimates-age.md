@@ -48,13 +48,13 @@ get no age check until a behavior steers by them (backlog #49).
 
 ## Consequences
 
-- Backlog #171 builds it: the check, a test with a velocity dropped alone,
+- Backlog #171 (closed) builds it: the check, a test with a velocity dropped alone,
   and `/project-review` before committing.
 - The comment in `log_blocks.py` is reworded with the build.
 - In flight, a velocity dropped alone still goes unnoticed. A behavior that
   reads the velocity estimate adds the check in its own ADR.
 - Once built, the project tour's sentence that the pre-check doesn't check
   the velocity estimate's age gains the take-off rule at its next pin move
-  (#180).
+  (#180, closed).
 - The glossary gains *Take-off rule*, and *Safety pre-check* names the
   values it checks (2026-12-04, with the build).

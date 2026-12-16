@@ -8,7 +8,7 @@
 
 ## Context
 
-Backlog #178. The Crazyflie adapter's `hover()` sent a `go_to` to our
+Backlog #178 (closed). The Crazyflie adapter's `hover()` sent a `go_to` to our
 position estimate, or a relative zero `go_to` when there was none. In
 firmware 2026.08 a relative `go_to` adds its offset to the high-level
 commander's own starting point (facts register): while a move runs or
@@ -32,13 +32,13 @@ for later behaviors and the operator's "hover" key (ADR-0027).
 
 A. A hover no longer depends on our estimate, which arrives late (focus
 area 3) and can be missing or not finite (focus area 4). The branch and
-its telemetry read go, so the snapshot revision (#177) has one read fewer
+its telemetry read go, so the snapshot revision (#177, closed) has one read fewer
 to move. From reading the firmware, not tested: a hover requested every tick
 replans from the setpoint it already holds, so the target stays put instead
 of following our estimate's noise.
 
 **Risk I accept:** a hover keeps the current yaw instead of turning back to
-yaw 0. Nothing commands a yaw rate today (backlog #14). No flight has flown
+yaw 0. Nothing commands a yaw rate today (backlog #14, closed). No flight has flown
 a hover through `hover()`.
 
 ## Failure modes
@@ -55,6 +55,6 @@ a hover through `hover()`.
 ## Consequences
 
 - The facts register gains the relative `go_to`'s starting point.
-- Backlog #14 notes that a hover keeps the yaw.
+- Backlog #14 (closed) notes that a hover keeps the yaw.
 - The mock adapter's `hover()` is unchanged. Backlog #178 is removed. No
   glossary change.

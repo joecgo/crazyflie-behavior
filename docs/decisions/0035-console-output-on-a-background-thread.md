@@ -2,12 +2,12 @@
 
 - **Status:** Accepted. Amends [ADR-0028](0028-programs-bench-first-plain-logging.md) (plain logging) for the console. Amended by [ADR-0075](0075-console-gets-2-s-at-exit-then-a-warning.md): at exit, the console gets 2 s to finish.
 - **Date:** 2026-11-01
-- **Origin:** Mixed. Keeping backlog #33 open and measuring before deciding: mine (Claude had proposed removing it unmeasured). A background thread for the console only: AI recommendation accepted after the measurements.
+- **Origin:** Mixed. Keeping backlog #33 (closed) open and measuring before deciding: mine (Claude had proposed removing it unmeasured). A background thread for the console only: AI recommendation accepted after the measurements.
 
 ## Context
 
 ADR-0028 chose plain logging: every write happens on the tick loop's thread.
-Backlog #33 asked whether that blocks the tick. Measured: a log call takes
+Backlog #33 (closed) asked whether that blocks the tick. Measured: a log call takes
 about 0.05 ms (worst about 0.3 ms); with no console the worst tick was
 5.7 ms; but console output into a pipe stalled ticks for up to 0.44 s,
 almost nine tick periods. A console that stops reading (QuickEdit, a paused
@@ -42,4 +42,4 @@ reaches it as it's written, as ADR-0028 chose.
 
 - Testable without a real console: a fake console that blocks, and a test
   that the tick still runs on time and the file still gets every line.
-- Backlog #33 is closed; #25 keeps the measured command-tick numbers.
+- Backlog #33 is closed; #25 (closed) keeps the measured command-tick numbers.

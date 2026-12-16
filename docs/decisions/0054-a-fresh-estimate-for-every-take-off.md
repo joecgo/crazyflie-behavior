@@ -45,7 +45,7 @@ A and B, and an estimate reset that behaviors request.
 
 - **Velocity uncertainty:** the square root of the larger of `varPX` and
   `varPY`, in m/s, logged in the down-range log block (no new packets,
-  backlog #47) and stamped in the snapshot like any value.
+  backlog #47, closed) and stamped in the snapshot like any value.
 - **Estimate reset:** a command request a behavior makes when it wants a
   clean launch, such as a new round. Approved only when the drone status says
   not flying and the down range reads the floor; never in flight. It has no

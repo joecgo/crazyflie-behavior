@@ -73,5 +73,5 @@ behind a contents page.
   test passes on lines that only shifted.
 - The dot check misses a glossary term the page never dots.
 - The shared address keeps showing chapter 1; a later layout might change it.
-- Follow-ups: backlog #169 (the visit-count line and the skill step) and #170
+- Follow-ups: backlog #169 (closed) (the visit-count line and the skill step) and #170 (closed)
   (chapter 2's place and the generator).

@@ -18,7 +18,7 @@ and on 2026-12-08 the rescue landing's
 `test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit`
 (from `a900cb6`), where the whole suite passed with
 `> LANDING_TIME_LIMIT + 0.8 / 20` planted (the tour tests left out).
-Backlog #182's last item.
+Closed backlog #182's last item.
 
 ## Options considered
 
@@ -74,7 +74,7 @@ Backlog #182's last item.
   that matter; their tests moved onto the helper: the rescue landing's time
   limit, may-be-flying's and the wait for not flying's status age limits, and
   the landing approach's and the final descent's ends. Two spots stay
-  without a test (backlog #190): the velocity uncertainty's age at the
+  without a test (backlog #190, closed): the velocity uncertainty's age at the
   climb's end, which only picks a warning, and `_wait_until`'s `>=`, whose
   plant hangs on the fake clock rather than passing.
 - Glossary: no change.

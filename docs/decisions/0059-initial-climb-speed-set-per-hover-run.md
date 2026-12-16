@@ -7,7 +7,7 @@
 ## Context
 
 In First flight 2 the drone drifted 18-20 cm sideways, almost all of it during
-the initial climb (backlog #68): a push of a few centimeters at spin-up, then
+the initial climb (backlog #68, closed): a push of a few centimeters at spin-up, then
 a steady 0.1 m/s that nothing corrects while the drone is held level. If the
 drift comes from the speed left over after the push, a faster climb spends
 less time level and drifts less. If the push itself grows with a faster

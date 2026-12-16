@@ -4,14 +4,14 @@
 - **Date:** 2026-11-22
 - **Origin:** AI recommendation accepted, for all four parts (D10 to D12 of
   the 2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
-  and backlog #137).
+  and backlog #137, closed).
 
 ## Context
 
 ADR-0034 fixed the recording's format: JSON Lines, a header, then one line per
 tick. Before the recorder is built, four details need settling: how a value
 that isn't finite is written, which events the first version records, whether
-a lost link reaches the recording (backlog #137), and what happens to the
+a lost link reaches the recording (backlog #137, closed), and what happens to the
 flights so far, which exist only as text logs. On 2026-11-22 there were 125
 such logs with snapshot lines (2026-10-30 to 11-14, sessions 1 to 6), in 6
 different snapshot formats, counted from the field names of each log's first
@@ -25,7 +25,7 @@ snapshot line.
   `null`, which already means a missing value.
 - **Events:** (A) only what the tick step and the safety layer know; (B) also
   the adapter's landing phases, which needs a drone interface addition.
-- **A lost link:** a last line saying how the run ended, or keep #137 open.
+- **A lost link:** a last line saying how the run ended, or keep #137 (closed) open.
 - **Old logs:** (A) convert all now; (B) only new flights get recordings; (C)
   convert chosen flights when a replay test needs one.
 
@@ -44,7 +44,7 @@ snapshot line.
 - **The last line says how the run ended:** normally, or the error that ended
   it, such as a lost link (ADR-0084, ADR-0086). The program writes it. The
   snapshot gets no lost-link field, since no tick runs after a lost link.
-  This answers backlog #137.
+  This answers backlog #137 (closed).
 - **Old logs are converted on demand:** a flight is converted when a replay
   test needs it, and the converter handles only that log's snapshot format.
   Its output is marked as converted, with its own format version.
@@ -60,5 +60,5 @@ snapshot line.
   replay, unless its format had every field.
 - A tool reading the raw file without the decoder sees a string where a
   number should be.
-- Backlog #137 is closed. The recorder itself isn't built: backlog #145.
+- Backlog #137 is closed. The recorder itself isn't built: backlog #145 (closed).
 - Glossary: *Recording* gains the last line and the converted mark.

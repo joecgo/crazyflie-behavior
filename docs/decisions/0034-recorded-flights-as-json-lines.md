@@ -11,7 +11,7 @@ recorded data somewhere, in a format a test can read back. Today the run log
 writes the whole snapshot every tick at debug level: about 1.6 KB per tick,
 about 13 MB for a 7-minute flight at 20 Hz (measured 2026-10-30), as text
 meant for people, not for replay. `.gitignore` blocks recorded data. Backlog
-#11 asked where it lives, in what format, and whether to use Git LFS.
+#11 (closed) asked where it lives, in what format, and whether to use Git LFS.
 
 ## Options considered
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Amends [ADR-0059](0059-initial-climb-speed-set-per-hover-run.md): the default climb speed. Closes backlog #95 and #78. Amended by [ADR-0072](0072-final-descent-0-3-m-per-s.md), 2026-11-14: the final descent flies at 0.3 m/s. Amended by [ADR-0077](0077-initial-climb-ends-at-a-fixed-0-15-m.md), 2026-11-17: 0.4 m/s is the only climb speed, and the time limit is a fixed 1.5 s.
 - **Date:** 2026-11-13
-- **Origin:** Mixed. 0.4 m/s as the default: mine. Splitting the constant: AI recommendation accepted. Closing #78: AI recommendation accepted.
+- **Origin:** Mixed. 0.4 m/s as the default: mine. Splitting the constant: AI recommendation accepted. Closing #78 (closed): AI recommendation accepted.
 
 ## Context
 
@@ -51,7 +51,7 @@ Option A.
 
 - **Risks I accept knowingly:**
   - Failsafe low's thin margin, above.
-  - The pause at about 0.3 m after the hand-over (backlog #69) comes with
+  - The pause at about 0.3 m after the hand-over (backlog #69, closed) comes with
     every take-off.
   - The busiest motor peaks at 61,000-62,700 of 65,535 at spin-up.
 - Code: the two constants in `bad_flow_zone.py`, both adapters, `start_up`,

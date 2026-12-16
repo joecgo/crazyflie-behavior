@@ -15,13 +15,13 @@
   recommendations Joe accepted on 2026-12-07. Requiring a not-finite row
   for each value: an AI recommendation from the project review, accepted the
   same day. The landing's fix, also from the project review: fixing it now
-  rather than as a backlog row before #159, and keeping it in this ADR, were
+  rather than as a backlog row before #159 (closed), and keeping it in this ADR, were
   Joe's; dropping the value in `get_fresh_down_distance()` was an AI
   recommendation accepted.
 
 ## Context
 
-Filling in the missing-value table (backlog #182) by reading the pre-check
+Filling in the missing-value table (backlog #182, closed) by reading the pre-check
 and the take-off rule found three values that weren't finite but still
 counted as safe. The take-off rule read a NaN down range distance as the
 floor. The in-flight check passed a velocity uncertainty of −∞. The take-off
@@ -36,7 +36,7 @@ adapter's landing. The touchdown detector tested `distance >
 TOUCHDOWN_DOWN_RANGE`, false for NaN, so a NaN down range started the
 touchdown hold and could stop the motors in the air, and a +∞ distance made
 the final descent's time limit infinite. A mock or simulator that runs this
-code (#159) could produce them.
+code (#159, closed) could produce them.
 
 ## Options considered
 
@@ -49,7 +49,7 @@ code (#159) could produce them.
   pre-check first, as on the drone; or the take-off rule alone, which would
   show the values it leaves to the pre-check.
 - **The landing's down range** (from the project review): fix it now, or a
-  backlog row before #159; in `get_fresh_down_distance()`, which every down range
+  backlog row before #159 (closed); in `get_fresh_down_distance()`, which every down range
   read in the take-off and landing code goes through, or at each comparison.
 
 ## Decision

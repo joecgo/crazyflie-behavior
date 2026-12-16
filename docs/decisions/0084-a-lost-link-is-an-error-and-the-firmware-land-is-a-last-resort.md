@@ -1,8 +1,8 @@
 # 0084: A lost link ends the run with an error; when our landing raises, the firmware's land is the last resort
 
-- **Status:** Accepted. Amends [ADR-0032](0032-landing-with-a-go-to.md): the firmware's land is sent as a last resort, never as a normal landing. Answers backlog #46. Amended by [ADR-0086](0086-a-lost-link-raises-at-the-next-snapshot.md) (2026-11-22): a lost link raises at the tick's next snapshot, not at every call. Amended by [ADR-0099](0099-the-final-descent-without-a-usable-down-range-goes-at-the-final-descent-speed.md) (2026-12-03): the fixed time comes from `LAST_RESORT_LANDING_SPEED`, not `VERTICAL_SPEED`.
+- **Status:** Accepted. Amends [ADR-0032](0032-landing-with-a-go-to.md): the firmware's land is sent as a last resort, never as a normal landing. Answers backlog #46 (closed). Amended by [ADR-0086](0086-a-lost-link-raises-at-the-next-snapshot.md) (2026-11-22): a lost link raises at the tick's next snapshot, not at every call. Amended by [ADR-0099](0099-the-final-descent-without-a-usable-down-range-goes-at-the-final-descent-speed.md) (2026-12-03): the fixed time comes from `LAST_RESORT_LANDING_SPEED`, not `VERTICAL_SPEED`.
 - **Date:** 2026-11-21
-- **Origin:** Mixed. Leaving backlog #61 as is (as built, 2026-11-21): mine, over the AI's recommendation to catch the `KeyError` in the buzzer write. The rest: AI recommendations accepted. For how the tick loop hears of a lost link, I first leaned to the snapshot carrying it (it fits the architecture: the safety layer decides) and chose the adapter raising on the AI's recommendation.
+- **Origin:** Mixed. Leaving backlog #61 (closed) as is (as built, 2026-11-21): mine, over the AI's recommendation to catch the `KeyError` in the buzzer write. The rest: AI recommendations accepted. For how the tick loop hears of a lost link, I first leaned to the snapshot carrying it (it fits the architecture: the safety layer decides) and chose the adapter raising on the AI's recommendation.
 
 ## Context
 
@@ -10,7 +10,7 @@ Nothing subscribes to cflib's `connection_lost`. The adapter infers a lost
 link from `link is None`, and stale telemetry fails the pre-check 0.25 s
 later. The landing then runs blind: cflib drops every send without an error,
 the final descent waits out its time limit, and the program exits 0 with the
-drone perhaps still hovering (backlog #46). Separately, if our landing code
+drone perhaps still hovering (backlog #46, closed). Separately, if our landing code
 raises, `disconnect()` closes the radio link only and the drone keeps
 flying; the rescue landing runs the same code, so a repeatable bug defeats
 both. From the 2026-11-13 codebase review (C4, D7 and D8, in `drafts/`).
@@ -41,7 +41,7 @@ low-battery shutdown is compiled out.
   exceptions are for broken connections. The snapshot needs a tick-step
   exception (done while the drone may be flying) and every program checking
   the exit code (the failsafe program would exit 0), and still needs the
-  adapter part. It waits for the recorder's events (D11, backlog #137).
+  adapter part. It waits for the recorder's events (D11, backlog #137, closed).
 - **The last resort.** When `disconnect()`'s own landing raises an
   `Exception` with the link up:
   1. send the firmware's land to height 0 over a fixed 6.7 s
@@ -54,7 +54,7 @@ low-battery shutdown is compiled out.
 
   It reads no telemetry and no project state. An error inside it is logged,
   not raised. Not after a lost link.
-- **As built (2026-11-21):** backlog #61's race is left as is: the buzzer
+- **As built (2026-11-21):** closed backlog #61's race is left as is: the buzzer
   write doesn't catch the `KeyError`, and `disconnect()` knows of a lost link
   only from cflib's `connection_lost` message.
 
@@ -88,12 +88,12 @@ low-battery shutdown is compiled out.
   setpoint stream, or hovers after a `go_to` until the rescue landing, the
   emergency stop or a flat battery.
 - Not checked: whether cflib drops packets still queued when the link closes;
-  the sleep avoids relying on it (backlog #138).
+  the sleep avoids relying on it (backlog #138, closed).
 - Tests: a landing that raises sends the land, then the release, then closes
   the radio link only, in that order; the first error reaches the program;
   no last resort after a lost link; a lost link in flight and on the floor
   ends the run at once with exit 1 and the right log line.
-- Backlog #135 builds it, with ADR-0083: Crazyflie adapter code, so Max and
-  `/project-review max`. Backlog #61's race now ends the run as a lost link
+- Backlog #135 (closed) builds it, with ADR-0083: Crazyflie adapter code, so Max and
+  `/project-review max`. Closed backlog #61's race now ends the run as a lost link
   does, with a `KeyError`.
 - Glossary: *Last-resort landing* added.

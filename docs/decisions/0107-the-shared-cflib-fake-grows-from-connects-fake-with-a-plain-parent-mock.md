@@ -6,7 +6,7 @@
 
 ## Context
 
-Backlog #158 replaces the Crazyflie adapter tests' cflib fakes with one, so
+Backlog #158 (closed) replaces the Crazyflie adapter tests' cflib fakes with one, so
 the adapter's test-only forwarding properties can go
 ([ADR-0093](0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md)).
 [ADR-0106](0106-shared-test-code-goes-in-a-plain-module-beside-its-tests-imported-by-its-path.md)
@@ -23,7 +23,7 @@ private callbacks.
   rewrite about 165 lines of the connect tests onto its API.
 - **B. Grow connect's fake, wired to a parent mock:** no connect test changes,
   and the transcripts move onto it with their stored files unchanged.
-- **C. Share only the small pieces:** two fakes stay; #158 stays half done.
+- **C. Share only the small pieces:** two fakes stay; #158 (closed) stays half done.
 
 Under every option the forwarding properties' users change: 104 lines in 7
 files (the fresh pass's count).
@@ -63,7 +63,7 @@ check that the link was lost before the call it names.
 - After a real connect the position estimate is never empty again, so the four
   tests that need none (three landing, one commands) test take-off and landing
   directly.
-- The same bugs planted by hand before and after (#152's tool isn't built).
+- The same bugs planted by hand before and after (closed #152's tool isn't built).
 
 ## Consequences
 
@@ -71,4 +71,4 @@ check that the link was lost before the call it names.
   properties go.
 - Harder: the landing and take-off tests connect first, and one state packet
   sets the position, velocity and status together.
-- Built with #158; no new backlog row. No glossary change.
+- Built with #158 (closed); no new backlog row. No glossary change.

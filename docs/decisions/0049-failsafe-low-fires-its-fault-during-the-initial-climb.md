@@ -12,7 +12,7 @@ below 0.30 m, and a level hover below the final descent height would hold
 position by flow inside the bad-flow zone, which ADR-0048 rules out. So no
 hover below about 0.40 m can fly (0.30 m cap plus the failsafe test's 5 cm
 tolerance). On 2026-11-04 the real battery also tripped the failsafe 0.9-2.0 s
-after take-off, before the forged fault (backlog #50).
+after take-off, before the forged fault (backlog #50, closed).
 
 ADR-0048 has a gap: its landing approach is a `go_to` to the final descent
 height, but a landing requested during the initial climb has no such height
@@ -56,7 +56,7 @@ Option C, and Failsafe low keeps its name.
   fires; the failsafe test's take-off time limit lands the drone normally and
   the test has failed. A noisy reading near the floor could fire the fault a
   moment early; two readings in a row guard against one bad sample.
-- **Backups:** the real low battery can still trip first (#50); the log tells
+- **Backups:** the real low battery can still trip first (#50, closed); the log tells
   which fired. A stopped stream: ADR-0048's 0.5 s level-out and 2 s lock.
 - **Never:** a landing during the climb holds position by flow in the zone, or
   hands over to the high-level planner before the final descent.
@@ -78,5 +78,5 @@ Option C, and Failsafe low keeps its name.
 - Code: the failsafe program takes `--fault-at climb|hover` instead of
   `--height-meters`, and the wrapper has the climb trigger. Still to build with
   ADR-0048: the adapter's landing during the initial climb, and the mock's
-  climb (ADR-0011). Until the mock reports a down range (backlog #34), a mock
+  climb (ADR-0011). Until the mock reports a down range (backlog #34, closed), a mock
   rehearsal of Failsafe low can't fire its fault; the tests set a reading.

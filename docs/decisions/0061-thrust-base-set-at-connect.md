@@ -66,11 +66,11 @@ integral has almost nothing to make up.
   - The value fits this drone with these decks and propellers; changing
     either needs a new measurement.
   - The hand-over still restarts the integral, and the planner starts each
-    `go_to` at zero speed, so a smaller dip may remain (backlog #69).
+    `go_to` at zero speed, so a smaller dip may remain (backlog #69, closed).
 - High-level moves hold height with less integral too, in every program.
 - Tests: the write at connect; no write on a flying drone; the confirmed
   value logged; the take-off warning when unconfirmed and when the parameter
-  is missing. The mock adapter has no vertical controller (backlog #84).
+  is missing. The mock adapter has no vertical controller (backlog #84, closed).
 - Glossary: *Thrust command*, *Hover thrust* and *Thrust base* are new.
 
 ## Firmware sources (firmware 2026.08)

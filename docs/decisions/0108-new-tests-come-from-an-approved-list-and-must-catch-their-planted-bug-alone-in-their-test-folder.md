@@ -15,7 +15,7 @@ Bug planting each new test and running the whole suite (about 44 s, ADR-0097)
 against every plant made adding a test slow, and changes added more tests than
 Joe wanted. Supersedes
 [ADR-0097](0097-a-new-test-must-catch-a-planted-bug-no-existing-test-catches.md)'s
-whole-suite run; its unique-catch rule and its two looks (backlog #174) still
+whole-suite run; its unique-catch rule and its two looks (backlog #174, closed) still
 hold.
 
 ## Options considered

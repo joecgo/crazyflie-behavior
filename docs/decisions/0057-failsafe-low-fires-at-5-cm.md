@@ -15,7 +15,7 @@ the fault fires.
 ## Options considered
 
 - **A. Keep 0.10 m:** no change. The fault fires about 0.5 s after take-off,
-  closer to the real battery's best observed 0.9 s (backlog #50).
+  closer to the real battery's best observed 0.9 s (backlog #50, closed).
 - **B. 0.05 m, two readings (chosen).** Fires earlier, so the real battery has
   less time to beat it, and any landing falls from less height.
 - **C. 0.05 m, three readings:** more guard against floor noise, at the cost of

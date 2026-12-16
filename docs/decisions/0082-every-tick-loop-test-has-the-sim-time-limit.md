@@ -9,7 +9,7 @@
 
 ADR-0080 gave the program tests a sim clock that fails past 120 s of sim
 time, through the `sim_clock` fixture in `tests/programs/conftest.py`. Its
-project review (backlog #129) found two places that still run the real tick
+project review (backlog #129, closed) found two places that still run the real tick
 loop on a plain `SimClock()`, where a loop that never ends spins forever:
 16 tests in `tests/programs/test_start_up.py` (11 directly, 5 through
 `run_test_program`) and the tests in `tests/loop/`. It also found no test of
@@ -58,6 +58,6 @@ all 67 tests in `tests/loop/` and `test_start_up.py`).
   tick loop.
 - Whether an `except Exception` in the Crazyflie adapter's waits can swallow
   the three `BoundedSimClock`s' `AssertionError` isn't checked: backlog
-  #132.
+  #132 (closed).
 - Glossary: **Sim time** added.
 - Built 2026-11-20.

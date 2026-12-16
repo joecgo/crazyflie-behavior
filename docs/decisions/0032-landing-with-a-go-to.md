@@ -11,7 +11,7 @@ keep running until the touchdown check stops them. In the firmware source,
 when a landing trajectory finishes, the high-level commander goes idle and
 switches the motors off itself (`planner.c` lines 114-120,
 `crtp_commander_high_level.c` lines 359-369, in today's source, checked
-2026-10-31; backlog #31 found the same in releases 2022.01 to 2025.02). So the
+2026-10-31; backlog #31, closed found the same in releases 2022.01 to 2025.02). So the
 firmware could stop the motors above the floor after a landing planned from a
 wrong height, and ADR-0019's final descent would spin them up again
 afterwards. And `disconnect()` landed

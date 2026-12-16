@@ -7,7 +7,7 @@
 ## Context
 
 Field-test analysis scripts live in `drafts/`, which is git-ignored, so a test
-log's numbers and charts can't be rerun from the repo (backlog #55). They
+log's numbers and charts can't be rerun from the repo (backlog #55, closed). They
 parse the text log's snapshot line, the printed snapshot that ADR-0034 said
 the text log would drop once recordings exist. No real flight has made a
 recording yet. Recordings don't yet hold the landing phases (backlog #146) or
@@ -74,8 +74,8 @@ them.
   on the tick thread, about 1.6 KB per tick (ADR-0034, measured 2026-10-30).
 - The reader opened plain `.jsonl` only; committed recordings are
   compressed, so it reads `.gz` too.
-- The ask is in `CLAUDE.md` and `/debrief`. Built with it (backlog #154):
+- The ask is in `CLAUDE.md` and `/debrief`. Built with it (backlog #154, closed):
   the folder, its checks and fitness functions, and `.gz` reading. Not
-  built: dropping the snapshot line (backlog #155); a test that runs every
-  committed script (backlog #156).
+  built: dropping the snapshot line (backlog #155, closed); a test that runs every
+  committed script (backlog #156, closed).
 - Glossary: *Analysis script* added.

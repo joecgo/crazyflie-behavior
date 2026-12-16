@@ -40,7 +40,7 @@ and a missing variable fails the connect like any other block, on the floor.
 ## Consequences
 
 - About 10 more packets a second from the drone, on top of about 110
-  ([ADR-0023](0023-tick-rate-20-hz.md)). Backlog #47 is the
+  ([ADR-0023](0023-tick-rate-20-hz.md)). Backlog #47 (closed) is the
   drone's queue of incoming packets, which this doesn't add to; unmeasured.
 - 10 Hz shows a swing up to 5 Hz and each motor's average power. It can't
   show propeller vibration (hundreds of Hz).

@@ -6,7 +6,7 @@
 
 ## Context
 
-Backlog #36. The high-level commander keeps a drone hovering with no PC at
+Backlog #36 (closed). The high-level commander keeps a drone hovering with no PC at
 all ([ADR-0011](0011-mock-models-setpoint-timeout.md)), so after a crash, a
 hang or PyCharm's Stop ([ADR-0027](0027-operator-controls.md)) the drone can
 still be in the air, or sitting on the floor with its motors running under the

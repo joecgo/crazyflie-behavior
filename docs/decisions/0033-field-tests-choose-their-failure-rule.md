@@ -52,5 +52,5 @@ long flight, want to keep going.
   `test_a_refused_request_ends_the_hover_test` already pins it.
 - ADR-0020's status line marks the exception.
 - Disconnecting doesn't disarm, so a drone that arms just after the arming
-  time limit stays armed: backlog #37.
+  time limit stays armed: backlog #37 (closed).
 - Glossary: *Failure rule* and *Field test* added.

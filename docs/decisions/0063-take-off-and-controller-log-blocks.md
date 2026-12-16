@@ -8,7 +8,7 @@
 
 On 2026-11-09 the drone tilted 0.4-0.9° right and nose down in the first
 0.5 s after lift-off, while the motors cancelled a front-right torque (backlog
-#68). The diagnostic block samples at 10 Hz: it shows the tilt's direction over
+#68, closed). The diagnostic block samples at 10 Hz: it shows the tilt's direction over
 0.5 s, but not the first 100 ms, the peak or its timing, and nothing about what
 the attitude and rate controllers did (their integrals). Firmware 2026.08 logs
 those, and cflib's shortest period is 10 ms (`log.py:151`).
@@ -49,7 +49,7 @@ Both.
   ADR-0050).
 - **Never:** either block delays a take-off, a landing or a motor stop.
 - **Risk:** the link already carries about 130 packets a second (backlog
-  #25); B adds about 100 more for 2 s, right when the stale-data check (0.25 s)
+  #25, closed); B adds about 100 more for 2 s, right when the stale-data check (0.25 s)
   matters most. A stale-data landing during those 2 s, with the option on,
   points at B first.
 

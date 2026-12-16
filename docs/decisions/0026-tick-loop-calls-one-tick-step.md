@@ -54,7 +54,7 @@ happens on an error or a hang, and where the measurements go.
   count, garbage-collector pauses). Overruns in a row each get their own
   warning: an exception to ADR-0020's once-per-streak rule (my call). Output
   goes to the console and to a log file per run in `logs/` (git-ignored).
-  Which recordings get committed is still backlog #11.
+  Which recordings get committed is still backlog #11 (closed).
 
 ## Failure modes
 

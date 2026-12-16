@@ -7,11 +7,11 @@
 ## Context
 
 Twice on 2026-11-22 removing a backlog row left a pointer to it behind
-(M-213, then M-218: #133's removal left #142 waiting "after #133", a
+(M-213, then M-218: closed #133's removal left #142, closed waiting "after #133, closed", a
 trigger that had fired and that the next-up brief no longer showed). The
 guard, searching for the number before removing a row, was a manual step and
 failed the second time, so the escalation ladder asks for a mechanism.
-Backlog #144.
+Backlog #144 (closed).
 
 ## Options considered
 
@@ -45,7 +45,7 @@ a pull request (a GitHub link, or "pull request #N").
   message names the place to update.
 - Writing "#N" for a pull request in a live place needs the words "pull
   request". That's one more convention for whoever writes those docs.
-- Backlog #143 (a test for the Built column's "Yes") reads the same index
+- Backlog #143 (closed) (a test for the Built column's "Yes") reads the same index
   and could share its parsing.
 - Built 2026-11-27: `tests/docs/test_work_dependencies.py`, which calls such
   a citation a work dependency.

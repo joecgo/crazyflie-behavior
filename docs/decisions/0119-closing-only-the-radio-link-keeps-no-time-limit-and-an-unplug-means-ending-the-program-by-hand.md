@@ -1,6 +1,6 @@
 # 0119: Closing only the radio link keeps no time limit, and an unplug means ending the program by hand
 
-- **Status:** Accepted. Leaves out of [ADR-0114](0114-the-link-close-has-a-5-s-time-limit-and-past-it-is-abandoned-with-a-warning.md)'s time limit the close it didn't cover. Answers backlog #193.
+- **Status:** Accepted. Leaves out of [ADR-0114](0114-the-link-close-has-a-5-s-time-limit-and-past-it-is-abandoned-with-a-warning.md)'s time limit the close it didn't cover. Answers backlog #193 (closed).
 - **Date:** 2026-12-15
 - **Origin:** AI recommendation overridden: the AI recommended the same 5 s limit; leaving the code and writing the steps down is my choice.
 

@@ -6,7 +6,7 @@
 
 ## Context
 
-Backlog #158 replaces the adapter tests' fakes with one shared cflib fake
+Backlog #158 (closed) replaces the adapter tests' fakes with one shared cflib fake
 ([ADR-0093](0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md)).
 Today each test file keeps its own copy: two `FakeCflib`s (connect,
 transcripts), three `fake_link` fixtures, two `StreamingSimClock`s, two
@@ -55,6 +55,6 @@ guard it.
 - Easier: one copy of the fake, its clocks and its helpers, with full typing.
 - Fitness functions: no file imports a `test_*` module; nothing in `src/`
   imports `tests`.
-- Built with #158. What the fake is built from is
+- Built with #158 (closed). What the fake is built from is
   [ADR-0107](0107-the-shared-cflib-fake-grows-from-connects-fake-with-a-plain-parent-mock.md).
 - No glossary change.

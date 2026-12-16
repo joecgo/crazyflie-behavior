@@ -10,7 +10,7 @@
 
 `test_the_interrupt_signal_while_the_link_opens_gets_through_and_stops_the_connection_under_way`
 failed at random: once in 117 runs on its own on `479f64f`, once in 238 on
-#157's stage 4, and once in a full run. Its fake step sends the interrupt
+closed #157's stage 4, and once in a full run. Its fake step sends the interrupt
 signal from the helper thread as the step starts. In CPython 3.12.10,
 `Condition.wait` takes its lock back in a `finally` through
 `_acquire_restore`, a Python method. When the KeyboardInterrupt is raised on

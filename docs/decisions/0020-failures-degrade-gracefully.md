@@ -41,7 +41,7 @@ Option C.
 - Earlier designs already follow it: the final descent always lands
   (ADR-0019), and status now streams instead of being polled (ADR-0021).
 - Which faults are which, and the failsafe for each: backlog #8 (safety-layer
-  severity levels). Saving logs per session: backlog #11 (recorded flight data).
+  severity levels). Saving logs per session: backlog #11 (closed) (recorded flight data).
 - **Guarded by ruff:** `BLE001` flags catching every exception without
   re-raising or logging it, and `S110` flags `except Exception: pass`.
 - Glossary term: *Failsafe*.

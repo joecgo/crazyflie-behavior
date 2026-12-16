@@ -66,13 +66,13 @@ Option A2.
 
 - **Risks I accept knowingly:**
   - The mock adapter teleports the approach, so it can't show the lag
-    (backlog #84): the first flight is the first proof.
+    (backlog #84, closed): the first flight is the first proof.
   - The 0.36 m/s and the 0.7-0.8 s are a model's, with a fitted gain, not
     refitted to session 5's eight landings (their approaches ended a little
     faster, 0.47-0.50 m/s against 0.45).
   - The level final descent starts faster than its own 0.2 m/s, so the
     touchdown may be harder. Nothing logs a bounce after the tick loop stops
-    (backlog #72).
+    (backlog #72, closed).
   - With no usable down range, up to 1 s holding at about 0.11 m before the
     slow descent.
 - Code: `_start_landing_approach` (the aim and the backup) and the adapter's

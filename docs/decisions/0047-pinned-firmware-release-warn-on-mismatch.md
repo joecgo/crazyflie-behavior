@@ -56,7 +56,7 @@ Option C.
   the files ADR-0011, 0017, 0023, 0032 and 0037 rely on changed (supervisor,
   commander, high-level commander and planner, the Flow deck and Multi-ranger
   drivers, the sound driver; `uart2.c` was only refactored). One difference
-  that matters on 2026.08: a full radio receive queue asserts (backlog #47).
+  that matters on 2026.08: a full radio receive queue asserts (backlog #47, closed).
 - Code to build, with tests: reading the version within ADR-0029's time
   limits; the matching version logged; a warning for another version, a
   modified build, or no reply.

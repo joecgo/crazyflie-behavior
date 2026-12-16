@@ -14,7 +14,7 @@ Four log lines in the Crazyflie adapter come once per streak: an ignored
 hover, an ignored estimate reset, a skipped buzzer command, and a command
 ignored while crossing the bad-flow zone. Each hand-wrote the same flag, set
 on the first and cleared when the condition stops holding. A streak that never
-ended was M-074. Backlog #182.
+ended was M-074. Backlog #182 (closed).
 
 ## Options considered
 

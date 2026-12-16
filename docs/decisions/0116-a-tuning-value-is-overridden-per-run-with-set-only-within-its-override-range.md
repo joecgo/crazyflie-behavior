@@ -11,7 +11,7 @@
 ## Context
 
 [ADR-0115](0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md)
-left per-run overrides (phase 3, backlog #195) for their own ADR, after I'd
+left per-run overrides (phase 3, backlog #195, closed) for their own ADR, after I'd
 approved phases 1 and 2. Field testing needs them soon. Today only two
 values can change per run, through flags of their own: `--take-off-height`
 (0.4-1.0 m, [ADR-0071](0071-hover-program-sets-the-take-off-height.md)) and
@@ -82,5 +82,5 @@ B, B, no maximum, A.
 - Values depend on each other: `TAKE_OFF_TIME_LIMIT` is sized for the
   highest take-off height. A new range checks the values its own depends on.
 - Field-test commands use `--set`; old test logs stay as history.
-- Backlog: #195 answered; #196 builds this, in one change with #194.
+- Backlog: #195 answered; #196 (closed) builds this, in one change with #194 (closed).
 - Glossary: *Override range* and *Tuning override* added.
