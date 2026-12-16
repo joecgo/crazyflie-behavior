@@ -96,7 +96,7 @@ def test_a_good_hover_goes_on(tmp_path: Path) -> None:
     line, exit_code = check_log_file(path)
     assert exit_code == 0
     assert line == (
-        "2026-12-15_10-02-11_hover.log: hover thrust 43,200 (limit 44,500); M1 vs M3 +0.9% (limit 5%); "
+        "2026-12-15_10-02-11_hover.log: hover thrust 43,200 (limit 44,500); M1 vs M3 +0.9% (warning 8%, limit 10%); "
         "touchdown confirmed. go on"
     )
 
@@ -108,12 +108,26 @@ def test_a_hover_thrust_over_the_limit_waits(tmp_path: Path) -> None:
     assert line.endswith("wait: hover thrust too high")
 
 
-@pytest.mark.parametrize(("m1", "m3"), [(46_000, 43_000), (43_000, 46_000)])
-def test_m1_and_m3_more_than_5_percent_apart_wait(tmp_path: Path, m1: float, m3: float) -> None:
+@pytest.mark.parametrize(
+    ("m1", "m3", "expected_end", "expected_exit_code"),
+    [
+        (46_300, 43_000, "go on", 0),  # +7.7%
+        (43_000, 46_600, "go on", 0),  # -7.7%
+        (46_600, 43_000, "go on, warning: M1 and M3 8.4% apart", 0),
+        (43_000, 46_900, "go on, warning: M1 and M3 8.3% apart", 0),
+        (47_200, 43_000, "go on, warning: M1 and M3 9.8% apart", 0),
+        (43_000, 47_600, "go on, warning: M1 and M3 9.7% apart", 0),
+        (47_400, 43_000, "wait: M1 and M3 too far apart, fix the motors before flying", 1),  # +10.2%
+        (43_000, 47_900, "wait: M1 and M3 too far apart, fix the motors before flying", 1),  # -10.2%
+    ],
+)
+def test_m1_and_m3_apart_warn_past_8_percent_and_wait_past_10(
+    tmp_path: Path, m1: float, m3: float, expected_end: str, expected_exit_code: int
+) -> None:
     path = write_log(tmp_path, "a_hover.log", hover_log(diagnostic(m1, 42_000, m3, 42_000)))
     line, exit_code = check_log_file(path)
-    assert exit_code == 1
-    assert line.endswith("wait: M1 and M3 too far apart")
+    assert exit_code == expected_exit_code
+    assert line.endswith(expected_end)
 
 
 def test_a_hovers_landing_is_shown_but_doesnt_decide(tmp_path: Path) -> None:

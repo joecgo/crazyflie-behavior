@@ -63,6 +63,7 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "recording/recorder.py::GIT_TIME_LIMIT": "plumbing: the wait for git at start-up",
     "programs/log_file_check.py::HOVER_THRUST_LIMIT": "the log file check's limit: it reads a log, never flies",
     "programs/log_file_check.py::M1_M3_LIMIT_PERCENT": "the log file check's limit: it reads a log, never flies",
+    "programs/log_file_check.py::M1_M3_WARNING_PERCENT": "the log file check's warning: it reads a log, never flies",
     "programs/log_file_check.py::_VOLTAGE_TO_THRUST_N": "the firmware's battery compensation curve",
     "programs/log_file_check.py::_THRUST_MAX_N": "the firmware's battery compensation curve",
     "programs/log_file_check.py::_FULL_SCALE": "the width of the thrust command and the motor outputs",

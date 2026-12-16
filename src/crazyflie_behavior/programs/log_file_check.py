@@ -6,10 +6,11 @@ newest hover, failsafe or rescue landing log file in logs/, or the one given:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check
     .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check logs\\2026-12-15_10-02-11_hover.log
 
-A hover's log gets the hardware check: its hover thrust against about 44,500
-and M1 against M3, which wait above about 5% apart (First flight 6's proposed
-limits, set by Joe on 2026-12-14), and those alone decide. Every other
-flight's log is decided by how it landed: touchdown confirmed goes on; the
+A hover's log gets the hardware check, which alone decides: a hover thrust over
+about 44,500 waits (First flight 6's proposed limit, set by Joe on 2026-12-14),
+and so do M1 and M3 more than 10% apart: fix the motors before flying. More than
+8% apart is only a warning: it still goes on (both set by Joe on 2026-12-15, after
+Airworthy 1). Every other flight's log is decided by how it landed: touchdown confirmed goes on; the
 final descent's time limit, or no landing in the log (a kill), waits. A hover's
 line shows its landing too. Exit code 0 means go on, 1 wait, 2 no log file to
 read.
@@ -34,8 +35,10 @@ FLIGHT_PROGRAMS = ("hover", "failsafe", "rescue_landing")
 """The programs whose log files the check reads when it isn't given one."""
 HOVER_THRUST_LIMIT = 44_500
 """A hover thrust above this waits (First flight 6's proposed limit, set by Joe on 2026-12-14)."""
-M1_M3_LIMIT_PERCENT = 5.0
-"""M1 more than this far above or below M3 waits (First flight 6's proposed limit, set by Joe on 2026-12-14)."""
+M1_M3_LIMIT_PERCENT = 10.0
+"""M1 more than this far above or below M3 waits: the motors are fixed before flying (Joe, 2026-12-15)."""
+M1_M3_WARNING_PERCENT = 8.0
+"""M1 more than this far above or below M3 goes on with a warning (Joe, 2026-12-15)."""
 
 # The firmware's battery compensation for the Crazyflie 2.1+ propellers (firmware 2026.08,
 # platform_defaults_cf2.h 69-74; motors.c 180-219): a motor's thrust in newtons is this cubic in its voltage.
@@ -116,6 +119,7 @@ def check_log_file(log_path: Path) -> tuple[str, int]:
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
     landing = read_landing(lines)
     reasons: list[str] = []
+    warning = ""
     parts: list[str] = []
     if log_path.stem.endswith("_hover"):
         balance = read_hover_balance(lines)
@@ -124,15 +128,20 @@ def check_log_file(log_path: Path) -> tuple[str, int]:
             reasons.append("can't check the hover")
         else:
             parts.append(f"hover thrust {balance.hover_thrust:,.0f} (limit {HOVER_THRUST_LIMIT:,})")
-            parts.append(f"M1 vs M3 {balance.m1_over_m3_percent:+.1f}% (limit {M1_M3_LIMIT_PERCENT:g}%)")
+            parts.append(
+                f"M1 vs M3 {balance.m1_over_m3_percent:+.1f}% "
+                f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%)"
+            )
             if balance.hover_thrust > HOVER_THRUST_LIMIT:
                 reasons.append("hover thrust too high")
             if abs(balance.m1_over_m3_percent) > M1_M3_LIMIT_PERCENT:
-                reasons.append("M1 and M3 too far apart")
+                reasons.append("M1 and M3 too far apart, fix the motors before flying")
+            elif abs(balance.m1_over_m3_percent) > M1_M3_WARNING_PERCENT:
+                warning = f", warning: M1 and M3 {abs(balance.m1_over_m3_percent):.1f}% apart"
     elif landing != "touchdown confirmed":
         reasons.append(landing)
     parts.append(landing)
-    verdict = f"wait: {', '.join(reasons)}" if reasons else "go on"
+    verdict = f"wait: {', '.join(reasons)}" if reasons else f"go on{warning}"
     return f"{log_path.name}: {'; '.join(parts)}. {verdict}", 1 if reasons else 0
 
 
