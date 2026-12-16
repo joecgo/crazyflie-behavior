@@ -91,16 +91,14 @@ def test_connecting_while_a_link_is_open_raises_and_leaves_that_link_alone(
     adapter.connect()
     if is_link_lost:
         fake_cflib.lose_the_link()
-    fake_cflib.link.reset_mock()
-    fake_cflib.radio_link.reset_mock()
+    fake_cflib.mark_calls()
     link_part = adapter._link
 
     with pytest.raises(RuntimeError, match="disconnect"):
         adapter.connect()
 
     assert adapter._link is link_part
-    assert fake_cflib.link.mock_calls == []
-    assert fake_cflib.radio_link.mock_calls == []
+    assert fake_cflib.call_names_since_mark() == []  # the radio link's calls included, as "cf.link." calls
 
 
 def test_connecting_opens_the_link_to_the_uri_with_the_cache_directory(fake_cflib: FakeCflib) -> None:
@@ -689,13 +687,13 @@ def test_connecting_again_drops_a_landing_left_from_the_last_connection(fake_cfl
     adapter.land()  # a landing under way
     adapter._shut_down_link()  # the connection ends without finishing it, as when the landing at disconnect fails
     adapter.connect()  # a drone on the floor
-    fake_cflib.link.cf.high_level_commander.reset_mock()
+    fake_cflib.mark_calls()
 
     clock.advance(60.0)  # long past the old landing's time limits
     adapter.update_take_off_and_landing(adapter.take_snapshot(0.05))
 
     # The old landing would have stopped the motors or sent a go_to to an armed drone on the floor.
-    assert fake_cflib.link.cf.high_level_commander.mock_calls == []
+    assert [name for name in fake_cflib.call_names_since_mark() if name.startswith("cf.high_level_commander.")] == []
 
 
 def test_connecting_again_drops_the_last_connections_snapshot(adapter: CrazyflieAdapter) -> None:
