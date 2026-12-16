@@ -155,7 +155,7 @@
   <p class="lede">The <span class="term" tabindex="0" data-term="Safety pre-check">safety pre-check</span> reads the <span class="term" tabindex="0" data-term="Tick">tick</span>'s <span class="term" tabindex="0" data-term="Snapshot">snapshot</span> and lists every reason it isn't safe to fly on it. An empty list is a pass. One reason is enough to fail: the <span class="term" tabindex="0" data-term="Failsafe">failsafe</span> lands the drone and the flight is over.</p>
   <p>It checks four things. Each value it needs must be there and fresh. The battery must not be low twice in a row. The drone must not report a crash or a tumble. And while the drone <span class="term" tabindex="0" data-term="May be flying">may be flying</span>, the <span class="term" tabindex="0" data-term="Velocity uncertainty">velocity uncertainty</span> must show the drone can still see the floor. The calculator follows the code's rules in the code's order.</p>
   <p>Every value in the snapshot is a <span class="term" tabindex="0" data-term="Stamped value">stamped value</span>: it carries the time it arrived. A value older than its age limit is a <span class="term" tabindex="0" data-term="Stale value">stale value</span>, and the safety layer treats it like no value at all. It can't fly on a position that may be from a second ago.</p>
-  <p>Every reading has the same age limit, <code>STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="reading_limits.stale_after">0.25&nbsp;s</span> (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f12d189439e24704b1ca9bcd801fedcde97f8d6f/docs/decisions/0081-one-age-limit-for-every-reading.md">ADR-0081</a>). The battery voltage is the one exception: it streams once a second, so its limit is <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="safety.battery_stale_after">3&nbsp;s</span>. A value that isn't finite, a NaN or an infinity, counts as missing too (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f12d189439e24704b1ca9bcd801fedcde97f8d6f/docs/decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md">ADR-0110</a>).</p>
+  <p>Every reading has the same age limit, <code>reading_limits.stale_after</code>, <span class="from-code" tabindex="0" data-const="reading_limits.stale_after">0.25&nbsp;s</span> (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f12d189439e24704b1ca9bcd801fedcde97f8d6f/docs/decisions/0081-one-age-limit-for-every-reading.md">ADR-0081</a>). The battery voltage is the one exception: it streams once a second, so its limit is <code>safety.battery_stale_after</code>, <span class="from-code" tabindex="0" data-const="safety.battery_stale_after">3&nbsp;s</span>. A value that isn't finite, a NaN or an infinity, counts as missing too (<a href="https://github.com/joecgo/crazyflie-behavior/blob/f12d189439e24704b1ca9bcd801fedcde97f8d6f/docs/decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md">ADR-0110</a>).</p>
 
   <figure class="fig">
     <p class="interact"><b>How to interact</b>Pick an example, or set the inputs yourself, and see whether the pre-check passes and which rules fail it. It lists every failure, not just the first.</p>
@@ -205,7 +205,7 @@
         <span class="label">The pre-check's answer</span>
         <p class="answer" id="pc-answer"></p>
         <ol class="rules" id="pc-rules">
-          <li data-rule="age">Every value it needs is there and fresh: the position estimate, the drone status and the down range within <code>STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="reading_limits.stale_after">0.25&nbsp;s</span>, and the battery voltage within <code>BATTERY_STALE_AFTER</code>, <span class="from-code" tabindex="0" data-const="safety.battery_stale_after">3&nbsp;s</span>. Otherwise it <b>fails</b>.</li>
+          <li data-rule="age">Every value it needs is there and fresh: the position estimate, the drone status and the down range within <code>reading_limits.stale_after</code>, <span class="from-code" tabindex="0" data-const="reading_limits.stale_after">0.25&nbsp;s</span>, and the battery voltage within <code>safety.battery_stale_after</code>, <span class="from-code" tabindex="0" data-const="safety.battery_stale_after">3&nbsp;s</span>. Otherwise it <b>fails</b>.</li>
           <li data-rule="battery">The latest battery reading is below the <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span>, <span class="from-code" tabindex="0" data-const="safety.low_battery_voltage">3.2&nbsp;V</span>, and so was the one before it, or there's none before it: it <b>fails</b>.</li>
           <li data-rule="status">The drone reports a crash, or that it has tumbled: it <b>fails</b>.</li>
           <li data-rule="flow">The drone may be flying, outside the initial climb, and the velocity uncertainty isn't under the limit for its height (section 4): it <b>fails</b>.</li>
@@ -316,7 +316,7 @@
   <details class="more py">
     <summary><span class="kind">Python note</span>Why each check refuses a NaN</summary>
     <div class="body">
-      <p>In Python, as in C++, any comparison with a NaN is false: <code>nan &lt;= 0.05</code> and <code>nan &gt; 0.05</code> are both <code>False</code>. A check written as "refuse if the distance is over the limit" would let a NaN through, because "over the limit" is false. So the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> writes each check the other way round: "refuse unless the distance is within the limit". "Within the limit" is false for a NaN, so it's refused. In the code below, that's <code>if not down.value.distance &lt;= TOUCHDOWN_DOWN_RANGE</code>.</p>
+      <p>In Python, as in C++, any comparison with a NaN is false: <code>nan &lt;= 0.05</code> and <code>nan &gt; 0.05</code> are both <code>False</code>. A check written as "refuse if the distance is over the limit" would let a NaN through, because "over the limit" is false. So the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> writes each check the other way round: "refuse unless the distance is within the limit". "Within the limit" is false for a NaN, so it's refused. In the code below, that's <code>if not down.value.distance &lt;= touchdown_down_range</code>.</p>
       <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:279-290"><pre><code><span class="k">def</span> _judge_on_the_floor(snapshot: Snapshot, reading_limits: ReadingLimits) -&gt; Verdict | None:
     <span class="c">"""A refusal unless the down range reads the floor, else None (ADR-0054)."""</span>
     down = snapshot.range_readings.down
@@ -374,7 +374,7 @@
     <summary><span class="kind">The formula</span>The take-off limit, <span class="from-code" tabindex="0" data-formula="take-off-battery-voltage">3.62&nbsp;V</span></summary>
     <div class="body">
       <p>The <span class="term" tabindex="0" data-term="Low-battery limit">low-battery limit</span> plus the <span class="term" tabindex="0" data-term="Sag">sag</span> value the take-off allows for:</p>
-      <p><code>LOW_BATTERY_VOLTAGE + BATTERY_SAG_VOLTAGE</code> = <span class="from-code" tabindex="0" data-const="safety.low_battery_voltage">3.2&nbsp;V</span> + <span class="from-code" tabindex="0" data-const="safety.battery_sag_voltage">0.42&nbsp;V</span> = <span class="from-code" tabindex="0" data-formula="take-off-battery-voltage">3.62&nbsp;V</span></p>
+      <p><code>safety.low_battery_voltage + safety.battery_sag_voltage</code> = <span class="from-code" tabindex="0" data-const="safety.low_battery_voltage">3.2&nbsp;V</span> + <span class="from-code" tabindex="0" data-const="safety.battery_sag_voltage">0.42&nbsp;V</span> = <span class="from-code" tabindex="0" data-formula="take-off-battery-voltage">3.62&nbsp;V</span></p>
       <div class="links"><a class="src" data-const-link="safety.low_battery_voltage safety.battery_sag_voltage" href="https://github.com/joecgo/crazyflie-behavior/blob/f12d189439e24704b1ca9bcd801fedcde97f8d6f/src/crazyflie_behavior/safety/safety_layer.py#L64-L67">safety_layer.py 64-66</a></div>
     </div>
   </details>
@@ -421,7 +421,7 @@
     <summary><span class="kind">The formula</span>The limit at a height</summary>
     <div class="body">
       <p>For example, at 0.5 m the limit is 0.05 m/s: 0.5 m × <span class="from-code" tabindex="0" data-const="safety.velocity_uncertainty_limit_per_meter">0.1&nbsp;m/s</span> per meter, which is above the floor value and under the cap.</p>
-      <p><code>min(MAX_VELOCITY_UNCERTAINTY_LIMIT, max(FLOW_VELOCITY_UNCERTAINTY, VELOCITY_UNCERTAINTY_LIMIT_PER_METER × height))</code></p>
+      <p><code>min(safety.max_velocity_uncertainty_limit, max(reading_limits.flow_velocity_uncertainty, safety.velocity_uncertainty_limit_per_meter × height))</code></p>
       <figure class="code" data-excerpt="src/crazyflie_behavior/safety/safety_layer.py:180-190"><pre><code><span class="k">def</span> compute_in_flight_velocity_uncertainty_limit(
     height: float | None, safety: SafetyTuning, reading_limits: ReadingLimits
 ) -&gt; float:
@@ -541,10 +541,10 @@
         <ol class="rules" id="to-rules">
           <li data-rule="1">The status says armed and not flying. Otherwise <b>refused</b>.</li>
           <li data-rule="2">The battery is at or above the take-off limit, <span class="from-code" tabindex="0" data-formula="take-off-battery-voltage">3.62&nbsp;V</span>. Otherwise <b>refused</b>.</li>
-          <li data-rule="3">The down range reads the floor: up to <code>TOUCHDOWN_DOWN_RANGE</code>, <span class="from-code" tabindex="0" data-const="reading_limits.touchdown_down_range" data-form="cm">5&nbsp;cm</span>. Otherwise <b>refused</b>.</li>
+          <li data-rule="3">The down range reads the floor: up to <code>reading_limits.touchdown_down_range</code>, <span class="from-code" tabindex="0" data-const="reading_limits.touchdown_down_range" data-form="cm">5&nbsp;cm</span>. Otherwise <b>refused</b>.</li>
           <li data-rule="4">The velocity uncertainty and the velocity estimate are fresh and finite (always true here). Otherwise <b>refused</b>.</li>
-          <li data-rule="5">No flow: the velocity uncertainty is at or above <code>FLOW_VELOCITY_UNCERTAINTY</code>, <span class="from-code" tabindex="0" data-const="reading_limits.flow_velocity_uncertainty">0.03&nbsp;m/s</span>. Nothing to check the estimate against: <b>approved</b>.</li>
-          <li data-rule="6">With flow, the estimated speed is under <code>FLOOR_MAX_SPEED</code>, <span class="from-code" tabindex="0" data-const="reading_limits.floor_max_speed">0.05&nbsp;m/s</span>. Otherwise <b>refused</b>.</li>
+          <li data-rule="5">No flow: the velocity uncertainty is at or above <code>reading_limits.flow_velocity_uncertainty</code>, <span class="from-code" tabindex="0" data-const="reading_limits.flow_velocity_uncertainty">0.03&nbsp;m/s</span>. Nothing to check the estimate against: <b>approved</b>.</li>
+          <li data-rule="6">With flow, the estimated speed is under <code>reading_limits.floor_max_speed</code>, <span class="from-code" tabindex="0" data-const="reading_limits.floor_max_speed">0.05&nbsp;m/s</span>. Otherwise <b>refused</b>.</li>
           <li data-rule="7">With flow, the position estimate is within <span class="from-code" tabindex="0" data-const="safety.take_off_max_distance_from_reset_point" data-form="cm">5&nbsp;cm</span> of the reset point. Otherwise <b>refused</b>: request an estimate reset.</li>
           <li data-rule="8">Otherwise: <b>approved</b>.</li>
         </ol>
