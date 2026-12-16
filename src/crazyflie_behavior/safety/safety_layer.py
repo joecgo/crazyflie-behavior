@@ -14,12 +14,6 @@ while the drone may be flying (ADR-0083).
 The pre-check and the judging are plain functions of the snapshot and the
 limits. Only the SafetyLayer holds state: what it sends, the flight end, and which warnings it
 has already given.
-
-TODO: the operator's "land now" and "hover" commands aren't built yet (ADR-0027).
-"Land now" will set the flight end (ADR-0083). "Hover" will fail the pre-check,
-so behaviors are skipped and no behavior can override the operator, and it
-holds the drone instead, so it needs a failed pre-check that doesn't end the
-flight (backlog #8).
 """
 
 import logging

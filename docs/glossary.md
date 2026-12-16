@@ -149,9 +149,8 @@ only an example: "For example, about 43,300 for this drone".
 | **Blackboard** | Behavior memory: what behaviors remember across ticks (next waypoint, where an obstacle was last seen). Written by behaviors, persists between ticks. | [0007](decisions/0007-snapshot-blackboard-telemetry-buffer.md) |
 | **Safety layer** | The layer between behaviors and the drone interface. It runs the safety pre-check on each snapshot, answers command requests at once, and is the only code that sends commands to the drone, apart from the kill switch ([ADR-0013](decisions/0013-operator-kill-switch.md)) and fault drones, which only pass them on ([ADR-0112](decisions/0112-fault-drones-go-in-programs-faults-on-a-faultdrone-base-class.md)): it approves, clamps to the speed envelope, or overrides command requests. | [0008](decisions/0008-drone-interface.md), [0013](decisions/0013-operator-kill-switch.md), [0025](decisions/0025-safety-pre-check-and-command-slots.md) |
 | **Operator** | The person supervising a flight from the PC, who can stop or override the drone at any moment. In hide-and-seek, the adult running the game. | [0027](decisions/0027-operator-controls.md) |
-| **Operator controls** | The operator's commands during a flight: "land now", "hover" and the kill switch, through Windows hotkeys or an optional PS5 controller. "Land now" sets the flight end and "hover" fails the safety pre-check, so the drone lands or holds and no behavior can override them. | [0027](decisions/0027-operator-controls.md), [0083](decisions/0083-every-flight-end-lands-inside-the-tick-loop.md) |
-| **Kill switch** | The operator's command to cut the motors immediately, executed at any moment, like a cheat command. The one thing that bypasses the safety layer; everything else goes through it. | [0013](decisions/0013-operator-kill-switch.md) |
-| **Kill latch** | The program's refusal to arm or take off after the kill switch, until the program is restarted. It backs up the drone lock and says why it refuses. | [0027](decisions/0027-operator-controls.md) |
+| **Operator controls** | The operator's commands during a flight, from the field test app. | [0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md) |
+| **Kill switch** | KILL in the field test app, which ends the program without landing, followed by the emergency stop script (`tools/emergency_stop.py`), which cuts the motors at once. The emergency stop is the one command that bypasses the safety layer. | [0013](decisions/0013-operator-kill-switch.md), [0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md) |
 | **Drone lock** | The drone's own state after an emergency stop, or after a link close while it still counts as flying: its firmware refuses to fly until the drone is restarted (switched off and on). | [0027](decisions/0027-operator-controls.md), [0058](decisions/0058-release-setpoint-priority-after-motor-stop.md) |
 | **Initial climb** | The first part of every take-off: a level climb through the bad-flow zone that ends at the final descent height. If the velocity uncertainty there shows flow, a high-level move climbs to the target; without flow, or if the climb hasn't ended within a time limit, the drone lands. Land, the motor stop, arm and buzzer commands go through; the rest are ignored. It can start without flow, in low light; the safety pre-check doesn't check the velocity uncertainty during it. | [0048](decisions/0048-level-through-the-bad-flow-zone.md), [0054](decisions/0054-a-fresh-estimate-for-every-take-off.md), [0056](decisions/0056-adr-0048-as-built.md), [0077](decisions/0077-initial-climb-ends-at-a-fixed-0-15-m.md) |
 | **Low-light warning** | A warning the Crazyflie adapter logs at take-off when the Flow deck's image quality is under a limit, or unknown: the take-off may drift sideways until flow arrives. It never refuses a take-off. | [0054](decisions/0054-a-fresh-estimate-for-every-take-off.md) |
@@ -245,6 +244,7 @@ only an example: "For example, about 43,300 for this drone".
 |---|---|
 | **First flight** | The project's first milestone: everything up to the drone's first hover through the project's own code (the Hover field test). Code "minimal for First flight" does only what that hover needs. |
 | **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
+| **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, the player puts it back down at the launch point, and the operator presses the launch button. It repeats until the battery runs out. |
 
 ## Review and records
 
@@ -273,13 +273,27 @@ How the project tracks Claude's mistakes and the checks they lead to ([mistakes 
 | **Work order** | A hand-off that lets a fresh work session carry on: the goal, what to read, what's decided and what isn't, the steps, the tests, when to stop and ask, and when it's done. Written to `drafts/` by `/handoff`. |
 | **Next-up brief** | [`docs/next-up.md`](next-up.md): the project's state on one page, read first by a fresh work session: what was done last, what's in progress and its work order, the next three things, the explain-backs waiting, the last commit the architect reviewed, and the date. Rewritten by `/wrap-up`. |
 
+## Fetch
+
+Terms for the third milestone, *Fetch*.
+
+| Term | Definition | ADR |
+|---|---|---|
+| **Player** | The person who interacts with the drone: the participant in a game or other interaction. In Fetch, the player picks up the landed drone; in hide-and-seek, the player looks for it. The player may also be the operator, but the two are separate roles. | |
+| **Round** | One pass of Fetch's loop: the drone takes off from the launch point, lands at a grid point, the player picks it up, fanfare plays, the player puts it back at the launch point, and the operator presses the launch button. | |
+| **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction. In hide-and-seek, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
+| **Landing grid** | The square grid of possible landing points the drone picks from in each round. | |
+| **Grid point** | One landing point on the landing grid. | |
+| **Pickup** | The player picks up the landed drone. It's the one event Fetch senses, as with *Found* in hide-and-seek, and it starts the fanfare. | |
+| **Fanfare** | The sound the PC plays at the pickup. | |
+| **Launch button** | The button in the field test app that the operator presses once the drone is back at the launch point. It confirms the take-off is clear, so a person starts every take-off, never sensor data. | |
+
 ## Hide-and-seek
 
 Terms for the first game ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)).
 
 | Term | Definition | ADR |
 |---|---|---|
-| **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Waiting area** | Where the player waits during a hiding flight: right behind the launch point, with a safety gate between it and the play area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Play area** | The space the drone flies and hides in. Nobody is in it while the drone flies. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Mapping run** | A flight before play, with the play area clear, that builds the map the hiding flights use. Up to about 5 minutes. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
@@ -310,6 +324,7 @@ Terms for the second game ([ADR-0015](decisions/0015-first-game-catch-the-bird.m
 | **Negative age** | The age of a value that arrived just after the tick's time, so it's slightly below zero. It counts as fresh. One more negative than a tick period can only be a clock bug, so it's logged as a warning. | [0046](decisions/0046-snapshot-time-read-after-the-copy.md) |
 | **Planned landing** | The first landing phase: a high-level move straight down to the floor at the estimated position, timed from the height estimate. When its time is up, the motors stop if touchdown is already confirmed; otherwise the final descent starts. | [0048](decisions/0048-level-through-the-bad-flow-zone.md) |
 | **Settle height** | The down range where, during the initial climb, the horizontal speed estimate first goes under a threshold and stays under it, with the velocity uncertainty low: where flow arrives and becomes trustworthy. Measured on every take-off, and only above 0.10 m, where the firmware's flow model can be right. | [0077](decisions/0077-initial-climb-ends-at-a-fixed-0-15-m.md) |
+| **Kill latch** | The program's refusal to arm or take off after the kill switch, until the program is restarted. It backs up the drone lock and says why it refuses. | [0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md) |
 
 <!-- Terms still to define as decisions land: command,
      geofence, ... -->

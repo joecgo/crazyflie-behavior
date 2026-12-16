@@ -110,7 +110,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   comment, `param.py:666-667`); whether `sound.effect` exists without the
   Buzzer deck (backlog #136).
 - ADR-0027's "land now" sets the flight end, with the reason "land now", so
-  it can't count as the failsafe program's pass (built with backlog #111).
+  it can't count as the failsafe program's pass (built with backlog #111 (closed); dropped by ADR-0120, 2026-12-16).
 - Backlog #134 (closed) builds it, with ADR-0084 (#135, closed): the tick loop, tick step,
   safety layer and Crazyflie adapter, so Max and `/project-review max`. Test
   log drafts and the failsafe test's docstring say where the landing runs.

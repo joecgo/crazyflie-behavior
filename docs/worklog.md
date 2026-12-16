@@ -34,9 +34,16 @@ Milestones so far:
   7. Joe reviews all the code line by line, aside from tests. Done when
      REVIEW.md's review log covers every file that isn't a test. Done
      (Joe, 2026-12-07: finished during the pull request reviews).
+  - Reached 2026-12-15, when Airworthy 1 passed (Joe).
+- **Fetch:** an interactive behavior, with no spatial analysis or point
+  clouds yet. The drone picks a location from a square grid of possible
+  landing points, the player picks it up, it plays fanfare, the player puts it
+  back down at the launch point, and the operator presses the launch button.
+  It repeats until the battery runs out.
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-16 | ~2.25 | Airworthy | **Airworthy done.** Wrapped up in Claude Duet (pull request #69): `ARCHITECTURE.md` section 7's two unbuilt rows deferred to milestone 3 (#204 and #146 first, then C8 with #112); references to closed backlog rows marked "(closed)" across the ADRs and docs; ADR-0079 amended to record its line-endings fitness function; the connect tests count calls from a mark in place of `reset_mock()` (ADR-0107). Goal 2 checked: of the 256 rules in ADR-0074 to ADR-0119, 217 are enforced, 7 have nothing by a recorded decision and 32 have nothing; Joe counts the goal met, with rules as guidelines. The practice explain-backs cleared (E62). Retrospective 2 written (in `drafts/`). The tour pinned to `f12d189` (pull request #70). |
 | 2026-12-15 | ~3.25 | Airworthy | **ADR-0118 merged, and review checks.** Pull request #59 merged: Joe's five review picks built (a move on the floor starts an armed fake drone; the 2 s status difference is #203; glossary *High-level move*), the fake drone moved to `drone/fake_drone.py` with its `ARCHITECTURE.md` rows and an import fitness function, a guard against a move of no duration, and glossary *Fake drone*. Pull request #66: review checks for a division by 0 (Q-60, `coding-style.md`), a new class that should be split out (Q-61, also in the review packet) and a new object's glossary row (Q-38), from M-439 to M-441; the next-up brief refreshed. The log file check gets no glossary row (#68). **Airworthy 1 flown** (#185, #193, #105; 15:41 to 16:35, about 1 h): the unplug probe, two hovers, both failsafes, the e-stop drop and the rescue landing (reflown for its exit code), with a propeller test; the test logs and session doc filled from the recordings. Joe called Airworthy passed. The hardware check said wait on all three hovers. **Airworthy 1 debriefed** (about 0.75 h): the recordings match the text logs, so the snapshot line is gone (ADR-0092); an unplugged Crazyradio hangs the program, left as it is with the steps written down (ADR-0119); the log file check now warns past 8% between M1 and M3 and waits past 10%; no backlog row left for *Airworthy*. |
 | 2026-12-14 | ~6.75 | Airworthy | **Review fixes and tour chapter 3.** Chapter 3, the tick (pull requests #50 to #52); pull request #49's 31 findings fixed, with the mock's level-out and floor (ADR-0011); #54 and #55 reviewed and closed; backlog row 201 dropped, `ARCHITECTURE.md` unchanged; ADR-0102's reason corrected; the adapter's surviving bug plants judged, no new tests (row 190). **Later:** the Airworthy 1 session drafted (pull request #60); one-way imports (row 183); tour pins and backlog cleanup (#56, #57, #61); ADR-0118 built in pull request #59 (closes #159, #64 and #122; the vertical controller model is row 202); the field test remote's watch app and bridge set up. |
 | 2026-12-13 | ~2.5 | Airworthy | **Function names after the UE coding standard.** Tuning helpers renamed from pull request #46's comments; the Names rule and its verb list, 44 functions renamed (#199); pull request #48's review findings fixed; `get_yes_or_no` renamed `format_yes_or_no`; #46, #47 and #48 closed. |
@@ -203,5 +210,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 | Milestone | Hours |
 |---|---|
 | First flight | ~79.75 |
-| Airworthy | ~87.5 |
-| **Total** | **~167.25** |
+| Airworthy | ~89.75 |
+| **Total** | **~169.5** |
