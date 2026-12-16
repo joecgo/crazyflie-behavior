@@ -8,65 +8,46 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-15 (Pacific)
-- **Last commit:** `58bb34d` Airworthy 1 flown and debriefed; ADR-0119, then
-  the work log. Nothing uncommitted.
-- **The tour:** chapters 1 to 3 are done and published, their pins on
-  today's code (pull request #56). The portfolio site builds the tour from
-  `docs/tour/` at the commit in its `crazyflie-project-tour.commit`, so
-  publishing is changing that commit (pull request #61; portfolio pull
-  request #4).
+- **Date:** 2026-12-16 (Pacific)
+- **Last commit:** `21c1667`, the merge of pull request #70 (the tour pinned to
+  `f12d189`). Nothing uncommitted.
+- **Milestone:** milestone 3, its name still to pick. *Airworthy* was reached
+  2026-12-15 (`docs/worklog.md`).
 
 ## Done last
 
-- **Airworthy 1 flown** (Joe, 2026-12-15, commit `843091f`, working tree not
-  clean): the Crazyradio unplug probe, two hovers, both failsafes, the e-stop
-  drop and the rescue landing. Joe called *Airworthy* passed: every flight met
-  its criteria (the regression hover on its refly, 4 back and 3 left; the
-  first try landed about 25.5 cm out after a battery change). The rescue
-  landing's exit code is 0 on a reflight. A propeller test was run in the
-  session too. All results are in the test logs and
-  `docs/field-testing/sessions/2026-12-15-airworthy-1.md`.
-- **Airworthy 1 debriefed** (2026-12-15): the recordings match the text logs
-  in every run, so the snapshot line is gone (ADR-0092). The Flow deck's image
-  quality was normal, the hovers held 0.51 m, and the drone's lock after an
-  emergency stop is the firmware's design. An unplugged Crazyradio hangs the
-  program; Joe left that as it is, with the steps in the field-testing README
-  (ADR-0119). The log file check now warns past 8%
-  between M1 and M3 and waits past 10% (Joe; it waited past 5%).
-  *Airworthy* has no backlog row left.
-- **ADR-0118 built** (pull request #59, `5c27c8c`) and the review checks
-  (pull requests #66 and #68, merged).
-- **Airworthy 1 made simpler for Joe** (pull requests #63 to #65): the rescue
-  hover is started and killed from the field test app's watch; a log file
-  check prints "go on" or "wait" after each flight.
+- **Airworthy done** (2026-12-16): pull request #69 deferred
+  `ARCHITECTURE.md` section 7's two unbuilt rows to milestone 3, marked
+  references to closed backlog rows "(closed)", amended ADR-0079 and
+  replaced the connect tests' `reset_mock()` calls with marks (ADR-0107).
+  Goal 2 checked and counted met, with rules as guidelines.
+- **The tour** pinned to `f12d189` and brought up to date (pull request #70).
 
 ## In progress
 
-Pull request #48's two glossary findings still wait for Joe's OK on the
-text. Two commits on main fail two architecture tests each on their
-own (`995e57a`, `4464d89`; the next commits pass): left as they are, Joe's
-call.
-
-The glossary's *Bench program* still says it "logs every snapshot"; it records
-them now. Proposed: "records every snapshot", waiting for Joe's OK. The field
-test app doesn't show the log file check's warning yet; Joe is making
-that change separately.
+Nothing.
 
 ## Next three
 
-1. The next milestone (below): Joe picks where to start.
+1. #204, replay tests: recorded real flights replay through the project's
+   real code in continuous integration. Its touchdown detector replay needs
+   #146.
+2. #146, the adapter's events in recordings: a drone interface addition
+   (ADR-0008) that bumps the recording format version.
+3. C8, the behavior state machine's building blocks, with #112: a behavior's
+   tick reports an outcome (ADR-0036).
 
-## The next milestone
+Each needs Joe's design decisions first (`/decide`).
 
-- Last: C8, behavior building blocks and the tick's outcome (#112), with the
-  first behaviors. Nothing about the plan changes, so no ADR for the move
-  (Joe, 2026-12-04).
-- #146, the adapter's events in recordings, before its first field session.
+## Milestone 3
+
+- **First:** #204 and #146, then C8 with #112 (Joe, 2026-12-16).
+- **Then:** the first behavior and hide-and-seek, from the backlog rows with
+  that "Needed by" value.
 
 ## Last reviewed
 
-`0657caf`, pull request #54 and pull request #55, approved and closed 2026-12-14. The next code
-review covers everything after it.
+`0657caf`, pull request #54 and pull request #55, approved and closed
+2026-12-14. The next code review covers everything after it.
 
 Review queue: see `docs/review-queue.md`.
