@@ -6,10 +6,10 @@ from this list. The ADRs keep their follow-up notes as history; this file is
 the live list. A row keeps its question in a line or two; a long history
 moves to a notes file in [`decision-backlog/`](decision-backlog/).
 
-"Needed by" is one of six values, with the row's own trigger after a colon
+"Needed by" is one of seven values, with the row's own trigger after a colon
 where it adds something: *Airworthy*; Before milestone 3's first field session;
-First behavior and hide-and-seek; Steering mode, fast mode and the geofence;
-Games with players, and later; Only if something happens.
+*Fetch*; Hide-and-seek; Steering mode, fast mode and the geofence; Games with
+players, and later; Only if something happens.
 
 | # | Open question | Came from | Needed by |
 |---|---|---|---|
