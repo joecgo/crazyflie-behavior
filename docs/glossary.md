@@ -274,13 +274,26 @@ How the project tracks Claude's mistakes and the checks they lead to ([mistakes 
 | **Work order** | A hand-off that lets a fresh work session carry on: the goal, what to read, what's decided and what isn't, the steps, the tests, when to stop and ask, and when it's done. Written to `drafts/` by `/handoff`. |
 | **Next-up brief** | [`docs/next-up.md`](next-up.md): the project's state on one page, read first by a fresh work session: what was done last, what's in progress and its work order, the next three things, the explain-backs waiting, the last commit the architect reviewed, and the date. Rewritten by `/wrap-up`. |
 
+## Fetch
+
+Terms for the third milestone, *Fetch*.
+
+| Term | Definition | ADR |
+|---|---|---|
+| **Round** | One pass of Fetch's loop: the drone takes off from the launch point, lands at a grid point, the player picks it up, fanfare plays, and the player puts it back at the launch point and presses the launch button. | |
+| **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction. In hide-and-seek, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
+| **Landing grid** | The square grid of possible landing points the drone picks from in each round. | |
+| **Grid point** | One landing point on the landing grid. | |
+| **Pickup** | The player picks up the landed drone. It's the one event Fetch senses, as with *Found* in hide-and-seek, and it starts the fanfare. | |
+| **Fanfare** | The sound the PC plays at the pickup. | |
+| **Launch button** | The button in the field test app that the player presses once the drone is back at the launch point. It confirms the take-off is clear, so a person starts every take-off, never sensor data. | |
+
 ## Hide-and-seek
 
 Terms for the first game ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)).
 
 | Term | Definition | ADR |
 |---|---|---|
-| **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Waiting area** | Where the player waits during a hiding flight: right behind the launch point, with a safety gate between it and the play area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Play area** | The space the drone flies and hides in. Nobody is in it while the drone flies. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Mapping run** | A flight before play, with the play area clear, that builds the map the hiding flights use. Up to about 5 minutes. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
