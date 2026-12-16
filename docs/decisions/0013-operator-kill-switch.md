@@ -1,6 +1,6 @@
 # 0013: The operator's kill switch bypasses the safety layer
 
-- **Status:** Accepted. Amends decision 1 of [ADR-0008](0008-drone-interface.md).
+- **Status:** Accepted. Amends decision 1 of [ADR-0008](0008-drone-interface.md). Partly superseded by [ADR-0120](0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md) (2026-12-16): the field test app's KILL and `tools/emergency_stop.py` are the kill switch, in place of one inside the program; the narrow exception for `emergency_stop()` still holds.
 - **Date:** 2026-10-20
 - **Origin:** Mixed. The need for a manual override and making it an exception: my call. The design: the AI's.
 
