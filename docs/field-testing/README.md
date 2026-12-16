@@ -12,8 +12,8 @@
 > a run on a charged battery, and now fires its fault during the initial climb, not at 0.1 m
 > ([ADR-0049](../decisions/0049-failsafe-low-fires-its-fault-during-the-initial-climb.md)). The rescue landing and the
 > emergency-stop script are built
-> ([ADR-0038](../decisions/0038-connecting-to-a-flying-drone.md)) and not yet
-> run on hardware. [First flight 3](sessions/2026-11-09-first-flight-3.md)
+> ([ADR-0038](../decisions/0038-connecting-to-a-flying-drone.md)), and first
+> flown in Airworthy 1. [First flight 3](sessions/2026-11-09-first-flight-3.md)
 > (2026-11-09, low light): Failsafe low passed, and the drone re-armed with
 > no power cycle. Failsafe high and the Hover failed. In Take-off speeds only
 > 0.4 m/s climbed out of ground effect, and the two flights that reached
@@ -48,7 +48,14 @@
 > because the firmware restarts the controller's trim when the level final
 > descent starts, and a landing target needs 25 cm clear in every direction
 > ([ADR-0073](../decisions/0073-landing-drift-accepted-25-cm-clearance.md)).
-> From [Airworthy 1](sessions/2026-12-15-airworthy-1.md) on, test logs have
+> [Airworthy 1](sessions/2026-12-15-airworthy-1.md) (2026-12-15, night): both
+> failsafes and the regression hover (on its refly; the first landed 25.5 cm
+> out) met their criteria, the emergency stop dropped the drone onto a pillow,
+> and the rescue landing landed a drone a killed program left hovering, so
+> *Airworthy* passes (Joe). The recordings match the text logs. An unplugged
+> Crazyradio hangs the program
+> ([ADR-0119](../decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md)).
+> From Airworthy 1 on, test logs have
 > no every-flight checks: each flight notes its landing distance and exit
 > code, and the battery and commit are read from its recording (Joe,
 > 2026-12-15). The operator reads no log and fills no blank but the landing:
@@ -159,6 +166,19 @@ its estimate", go straight to the emergency stop
 ([ADR-0045](../decisions/0045-rescue-without-an-estimate-points-to-the-emergency-stop.md)).
 Both use the radio link, so if the link is why the drone was lost, only the physical backup is
 left: fly the early sessions low over a soft mat.
+
+**If the Crazyradio comes out with the drone in the air**
+([ADR-0119](../decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md)):
+nothing reaches the drone, which keeps hovering, and the program hangs as it
+closes the radio link, where Ctrl+C can't end it.
+
+1. End the hung program: KILL in the field test app if the run shows it,
+   otherwise end its `python.exe` processes in Task Manager.
+2. Plug the Crazyradio back in.
+3. Run the rescue landing.
+
+**After an emergency stop,** turn the drone off and on before the next flight:
+the firmware locks it until it restarts (facts register).
 
 ## Sessions and test logs
 

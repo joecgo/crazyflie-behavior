@@ -1,4 +1,4 @@
-"""The Crazyradio unplug probe's log file (backlog #193).
+"""The Crazyradio unplug probe's log file (ADR-0119).
 
 tools/ isn't a package that project code or tests import, so the script is
 loaded from its path.

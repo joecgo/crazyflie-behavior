@@ -22,10 +22,13 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md), `src/crazyflie_behavior/drone/mock_adapter.py:156`: a move on the floor starts an armed fake drone's motors, as on the drone (my call, from the review of pull request #59).
 - 2026-12-14, [ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md): the fake drone's status stops saying flying at once when its motors stop, a known difference listed as backlog #203 (my call, from the review of pull request #59).
 - 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:1`: the program that reads a flight's log at the session is named the log file check and sits in `programs/`; kept as built, 2026-12-15; no glossary row for it (my call, 2026-12-15).
-- 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:35`: the 44,500 and 5% limits are module constants listed in `NOT_TUNING_VALUES`, not tuning values (kept as built, 2026-12-15).
+- 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:35`: the 44,500 and M1-M3 limits are module constants listed in `NOT_TUNING_VALUES`, not tuning values (kept as built, 2026-12-15).
 - 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:114`: a hover's go on or wait comes from its thrust and balance only; its landing is shown but doesn't decide (kept as built, 2026-12-15).
 - 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:63`: the thrust command undoes the battery compensation with the logged battery voltage, not the firmware's low-passed one (kept as built, 2026-12-15).
 - 2026-12-15, no ADR: the field test app's Run all mocks keeps going after a failed mock and lists the failures at the end (kept as built, 2026-12-15).
+- 2026-12-15, no ADR, `src/crazyflie_behavior/programs/log_file_check.py:37`: M1 and M3 more than 8% apart is a warning, and more than 10% waits: fix the motors before flying; it waited at 5% before Airworthy 1 (my call).
+- 2026-12-15, [ADR-0119](decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md), `src/crazyflie_behavior/drone/crazyflie/link.py:155`: closing only the radio link keeps no time limit; after an unplug the program is ended by hand (my call, over the AI's 5 s limit).
+- 2026-12-15, [ADR-0092](decisions/0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md), `src/crazyflie_behavior/loop/tick_step.py:72`: the snapshot line is gone from the tick step and the bench program; two tests of it are removed, and three program tests look for a tick's debug line instead (Claude's detail).
 
 ## Project reviews
 
@@ -45,6 +48,17 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-None waiting.
+- **E62, closing only the radio link (ADR-0119), 2026-12-15.** The Crazyradio
+  is pulled out while the drone hovers. The program's next commands report the
+  lost link, and `disconnect()` runs:
 
-The next one is E62.
+  ```python
+  if radio_link_only:
+      self.close_radio_link_only()  # joins cflib's radio thread, with no time limit
+  ```
+
+  1. Why does this line never return after the unplug?
+  2. What do you do, in order, to get the drone down, and why does the first
+     step come first?
+
+The next one is E63.

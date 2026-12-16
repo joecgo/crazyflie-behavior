@@ -1,6 +1,6 @@
 # pyright: basic
 # Basic mode because cflib has no type hints (ADR-0004: tools/ runs in basic mode).
-"""Bench probe for backlog #193: what the Crazyradio's USB calls return when it's unplugged.
+"""Bench probe (ADR-0119): what the Crazyradio's USB calls return when it's unplugged.
 
 Needs only the Crazyradio, no drone, and nothing else using the radio. It makes
 the same write and read calls as cflib's `Crazyradio.send_packet()` and prints

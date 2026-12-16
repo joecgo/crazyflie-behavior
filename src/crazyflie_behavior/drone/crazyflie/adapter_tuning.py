@@ -82,7 +82,7 @@ class LinkTuning(TuningGroup):
     """Seconds to read the parameter values."""
     close_link_time_limit: float = 5.0
     """Seconds for cflib's `close_link()`, whose wait a link lost during the close can leave with no end; ADR-0114
-    says how it adds up. Closing only the radio link has no time limit (backlog #193)."""
+    says how it adds up. Closing only the radio link has no time limit (ADR-0119)."""
     telemetry_wait_time_limit: float = 3.0
     """Seconds for telemetry to arrive for the first time, in each of connect's two waits: for the drone status
     (ADR-0038), then for every value (ADR-0031). The battery voltage comes last: it streams least often
