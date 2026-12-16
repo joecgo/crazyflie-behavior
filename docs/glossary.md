@@ -280,6 +280,7 @@ Terms for the third milestone, *Fetch*.
 
 | Term | Definition | ADR |
 |---|---|---|
+| **Player** | The person who interacts with the drone: the participant in a game or other interaction. In Fetch, the player picks up the landed drone; in hide-and-seek, the player looks for it. The player may also be the operator, but the two are separate roles. | |
 | **Round** | One pass of Fetch's loop: the drone takes off from the launch point, lands at a grid point, the player picks it up, fanfare plays, and the player puts it back at the launch point and presses the launch button. | |
 | **Launch point** | The marked spot every round starts from. The drone takes off from it facing a fixed direction. In hide-and-seek, the map is stored relative to it, and it stands in for the waiting area. | [0016](decisions/0016-first-game-hide-and-seek-drone-lands.md) |
 | **Landing grid** | The square grid of possible landing points the drone picks from in each round. | |

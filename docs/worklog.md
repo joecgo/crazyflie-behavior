@@ -38,8 +38,9 @@ Milestones so far:
 - **Fetch:** an interactive behavior, with no spatial analysis or point
   clouds yet (Joe, 2026-12-16). The drone picks a location from a square grid
   of possible landing points, the player picks it up, it plays fanfare, and
-  the player puts it back down at the launch point. It repeats until the
-  battery runs out. It starts with #204 and #146, then C8 with #112.
+  the player puts it back down at the launch point and presses the launch
+  button. It repeats until the battery runs out. It starts with #146, then C8
+  with #112.
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|

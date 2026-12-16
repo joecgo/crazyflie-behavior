@@ -29,13 +29,12 @@ Nothing.
 
 ## Next three
 
-1. #204, replay tests: recorded real flights replay through the project's
-   real code in continuous integration. Its touchdown detector replay needs
-   #146.
-2. #146, the adapter's events in recordings: a drone interface addition
+1. #146, the adapter's events in recordings: a drone interface addition
    (ADR-0008) that bumps the recording format version.
-3. C8, the behavior state machine's building blocks, with #112: a behavior's
+2. C8, the behavior state machine's building blocks, with #112: a behavior's
    tick reports an outcome (ADR-0036).
+3. #205, the launch button: a person confirms each take-off is clear, before
+   Fetch's first flight.
 
 Each needs Joe's design decisions first (`/decide`).
 
@@ -44,8 +43,10 @@ Each needs Joe's design decisions first (`/decide`).
 - **Goal:** an interactive behavior, with no spatial analysis or point clouds
   yet. The drone picks a location from a square grid of possible landing
   points, the player picks it up, it plays fanfare, and the player puts it
-  back down at the launch point. It repeats until the battery runs out.
-- **First:** #204 and #146, then C8 with #112 (Joe, 2026-12-16).
+  back down at the launch point and presses the launch button. It repeats
+  until the battery runs out.
+- **First:** #146, then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
+  wait until Fetch turns out to need them.
 
 ## Last reviewed
 
