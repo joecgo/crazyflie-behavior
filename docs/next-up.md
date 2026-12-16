@@ -9,11 +9,8 @@ move the item, renumber "Next three", and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-15 (Pacific)
-- **Last commit:** `843091f` Work log: 2026-12-15. Uncommitted: Airworthy 1's
-  test logs, session doc and debrief; ADR-0119; the snapshot line's removal
-  (the tick step, the bench program, their tests); the log file check's limit;
-  the facts register, the
-  field-testing README, the backlog, the review queue, the work log; this page.
+- **Last commit:** `58bb34d` Airworthy 1 flown and debriefed; ADR-0119, then
+  the work log. Nothing uncommitted.
 - **The tour:** chapters 1 to 3 are done and published, their pins on
   today's code (pull request #56). The portfolio site builds the tour from
   `docs/tour/` at the commit in its `crazyflie-project-tour.commit`, so
@@ -52,12 +49,14 @@ on the text. Two commits on main fail two architecture tests each on their
 own (`995e57a`, `4464d89`; the next commits pass): left as they are, Joe's
 call.
 
+The glossary's *Bench program* still says it "logs every snapshot"; it records
+them now. Proposed: "records every snapshot", waiting for Joe's OK. The field
+test app doesn't show the log file check's warning yet; Joe is making
+that change separately.
+
 ## Next three
 
-1. Commit the flights, the debrief and the code changes (low, Sonnet). No
-   `/project-review` for the snapshot line's removal from the tick step (Joe,
-   2026-12-15).
-2. The next milestone (below).
+1. The next milestone (below): Joe picks where to start.
 
 ## The next milestone
 
