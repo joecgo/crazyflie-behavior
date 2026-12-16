@@ -162,9 +162,6 @@ drops, so slide something soft under it first.
 - Long pins (19+2+4 mm) to stack three decks. Bottom to top: Flow deck,
   Crazyflie, battery, Buzzer deck, Multi-ranger. Check each deck's arrow
   points forward: a Flow deck on backwards isn't detected.
-- PS5 controller (DualSense), optional, for the operator controls
-  ([ADR-0027](docs/decisions/0027-operator-controls.md)). A USB cable is safer
-  than Bluetooth for flights: an unplugged cable is noticed at once.
 
 Setting up on Windows (first done 2026-11-04):
 
