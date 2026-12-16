@@ -60,7 +60,7 @@ class SafetyTuning(TuningGroup):
     battery_stale_after: float = 3.0
     """Seconds. The battery voltage streams once a second. Every other value's age limit is the reading
     limits' `stale_after` (ADR-0081)."""
-    # Battery limits (ADR-0051). TODO: revisit after the first flight down to the limit (backlog #57).
+    # Battery limits (ADR-0051).
     low_battery_voltage: float = 3.2
     """Volts. The low-battery limit: the safety pre-check fails when two readings in a row are below it (ADR-0069)."""
     battery_sag_voltage: float = 0.42

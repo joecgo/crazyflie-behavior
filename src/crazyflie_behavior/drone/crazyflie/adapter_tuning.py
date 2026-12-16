@@ -70,7 +70,7 @@ class TakeOffAndLandingTuning(TuningGroup):
 class LinkTuning(TuningGroup):
     """The time limits for connecting (ADR-0029, ADR-0031, ADR-0038) and closing (ADR-0058, ADR-0085, ADR-0114).
 
-    VERIFY at the bench, and measure (backlog #25).
+    VERIFY: chosen, not measured on the drone.
     """
 
     NAME: ClassVar[str] = "link"

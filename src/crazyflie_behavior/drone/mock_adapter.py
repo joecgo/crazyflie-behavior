@@ -12,9 +12,10 @@ landing's own moves) flies a straight line at constant speed over the move's dur
 (ADR-0118). It flies only while its motors run: a level setpoint or a high-level move starts them on an armed drone,
 as on the drone (ADR-0039), and a velocity setpoint is ignored on the floor.
 
-One known difference (backlog #203): its status stops saying flying the moment its motors stop, where the drone's
-keeps saying flying for about 2 s (ADR-0032). The estimate reset is ignored while the drone may be flying, as in the
-Crazyflie adapter.
+Two known differences: its status stops saying flying the moment its motors stop, where the drone's keeps saying
+flying for about 2 s (ADR-0032); and its battery reading comes every tick, where the drone's comes once a second, so
+a low battery lands it about a second early (ADR-0069). The estimate reset is ignored while the drone may be flying,
+as in the Crazyflie adapter.
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's
 following, then
