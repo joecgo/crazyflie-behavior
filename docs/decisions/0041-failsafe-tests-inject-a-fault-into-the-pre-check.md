@@ -95,5 +95,5 @@ proven, so the test uses that path.
   Nor does it say whether touchdown was confirmed or the final descent ran
   out its time limit ([ADR-0019](0019-final-descent-when-touchdown-unconfirmed.md)).
   The test log records all of this, from the operator and the log file's
-  warnings. Detecting a lost link is backlog #46. ADR-0036's exit-code rule is
+  warnings. Detecting a lost link is backlog #46 (closed). ADR-0036's exit-code rule is
   amended to allow this.

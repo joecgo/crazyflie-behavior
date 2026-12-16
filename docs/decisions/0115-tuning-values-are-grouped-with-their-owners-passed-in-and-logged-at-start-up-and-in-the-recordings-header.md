@@ -4,7 +4,7 @@
 - **Date:** 2026-12-09
 - **Origin:** AI recommendation accepted, for all four parts (C7 of the
   2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
-  and backlog #147). Both phases now, not phase 2 only when a value has to
+  and backlog #147, closed). Both phases now, not phase 2 only when a value has to
   change per run as the review first recommended (D17).
 
 ## Context
@@ -108,17 +108,17 @@ All four A.
 - **Never:** phase 2 changes a value. Phase 1's dump of today's values is
   committed, and a test checks that phase 2's defaults produce it exactly.
 - **Always eventually:** the drone flies and lands with the same values as
-  before. The regression flights (#185) fly phase 2.
+  before. The regression flights (#185, closed) fly phase 2.
 
 ## Consequences
 
 - Phase 2 is a wide change to the safety layer, the adapter and the
   take-off and landing code: a project review at max before its commit.
-- Tests build a variant instead of patching a module. #159 (the mock runs
+- Tests build a variant instead of patching a module. #159 (closed) (the mock runs
   the real take-off and landing code) can hand the mock the same landing
   group.
 - `ARCHITECTURE.md`'s target row for tuning values changes when this is
   built.
-- Backlog: #147 is answered; #194 builds this, and #195 holds phase 3's ADR.
+- Backlog: #147 is answered; #194 (closed) builds this, and #195 (closed) holds phase 3's ADR.
 - Glossary: *Tuning value* and *Tuning group* added, and *Recording*'s header
   lists the tuning values.

@@ -6,7 +6,7 @@
 
 ## Context
 
-The first game behavior needs a structure (backlog #6). Hide-and-seek has a
+The first game behavior needs a structure (backlog #6, closed). Hide-and-seek has a
 few clear states (waiting, hiding flight, hidden, found). My second code
 review also found that `Behavior.tick` reports only done or not done, so a
 failed hover test, or a flight the failsafe ended, exits with code 0 like a

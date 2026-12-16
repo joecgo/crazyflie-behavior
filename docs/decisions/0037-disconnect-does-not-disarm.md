@@ -6,7 +6,7 @@
 
 ## Context
 
-Backlog #37: the hover test ends if the drone doesn't report armed within
+Backlog #37 (closed): the hover test ends if the drone doesn't report armed within
 2 s ([ADR-0033](0033-field-tests-choose-their-failure-rule.md)), and
 `disconnect()` never disarms, so a drone that arms just after would stay armed
 when the link closes. Checked in the firmware source (`master`, 2026-11-02:

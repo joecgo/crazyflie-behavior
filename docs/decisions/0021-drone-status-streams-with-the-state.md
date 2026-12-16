@@ -44,8 +44,8 @@ timestamp, and one packet carries them instead of three.
 - A firmware without `supervisor.info` makes `connect()` fail before flight,
   with a message to update the firmware. A test checks the block's 26-byte
   budget. VERIFY at the bench.
-- The block is full: anything added later (yaw, for rotation: backlog #14)
+- The block is full: anything added later (yaw, for rotation: backlog #14, closed)
   goes in another block.
-- The period (50 ms) stays a placeholder for backlog #2.
+- The period (50 ms) stays a placeholder for backlog #2 (closed).
 - Tested in `tests/drone/crazyflie/test_adapter_telemetry.py`.
 - Glossary term: *State block*.

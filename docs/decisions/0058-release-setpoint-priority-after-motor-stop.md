@@ -7,7 +7,7 @@
 ## Context
 
 In First flight 2 every arm request right after a completed flight was
-refused (`success=False, is_armed=False`) until a power cycle (backlog #67).
+refused (`success=False, is_armed=False`) until a power cycle (backlog #67, closed).
 The 2026.08 firmware source shows why (`supervisor.c`,
 `supervisor_state_machine.c`, `commander.c`, `crtp_commander_high_level.c`):
 

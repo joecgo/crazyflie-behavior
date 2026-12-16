@@ -1,8 +1,8 @@
 # 0095: A link lost while connecting ends `connect()` with the lost link's error
 
-- **Status:** Accepted. Amends [ADR-0029](0029-connecting-has-time-limits.md): a step past its time limit after a lost link raises the lost link's error while handling the `TimeoutError`. Answers backlog #161.
+- **Status:** Accepted. Amends [ADR-0029](0029-connecting-has-time-limits.md): a step past its time limit after a lost link raises the lost link's error while handling the `TimeoutError`. Answers backlog #161 (closed).
 - **Date:** 2026-11-25
-- **Origin:** AI recommendation accepted: the fix (option A), the test that loses the link before each step, keeping the time limits, and no closing line. Found by the project review of #157 stage 5 (mistakes M-252, M-264); putting it at the link stage was mine. Raising it while handling the step's error, not with that error as its cause: an AI recommendation accepted after the project review of #162, before the first commit.
+- **Origin:** AI recommendation accepted: the fix (option A), the test that loses the link before each step, keeping the time limits, and no closing line. Found by the project review of #157 (closed) stage 5 (mistakes M-252, M-264); putting it at the link stage was mine. Raising it while handling the step's error, not with that error as its cause: an AI recommendation accepted after the project review of #162 (closed), before the first commit.
 
 ## Context
 
@@ -69,8 +69,8 @@ skip, now or later: ADR-0086's reasoning, applied to `connect()`.
 
 - The Buzzer deck check can still log "No Buzzer deck" wrongly, before a
   later step or the first snapshot raises.
-- Built by backlog #162: Crazyflie adapter code, so Max and
+- Built by backlog #162 (closed): Crazyflie adapter code, so Max and
   `/project-review max`.
 - Facts register: a row for parameter reads and writes after a lost link.
 - Glossary: *Lost link* gains connecting when built (text approved, in
-  backlog #162).
+  backlog #162, closed).

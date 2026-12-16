@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Amends [ADR-0007](0007-snapshot-blackboard-telemetry-buffer.md) (the buffer is read only by taking a snapshot, apart from `connect()`'s first-telemetry check), [ADR-0055](0055-take-off-and-landing-update-each-tick.md) (commands decide from the snapshot `update()` hands take-off and landing), [ADR-0065](0065-take-off-block-runs-from-connect-and-each-take-off.md) (the take-off block's run at connect counts from the first tick), [ADR-0086](0086-a-lost-link-raises-at-the-next-snapshot.md) (`land()` in flight no longer takes its own snapshot, so after a lost link it raises at the next tick's snapshot) and [ADR-0093](0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md) (take-off and landing gets no clock, telemetry buffer or `take_snapshot`; the wait for touchdown moves into the adapter). Closes backlog #66 and #177. Amended by [ADR-0105](0105-commands-declare-the-first-snapshot-rule-with-a-decorator-and-disconnects-waits-measure-dt.md) (commands declare the first-snapshot rule with a decorator; `disconnect()`'s waits measure `dt`).
 - **Date:** 2026-12-05
-- **Origin:** Mixed. Mine (pull request #31, 2026-12-03, and this decision): a snapshot only at the start of a tick or of what replaces one; the buffer read directly only for a real reason; "may be flying" decided from the tick's snapshot; times from the snapshot, `_take_off_sent_at` included; the wait for touchdown in the adapter; `arm()`'s log, the lost-link log, the wait for not flying and the estimate reset's log on snapshots, over the AI's list of exceptions; a fitness function holding the buffer to three readers; one staleness check, folded in here. AI recommendations accepted: keeping the snapshot from `update()`, re-judging "may be flying" within a tick, raising without a snapshot, deleting the buffer's per-value getters, the other three fitness functions, a method on `Stamped`, and image quality staying out of the snapshot. Decided while building (2026-12-05). Mine: the take-off block's run at connect counting from the first tick, and the mock's commands taking their times from the snapshot the latest update handed over as the Crazyflie adapter's do, over the AI's build, which kept the clock. AI recommendations accepted: every command but the emergency stop raising, in both adapters, after I asked for no exceptions; one copy of the tests' update helper in each test file until #158; a fifth fitness function for the drone package's clock reads, after bug planting found clock reads no test caught, and an import rule keeping `time` and `datetime` out of the drone package, so that function sees every read. Decided in its project review (2026-12-05), AI recommendations accepted: a NaN age counts as stale; the first pass of `disconnect()`'s wait for touchdown lands only if its update didn't stop the motors; the review's new terms reworded into existing ones.
+- **Origin:** Mixed. Mine (pull request #31, 2026-12-03, and this decision): a snapshot only at the start of a tick or of what replaces one; the buffer read directly only for a real reason; "may be flying" decided from the tick's snapshot; times from the snapshot, `_take_off_sent_at` included; the wait for touchdown in the adapter; `arm()`'s log, the lost-link log, the wait for not flying and the estimate reset's log on snapshots, over the AI's list of exceptions; a fitness function holding the buffer to three readers; one staleness check, folded in here. AI recommendations accepted: keeping the snapshot from `update()`, re-judging "may be flying" within a tick, raising without a snapshot, deleting the buffer's per-value getters, the other three fitness functions, a method on `Stamped`, and image quality staying out of the snapshot. Decided while building (2026-12-05). Mine: the take-off block's run at connect counting from the first tick, and the mock's commands taking their times from the snapshot the latest update handed over as the Crazyflie adapter's do, over the AI's build, which kept the clock. AI recommendations accepted: every command but the emergency stop raising, in both adapters, after I asked for no exceptions; one copy of the tests' update helper in each test file until #158 (closed); a fifth fitness function for the drone package's clock reads, after bug planting found clock reads no test caught, and an import rule keeping `time` and `datetime` out of the drone package, so that function sees every read. Decided in its project review (2026-12-05), AI recommendations accepted: a NaN age counts as stale; the first pass of `disconnect()`'s wait for touchdown lands only if its update didn't stop the motors; the review's new terms reworded into existing ones.
 
 ## Context
 
@@ -11,7 +11,7 @@ in a dozen places while holding the tick's snapshot, against the coding
 style's time rule, so one tick could decide from two different views of the
 drone and replay couldn't reproduce it. `land()` and the wait for touchdown
 took snapshots of their own. My comments and the inventory are in
-[backlog #177's notes](../decision-backlog/177.md).
+[closed backlog #177's notes](../decision-backlog/177.md).
 
 ## Options considered
 
@@ -91,7 +91,7 @@ A, A, A, folded in.
   `time` and `datetime` out of the whole drone package, so the clock is its
   only way to read time (ADR-0009) and that last function sees every read.
 - About 120 command calls in five adapter test files need a snapshot first,
-  mostly through a helper. #158 comes after.
+  mostly through a helper. #158 (closed) comes after.
 - It changes the safety layer (`is_stale`), so `/project-review` at the
   highest level before committing.
 - Tests: each command of `DroneInterface` but the emergency stop raises
@@ -100,6 +100,6 @@ A, A, A, folded in.
   status and time; `is_stale` at and just past its limit; commands and
   updates take their times from the snapshot with the clock moved on by a
   tick's work time.
-- Built by backlog #190 (2026-12-05). The glossary's *Snapshot*, *Telemetry
+- Built by backlog #190 (closed) (2026-12-05). The glossary's *Snapshot*, *Telemetry
   buffer*, *May be flying*, *Clock* and *Take-off block*, and
   `ARCHITECTURE.md`'s rows, change with it.

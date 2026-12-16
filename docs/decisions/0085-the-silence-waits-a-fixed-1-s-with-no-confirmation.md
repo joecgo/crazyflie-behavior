@@ -8,7 +8,7 @@
 
 ADR-0083's silence waits up to 1 s for cflib's parameter update callback and
 warns when it doesn't come. That takes an update callback, a flag set on
-cflib's thread, and backlog #141 (a confirmation from an earlier write). A
+cflib's thread, and backlog #141 (closed) (a confirmation from an earlier write). A
 tone left on after a run is heard at the field test, so the warning adds
 little. But cflib 0.1.34's `RadioDriver.close()` empties the radio's send
 queue (`cflib/crtp/radiodriver.py`, facts register, 2026-11-22): with no wait at all, a silence written
@@ -42,7 +42,7 @@ fixed wait: a placeholder, not measured. Blocking is fine here: only
   find it by ear.
 - Every disconnect with the link up takes 1 s longer, a tone or not.
 - Removed when built: the update callback, the confirmation flag, the
-  "didn't confirm" warning, their tests, and backlog #141.
+  "didn't confirm" warning, their tests, and backlog #141 (closed).
 - Tests: the silence is written before the close, and the link stays open
   for the 1 s after it. The mock adapter still delivers the writes still
   waiting at `disconnect()`, then silences.

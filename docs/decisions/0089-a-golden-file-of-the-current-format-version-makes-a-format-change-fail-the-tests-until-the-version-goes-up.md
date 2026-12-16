@@ -62,7 +62,7 @@ and ADR-0034 leaves older versions to the first replay test.
   alone isn't caught by the tests. Q-57 asks about it.
 - **Pitfall accepted:** nothing checks that recordings made under an older
   version still read back. ADR-0034's question of what a reader does with one
-  had no backlog row (M-223): now #150, due with the first replay test of a
+  had no backlog row (M-223): now #150 (closed), due with the first replay test of a
   committed recording.
 - The golden file is written by a one-off command, not a kept script: a
   script that rewrites it on demand invites rewriting it instead of bumping

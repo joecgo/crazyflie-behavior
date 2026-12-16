@@ -1,6 +1,6 @@
 # 0083: Every flight end lands inside the tick loop; the tick loop runs until the drone is down
 
-- **Status:** Accepted. Amends [ADR-0026](0026-tick-loop-calls-one-tick-step.md) ("Stopping": the loop no longer returns on a stop request, and leaving it no longer lands) and [ADR-0027](0027-operator-controls.md) ("land now" sets the flight end, not a failed safety pre-check). Answers backlog #59. Amended by [ADR-0085](0085-the-silence-waits-a-fixed-1-s-with-no-confirmation.md) (2026-11-22): the silence waits a fixed 1 s, with no confirmation.
+- **Status:** Accepted. Amends [ADR-0026](0026-tick-loop-calls-one-tick-step.md) ("Stopping": the loop no longer returns on a stop request, and leaving it no longer lands) and [ADR-0027](0027-operator-controls.md) ("land now" sets the flight end, not a failed safety pre-check). Answers backlog #59 (closed). Amended by [ADR-0085](0085-the-silence-waits-a-fixed-1-s-with-no-confirmation.md) (2026-11-22): the silence waits a fixed 1 s, with no confirmation.
 - **Date:** 2026-11-21
 - **Origin:** Mixed. Later interrupt signals ignored during the landing: mine, over the AI's recommendation that a second one leaves the loop at once and `disconnect()` lands. The point that the time limit shares the tick step's state, so it only catches bugs after the flight end: mine. The flight end and its three causes, the time limit (60 s, then an error), `disconnect()` silencing a tone, an abstract `request_stop()`, a land on the floor too, and keeping `BenchTickStep`: AI recommendations accepted. The "As built" answers (2026-11-21, while coding): AI recommendations accepted; I first chose to remove `SILENCE_HOLD`, then kept it, since ADR-0053 records its wait.
 
@@ -9,7 +9,7 @@
 Today `BehaviorTickStep.run` reports done on the tick the safety pre-check
 fails, and the loop returns on a stop request. `disconnect()` then lands in a
 private loop (`_land_and_wait_for_touchdown`) with no snapshot lines, no hang
-watchdog, no overrun warnings and no way to silence a tone (backlog #59). It
+watchdog, no overrun warnings and no way to silence a tone (backlog #59, closed). It
 flies every landing after a failsafe, a stop request or an error, and none of
 the field tests' normal landings. Hide-and-seek lands every round and takes
 off again on the same link, so the landing can't live in shutdown. From the
@@ -58,7 +58,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   may still be flying then, the tick step raises an error; `disconnect()`
   lands; exit 1. The adapter's worst landing from 2 m is about 30 s (from its
   constants, not flown).
-- **A tone (B, backlog #59).** After its landing, `disconnect()` silences and
+- **A tone (B, backlog #59, closed).** After its landing, `disconnect()` silences and
   waits up to 1 s for the drone to confirm the write (cflib's parameter update
   callback), then closes the link; with no confirmation, a warning. Not A:
   "Charge" plays on the floor, where the tick ends at once, and an error skips
@@ -71,7 +71,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   - A drone with no `sound.effect` parameter gets a warning, and
     `disconnect()` closes anyway (backlog #136).
   - The first report of `sound.effect` 0 confirms the silence, even the
-    answer to an earlier silence (backlog #141).
+    answer to an earlier silence (backlog #141, closed).
   - `SILENCE_HOLD` stays: ADR-0053 records its 1 s wait.
   - After the flight end, `pre_check()` returns False without running its
     checks: a fault during that landing isn't logged by the pre-check and
@@ -97,7 +97,7 @@ off again on the same link, so the landing can't live in shutdown. From the
 - **Risk I accept knowingly:** a bug in the flight end or the tick step that
   leaves the drone hovering can't be ended with Ctrl+C. Only the 60 s limit
   or the emergency stop (a drop) ends it.
-- Easier: every landing after a flight end gets snapshot lines (backlog #72's
+- Easier: every landing after a flight end gets snapshot lines (closed backlog #72's
   case), the hang watchdog and overrun warnings.
 - Must not change: the hover program's exit codes (ADR-0062, ADR-0066), the
   failsafe program's pass (ADR-0041), the bench's exit code 0 on a stop
@@ -111,7 +111,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   Buzzer deck (backlog #136).
 - ADR-0027's "land now" sets the flight end, with the reason "land now", so
   it can't count as the failsafe program's pass (built with backlog #111).
-- Backlog #134 builds it, with ADR-0084 (#135): the tick loop, tick step,
+- Backlog #134 (closed) builds it, with ADR-0084 (#135, closed): the tick loop, tick step,
   safety layer and Crazyflie adapter, so Max and `/project-review max`. Test
   log drafts and the failsafe test's docstring say where the landing runs.
 - Glossary: *Flight end* added; *Stop request* reworded.

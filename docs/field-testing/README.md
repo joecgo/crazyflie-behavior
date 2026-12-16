@@ -1,6 +1,6 @@
 # Field testing
 
-> **Status, updated 2026-12-15:** a vertical slice: two rooms (the living
+> **Status, updated 2026-12-16:** a vertical slice: two rooms (the living
 > room and the kitchen), working toward hide-and-seek. Pass criteria are light for now. First
 > hardware session on 2026-11-04 ([First flight 1](sessions/2026-11-04-first-flight-1.md)):
 > the Bench; Failsafe high with the forged fault; a 60 s Hover through the
@@ -18,26 +18,26 @@
 > no power cycle. Failsafe high and the Hover failed. In Take-off speeds only
 > 0.4 m/s climbed out of ground effect, and the two flights that reached
 > 0.5 m were landed by the safety layer's velocity uncertainty limit about 1 s
-> into the hover. Backlog #78-#81 decide what comes next.
+> into the hover. Backlog #78 (closed) to #81 decide what comes next.
 > [First flight 4](sessions/2026-11-12-first-flight-4.md) (2026-11-12; Bench,
 > Window bench and the failsafes in daylight, the rest at night): the Bench
 > passed (Joe). Failsafe low landed 20 cm from the mark and Failsafe high was landed at
 > 0.26 m, 59 cm from it in the initial climb, so its fault never fired. A spare propeller on
-> M1 and three propeller tests: M2 and M4 vibrate most (#83). Take-off speeds:
+> M1 and three propeller tests: M2 and M4 vibrate most (#83, closed). Take-off speeds:
 > all three speeds (0.1, 0.2, 0.4 m/s) reached the hover and landed 3.5-9 cm from the mark,
 > one flight each. The 60 s Hover completed, but the battery fell from 3.76 V
 > to the 3.20 V landing limit. The Multi-ranger probably doesn't see window
 > glass (Joe's assumption). Analysis of its logs (2026-11-13): the thrust base
 > of 43,000 fixed the slow climbs, the new M1 propeller balanced the take-off,
 > and the landing approach ends about 10 cm above the final descent height
-> (backlog #93). [First flight 5](sessions/2026-11-13-first-flight-5.md)
+> (backlog #93, closed). [First flight 5](sessions/2026-11-13-first-flight-5.md)
 > (2026-11-13, daylight, no plan written before flying): eight Hover flights
 > at 0.4 m/s, all hovered and landed, generally 7-15 cm from the mark; a fail
 > (Joe: "propeller issues"). The motor balance changed from flight to flight,
 > the hover took 3-7% more thrust than the thrust base, the climb pauses at
-> about 0.3 m, and M4's propeller test vibration jumped (#83). That puts the
+> about 0.3 m, and M4's propeller test vibration jumped (#83, closed). That puts the
 > drone's hardware first: one time-boxed pass, new propellers on all four
-> motors, before session 6's 5 cm flights (Joe, #83). [First flight 6](sessions/2026-11-14-first-flight-6.md)
+> motors, before session 6's 5 cm flights (Joe, #83, closed). [First flight 6](sessions/2026-11-14-first-flight-6.md)
 > (2026-11-14; daylight, then night): new propellers on M4 and M2 and the M1
 > motor replaced balanced the sides. Hovers at 0.2 m/s final descent landed
 > 7-16 cm from the mark, mostly toward the back; at 0.3 m/s both failsafes and

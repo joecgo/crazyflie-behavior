@@ -62,6 +62,6 @@ high-resolution timer (100 ns), so the old ~15.6 ms sleep granularity is gone.
 
 - Escalation paths, only if measurements show jitter hurts: spin-waiting,
   garbage-collector control, Linux with PREEMPT_RT, or the onboard reflex
-  layer (backlog #12). The measurements feed backlog #25.
+  layer (backlog #12). The measurements feed backlog #25 (closed).
 - Tests use `SimClock` to check due times, skipped ticks after an overrun,
   and that lateness and work time are recorded.

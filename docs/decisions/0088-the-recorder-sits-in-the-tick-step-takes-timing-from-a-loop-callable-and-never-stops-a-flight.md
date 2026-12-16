@@ -4,7 +4,7 @@
 - **Date:** 2026-11-22
 - **Origin:** AI recommendation accepted, for all four parts (C5 part 2 of
   the 2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
-  and backlog #145). The "As built" choices (2026-11-22, while coding): AI
+  and backlog #145, closed). The "As built" choices (2026-11-22, while coding): AI
   recommendations accepted.
 
 ## Context
@@ -96,6 +96,6 @@ All four A.
   optional argument. Without a recorder, both behave as they do now.
 - A recording ends early after a write error. The text log says why.
 - `ARCHITECTURE.md`'s target row for recordings changes once this is built.
-- Backlog #145 (build it) now has these points settled. #147: the tuning
+- Backlog #145 (closed) (build it) now has these points settled. #147 (closed): the tuning
   values, grouped and logged with every run (C7).
 - Glossary: *Recorder* added.

@@ -8,7 +8,7 @@
 
 The tick loop (ADR-0026) needs a program around it: logging to the console
 and a log file, the Ctrl+C handler, the operator controls (ADR-0027), and
-connecting and disconnecting the drone. Backlog #27 asked how to keep a log
+connecting and disconnecting the drone. Backlog #27 (closed) asked how to keep a log
 write from stalling a tick.
 
 ## Options considered
@@ -54,12 +54,12 @@ write from stalling a tick.
 ## Consequences
 
 - If the bench shows slow log writes, switch to background threads.
-  Measuring write times joins backlog #25. A shipping mode with less logging
-  is backlog #28.
+  Measuring write times joins backlog #25 (closed). A shipping mode with less logging
+  is backlog #28 (closed).
 - Ctrl+C makes a stop request from the moment the drone is connected. While
   connecting, nothing is flying, so Ctrl+C still stops the program. On
   Windows it takes effect only when cflib's connect waits end: Python 3.12
-  can't interrupt a wait with no time limit (backlog #29).
+  can't interrupt a wait with no time limit (backlog #29, closed).
 - Arming and the bench e-stop test wait for the minimal safety layer: only
   the safety layer may command the drone (ADR-0008).
 - With the mock adapter, the bench program is where to check what PyCharm's

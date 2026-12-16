@@ -75,4 +75,4 @@ was considered and dropped.
   (ADR-0058).
 - ADR-0019's first risk, that the drone really descends at the set speed, now
   reads at 0.3 m/s.
-- Backlog #172 is settled. The glossary's *Final descent* drops "slow".
+- Backlog #172 (closed) is settled. The glossary's *Final descent* drops "slow".

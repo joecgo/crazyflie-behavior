@@ -2,12 +2,12 @@
 
 - **Status:** Accepted. Closes backlog #34. Amended by [ADR-0118](0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md) (2026-12-14): the mock no longer teleports on take-off and landing; its fake drone flies each high-level move in a straight line.
 - **Date:** 2026-11-06
-- **Origin:** AI recommendation accepted: #34's first option, with the floor reading and the test override.
+- **Origin:** AI recommendation accepted: closed #34's first option, with the floor reading and the test override.
 
 ## Context
 
 The mock adapter's down range read out of range on the floor and in the air
-(backlog #34, seen 2026-10-30), while a real drone reads a few centimeters on
+(backlog #34, closed, seen 2026-10-30), while a real drone reads a few centimeters on
 the floor and about its height when flying. So nothing that uses the down
 range could run on the mock. Failsafe low's climb trigger
 ([ADR-0049](0049-failsafe-low-fires-its-fault-during-the-initial-climb.md))

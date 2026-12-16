@@ -100,7 +100,7 @@ No flight behavior changes, but every stage moves flight-critical code.
 - Once built, `ARCHITECTURE.md` section 2 and rule 1 name the modules, and three
   fitness functions check them: the blocking calls (built first), the cflib
   importers by name, and take-off and landing free of cflib and `# pyright: basic`.
-- Follow-ups: build the split (backlog #157); one shared cflib fake for the
-  adapter tests, then the forwarding properties go (#158); the mock runs the
-  take-off and landing code, its own ADR (#159); one state object per phase (#160).
+- Follow-ups: build the split (backlog #157, closed); one shared cflib fake for the
+  adapter tests, then the forwarding properties go (#158, closed); the mock runs the
+  take-off and landing code, its own ADR (#159, closed); one state object per phase (#160, closed).
 - Glossary: *Crazyflie adapter* reworded; *Transcript test* added.

@@ -65,6 +65,6 @@ and leaves the log file complete, so none is worth more code now.
 - A test runs a program's exit with standard error going to a pipe nobody
   reads, with `PYTHONUNBUFFERED=1`: it ends within `EXIT_TIME_LIMIT` plus a
   margin, with exit code 0.
-- Backlog #117: revisit if a session shows a program that doesn't end after
+- Backlog #117 (closed): revisit if a session shows a program that doesn't end after
   the console warning, or a wrong exit code.
 - Glossary: *Console* reworded, *Log file* added.

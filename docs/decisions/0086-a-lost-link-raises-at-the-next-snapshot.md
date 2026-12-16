@@ -16,7 +16,7 @@ command that forgets the line sends to a dead link and raises nothing.
 - B. Keep a check in every call, as a decorator, with an architecture test
   that every drone-interface method has it.
 - C. The snapshot carries the lost link and the safety layer decides
-  (ADR-0084's option B; it waits for backlog #137).
+  (ADR-0084's option B; it waits for backlog #137, closed).
 
 ## Decision
 
@@ -30,7 +30,7 @@ does the same.
 
 - **Inputs:** a link lost after the tick's snapshot: that tick's commands
   are dropped by cflib, or skipped with a warning for a parameter write
-  (backlog #61's race still raises cflib's `KeyError`), and the next
+  (closed backlog #61's race still raises cflib's `KeyError`), and the next
   snapshot raises, one tick later; `land()` in flight reads a snapshot of
   its own, so it raises at once. `emergency_stop()` after a lost link no
   longer raises; nothing reached the drone before either (ADR-0084).

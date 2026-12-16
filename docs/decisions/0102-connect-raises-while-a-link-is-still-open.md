@@ -9,7 +9,7 @@
 
 ## Context
 
-Backlog #164, from the project review of #157's D13 (2026-11-25). Nothing
+Backlog #164 (closed), from the project review of closed #157's D13 (2026-11-25). Nothing
 stopped a second `connect()` before `disconnect()`. The Crazyflie adapter's
 `connect()` builds fresh parts first, so the open link's part was replaced
 without being closed: cflib's open link and its threads were left with

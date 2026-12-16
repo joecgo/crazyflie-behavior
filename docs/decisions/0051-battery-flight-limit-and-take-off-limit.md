@@ -77,6 +77,6 @@ Option B, both now.
   0.2 V). A battery below 3.62 V is refused on the floor instead of beating
   the fault in the air.
 - Backlog: the limits after the planned test, and the firmware's low state as
-  a backup (#57).
+  a backup (#57, closed).
 - Glossary: *Sag*, *Resting voltage*, *Low-battery limit*, *Take-off limit*
   are new, and *Crazyflie* is reworded (proposed for my OK).

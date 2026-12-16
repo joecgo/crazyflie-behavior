@@ -1,8 +1,8 @@
 # 0114: The link close has a 5 s time limit, and past it is abandoned with a warning
 
-- **Status:** Accepted. Extends [ADR-0029](0029-connecting-has-time-limits.md)'s time limits to the link close. Answers backlog #163.
+- **Status:** Accepted. Extends [ADR-0029](0029-connecting-has-time-limits.md)'s time limits to the link close. Answers backlog #163 (closed).
 - **Date:** 2026-12-08
-- **Origin:** AI recommendation accepted: the time limit (C9 item 8 of the 2026-11-13 codebase review, which I kept on 2026-11-21), a warning past it, and 5 s. The race was found by the project review of #162 (2026-11-25). That a close counts as done however it ends: AI recommendation accepted, from the project review of the build (2026-12-08).
+- **Origin:** AI recommendation accepted: the time limit (C9 item 8 of the 2026-11-13 codebase review, which I kept on 2026-11-21), a warning past it, and 5 s. The race was found by the project review of #162 (closed) (2026-11-25). That a close counts as done however it ends: AI recommendation accepted, from the project review of the build (2026-12-08).
 
 ## Context
 
@@ -36,7 +36,7 @@ wait (ADR-0029). So only killing the program ends it.
 A. The close runs on a helper thread through `run_with_time_limit`, with a
 time limit of 5 s (`CLOSE_LINK_TIME_LIMIT` in `link.py`): the send's 2 s,
 plus the join's 1 s, plus a margin. A placeholder, measured with the others
-(backlog #25). Past the limit, the close is abandoned and a warning is
+(backlog #25, closed). Past the limit, the close is abandoned and a warning is
 logged: the drone is on the floor, so the run keeps its own outcome and
 shutting down goes on. Raising would bury the lost link's error that
 `connect()` (ADR-0095) and `disconnect()` (ADR-0084) end with. Nothing runs
@@ -60,7 +60,7 @@ closed.
   `close_radio_link_only()`, which would join cflib's radio thread again with
   no time limit, on the calling thread, and hang there if the stuck close is
   in that join. The close catches anything but `TimeoutError`, so its own
-  error, or a sim clock failing the test, still rises (backlog #132).
+  error, or a sim clock failing the test, still rises (backlog #132, closed).
 - **Always eventually:** `connect()`'s cleanup and `disconnect()` finish the
   close within 5 s and one wait slice. The stuck helper thread doesn't keep
   the program alive (ADR-0029), and the Crazyradio is freed when the program
@@ -68,7 +68,7 @@ closed.
 
 ## Consequences
 
-- To build (backlog #192): the constant, the close through
+- To build (backlog #192, closed): the constant, the close through
   `run_with_time_limit`, the warning, and tests that a close that never
   returns ends with the warning, in `connect()`'s cleanup and in
   `disconnect()`, and that a close's own error still rises. Crazyflie

@@ -6,7 +6,7 @@
 
 ## Context
 
-Checking sensor rates for the tick rate (backlog #2) showed that the stock
+Checking sensor rates for the tick rate (backlog #2, closed) showed that the stock
 firmware reads the Multi-ranger every 100 ms (10 Hz), with the sensor driver's
 default timing. The sensor (ST VL53L1x) is rated up to about 50 Hz, and the
 Flow deck's down sensor, the same chip, runs at 40 Hz. So 10 Hz is a firmware
@@ -34,7 +34,7 @@ that supersedes this one.
 
 - The Multi-ranger's readings are at most 10 Hz. A log period below 100 ms for
   the `range.*` variables only repeats readings; its period is set with the
-  tick rate (backlog #2).
+  tick rate (backlog #2, closed).
 - A Multi-ranger reading can be up to 100 ms old before latency is added.
   Behaviors and the safety layer must allow for that in stopping distances.
 - Risk accepted knowingly: with no backlog item, nothing reminds us to check

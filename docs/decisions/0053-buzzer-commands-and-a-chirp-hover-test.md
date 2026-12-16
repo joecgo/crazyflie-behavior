@@ -70,7 +70,7 @@ The parameter's doc comment numbers them wrongly (mistakes log, 2026-11-06).
 - **Always eventually:** the buzzer goes silent (the chirp ends itself; a
   tone needs the silence to arrive). Not when the program ends during
   "Charge" (a stop request, an error, a failed pre-check): the tone stays on
-  until power-off (backlog #59).
+  until power-off (backlog #59, closed).
 
 ## Consequences
 
@@ -79,7 +79,7 @@ The parameter's doc comment numbers them wrongly (mistakes log, 2026-11-06).
   uneven; a chirp's effect may still be too small to see.
 - Each chirp and silence is one parameter write to the drone, and each note
   two (pitch, then effect): 13 for "Charge", 1 per 5 s for chirps. Backlog
-  #47 (the drone's receive queue) applies.
+  #47 (closed) (the drone's receive queue) applies.
 - The first `--chirp` run also does ADR-0017's check: how loud the deck is
   under the Multi-ranger, and that the PC can start and stop a chirp.
 - Code (drone interface, safety layer, Crazyflie and mock adapters, the

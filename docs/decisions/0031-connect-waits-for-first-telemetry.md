@@ -7,7 +7,7 @@
 ## Context
 
 The Crazyflie adapter's `connect()` returned as soon as its log blocks
-started, before any value had arrived (backlog #32). The safety pre-check
+started, before any value had arrived (backlog #32, closed). The safety pre-check
 (ADR-0030) counts a missing value as a failure, and a failure ends the flight,
 so on the real drone a program would stop at its first tick without flying:
 safe, but useless. The mock adapter hid this, because it writes every value

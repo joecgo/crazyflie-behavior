@@ -6,7 +6,7 @@
 
 ## Context
 
-Backlog #120 asked whether the initial climb's flow check should take a
+Backlog #120 (closed) asked whether the initial climb's flow check should take a
 velocity uncertainty up to 0.5 s old (`MAX_READING_AGE`), when the safety
 pre-check calls a value stale after 0.25 s (`STALE_AFTER`). No reason for
 0.5 s was ever recorded: it was ADR-0012's placeholder for confirming

@@ -7,7 +7,7 @@
 ## Context
 
 Near the floor the Flow deck's flow is wrong, so the estimated horizontal
-speed is too (backlog #54). The landing's `go_to` and the high-level take-off
+speed is too (backlog #54, closed). The landing's `go_to` and the high-level take-off
 hold position by that estimate, so the controller chases a speed that isn't
 there. In the Hover test I saw a 4-8 cm slide before the propellers stopped,
 and the drone seemed to shift sideways at take-off and hover off-centre.
@@ -103,9 +103,9 @@ shows otherwise.
   `<Bffff`: roll, pitch, yaw rate, vertical speed; `crtp_commander_generic.c`
   70, 370), guarded by the firmware pin (ADR-0047) and a test of its bytes.
 - The adapter logs the settle height, the final descent height and confirmed
-  touchdown. Backlog #51 and #54 are closed; #52 changes (Failsafe low's
-  0.1 m can't fly); #56 records the adapter's existing release-first order.
-  The mock adapter needs the level parts too (ADR-0011, backlog #34).
+  touchdown. Backlog #51 and #54 are closed; #52 (closed) changes (Failsafe low's
+  0.1 m can't fly); #56 (closed) records the adapter's existing release-first order.
+  The mock adapter needs the level parts too (ADR-0011, backlog #34, closed).
 - Glossary changes, proposed for my OK: *Landing approach* replaces *Planned
   landing*; *Initial climb*, *Settle height* and *Final descent height* are
   new; *Final descent*, *Landing phase* and *Bad-flow zone* are reworded.

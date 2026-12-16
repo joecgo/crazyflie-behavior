@@ -9,7 +9,7 @@
   disarms the fake drone).
 - **Date:** 2026-12-14
 - **Origin:** AI recommendation accepted: Joe chose A with the straight line
-  (2026-12-14). Taking #159 up now was Joe's; the choices made while
+  (2026-12-14). Taking #159 (closed) up now was Joe's; the choices made while
   building were Claude's, and Joe kept them all after the review of pull
   request #59 (2026-12-14), with the move on the floor and the known
   difference below.
@@ -18,10 +18,10 @@
 
 The mock adapter copies take-off and landing by hand, and the copy has
 drifted from the Crazyflie adapter's. It ignores a take-off while flying,
-where the Crazyflie adapter climbs with a high-level move (#64). It ends the
+where the Crazyflie adapter climbs with a high-level move (#64, closed). It ends the
 initial climb by its height, with no time limit, so a test that loses the
 down range at take-off sees a hand-over where the real code keeps climbing
-level until the 1.5 s time limit and lands (#122,
+level until the 1.5 s time limit and lands (#122, closed,
 [ADR-0077](0077-initial-climb-ends-at-a-fixed-0-15-m.md)). Its landing
 approach teleports, so [ADR-0068](0068-landing-approach-aims-below-the-final-descent-height.md)'s
 backup time never runs on it. Since
@@ -39,14 +39,14 @@ What runs the take-off and landing:
   A fake drone in `mock_adapter.py` satisfies `FlightCommands`. Take-off,
   land, the commands ignored while crossing the bad-flow zone, the hover ignored
   when not flying, the estimate reset ignored when it may be flying, disarm, the emergency stop and the
-  snapshot's two flags make the same calls as in `adapter.py`. Fixes #64 and
-  #122 by running the real code. Costs a copy of about 60 lines of forwards,
+  snapshot's two flags make the same calls as in `adapter.py`. Fixes #64 (closed) and
+  #122 (closed) by running the real code. Costs a copy of about 60 lines of forwards,
   which hold no decisions; a fitness function checks that each interface
   method calls the same `TakeOffAndLanding` members in both adapters.
 - **B. A, with the forwards moved into one cflib-free part both adapters call.**
   No copy at all. Costs a change to the Crazyflie adapter and its tests
   (safety code: a project review and ADR-0093's transcripts) to save 60 lines.
-- **C. Leave it.** Write #64 and #122 into the mock's docstring as known
+- **C. Leave it.** Write #64 (closed) and #122 (closed) into the mock's docstring as known
   differences. The hand copy stays, to update at each take-off or landing change.
 
 How the fake drone flies a high-level move (`go_to` and `go_to_relative`, so
@@ -65,7 +65,7 @@ the mock's `move_to` and hover too):
 
 **A with 1.** A, because B changes safety code to save a copy with no
 decisions in it, and the fitness function catches the copy drifting; B can
-come later if it does. 1, because the landing approach's timing and #64's
+come later if it does. 1, because the landing approach's timing and closed #64's
 climb are what the mock should show.
 
 Choices made while building, kept by Joe (2026-12-14):
@@ -90,11 +90,11 @@ Choices made while building, kept by Joe (2026-12-14):
   does (ADR-0039); a disarmed one stays put.
 - **One known difference:** the fake drone's status stops saying flying the
   moment its motors stop, where the drone's keeps saying flying for about
-  2 s (ADR-0032). It has a backlog row (#203), needed only if something
+  2 s (ADR-0032). It has a backlog row (#203, closed), needed only if something
   reads the status in those 2 s.
-- **The firmware's vertical controller** (#84, folded into #159 by PR #56)
+- **The firmware's vertical controller** (#84, closed, folded into #159, closed by PR #56)
   isn't built here. It would go in the fake drone's answer to a level
-  setpoint, and has a backlog row of its own (#202).
+  setpoint, and has a backlog row of its own (#202, closed).
 
 ## Failure modes
 
@@ -114,7 +114,7 @@ The mock isn't flight code, but a mock run rehearses every session's programs.
 ## Consequences
 
 - `test_mock_adapter.py`'s take-off and landing tests pin the real code's
-  steps on the fake drone; new tests cover #64 and #122, the straight line,
+  steps on the fake drone; new tests cover #64 (closed) and #122 (closed), the straight line,
   and a final descent's relative move. A 0.5 m flight takes about 2 to 3 s
   more of simulated time on the mock (the climb after the hand-over and the
   landing approach). Program tests run on the sim clock

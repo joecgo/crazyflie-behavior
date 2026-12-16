@@ -9,7 +9,7 @@
 ADR-0008 gave behaviors two calls: a read-only safety query ("can I enter
 fast mode?") and then a command request. Designing the tick loop showed that
 two calls are more than needed. The safety checks also depend only on the
-snapshot, so running them again for every query repeated work (backlog #21).
+snapshot, so running them again for every query repeated work (backlog #21, closed).
 
 ## Options considered
 

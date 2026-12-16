@@ -14,7 +14,7 @@
 `_landing_approach_ends_at`, `_is_final_descent_level` and
 `_final_descent_deadline`. Four are documented as "meaningful while" a phase
 holds, and nothing stops code from reading one outside it, where it holds a
-leftover value. Backlog #160 asked for one state object per phase.
+leftover value. Backlog #160 (closed) asked for one state object per phase.
 
 ## Options considered
 
@@ -62,7 +62,7 @@ its phase, and a landing during the initial climb becomes one assignment.
 ## Consequences
 
 - Easier: each phase's values are in one place, and `match` shows every
-  phase's handling side by side; #159 (the mock runs this code) starts from it.
+  phase's handling side by side; #159 (closed) (the mock runs this code) starts from it.
 - Harder: one more property that only tests read.
 - Glossary: *Take-off and landing phase* added; *Landing phase* unchanged.
 - Built in `take_off_and_landing.py`, with two unit tests: a landing

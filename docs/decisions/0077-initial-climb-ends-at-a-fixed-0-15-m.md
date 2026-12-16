@@ -12,7 +12,7 @@ velocity uncertainty. The final descent height is that plus 5 cm (0.15-0.30
 m), and no settle by 0.25 m lands the drone (the cap). Across every flight log
 (2026-11-07 to 11-14), the 39 climbs that settled did so at 0.101-0.144 m
 (final descent heights 0.151-0.194 m). The cap fired 4 times, each time on
-real sideways drift, not bad flow (backlog #68). At the first down range
+real sideways drift, not bad flow (backlog #68, closed). At the first down range
 reading at or above 0.15 m, in all 41 climbs that reached it: the velocity
 uncertainty was 0.011-0.014 m/s (in the 35 that logged it), and the speed
 estimate was 0.022-0.178 m/s, with the four over 0.15 m/s being the cap
@@ -59,7 +59,7 @@ The settle detector hasn't earned its complexity, so it goes.
     drone (ADR-0019's slow descent if the range is still unusable).
   - A NaN or infinite down range: no hand-over, as if missing (added in the
     project review). The landing after it doesn't check for one yet (backlog
-    #123).
+    #123, closed).
   - A down range that reads high: the climb hands over below 0.15 m, as
     before.
   - A missing, stale, negative or non-finite velocity uncertainty: counts as
@@ -85,7 +85,7 @@ The settle detector hasn't earned its complexity, so it goes.
     caught it above 0.15 m/s. To verify in the darkest light hide-and-seek
     is played in (backlog #116).
   - A take-off target just above 0.15 m hovers where the hand-over sag
-    happens (#69). In First flight 3, before the thrust base, the drone fell
+    happens (#69, closed). In First flight 3, before the thrust base, the drone fell
     7.8 cm, which from 0.15 m reaches the bad-flow zone with position hold
     on. Since then the sag has been at most 1 cm.
   - Light where flow arrives above 0.15 m lands the drone, where option C
@@ -93,7 +93,7 @@ The settle detector hasn't earned its complexity, so it goes.
   - A lost down range climbs level to about 0.4-0.45 m before the time limit
     (from ADR-0070's lift-off at 0.37-0.53 s).
 - Easier: the level part ends lower than the settle detector's up to 0.19 m,
-  so less drift that nothing brakes (#68); the cap's needless landings go;
+  so less drift that nothing brakes (#68, closed); the cap's needless landings go;
   the mock adapter needs no settle model, and its dark floor still lands a
   drone with no flow at 0.15 m.
 - Code: `bad_flow_zone.py`, both adapters, `make_drone`, the

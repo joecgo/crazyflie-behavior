@@ -262,8 +262,8 @@ the repository until they're decided. Module names are working names.
 
 | Target | Changes here | Needs |
 |---|---|---|
-| A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open |
-| Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are open |
+| A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open. Deferred to milestone 3: C8, the behavior state machine's building blocks, after #146 and #204 (backlog #112; Joe, 2026-12-16) |
+| Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred to milestone 3, first thing, with the adapter's events in recordings (backlog #204 and #146; Joe, 2026-12-16) |
 | Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
 | The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |
 

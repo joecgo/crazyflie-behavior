@@ -11,7 +11,7 @@ The boundary audit's script (`drafts/2026-11-21-boundary-audit/mutate.py`)
 planted 97 bugs from a hand-written list in about 9 minutes and found 20
 limits no test catches. Reading the code had missed them (M-194, M-197,
 M-202). A test one tick past a limit missed a limit plus 0.04 s twice
-(M-206, M-217), so the escalation ladder asks for a mechanism. Backlog #142.
+(M-206, M-217), so the escalation ladder asks for a mechanism. Backlog #142 (closed).
 
 ## Options considered
 
@@ -47,7 +47,7 @@ M-202). A test one tick past a limit missed a limit plus 0.04 s twice
   survivor that isn't listed, and reports a listed one that is now caught,
   so the list doesn't go stale.
 - **It names the test that caught each plant.** A test that fails at random
-  (backlog #139) would otherwise count a gap as caught.
+  (backlog #139, closed) would otherwise count a gap as caught.
 - `docs/coding-style.md`: for a limit, plant the other comparison and, for a
   time limit, the limit plus 0.8 of a tick period. This covers what the tool
   can't see, such as a typed number.
@@ -61,5 +61,5 @@ M-202). A test one tick past a limit missed a limit plus 0.04 s twice
 - The tool needs its own tests in `tests/tools/`, proven by bug planting
   like any other test.
 - Not built: the tool, its tests, its known-survivors list, and the step
-  that runs it before a review (backlog #152). The coding-style line is in.
+  that runs it before a review (backlog #152, closed). The coding-style line is in.
 - Glossary: Survivor (proposed with this ADR); Bug planting names the tool.

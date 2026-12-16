@@ -42,7 +42,7 @@ low.
   firmware's flow model is wrong in any light (ADR-0048). The final descent
   height is at least 0.15 m anyway, so only the logged settle height changes in
   good light. A placeholder.
-- **Backlog #56:** every hand-over to the high-level commander uses ADR-0048's
+- **Backlog #56 (closed):** every hand-over to the high-level commander uses ADR-0048's
   order: the last setpoint, the high-level command, then the release.
 - **Field test:** no separate initial-climb test. First flight 2's tests check
   the take-off; Failsafe high's take-off is the first full initial climb. No
