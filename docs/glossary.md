@@ -245,7 +245,7 @@ only an example: "For example, about 43,300 for this drone".
 |---|---|
 | **First flight** | The project's first milestone: everything up to the drone's first hover through the project's own code (the Hover field test). Code "minimal for First flight" does only what that hover needs. |
 | **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
-| **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, and the player puts it back down at the launch point. It repeats until the battery runs out. |
+| **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, and the player puts it back down at the launch point and presses the take-off button. It repeats until the battery runs out. |
 
 ## Review and records
 
