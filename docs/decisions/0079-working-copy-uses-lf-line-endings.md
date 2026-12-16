@@ -1,6 +1,6 @@
 # 0079: Every text file uses LF line endings, in the repository and the working copy
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended 2026-12-16: a fitness function, `tests/test_line_endings.py`, has checked the working tree since 2026-12-06 (see Consequences).
 - **Date:** 2026-11-18
 - **Origin:** AI recommendation accepted (the option was the AI's; the choice of A over the AI's recommendation C was mine: no fitness function).
 
@@ -27,3 +27,10 @@ I chose A without a fitness function. The risk I accepted: a script or editor th
 - Built 2026-11-18: `.gitattributes`, `.editorconfig`, and the renormalise of the 119 CRLF working files (no committed content changed).
 - PyCharm follows `.editorconfig`; GitHub Desktop follows `.gitattributes`.
 - No glossary change.
+- Amended 2026-12-16: since 2026-12-06 a fitness function,
+  `tests/test_line_endings.py`, fails when any text file in the working tree
+  has CRLF or mixed endings. It came from the mistakes log (M-356, Python
+  edits writing CRLF again), not from a new decision here. It runs when the
+  tests run on Windows; continuous integration's checkout is always LF. It
+  allows no exception, so a file given its own `eol=crlf` line would need
+  one added to the test.
