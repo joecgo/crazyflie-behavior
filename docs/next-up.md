@@ -43,9 +43,8 @@ move the item, renumber "Next three", and update "Last commit" and
 
 ## In progress
 
-Explain-backs E59, E60 and E61 are unanswered (E61 is in pull request #54's
-packet), and pull request #48's two glossary findings still wait for Joe's OK
-on the text. Two commits on main fail two architecture tests each on their
+Pull request #48's two glossary findings still wait for Joe's OK on the
+text. Two commits on main fail two architecture tests each on their
 own (`995e57a`, `4464d89`; the next commits pass): left as they are, Joe's
 call.
 
