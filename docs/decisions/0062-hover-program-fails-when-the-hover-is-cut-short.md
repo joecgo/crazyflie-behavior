@@ -1,6 +1,6 @@
 # 0062: The hover program exits with an error when the hover is cut short
 
-- **Status:** Accepted. Closes backlog #71. Amended by [ADR-0066](0066-hover-program-reports-by-exit-code-only.md) (2026-11-12): no error line after the run; the exit code alone reports a cut-short hover. Clarified in the review of its code (2026-11-12): the hover test's landing counts once *may be flying* turns false, not the drone status.
+- **Status:** Accepted. Closes backlog #71. Amended by [ADR-0066](0066-hover-program-reports-by-exit-code-only.md) (2026-11-12): no error line after the run; the exit code alone reports a cut-short hover. Clarified in the review of its code (2026-11-12): the hover test's landing counts once *may be flying* turns false, not the drone status. Amended by [ADR-0122](0122-a-behavior-holds-its-state-as-one-frozen-object-per-state-and-its-tick-returns-a-status-the-tick-step-keeps.md) (2026-12-17): the program reads the hover test's outcome, and `has_failed` goes away; the rule is unchanged.
 - **Date:** 2026-11-12
 - **Origin:** AI recommendation accepted.
 
