@@ -95,6 +95,6 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   field in each tick line.
 - Built: no. Backlog #206 (the events, the method, format version 3) and
   #207 (the version 2 converter).
-- Glossary: *Event* gains the take-off and landing events; *Take-off and
+- Glossary: *Event*, renamed *Recording event* (Joe, 2026-12-17), gains the take-off and landing events; *Take-off and
   landing event* added; *Recording*'s converted mark now covers any
   older log or format.
