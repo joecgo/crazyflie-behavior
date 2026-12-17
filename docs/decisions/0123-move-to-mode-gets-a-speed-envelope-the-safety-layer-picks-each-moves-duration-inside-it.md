@@ -11,9 +11,9 @@ the speed envelope exists (backlog #30, ADR-0030). A `go_to` is a smooth
 7th-order curve the drone flies from its current setpoint (position, velocity
 and acceleration) to rest at the target. From rest, its top speed is 2.19
 times the average speed (distance over duration), and its top acceleration
-7.5 times distance over duration squared. Read in crazyflie-firmware `src/modules/src/planner.c`
-(`plan_go_to_from`) and `pptraj.c` (`poly7_nojerk`) on `master`, 2026-12-17;
-the pinned release isn't checked.
+7.51 times distance over duration squared. Checked in crazyflie-firmware
+2026.08 (`54f31e2`), the pinned release: `src/modules/src/planner.c`
+(`plan_go_to_from`) and `pptraj.c` (`poly7_nojerk`), 2026-12-17.
 
 ## Options considered
 
