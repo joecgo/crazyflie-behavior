@@ -63,8 +63,11 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
 - **Never:** reading the events sends a command, changes the phase or the
   touchdown detector, or stops a flight. A recording error still stops only
   the recording (ADR-0088).
-- **A landing at disconnect** runs outside the tick loop, so it has no tick
-  lines and its events aren't recorded, as before.
+- **Events nobody reads** are dropped. The bench program and the landing at
+  disconnect run take-off and landing outside the tick loop, so no tick step
+  reads their events; they are dropped there, so the list doesn't keep
+  growing, and the landing at disconnect isn't recorded, as before (Joe,
+  2026-12-17).
 - **A converted version 2 recording** has no take-off and landing events, so
   the touchdown detector's replay can't use it.
 
