@@ -1,6 +1,6 @@
 # 0005: Two control modes: steering mode and fast mode
 
-- **Status:** Accepted
+- **Status:** Accepted Amended by [ADR-0123](0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md) (2026-12-17): *Fast mode* is renamed *Move-to mode* and gets its speed envelope; its approval criteria wait (backlog #209).
 - **Date:** 2026-10-18
 - **Origin:** Mixed. Velocity by default, fast mode, the steering mode name, and request-and-approve: my ideas, refined with the AI. Speed envelopes and the go_to mapping: AI suggestions accepted. Dropping carrot chasing: my call.
 
