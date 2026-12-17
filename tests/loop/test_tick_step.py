@@ -15,7 +15,7 @@ from tests.default_tuning import (
     safety_layer_with_defaults,
 )
 
-from crazyflie_behavior.behaviors.behavior import Behavior
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTest
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
@@ -72,10 +72,10 @@ class CallNotingBehavior(Behavior):
     def __init__(self, events: list[str]) -> None:
         self._events = events
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         self._events.append("behavior")
         ask_safety_layer(Hover())
-        return False
+        return BehaviorStatus.RUNNING
 
 
 def fly(tick_step: BehaviorTickStep, clock: SimClock) -> int:
@@ -161,7 +161,7 @@ def test_the_hover_test_arms_takes_off_hovers_and_lands(sim_clock: SimClock) -> 
     heights: list[float] = []
 
     class HeightRecorder(HoverTest):
-        def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+        def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
             assert snapshot.position_estimate is not None
             heights.append(snapshot.position_estimate.value.z)
             return super().tick(snapshot, ask_safety_layer)
@@ -239,20 +239,20 @@ class TickCountingHoverTest(HoverTest):
         super().__init__(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
         self.tick_count = 0
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         self.tick_count += 1
         return super().tick(snapshot, ask_safety_layer)
 
 
 class DoneInFlight(Behavior):
-    """Arms, takes off, and reports done as soon as the drone may be flying, as a behavior that fails in the air."""
+    """Arms, takes off, and reports failed as soon as the drone may be flying, as a behavior that fails in the air."""
 
     def __init__(self) -> None:
         self.ticks_after_done = 0
         self._requests: list[CommandRequest] = []
         self._is_done = False
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         status = snapshot.drone_status
         assert status is not None
         # Each request once: a snapshot shows the drone as it was a tick earlier (ADR-0055).
@@ -264,7 +264,7 @@ class DoneInFlight(Behavior):
             self._ask(Arm(), ask_safety_layer)
         elif status.value.is_armed and len(self._requests) == 1:
             self._ask(TakeOff(HOVER_TEST_TUNING.take_off_height), ask_safety_layer)
-        return self._is_done
+        return BehaviorStatus.FAILED if self._is_done else BehaviorStatus.RUNNING
 
     def _ask(self, request: CommandRequest, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
         assert ask_safety_layer(request).is_approved
@@ -303,6 +303,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 
     assert tick_count > 1  # it kept ticking while the drone landed
     assert behavior.tick_count == ticks_before_the_stop_request
+    assert tick_step.behavior_status is BehaviorStatus.RUNNING  # its last status, from before the stop request
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert not drone.take_snapshot(0.0).may_be_flying
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
@@ -321,6 +322,7 @@ def test_a_stop_request_on_the_floor_sends_a_land_and_ends_the_run_on_that_tick(
     assert is_done
     assert drone.command_log == ["connect", "land"]  # the adapter turns it into a motor stop
     assert events == []
+    assert tick_step.behavior_status is BehaviorStatus.RUNNING  # it never ran
 
 
 def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_before_the_run_ends(
@@ -331,11 +333,13 @@ def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_befor
     behavior = DoneInFlight()
     safety_layer = safety_layer_with_defaults(drone)
 
-    fly(BehaviorTickStep(drone, safety_layer, behavior, TICK_TUNING), clock)
+    tick_step = BehaviorTickStep(drone, safety_layer, behavior, TICK_TUNING)
+    fly(tick_step, clock)
 
     assert safety_layer.flight_end_reason is FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert behavior.ticks_after_done == 0
+    assert tick_step.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
     assert not drone.take_snapshot(0.0).may_be_flying
 
 
@@ -344,14 +348,13 @@ def test_a_behavior_done_on_the_floor_ends_the_run_with_no_flight_end(sim_clock:
     drone = connected_mock(clock)
     safety_layer = safety_layer_with_defaults(drone)
 
-    fly(
-        BehaviorTickStep(
-            drone, safety_layer, HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)), TICK_TUNING
-        ),
-        clock,
+    tick_step = BehaviorTickStep(
+        drone, safety_layer, HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)), TICK_TUNING
     )
+    fly(tick_step, clock)
 
     assert safety_layer.flight_end_reason is None
+    assert tick_step.behavior_status is BehaviorStatus.SUCCEEDED
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
 
 
@@ -406,16 +409,16 @@ class AskingBehavior(Behavior):
         self.requests = requests
         self.verdicts: list[Verdict] = []
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         if not self.verdicts:
             self.verdicts = [ask_safety_layer(command_request) for command_request in self.requests]
-        return False
+        return BehaviorStatus.RUNNING
 
 
 class FailingBehavior(Behavior):
     """Asks to hover, then raises, as a behavior with a bug."""
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         ask_safety_layer(Hover())
         raise RuntimeError("the behavior broke")
 

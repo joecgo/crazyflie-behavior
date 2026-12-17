@@ -33,6 +33,7 @@ and the test hasn't passed.
 import argparse
 import sys
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, FailsafeTestTuning
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.faults.forged_low_battery import (
@@ -111,9 +112,11 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if exit_code != EXIT_OK:
         return exit_code
     # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the
-    # safety pre-check failed, and the test didn't fail by its own rules.
+    # safety pre-check failed, and the test was still running: it didn't fail by its own rules (ADR-0122).
     has_test_passed = (
-        drone.has_forged_battery_voltage and safety_layer.pre_check_has_failed and not failsafe_test.has_failed
+        drone.has_forged_battery_voltage
+        and safety_layer.pre_check_has_failed
+        and tick_step.behavior_status is BehaviorStatus.RUNNING
     )
     return EXIT_OK if has_test_passed else EXIT_ERROR
 

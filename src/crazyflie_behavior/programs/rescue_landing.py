@@ -19,6 +19,7 @@ slide something soft under the drone first.
 import argparse
 import sys
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding, RescueLandingTuning
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.start_up import (
@@ -64,7 +65,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     description = f"Rescue landing program, {adapter_name}"
     exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
     # A refused landing or the time limit is a failed rescue, even though the program itself ran fine.
-    return EXIT_ERROR if exit_code == EXIT_OK and rescue_landing.has_failed else exit_code
+    is_failed = tick_step.behavior_status is BehaviorStatus.FAILED
+    return EXIT_ERROR if exit_code == EXIT_OK and is_failed else exit_code
 
 
 if __name__ == "__main__":

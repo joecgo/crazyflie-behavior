@@ -24,6 +24,7 @@ cut short (ADR-0062). The log shows the cause, not the exit code (ADR-0066).
 import argparse
 import sys
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTest, HoverTestTuning
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.start_up import (
@@ -88,8 +89,18 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if is_take_off_log_enabled:
         description += get_take_off_log_description(use_crazyflie)
     exit_code = run_program("hover", description, drone, tick_step, clock, tuning, recorder)
-    # A failed hover test exits 1 even though the program itself ran fine: see `has_failed` (ADR-0062).
-    return EXIT_ERROR if exit_code == EXIT_OK and hover_test.has_failed else exit_code
+    if exit_code != EXIT_OK:
+        return exit_code
+    # A failed hover test exits 1 even though the program itself ran fine. A run that ended with the test still
+    # running passed only if its own landing was over (ADR-0062, ADR-0122).
+    match tick_step.behavior_status:
+        case BehaviorStatus.SUCCEEDED:
+            has_test_passed = True
+        case BehaviorStatus.FAILED:
+            has_test_passed = False
+        case BehaviorStatus.RUNNING:
+            has_test_passed = hover_test.has_own_landing_ended_without_failing
+    return EXIT_OK if has_test_passed else EXIT_ERROR
 
 
 if __name__ == "__main__":

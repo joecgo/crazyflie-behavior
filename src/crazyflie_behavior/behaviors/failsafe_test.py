@@ -7,15 +7,16 @@ battery during the initial climb (Failsafe low) or during the hover,
 pre-check fails, and the safety layer lands the drone and ends the flight. From
 then on the tick step no longer runs this behavior, so it never sees the
 landing: the tick loop goes on ticking while the drone lands, and the run ends
-once it's down (ADR-0083). So the only ways this behavior reports done are the
-ways the test failed.
+once it's down (ADR-0083). So this behavior never succeeds: the test passes
+when the run ends with it still running (ADR-0122), and the only ways it
+reports done are the ways the test failed.
 
 Failure rule (ADR-0033): the first refused request ends the test, since the
 basic sequence is what's tested and an unexpected state is the finding. So do
 its time limits: arming too slowly ends it at once, a take-off that doesn't
 reach the height lands first, and a hover that goes on past `hover_time_limit`
 (the injected fault never took effect) lands the drone normally. Every failure
-is logged as an error with its reason and makes `has_failed` true.
+is logged as an error with its reason, and the test then ends failed.
 """
 
 import logging
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar
 
-from crazyflie_behavior.behaviors.behavior import Behavior
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
 from crazyflie_behavior.safety.requests import Arm, CommandRequest, Land, TakeOff, Verdict
 from crazyflie_behavior.snapshot import Snapshot
@@ -104,14 +105,8 @@ class FailsafeTest(Behavior):
         self._step = _Step.START
         self._step_started_at = 0.0
         """The snapshot time the current step started."""
-        self._has_failed = False
 
-    @property
-    def has_failed(self) -> bool:
-        """Whether the test failed by its own rules: a refused request or a time limit."""
-        return self._has_failed
-
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         status = snapshot.drone_status
         position = snapshot.position_estimate
         if status is None or position is None:
@@ -157,7 +152,8 @@ class FailsafeTest(Behavior):
                     self._start_step(_Step.DONE, now)
             case _Step.DONE:
                 pass
-        return self._step is _Step.DONE
+        # Every way to DONE is a failure: a passing test is still running when the run ends.
+        return BehaviorStatus.FAILED if self._step is _Step.DONE else BehaviorStatus.RUNNING
 
     def _land(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
         if self._ask_or_fail(ask_safety_layer, Land(), now):
@@ -177,7 +173,6 @@ class FailsafeTest(Behavior):
 
     def _fail(self, reason: str, now: float) -> None:
         logger.error("Failsafe test failed: %s", reason)
-        self._has_failed = True
         self._start_step(_Step.DONE, now)
 
     def _start_step(self, step: _Step, now: float) -> None:
