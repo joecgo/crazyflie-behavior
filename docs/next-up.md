@@ -33,7 +33,7 @@ Nothing.
    landing events in recordings, format version 3, and the version 2
    converter.
 2. #30, building ADR-0123: move-to mode's speed envelope, which Fetch's
-   flight to a point needs. C8's #112 is built (ADR-0122, 2026-12-17).
+   flight to a point needs. C8 is built (ADR-0122, 2026-12-17).
 3. #205, the launch button: a person confirms each take-off is clear, before
    Fetch's first flight.
 
@@ -46,7 +46,7 @@ Item 3 needs Joe's design decisions first (`/decide`).
   points, the player picks it up, it plays fanfare, the player puts it back
   down at the launch point, and the operator presses the launch button. It
   repeats until the battery runs out.
-- **First:** ADR-0121's build (#206 and #207), then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
+- **First:** ADR-0121's build (#206 and #207), then C8 (Joe, 2026-12-16; built 2026-12-17). Replay tests (#204)
   wait until Fetch turns out to need them.
 
 ## Last reviewed
