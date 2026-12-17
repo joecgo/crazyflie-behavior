@@ -4,7 +4,8 @@
 - **Date:** 2026-12-17
 - **Origin:** AI recommendation accepted, for all three parts (backlog #146,
   through `/decide`). I asked why the event list over every log line before
-  choosing it.
+  choosing it. Reading the events in the tick step's `finally`, so a tick that
+  raises keeps them, came from the project review and was accepted (2026-12-17).
 
 ## Context
 
@@ -36,7 +37,10 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
 - **A drone interface method, `drain_events()`, read once per tick after
   the send.** It returns the take-off and landing events since the last call and empties
   that list. Each event lands on the tick where it happened, with its
-  reason, including one a command started. Only the tick step reads it;
+  reason, including one a command started. The tick step reads it in the
+  `finally` that hands the recorder the tick step record, just before it, so
+  a tick that raises part way still records the events that happened before
+  the error (ADR-0088). Only the tick step reads it;
   behaviors never see the events, and the snapshot doesn't change. Every
   adapter implements it; the fault drone passes it on.
 - **The events are phase starts and ends, and how touchdown happened,**
@@ -61,7 +65,8 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
 ## Failure modes
 
 - **Never:** reading the events sends a command, changes the phase or the
-  touchdown detector, or stops a flight. A recording error still stops only
+  touchdown detector, stops a flight, or raises: it runs in a `finally`,
+  where an error would replace the tick's own. A recording error still stops only
   the recording (ADR-0088).
 - **Events nobody reads** are dropped. The bench program and the landing at
   disconnect run take-off and landing outside the tick loop, so no tick step
