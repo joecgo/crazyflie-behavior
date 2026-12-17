@@ -46,7 +46,7 @@ Items 2 and 3 need Joe's design decisions first (`/decide`).
   points, the player picks it up, it plays fanfare, the player puts it back
   down at the launch point, and the operator presses the launch button. It
   repeats until the battery runs out.
-- **First:** #146 (decided as ADR-0121, built by #206 and #207), then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
+- **First:** ADR-0121's build (#206 and #207), then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
   wait until Fetch turns out to need them.
 
 ## Last reviewed
