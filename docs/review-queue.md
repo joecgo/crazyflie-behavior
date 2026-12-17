@@ -44,6 +44,20 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-- E63, ADR-0121's take-off and landing events, 2026-12-17: the tick step reads the events with `drain_events()` after `self._safety_layer.send()`. If it read them before the send, which event would land on the wrong tick, and why?
+- E63, ADR-0121's take-off and landing events, 2026-12-17: the tick step will read the events like this:
+
+  ```python
+  self._safety_layer.send()        # sends this tick's approved commands to the drone
+  events = self._drone.drain_events()
+  ```
+
+  And `TakeOffAndLanding.land()` does this during the initial climb:
+
+  ```python
+  elif isinstance(self._phase, _InitialClimb):
+      self._start_final_descent(snapshot)   # the phase changes right here, inside the send
+  ```
+
+  If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
 The next one is E64.
