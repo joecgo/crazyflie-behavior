@@ -24,6 +24,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 `fresh` if it ran.
 
 - 2026-12-16, uncommitted: `safety/safety_layer.py` (docstring only: the "land now" and "hover" to-do removed, ADR-0120), `docs/glossary.md`, `README.md`. Run inline by its steps, level low (no code changed), no `/code-review` subagents; one finding.
+- 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
 
 ## Findings
 
@@ -31,6 +32,10 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
 
 - 2026-12-16, `README.md:165`: the hardware list still offered a PS5 controller for the operator controls, which ADR-0120 drops (Q-35). Fixed in the same commit.
+- 2026-12-17, `docs/glossary.md:230` and `:232`: the *Event* row and the new *Take-off and landing event* row described the events as recorded today, but nothing is built (Q-39, Q-46). Fixed in the review's commit: both say not built yet, backlog #206.
+- 2026-12-17, `docs/decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md:58`: ADR-0121 named "the Flight Viewer (chapter 4)", which nothing in the repo or glossary defines (Q-38). Fixed in the review's commit: "a planned page that shows recorded flights".
+- 2026-12-17, `docs/decision-backlog.md:21`: backlog #206 left out the golden file a format change rewrites (Q-57, ADR-0089). Fixed in the review's commit.
+- 2026-12-17, `docs/decision-backlog.md:21`: nothing says what happens to take-off and landing events no tick step drains: the bench program calls the update itself, and the landing at disconnect runs after the tick loop. Without a rule the list grows unread. Open: Joe's call before #206 is built.
 
 ## Explain-backs
 
@@ -39,4 +44,6 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-The next one is E63.
+- E63, ADR-0121's take-off and landing events, 2026-12-17: the tick step reads the events with `drain_events()` after `self._safety_layer.send()`. If it read them before the send, which event would land on the wrong tick, and why?
+
+The next one is E64.

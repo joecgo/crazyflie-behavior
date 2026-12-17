@@ -47,7 +47,7 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   landing approach's backup time; touchdown confirmed; the final descent's
   time limit up; a landing cancelled; a motor stop or emergency stop that
   ends a phase. The log file keeps every line for people; the recording is
-  for code, so its events are only what a replay or the Flight Viewer reads,
+  for code, so its events are only what a replay or a page of recorded flights reads,
   and log wording never becomes part of the format.
 - **Format version 3.** Each tick line gains the take-off and landing events.
   The reader still accepts only its own version.
@@ -55,7 +55,8 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   no take-off and landing events, marked as converted. A small converter
   does it; I run it on my laptop, where they are. This converts them now,
   not only when a replay test needs one (ADR-0034's 2026-12-11 amendment),
-  so the Flight Viewer (chapter 4) and analysis scripts can read them.
+  so analysis scripts, and a planned page that shows recorded flights,
+  can read them.
 
 ## Failure modes
 
@@ -70,7 +71,8 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
 ## Consequences
 
 - Easier: the touchdown detector's replay (#204) can compare the detector
-  with the recorded touchdown, and the Flight Viewer can mark phase changes.
+  with the recorded touchdown, and a page that shows recorded flights can mark
+  phase changes.
 - Harder: one more drone interface method on every adapter, and one more
   field in each tick line.
 - Built: no. Backlog #206 (the events, the method, format version 3) and
