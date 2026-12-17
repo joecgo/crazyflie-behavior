@@ -1,6 +1,6 @@
 # 0087: A recording's first version writes non-finite floats as strings, records no adapter events and ends with how the run ended; old logs are converted on demand
 
-- **Status:** Accepted. Amends [ADR-0034](0034-recorded-flights-as-json-lines.md) (fills in details it left open).
+- **Status:** Accepted. Events amended by [ADR-0121](0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md) (2026-12-17): the take-off and landing events are recorded, format version 3. Amends [ADR-0034](0034-recorded-flights-as-json-lines.md) (fills in details it left open).
 - **Date:** 2026-11-22
 - **Origin:** AI recommendation accepted, for all four parts (D10 to D12 of
   the 2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,

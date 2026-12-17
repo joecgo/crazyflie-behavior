@@ -29,14 +29,15 @@ Nothing.
 
 ## Next three
 
-1. #146, the adapter's events in recordings: a drone interface addition
-   (ADR-0008) that bumps the recording format version.
+1. #206 and #207, building ADR-0121 (decided 2026-12-17): take-off and
+   landing events in recordings, format version 3, and the version 2
+   converter.
 2. C8, the behavior state machine's building blocks, with #112: a behavior's
    tick reports an outcome (ADR-0036).
 3. #205, the launch button: a person confirms each take-off is clear, before
    Fetch's first flight.
 
-Each needs Joe's design decisions first (`/decide`).
+Items 2 and 3 need Joe's design decisions first (`/decide`).
 
 ## Fetch
 
@@ -45,7 +46,7 @@ Each needs Joe's design decisions first (`/decide`).
   points, the player picks it up, it plays fanfare, the player puts it back
   down at the launch point, and the operator presses the launch button. It
   repeats until the battery runs out.
-- **First:** #146, then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
+- **First:** #146 (decided as ADR-0121, built by #206 and #207), then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
   wait until Fetch turns out to need them.
 
 ## Last reviewed

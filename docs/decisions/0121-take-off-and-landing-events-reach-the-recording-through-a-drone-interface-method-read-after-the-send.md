@@ -1,0 +1,80 @@
+# 0121: Take-off and landing events reach the recording through a drone interface method the tick step reads after the send; format version 3; the Dec 15 recordings are converted
+
+- **Status:** Accepted. Amends [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (its events part) and [ADR-0034](0034-recorded-flights-as-json-lines.md) (its 2026-12-11 amendment, for the version 2 recordings).
+- **Date:** 2026-12-17
+- **Origin:** AI recommendation accepted, for all three parts (backlog #146,
+  through `/decide`). I asked why the event list over every log line before
+  choosing it.
+
+## Context
+
+ADR-0087's first version records only the tick step's and the safety
+layer's events. The take-off and landing phase ([ADR-0117](0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md))
+and how touchdown happened aren't recorded, so the touchdown detector's
+replay has nothing to compare with (backlog #146). The phase changes in two
+places: in `update_take_off_and_landing()`, and in commands the safety layer
+sends at the end of the tick (`land()` during the initial climb starts the
+final descent at once). The snapshot is taken before both. Recordings are at
+format version 2, and a reader refuses any other version (ADR-0034,
+amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
+
+## Options considered
+
+- **How the events reach the recording:** (A) a drone interface method the
+  tick step calls once after the send, returning the take-off and landing
+  events since the last call; (B) one phase field in the snapshot, in place
+  of `is_in_initial_climb`; (C) both. B shows a change a tick late, can't
+  tell a confirmed touchdown from a time-limit one, and puts the landing
+  phases in front of behaviors.
+- **Which events:** (A) each phase starting and ending, and how touchdown
+  happened; (B) every take-off and landing log line.
+- **The version 2 recordings:** (A) a one-off converter to version 3; (B) the
+  reader also reads version 2; (C) leave them, readable only by older code.
+
+## Decision
+
+- **A drone interface method, `drain_events()`, read once per tick after
+  the send.** It returns the take-off and landing events since the last call and empties
+  that list. Each event lands on the tick where it happened, with its
+  reason, including one a command started. Only the tick step reads it;
+  behaviors never see the events, and the snapshot doesn't change. Every
+  adapter implements it; the fault drone passes it on.
+- **The events are phase starts and ends, and how touchdown happened,**
+  each with the numbers its log line already has: the initial climb started;
+  ended with the hand-over; or ended in a landing (its time limit, a stale
+  velocity uncertainty, or no flow); the landing approach started; the final
+  descent started, level or high-level, reached by the down range or by the
+  landing approach's backup time; touchdown confirmed; the final descent's
+  time limit up; a landing cancelled; a motor stop or emergency stop that
+  ends a phase. The log file keeps every line for people; the recording is
+  for code, so its events are only what a replay or the Flight Viewer reads,
+  and log wording never becomes part of the format.
+- **Format version 3.** Each tick line gains the take-off and landing events.
+  The reader still accepts only its own version.
+- **The Dec 15 version 2 recordings are converted once to version 3,** with
+  no take-off and landing events, marked as converted. A small converter
+  does it; I run it on my laptop, where they are. This converts them now,
+  not only when a replay test needs one (ADR-0034's 2026-12-11 amendment),
+  so the Flight Viewer (chapter 4) and analysis scripts can read them.
+
+## Failure modes
+
+- **Never:** reading the events sends a command, changes the phase or the
+  touchdown detector, or stops a flight. A recording error still stops only
+  the recording (ADR-0088).
+- **A landing at disconnect** runs outside the tick loop, so it has no tick
+  lines and its events aren't recorded, as before.
+- **A converted version 2 recording** has no take-off and landing events, so
+  the touchdown detector's replay can't use it.
+
+## Consequences
+
+- Easier: the touchdown detector's replay (#204) can compare the detector
+  with the recorded touchdown, and the Flight Viewer can mark phase changes.
+- Harder: one more drone interface method on every adapter, and one more
+  field in each tick line.
+- Built: no. Backlog #206 (the events, the method, format version 3) and
+  #207 (the version 2 converter).
+- Glossary: *Event* gains the take-off and landing events; *Take-off and
+  landing event* added; *Recording*'s converted mark now covers any
+  older log or format.
