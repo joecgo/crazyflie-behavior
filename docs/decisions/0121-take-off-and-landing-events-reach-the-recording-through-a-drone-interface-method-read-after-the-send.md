@@ -1,11 +1,12 @@
 # 0121: Take-off and landing events reach the recording through a drone interface method the tick step reads after the send; format version 3; the Dec 15 recordings are converted
 
-- **Status:** Accepted. Amends [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (its events part) and [ADR-0034](0034-recorded-flights-as-json-lines.md) (its 2026-12-11 amendment, for the version 2 recordings).
+- **Status:** Accepted. Amends [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (its events part, and its converted output, which now takes the current format version with a converted mark) and [ADR-0034](0034-recorded-flights-as-json-lines.md) (its 2026-12-11 amendment, for the version 2 recordings).
 - **Date:** 2026-12-17
 - **Origin:** AI recommendation accepted, for all three parts (backlog #146,
   through `/decide`). I asked why the event list over every log line before
   choosing it. Reading the events in the tick step's `finally`, so a tick that
-  raises keeps them, came from the project review and was accepted (2026-12-17).
+  raises keeps them, came from the project review and was accepted (2026-12-17), and so did the
+  header's converted mark and how the converter reads version 2.
 
 ## Context
 
@@ -53,11 +54,20 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   ends a phase. The log file keeps every line for people; the recording is
   for code, so its events are only what a replay or a page of recorded flights reads,
   and log wording never becomes part of the format.
-- **Format version 3.** Each tick line gains the take-off and landing events.
-  The reader still accepts only its own version.
+- **Format version 3.** Each tick line gains the take-off and landing events,
+  and the header gains a converted mark: what the recording was converted
+  from, or none for one written during its run. So a converted recording, with
+  no take-off and landing events, never reads as a run where none happened.
+  The reader still accepts only its own version. A converted recording takes
+  the current format version with this mark, not a version of its own as
+  ADR-0087 had it.
 - **The Dec 15 version 2 recordings are converted once to version 3,** with
-  no take-off and landing events, marked as converted. A small converter
-  does it; I run it on my laptop, where they are. This converts them now,
+  no take-off and landing events, marked as converted from version 2. A small
+  converter does it. The reader refuses version 2, so the converter reads
+  those lines itself, adds no take-off and landing events to each tick, keeps
+  each header's code version and tuning values, and checks its output by
+  reading it back with the version 3 reader. I run it on my laptop, where
+  they are. This converts them now,
   not only when a replay test needs one (ADR-0034's 2026-12-11 amendment),
   so analysis scripts, and a planned page that shows recorded flights,
   can read them.
