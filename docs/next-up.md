@@ -32,12 +32,12 @@ Nothing.
 1. #206 and #207, building ADR-0121 (decided 2026-12-17): take-off and
    landing events in recordings, format version 3, and the version 2
    converter.
-2. C8, the behavior state machine's building blocks, with #112: a behavior's
-   tick returns a behavior status (ADR-0036, ADR-0122).
+2. #30, building ADR-0123: move-to mode's speed envelope, which Fetch's
+   flight to a point needs. C8's #112 is built (ADR-0122, 2026-12-17).
 3. #205, the launch button: a person confirms each take-off is clear, before
    Fetch's first flight.
 
-Items 2 and 3 need Joe's design decisions first (`/decide`).
+Item 3 needs Joe's design decisions first (`/decide`).
 
 ## Fetch
 

@@ -97,7 +97,7 @@ mostly create wide interfaces. By review: no fitness function.
 
 | Boundary | Contract | Rules |
 |---|---|---|
-| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> bool` (done). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a reason, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. **[target]** `tick` reports an outcome (ADR-0036, accepted, not built). |
+| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> BehaviorStatus` (running, succeeded or failed; ADR-0122). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a reason, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. The tick step keeps the last status for the program's exit code. |
 | Safety layer to drone | `DroneInterface`: `arm`, `disarm`, `take_off`, `land`, `set_velocity`, `move_to`, `hover`, `emergency_stop`, `reset_estimate`, `chirp`, `play_tone`, `silence`. | A command starts an action and returns; what happened shows in later snapshots (ADR-0003, ADR-0008). Exceptions are for bugs and broken connections, never for a refusal: a lost link raises at the tick's next snapshot (ADR-0084, ADR-0086). |
 | Tick step to drone | `take_snapshot(dt) -> Snapshot`. `update_take_off_and_landing(snapshot)`. | The first only copies. The second moves a take-off or landing on by one tick (ADR-0055), and keeps the snapshot the tick's commands decide from: every command but the emergency stop raises before the first update after `connect()` (ADR-0104). |
 | Program to drone | `connect()`, `disconnect()`. | The only calls that may block. `connect()` has time limits and returns with every telemetry value present (ADR-0029, ADR-0031). `disconnect()` lands a drone that may be flying (ADR-0038), except after a lost link; when its own landing raises with the link up, it sends the last-resort landing (ADR-0084). |
@@ -262,7 +262,7 @@ the repository until they're decided. Module names are working names.
 
 | Target | Changes here | Needs |
 |---|---|---|
-| A tick reports a behavior status, up to the program. | Section 3 | ADR-0036 and ADR-0122 are accepted: `tick` returns a *Behavior status*, and the tick step keeps it for the program. Built in milestone 3: C8, the behavior state machine's building blocks, after #206 (backlog #112; Joe, 2026-12-16) |
+| A tick reports a behavior status, up to the program. | Section 3 | Built (ADR-0036, ADR-0122) |
 | Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred until Fetch turns out to need them (backlog #204, Future features); the take-off and landing events in recordings come first in milestone 3 (ADR-0121, built by backlog #206 and #207; Joe, 2026-12-16) |
 | Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
 | The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |
