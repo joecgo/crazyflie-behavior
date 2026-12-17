@@ -250,6 +250,7 @@ class TakeOffAndLanding:
     def cancel_landing(self) -> None:
         """Forget any landing under way; it sends nothing. An initial climb stays."""
         if self.is_landing:
+            logger.info("Landing cancelled by a new movement command.")
             self._phase = None
 
     def log_if_ignored_while_crossing_the_bad_flow_zone(self, command: str) -> bool:
@@ -347,11 +348,17 @@ class TakeOffAndLanding:
                 tuning.height_if_unknown, tuning.landing_approach_speed, tuning.min_move_duration
             )
             self._commands.go_to_relative(Vector3(0.0, 0.0, -tuning.height_if_unknown), duration)
+            logger.info(
+                "Landing approach with no position estimate: down %.3f m over %.2f s.",
+                tuning.height_if_unknown,
+                duration,
+            )
         else:
             here = position_estimate.value
             height = min(here.z, tuning.final_descent_height - tuning.landing_approach_aim_below)
             duration = compute_move_duration(here.z - height, tuning.landing_approach_speed, tuning.min_move_duration)
             self._commands.go_to(Vector3(here.x, here.y, height), duration)
+            logger.info("Landing approach: down to %.3f m over %.2f s.", height, duration)
         # The drone trails the `go_to`, so the down range, not the `go_to`'s end, should start
         # the final descent (ADR-0068).
         self._phase = _LandingApproach(ends_at=snapshot.time + duration + tuning.landing_approach_backup_time)

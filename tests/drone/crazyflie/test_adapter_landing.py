@@ -230,6 +230,35 @@ def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: Bou
 # --- The landing approach -------------------------------------------------------------
 
 
+def test_the_landing_approach_logs_its_start(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -> None:
+    # Each take-off and landing event has its own log line (ADR-0121).
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.land()
+
+    assert "Landing approach: down to" in caplog.text
+
+
+def test_a_hover_during_the_landing_approach_cancels_the_landing_and_logs_it(
+    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+) -> None:
+    adapter.land()
+
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.hover()
+
+    assert not adapter._take_off_and_landing.is_landing
+    assert "Landing cancelled" in caplog.text
+
+
+def test_a_hover_with_no_landing_under_way_logs_no_cancel(
+    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.hover()
+
+    assert "Landing cancelled" not in caplog.text
+
+
 def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_not_the_firmware_landing(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
