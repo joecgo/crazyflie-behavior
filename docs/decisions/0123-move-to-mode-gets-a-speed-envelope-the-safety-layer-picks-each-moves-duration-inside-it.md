@@ -1,6 +1,6 @@
 # 0123: Move-to mode gets a speed envelope, and the safety layer picks each move's duration inside it
 
-- **Status:** Accepted. Amends [ADR-0005](0005-control-modes-steering-and-fast.md): *Fast mode* is renamed *Move-to mode*, and its approval by visibility, latency, tightness and battery waits (backlog #209). Amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md): `MoveTo` is no longer always refused.
+- **Status:** Accepted. Amends [ADR-0005](0005-control-modes-steering-and-fast.md): *Fast mode* is renamed *Move-to mode*, and its approval by visibility, latency, tightness and battery waits (backlog #10). Amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md): `MoveTo` is no longer always refused.
 - **Date:** 2026-12-17
 - **Origin:** Mixed. Move-to mode only, renaming fast mode, never failing a behavior for speed, a new move replacing a running one, and an adjustable flight box for a 2 m by 2 m space launched from a corner, were mine. Peak speed and acceleration worked out from the firmware's curve, the safety layer picking the duration, the name *Move-to mode*, the box to the drone's left, and the default values: AI recommendations accepted. Added in the review of PR #74 (2026-12-17): refusing a move during the initial climb, my call; checking the velocity estimate in the `MoveTo` rule and the minimum duration, AI recommendations accepted.
 

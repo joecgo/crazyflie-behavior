@@ -1,6 +1,6 @@
 # 0122: A behavior holds its state as one frozen object per state, and its tick returns a status the tick step keeps
 
-- **Status:** Accepted. Amends [ADR-0036](0036-game-logic-is-a-state-machine.md) (settles how states are written, and renames its outcome *Behavior status*) and [ADR-0062](0062-hover-program-fails-when-the-hover-is-cut-short.md) (the hover program reads a status, not `has_failed`).
+- **Status:** Accepted. Amends [ADR-0036](0036-game-logic-is-a-state-machine.md) (settles how states are written, and renames its outcome *Behavior status*) [ADR-0062](0062-hover-program-fails-when-the-hover-is-cut-short.md) (the hover program reads a status, not `has_failed`), and [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md) (the failsafe program's pass reads the failsafe test's status).
 - **Date:** 2026-12-17
 - **Origin:** Mixed. Modeling states on take-off and landing, the *Behavior* prefix on the status's name, and general names (a point, `is_above_point` with a maximum distance), were mine. Flying to a point and landing as two states, over my one `_LandAtPoint`, *status* in place of *outcome*, the status kept by the tick step, the existing behaviors moving to a status first, a deadline and a unit test per waiting state, and a time limit on waits for a person: AI recommendations accepted.
 
@@ -41,9 +41,10 @@ outlives its state.
   tick (a round count, a tune's next note) stay plain fields.
 - **Behavior status:** `tick` returns `BehaviorStatus.RUNNING`,
   `SUCCEEDED` or `FAILED`, ADR-0036's outcome under a new name, since
-  running isn't a result yet (UE's StateTree calls it a run status). `has_failed`
-  goes away. The tick step keeps the behavior's last status, and the program reads it for its exit code. The
-  tick loop doesn't change (ADR-0026): `TickStep.run` still returns done.
+  running isn't a result yet (UE's StateTree calls it a run status).
+  `has_failed` goes away. The tick step keeps the behavior's last status, and
+  the program reads it for its exit code. The tick loop doesn't change
+  (ADR-0026): `TickStep.run` still returns done.
 - **Time limits:** every state that waits on the world carries a `deadline`
   (a snapshot time) and checks it in its `case`, with one unit test per
   waiting state. No fitness function. Waits on a person while landed (the

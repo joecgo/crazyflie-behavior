@@ -27,6 +27,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 
 - 2026-12-16, uncommitted: `safety/safety_layer.py` (docstring only: the "land now" and "hover" to-do removed, ADR-0120), `docs/glossary.md`, `README.md`. Run inline by its steps, level low (no code changed), no `/code-review` subagents; one finding.
 - 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
+- 2026-12-17, pull request #74 (`af840da..37e009e`, docs only: ADR-0122, ADR-0123, the glossary, the backlog, the ADR index, ADR-0005, 0030, 0036 and 0062's status lines). Run inline by its steps, level high, no `/code-review` subagents; eight findings.
 
 ## Findings
 
@@ -38,6 +39,14 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-17, `docs/decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md:58`: ADR-0121 named "the Flight Viewer (chapter 4)", which nothing in the repo or glossary defines (Q-38). Fixed in the review's commit: "a planned page that shows recorded flights".
 - 2026-12-17, `docs/decision-backlog.md:21`: backlog #206 left out the golden file a format change rewrites (Q-57, ADR-0089). Fixed in the review's commit.
 - 2026-12-17, `docs/decision-backlog.md:21`: nothing says what happens to take-off and landing events no tick step drains: the bench program calls the update itself, and the landing at disconnect runs after the tick loop. Without a rule the list grows unread. Fixed: Joe chose to drop them there (2026-12-17); added to #206 and ADR-0121's failure modes.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:53`: said a stale velocity estimate fails the safety pre-check; the pre-check doesn't check it (`safety/safety_layer.py:306`). Fixed in `a0e7c00`: the `MoveTo` rule checks it, as the take-off rule does (ADR-0101).
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:34`: the shortest duration for a target where the drone already is comes out 0, and the adapter's `move_to` raises on that (Q-60). Fixed in `a0e7c00`: never under the minimum move duration.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:42`: the safety layer would approve a move during the initial climb, which the adapter ignores (ADR-0056), so a behavior's deadline runs with the drone not moving. Fixed in `a0e7c00`: refused during the initial climb (Joe's call).
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:3`: ADR-0123 and ADR-0005 sent move-to mode's approval criteria to #209 (the test conversion), and #10 still held them under the old name. Fixed in the review's commit: both point to #10, renamed, and #211 points to #10.
+- 2026-12-17, `ARCHITECTURE.md:265`, `docs/next-up.md:36`: still said how the outcome travels is open, after ADR-0122 settled it; #112 and #30 didn't list the records their builds change (Q-35). Fixed in the review's commit.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:14`: the curve's factors were read on the firmware's master branch, with no facts register row (Q-01); the acceleration factor is 7.51. Fixed in `fa6f54c`: checked at 2026.08 (`54f31e2`), the same curve, with a register row.
+- 2026-12-17, `docs/decisions/0041-failsafe-tests-inject-a-fault-into-the-pre-check.md:3`: ADR-0122 changes how the failsafe program reads its pass, and ADR-0041's status line didn't say so (Q-33). Fixed in the review's commit.
+- 2026-12-17, `docs/decisions/0005-control-modes-steering-and-fast.md:3` and ADR-0122's Decision: a missing period and an unwrapped line. Fixed in the review's commit.
 
 ## Explain-backs
 

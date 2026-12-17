@@ -33,7 +33,7 @@ Nothing.
    landing events in recordings, format version 3, and the version 2
    converter.
 2. C8, the behavior state machine's building blocks, with #112: a behavior's
-   tick reports an outcome (ADR-0036).
+   tick returns a behavior status (ADR-0036, ADR-0122).
 3. #205, the launch button: a person confirms each take-off is clear, before
    Fetch's first flight.
 
