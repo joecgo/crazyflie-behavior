@@ -227,6 +227,10 @@ each.
 
 ## Tests
 
+[Choosing what to test](choosing-what-to-test.md) gives the why behind these
+rules: what makes a test worth having, and questions for judging a test list.
+It's advice, not a rule.
+
 - **Joe approves a test list first.** Before writing tests, list each test's
   name, the bug it would catch, and why that's likely to break as the project
   grows; Joe cuts any they don't want. New code counts as likely to break, and
