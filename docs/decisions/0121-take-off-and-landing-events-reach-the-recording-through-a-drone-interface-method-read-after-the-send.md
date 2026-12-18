@@ -1,4 +1,4 @@
-# 0121: Take-off and landing events reach the recording through a drone interface method the tick step reads after the send; format version 3; the Dec 15 recordings are converted
+# 0121: Take-off and landing events reach the recording through a drone interface method the tick step reads after the send; format version 3; the committed version 2 recordings are converted
 
 - **Status:** Accepted. Amends [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (its events part, and its converted output, which now takes the current format version with a converted mark) and [ADR-0034](0034-recorded-flights-as-json-lines.md) (its 2026-12-11 amendment, for the version 2 recordings).
 - **Date:** 2026-12-17
@@ -18,7 +18,8 @@ places: in `update_take_off_and_landing()`, and in commands the safety layer
 sends at the end of the tick (`land()` during the initial climb starts the
 final descent at once). The snapshot is taken before both. Recordings are at
 format version 2, and a reader refuses any other version (ADR-0034,
-amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
+amendment 2026-12-11); the committed recordings, the mock runs included, are version 2, except
+the first one, from 2026-11-26, at version 1.
 
 ## Options considered
 
@@ -61,13 +62,14 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   The reader still accepts only its own version. A converted recording takes
   the current format version with this mark, not a version of its own as
   ADR-0087 had it.
-- **The Dec 15 version 2 recordings are converted once to version 3,** with
+- **The committed version 2 recordings, the mock runs included, are
+  converted once to version 3,** with
   no take-off and landing events, marked as converted from version 2. A small
   converter does it. The reader refuses version 2, so the converter reads
   those lines itself, adds no take-off and landing events to each tick, keeps
   each header's code version and tuning values, and checks its output by
-  reading it back with the version 3 reader. I run it on my laptop, where
-  they are. This converts them now,
+  reading it back with the version 3 reader. I run it once on `recordings/` and
+  `recordings/mock-runs/`. This converts them now,
   not only when a replay test needs one (ADR-0034's 2026-12-11 amendment),
   so analysis scripts, and a planned page that shows recorded flights,
   can read them.

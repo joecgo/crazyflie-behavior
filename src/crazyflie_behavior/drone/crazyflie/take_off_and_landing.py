@@ -144,7 +144,8 @@ class TakeOffAndLanding:
     def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
         """The take-off and landing events since the last call, oldest first, and empties that list (ADR-0121). It
         sends nothing and changes no phase."""
-        events, self._events = tuple(self._events), []
+        events = tuple(self._events)
+        self._events = []
         return events
 
     def get_snapshot_for_commands(self) -> Snapshot:
