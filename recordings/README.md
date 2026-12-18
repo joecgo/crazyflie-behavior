@@ -16,7 +16,9 @@ reads `.jsonl` and `.jsonl.gz`.
   arguments, at the same commit as the real flight `<name>`, run on the mock
   adapter. Two real flights with the same arguments share one mock run, named
   for the first: `2026-12-15_15-57-55_hover_mock.jsonl.gz` is also the mock
-  run of `2026-12-15_15-58-23_hover`.
+  run of `2026-12-15_15-58-23_hover` and `2026-12-15_16-07-56_hover`.
+  A real flight that ended before take-off, or was killed while it hovered,
+  still gets the full mock run of its arguments.
 
 The project tour's chapter 4, the Flight Viewer (`docs/tour/flight-viewer.html`),
 reads these files at the commit its links are pinned to.
