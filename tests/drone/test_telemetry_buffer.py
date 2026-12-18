@@ -54,7 +54,8 @@ class ClockThatLetsAValueArrive(SimClock):
         self.buffer: TelemetryBuffer | None = None
 
     def now(self) -> float:
-        buffer, self.buffer = self.buffer, None
+        buffer = self.buffer
+        self.buffer = None
         if buffer is not None:
             self.advance(0.01)
             late_value = Stamped(3.7, arrival_time=super().now(), drone_time=None)

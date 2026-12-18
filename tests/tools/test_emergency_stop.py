@@ -48,7 +48,8 @@ def test_it_sends_both_generations_of_the_emergency_stop_packet_repeatedly(
         (call.args[0].port, call.args[0].channel, bytes(call.args[0].data))
         for call in fake_link.send_packet.call_args_list
     ]
-    supervisor_port, localization_port = 9, 6  # cflib's CRTPPort.SUPERVISOR and LOCALIZATION
+    supervisor_port = 9  # cflib's CRTPPort.SUPERVISOR
+    localization_port = 6  # cflib's CRTPPort.LOCALIZATION
     assert sent == [(supervisor_port, 1, b"\x03"), (localization_port, 1, b"\x03")] * 3
 
 

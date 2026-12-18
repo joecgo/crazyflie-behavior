@@ -192,7 +192,8 @@ def test_the_hover_test_arms_takes_off_hovers_and_lands(sim_clock: SimClock) -> 
         if abs(height - HOVER_TEST_TUNING.take_off_height) <= HOVER_TEST_TUNING.height_tolerance
     )
     last_at_height = len(heights) - 1 - heights[::-1].index(HOVER_TEST_TUNING.take_off_height)
-    climb, descent = heights[:hover_starts], heights[last_at_height + 1 :]
+    climb = heights[:hover_starts]
+    descent = heights[last_at_height + 1 :]
     assert climb == sorted(climb)
     assert (last_at_height + 1 - hover_starts) * TICK_PERIOD == pytest.approx(HOVER_DURATION + 2 * TICK_PERIOD)
     assert descent == sorted(descent, reverse=True)
