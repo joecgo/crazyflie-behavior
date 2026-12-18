@@ -169,6 +169,29 @@ def test_a_fault_that_never_takes_effect_lands_normally_and_fails_the_test(
     assert_landed_with_the_motors_off(mock_adapter_maker.adapter)
 
 
+@pytest.mark.parametrize("after_the_time_limit", [0.1, 0.3, 0.6])
+def test_a_fault_that_fires_after_the_hover_time_limit_still_fails_the_test(
+    after_the_time_limit: float,
+    mock_adapter_maker: MockAdapterMaker,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sim_clock: SimClock,
+) -> None:
+    """The test already failed at its time limit, so the failsafe firing during the landing after it is no pass."""
+    monkeypatch.chdir(tmp_path)
+    fault_after = FAILSAFE_TEST_TUNING.hover_time_limit + after_the_time_limit
+
+    exit_code = main(
+        ["--fault-at", "hover", "--set", f"forged_low_battery.hover_duration_before_fault={fault_after}"],
+        clock=sim_clock,
+    )
+
+    assert exit_code == 1
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert "Failsafe test failed: the failsafe didn't land the drone" in log_text
+    assert_landed_with_the_motors_off(mock_adapter_maker.adapter)
+
+
 def test_failsafe_low_never_waits_for_a_hover(
     mock_adapter_maker: MockAdapterMaker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:

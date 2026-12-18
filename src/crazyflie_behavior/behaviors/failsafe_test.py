@@ -13,10 +13,11 @@ reports done are the ways the test failed.
 
 Failure rule (ADR-0033): the first refused request ends the test, since the
 basic sequence is what's tested and an unexpected state is the finding. So do
-its time limits: arming too slowly ends it at once, a take-off that doesn't
-reach the height lands first, and a hover that goes on past `hover_time_limit`
-(the injected fault never took effect) lands the drone normally. Every failure
-is logged as an error with its reason, and the test then ends failed.
+its time limits: arming too slowly, a take-off that doesn't reach the height,
+and a hover that goes on past `hover_time_limit` (the injected fault never took
+effect). Every failure is logged as an error with its reason and ends the test
+failed at once; a flying drone is then landed by the flight end (ADR-0122), so a
+fault that fires during that landing can't turn the failure into a pass.
 """
 
 import logging
@@ -27,7 +28,7 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, Land, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import Arm, CommandRequest, TakeOff, Verdict
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
 
@@ -90,7 +91,6 @@ class _Step(Enum):
     ARMING = "arming"
     TAKING_OFF = "taking off"
     HOVERING = "hovering"
-    LANDING = "landing"
     DONE = "done"
 
 
@@ -133,31 +133,20 @@ class FailsafeTest(Behavior):
                 elif time_in_step > self._tuning.take_off_time_limit:
                     self._fail(
                         f"not at {self._take_off_height:.2f} m after {self._tuning.take_off_time_limit:g} s "
-                        f"(at {height:.2f} m). Landing",
+                        f"(at {height:.2f} m)",
                         now,
                     )
-                    self._land(ask_safety_layer, now)
             case _Step.HOVERING:
                 if time_in_step > self._tuning.hover_time_limit:
+                    # The injected fault never took effect, so the flight end lands the drone normally.
                     self._fail(
-                        # The injected fault never took effect, so this lands the drone normally.
-                        f"the failsafe didn't land the drone within {self._tuning.hover_time_limit:g} s of hovering. "
-                        "Landing",
+                        f"the failsafe didn't land the drone within {self._tuning.hover_time_limit:g} s of hovering",
                         now,
                     )
-                    self._land(ask_safety_layer, now)
-            case _Step.LANDING:
-                if not status.value.is_flying:
-                    logger.info("Failsafe test: landed after a failure.")
-                    self._start_step(_Step.DONE, now)
             case _Step.DONE:
                 pass
         # Every way to DONE is a failure: a passing test is interrupted by the flight end while it runs.
         return BehaviorStatus.FAILED if self._step is _Step.DONE else BehaviorStatus.RUNNING
-
-    def _land(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
-        if self._ask_or_fail(ask_safety_layer, Land(), now):
-            self._start_step(_Step.LANDING, now)
 
     def _ask_or_fail(
         self,

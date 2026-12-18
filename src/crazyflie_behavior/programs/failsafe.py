@@ -12,8 +12,9 @@ It uses the mock adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover
     .venv\\Scripts\\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover --take-off-log
 
-If the fault never takes effect, the failsafe test lands the drone normally
-after a time limit and has failed. The exit code is 0 only if the fault was
+If the fault never takes effect, the failsafe test fails at a time limit and
+the flight end lands the drone normally; a fault that fires during that
+landing doesn't make it pass (ADR-0122). The exit code is 0 only if the fault was
 injected, the safety pre-check failed, the test didn't fail by its own
 rules, and the run ended without an error: the failsafe's landing runs inside
 the tick loop (ADR-0083), and a lost link or a landing that raises makes the

@@ -9,7 +9,7 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING, HOVER_TEST_TUNING
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, is_at_take_off_height
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, Land, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import Arm, CommandRequest, TakeOff, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 HEIGHT = 0.5
@@ -132,9 +132,8 @@ def test_within_the_height_tolerance_of_the_take_off_height_counts_as_there(heig
 # --- When the fault never takes effect -------------------------------------------------
 
 
-def test_a_fault_that_never_takes_effect_lands_the_drone_normally_and_fails_the_test(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_a_fault_that_never_takes_effect_fails_the_test_at_once(caplog: pytest.LogCaptureFixture) -> None:
+    # The flight end then lands the drone normally (ADR-0122).
     safety_layer = SafetyLayerStandIn()
     failsafe_test = hovering_test(safety_layer)
 
@@ -143,14 +142,12 @@ def test_a_fault_that_never_takes_effect_lands_the_drone_normally_and_fails_the_
             snapshot(FAILSAFE_TEST_TUNING.hover_time_limit + 0.01, FLYING, HEIGHT), safety_layer
         )
 
-    assert status is BehaviorStatus.RUNNING  # it waits for the landing, then fails
-    assert safety_layer.requests == [Land()]
-    assert (
-        f"didn't land the drone within {FAILSAFE_TEST_TUNING.hover_time_limit:g} s of hovering. Landing" in caplog.text
-    )
+    assert status is BehaviorStatus.FAILED
+    assert safety_layer.requests == []
+    assert f"didn't land the drone within {FAILSAFE_TEST_TUNING.hover_time_limit:g} s of hovering" in caplog.text
 
 
-def test_after_the_normal_landing_it_fails() -> None:
+def test_once_failed_it_stays_failed_and_asks_for_nothing() -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = hovering_test(safety_layer)
     failsafe_test.tick(snapshot(FAILSAFE_TEST_TUNING.hover_time_limit + 0.05, FLYING, HEIGHT), safety_layer)
@@ -158,8 +155,9 @@ def test_after_the_normal_landing_it_fails() -> None:
     still_flying = failsafe_test.tick(snapshot(11.0, FLYING, 0.2), safety_layer)
     landed = failsafe_test.tick(snapshot(11.05, ARMED, 0.0), safety_layer)
 
-    assert still_flying is BehaviorStatus.RUNNING
+    assert still_flying is BehaviorStatus.FAILED
     assert landed is BehaviorStatus.FAILED
+    assert safety_layer.requests == []
 
 
 # --- Failures (ADR-0033: it stops at its first refused request) -------------------------
@@ -212,7 +210,7 @@ def test_arming_too_slowly_ends_the_test_at_once(caplog: pytest.LogCaptureFixtur
     assert "didn't report armed" in caplog.text
 
 
-def test_a_take_off_that_doesnt_reach_the_height_lands_first(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_take_off_that_doesnt_reach_the_height_fails_the_test_at_once(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
     failsafe_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
@@ -223,8 +221,8 @@ def test_a_take_off_that_doesnt_reach_the_height_lands_first(caplog: pytest.LogC
             snapshot(0.25 + HOVER_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.2), safety_layer
         )
 
-    assert status is BehaviorStatus.RUNNING  # it waits for the landing, then fails
-    assert safety_layer.requests == [Arm(), TakeOff(HEIGHT), Land()]
+    assert status is BehaviorStatus.FAILED
+    assert safety_layer.requests == [Arm(), TakeOff(HEIGHT)]
     assert "not at 0.50 m" in caplog.text
 
 
