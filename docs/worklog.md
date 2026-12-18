@@ -126,19 +126,6 @@ the first time. I hadn't seen it until then, and the visualization let me
 understand what I'm fighting when it comes to drift. The estimate moved a lot
 more than I expected.
 
-In the air the position estimate held up: at touchdown it agreed with my
-measured landing spot within about 3 to 13 cm. Even so, the 15:58 hover's
-height estimate swung between 0.27 and 0.53 m around its 0.4 m target. On the
-floor the estimate fell apart. With the Flow deck 1 or 2 cm above the floor
-(the blind spot from 2026-11-05), the estimate kept adding up a speed that
-wasn't there: in the 6 s after the 15:52 hover touched down, the estimate
-moved the parked drone about 2.6 m, and in the reflown hover's recording it
-was 14 m away 10 s after landing, with the velocity uncertainty climbing from
-0.01 to 0.7 m/s
-([ADR-0034](decisions/0034-recorded-flights-as-json-lines.md), amended to
-commit the recordings; the
-[Hover test log](field-testing/field-tests/2026-12-15-airworthy-1-hover.md)).
-
 ### 2026-11-28: The project tour became a way to question the code
 
 I expected to learn from the project tour how the code Claude wrote works. It
