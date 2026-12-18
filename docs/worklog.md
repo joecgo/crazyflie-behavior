@@ -43,6 +43,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-17 | ~2.25 | Fetch | **ADR-0121 to ADR-0123 decided, C8 built, and tour chapter 4 becomes the Flight Viewer.** Done in Claude Duet. ADR-0121 (take-off and landing events reach the recording through `drain_events()`, recording format 3, a one-off converter for the 2026-12-15 recordings; glossary *Recording event*) decided in pull request #73, with its build under way there and its test list cut from 44 to 11 by the new test guideline. ADR-0122 (C8: one frozen object per behavior state, and a tick that returns a behavior status, amended with a fourth status, *interrupted*) and ADR-0123 (#30: move-to mode's speed envelope, the safety layer picks each move's duration) in pull request #74, with its 8 review findings fixed; C8 built (closes #112), and #30's tuning values and duration picker built. Pull request #75 merged: `recordings/` no longer git-ignored (ADR-0034 amended), and the flight recordings committed. Tour chapter 4 is now the Flight Viewer: the six real Airworthy 1 flights grouped by session, each with its matching mock run. The test guideline, "Choosing what to test", in pull request #76, reviewed. |
 | 2026-12-16 | ~1 | Fetch | **Fetch started.** Milestone 3 named *Fetch* and its goal set, in Claude Duet (pull request #71): the launch button (#205), and the glossary's *Fetch* section with *Player*. The backlog grouped by when each row is needed, *Fetch* first: #146, then C8 with #112; replay tests (#204) left for later. ADR-0120: the field test app is the operator controls, closing #108 (closed) and #111 (closed). |
 | 2026-12-16 | ~3 | Airworthy | **Airworthy done.** Wrapped up in Claude Duet (pull request #69): `ARCHITECTURE.md` section 7's two unbuilt rows deferred to milestone 3 (#204 and #146 first, then C8 with #112); references to closed backlog rows marked "(closed)" across the ADRs and docs; ADR-0079 amended to record its line-endings fitness function; the connect tests count calls from a mark in place of `reset_mock()` (ADR-0107). Goal 2 checked: of the 256 rules in ADR-0074 to ADR-0119, 217 are enforced, 7 have nothing by a recorded decision and 32 have nothing; Joe counts the goal met, with rules as guidelines. The practice explain-backs cleared (E62). Retrospective 2 written (in `drafts/`). The tour pinned to `f12d189` (pull request #70). |
 | 2026-12-15 | ~3.25 | Airworthy | **ADR-0118 merged, and review checks.** Pull request #59 merged: Joe's five review picks built (a move on the floor starts an armed fake drone; the 2 s status difference is #203; glossary *High-level move*), the fake drone moved to `drone/fake_drone.py` with its `ARCHITECTURE.md` rows and an import fitness function, a guard against a move of no duration, and glossary *Fake drone*. Pull request #66: review checks for a division by 0 (Q-60, `coding-style.md`), a new class that should be split out (Q-61, also in the review packet) and a new object's glossary row (Q-38), from M-439 to M-441; the next-up brief refreshed. The log file check gets no glossary row (#68). **Airworthy 1 flown** (#185, #193, #105; 15:41 to 16:35, about 1 h): the unplug probe, two hovers, both failsafes, the e-stop drop and the rescue landing (reflown for its exit code), with a propeller test; the test logs and session doc filled from the recordings. Joe called Airworthy passed. The hardware check said wait on all three hovers. **Airworthy 1 debriefed** (about 0.75 h): the recordings match the text logs, so the snapshot line is gone (ADR-0092); an unplugged Crazyradio hangs the program, left as it is with the steps written down (ADR-0119); the log file check now warns past 8% between M1 and M3 and waits past 10%; no backlog row left for *Airworthy*. |
@@ -114,6 +115,29 @@ findings, key design turns. Added only with the architect's OK.
 ### YYYY-MM-DD: <short title>
 A few sentences: what happened, why it matters, links to ADRs, commits or test logs.
 -->
+
+### 2026-12-17: The project tour showed me what drift looks like
+
+Planning chapter 4 of the project tour, on the recording, led to a tool: the
+Flight Viewer, which draws a recording's ticks so flights can be compared
+before and after a change, or followed tick by tick. Once it showed the six
+real Airworthy 1 flights beside the landing spots I measured, I saw drift for
+the first time. I hadn't seen it until then, and the visualization let me
+understand what I'm fighting when it comes to drift. The estimate moved a lot
+more than I expected.
+
+In the air the position estimate held up: at touchdown it agreed with my
+measured landing spot within about 3 to 13 cm. Even so, the 15:58 hover's
+height estimate swung between 0.27 and 0.53 m around its 0.4 m target. On the
+floor the estimate fell apart. With the Flow deck 1 or 2 cm above the floor
+(the blind spot from 2026-11-05), the estimate kept adding up a speed that
+wasn't there: in the 6 s after the 15:52 hover touched down, the estimate
+moved the parked drone about 2.6 m, and in the reflown hover's recording it
+was 14 m away 10 s after landing, with the velocity uncertainty climbing from
+0.01 to 0.7 m/s
+([ADR-0034](decisions/0034-recorded-flights-as-json-lines.md), amended to
+commit the recordings; the
+[Hover test log](field-testing/field-tests/2026-12-15-airworthy-1-hover.md)).
 
 ### 2026-11-28: The project tour became a way to question the code
 
@@ -212,5 +236,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 |---|---|
 | First flight | ~79.75 |
 | Airworthy | ~93.25 |
-| Fetch | ~1 |
-| **Total** | **~174** |
+| Fetch | ~3.25 |
+| **Total** | **~176.25** |
