@@ -138,6 +138,10 @@ ADR-0108 asks why each test's bug is likely. These signs make it more likely:
 - The code deals with time, threads, limits or ordering, where small slips
   hide.
 - Many callers depend on it, as with the drone interface.
+- The code rarely runs, like a fallback or a recovery path such as the
+  failsafe. Normal flights seldom go through it, so a test may be the only
+  thing that does. A fault drone, like the forged low battery drone that sets
+  off the real failsafe, is a way to reach it.
 
 Settled code, plain data records and pass-through code are the least likely.
 Safety code gets its test either way, because the cost of a miss is what

@@ -62,12 +62,13 @@ if one is worth suggesting.
    and not yet logged: the user corrected a claim, a bug or a missed case,
    or you found one in a review, a planted bug or a re-read. `CLAUDE.md`'s
    "Integrity" says what counts; a recommendation the user decided against
-   doesn't. Add each to `docs/claude-mistakes.md` in the section for who
-   caught it, shaped like the newest entry there. Then run
+   doesn't, nor do the minor slips it lists as not logged. Add each to
+   `docs/claude-mistakes.md` in the section for who caught it, shaped like the newest entry there. Then run
    `.venv\Scripts\python tools/mistakes_log.py write`, which gives the IDs
    and rebuilds the tables, and the script with no argument, which prints
-   any problem. If a takeaway applies to code reviews, follow the log's
-   escalation ladder. Name the new mistake IDs to the user.
+   any problem. If a takeaway applies to code reviews, add a `REVIEW.md`
+   question; if the same specific slip repeats, follow the log's escalation
+   ladder. Name the new mistake IDs to the user.
 3. **The backlog** (`docs/decision-backlog.md`). Add each open question
    this work session raised (a deferral, an ADR follow-up, an idea for
    later) and each ADR not fully built (`CLAUDE.md`'s definition of done),

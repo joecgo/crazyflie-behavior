@@ -128,7 +128,8 @@ file, a line, the claim, and what it costs if it stays.
 - When a finding is confirmed (fixed, or the user agrees it's real) and the
   code was Claude's, add it to `docs/claude-mistakes.md` under "Mistakes
   Claude caught itself", with its kind, pattern and guard, as CLAUDE.md
-  asks, then run `python tools/mistakes_log.py write`. If its takeaway
-  applies to reviews, follow the escalation ladder in the mistakes log: a
-  question in `REVIEW.md`, or a mechanism when the pattern repeats.
+  asks, then run `python tools/mistakes_log.py write`. Skip the slips
+  CLAUDE.md says aren't logged. If its takeaway applies to reviews, add a
+  question to `REVIEW.md`; if the same specific slip repeats, follow the
+  log's escalation ladder.
 - After fixes, call `ReportFindings` again with each finding's outcome.
