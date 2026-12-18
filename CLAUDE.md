@@ -92,8 +92,9 @@ the ADRs: an accepted ADR wins where the two disagree.
   an ADR before any code.
 
 **What to read when:** ARCHITECTURE.md for structure; `docs/coding-style.md`
-before writing code; `REVIEW.md` for a review, and its architecture audit
-after every refactor phase.
+before writing code; `docs/choosing-what-to-test.md` before proposing a test
+list; `REVIEW.md` for a review, and its architecture audit after every
+refactor phase.
 
 ## Focus areas
 
