@@ -340,7 +340,7 @@ def test_behaviors_never_import_the_take_off_and_landing_events() -> None:
     offenders = [
         path
         for path in python_files(BEHAVIORS_ROOT)
-        if imports_any(path, ["crazyflie_behavior.take_off_and_landing_events"])
+        if imports_any_in_any_form(path, ["crazyflie_behavior.take_off_and_landing_events"])
     ]
 
     assert relative_paths(offenders) == []
@@ -365,6 +365,22 @@ def imports_any_in_any_form(path: Path, module_names: list[str]) -> bool:
     """Whether a source file imports any of `module_names` or anything inside one of them, in any form: `from
     crazyflie_behavior import safety` too, which `imported_modules` records only as `crazyflie_behavior`."""
     return any(imports_any_of(name, module_names) for name in modules_named_by_imports(path))
+
+
+@pytest.mark.parametrize(
+    "import_line",
+    ["from crazyflie_behavior import take_off_and_landing_events", "from .. import take_off_and_landing_events"],
+)
+def test_the_any_form_scanner_sees_a_module_imported_from_its_package(
+    import_line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The forms `imports_any` records only as the package, on a made-up behavior file."""
+    monkeypatch.setattr(sys.modules[__name__], "SOURCE_ROOT", tmp_path)
+    behavior = tmp_path / "crazyflie_behavior" / "behaviors" / "made_up_behavior.py"
+    behavior.parent.mkdir(parents=True)
+    behavior.write_text(import_line + "\n", encoding="utf-8")
+
+    assert imports_any_in_any_form(behavior, ["crazyflie_behavior.take_off_and_landing_events"])
 
 
 def test_the_drone_package_never_imports_a_higher_layer() -> None:
