@@ -56,7 +56,11 @@
 .fv .link input { flex: 1; min-width: 0; background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.5rem; font: 0.75rem var(--font-mono); }
 .fv .v3, .fv .v2 { margin-top: 0.6rem; }
 .fv .vsw { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; }
-.fv .vsw button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.fv .seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; padding: 2px; gap: 2px; }
+.fv .seg button { border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); padding: 0.25rem 0.9rem; }
+.fv .seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.fv .seg button:hover { border: 0; color: var(--ink); }
+.fv .seg button[aria-pressed="true"]:hover { color: var(--bg); }
 .fv .v3only { display: inline-flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-left: 0.6rem; }
 .fv .v3only[hidden] { display: none; }
 .fv .v3h { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
@@ -164,7 +168,7 @@
           <button class="fv-btn" id="nextEv">event ▶</button>
           <span class="tickno" id="tickno"></span>
         </div>
-        <div class="vsw" role="group" aria-label="Which view"><button class="fv-btn" id="vw3" aria-pressed="true">3D</button><button class="fv-btn" id="vw2" aria-pressed="false">Timeline</button><span class="v3only" id="v3btns"><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span></span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
+        <div class="vsw"><span class="seg" role="group" aria-label="Which view"><button class="fv-btn" id="vw3" aria-pressed="true">3D</button><button class="fv-btn" id="vw2" aria-pressed="false">Timeline</button></span><span class="v3only" id="v3btns"><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span></span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
         <p class="mocknote" id="mocknote"></p>
         <div id="v3text"><p class="empty" id="v3note"></p></div>
         <div class="link">Link to this moment <input id="linkbox" readonly aria-label="Link to this moment"></div>
