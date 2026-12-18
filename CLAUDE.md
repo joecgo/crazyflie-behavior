@@ -136,13 +136,21 @@ ignores one:
   catches its own, add an entry to `docs/claude-mistakes.md`, in the section
   for who caught it, with its kind, pattern and guard, then run
   `python tools/mistakes_log.py write`. When the takeaway applies to code
-  reviews, follow the log's escalation ladder: a `REVIEW.md` question, or a
-  mechanism when the pattern repeats. A mistake is something wrong by what was known
+  reviews, add a `REVIEW.md` question. When the same specific slip repeats,
+  follow the log's escalation ladder. A mistake is something wrong by what was known
   or written down at the time: a false claim, a bug, a broken ADR or rule, a
   missed case, or an explanation that misled. A recommendation the user
   decides against, a rule the user later changes, or a preference stated for
   the first time is not a mistake. A mistake known to be made entirely by Sonnet
-  is not logged: say so and fix it.
+  is not logged: say so and fix it. Also not logged: a slip Claude caught
+  itself that is fixed on the spot and changes nothing in how we work (script,
+  shell and line-ending slips; failing commits and other git or session
+  housekeeping; errors in working notes; wording and glossary slips), unless
+  it lost work, reached flight code or a flight, or the user pointed it out.
+  Also not logged: a repeat of a mistake whose guard says "accepted", even if
+  the user pointed it out, unless it lost work, or reached flight code or a
+  flight. Before adding an entry, search the log's index for the same mistake.
+  When the user says they won't fix a mistake, mark its guard "accepted".
 
 ## Working rules from the mistakes log
 

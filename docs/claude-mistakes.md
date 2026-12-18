@@ -8,6 +8,18 @@ Claude, and where a new skill for Claude might help.
 A mistake is something wrong by what was known or written down at the time.
 A recommendation I decide against, or a rule I change later, isn't one.
 
+**Not logged:** a slip Claude caught itself that is fixed on the spot and
+changes nothing in how we work: script, shell and line-ending slips; failing
+commits and other git or session housekeeping; errors in working notes (the
+next-up brief, review queue, backlog, work log); wording and glossary slips.
+Log it anyway if it lost work, reached flight code or a flight, or I pointed
+it out.
+
+Also not logged: a repeat of a mistake whose guard says "accepted", even if I
+pointed it out. Before adding an entry, Claude searches the index below for
+the same mistake. Log it anyway if it lost work, or reached flight code or a
+flight. When I say I won't fix a mistake, Claude marks its guard "accepted".
+
 Two sections, newest first in each:
 - **Mistakes I had to point out.** Entries before 2026-11-16 also say
   whether a later Claude review would probably have caught it anyway.
@@ -45,20 +57,11 @@ decisions are recorded), *communication* (how Claude explains things).
 - *leftover-state*: state from an earlier connection, a streak that never
   ends.
 
-**Escalation ladder.** When a new entry's pattern already has entries, its
-takeaway climbs a step instead of only adding a question:
-
-1. First time: the entry and a review question.
-2. Second time: a helper, a test or a template line that makes the mistake
-   harder.
-3. Third time: a fitness function, a lint or a design change that makes it
-   impossible or caught by a machine. The question retires, and the
-   entries' guard names the mechanism.
-
-Only mechanisms that are cheap to set up and keep are built; for a pattern
-where none is, the entry says so and the question stays. Most patterns
-are past their third entry already; the mechanisms planned for them are in
-the 2026-11-13 workflow and code recommendations.
+**Escalation ladder.** A new entry gets a guard, and a review question if a
+code review could have caught it. If Claude makes the same mistake again, and
+a simple test could reliably catch it without much upkeep, Claude suggests
+adding one. If not, the guard is marked "accepted", which means we live with
+it and don't bring it up again.
 
 **Upkeep.** `python tools/mistakes_log.py write` gives new entries their IDs
 and rebuilds the tables below; a test fails when they're out of date. New
@@ -72,27 +75,27 @@ entries go at the top of their section without an ID.
 | design | 10 | 34 |
 | safety design | 5 | 27 |
 | recommendation | 9 | 16 |
-| environment | 4 | 25 |
-| communication | 33 | 126 |
-| testing | 5 | 57 |
-| process | 14 | 83 |
-| **Total** | **80** | **368** |
+| environment | 4 | 11 |
+| communication | 33 | 94 |
+| testing | 5 | 55 |
+| process | 14 | 54 |
+| **Total** | **80** | **291** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 104 |
-| how-I-work | 73 |
-| records-ahead-of-code | 54 |
+| said-without-checking | 93 |
+| how-I-work | 55 |
 | weak-test | 46 |
-| vocabulary | 43 |
-| environment | 25 |
+| records-ahead-of-code | 39 |
+| vocabulary | 26 |
 | recommendation | 21 |
-| message-misstates-outcome | 21 |
 | safety-judgment | 21 |
+| message-misstates-outcome | 20 |
 | window-between-steps | 19 |
 | reading-field-data | 15 |
+| environment | 10 |
 | leftover-state | 6 |
 <!-- end generated -->
 
@@ -113,7 +116,6 @@ times so far).
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
 | M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback |
-| M-447 | 2026-12-18 | A commit went out holding only a deleted golden file, and failed continuous integration | process | said-without-checking | CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | process | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
@@ -128,40 +130,28 @@ times so far).
 | [M-435](claude-mistakes/2026-11.md) | 2026-11-30 | Said a tour diagram's selection color was fixed, checked only with a desktop mouse click | testing | said-without-checking | the project-tour skill's check step: try a change to an interactive part by tapping it in a phone emulation, not only by a desktop click |
 | M-434 | 2026-12-14 | A choice dialog miscounted the plants and offered "notes" without saying where | communication | message-misstates-outcome | working rule 12: an option shows the exact text it would write, and where |
 | M-433 | 2026-12-14 | The plant script reported three caught plants as not caught | testing | message-misstates-outcome | none yet |
-| M-432 | 2026-12-14 | The next-up brief called backlog #190 "ADR-0113's two untested spots" | communication | said-without-checking | working rule 2: read a row before summing it up |
 | M-431 | 2026-12-14 | A code move in the safety layer was recorded as docstrings and names | communication | message-misstates-outcome | none yet |
 | M-430 | 2026-12-13 | The rename sweep left ADR bodies on old names, and a queue line said more than it meant | communication | records-ahead-of-code | Q-35: a rename's search covers the ADRs too |
-| M-429 | 2026-12-13 | Local renames chose names without checking the value's type and the names around it | communication | vocabulary | Q-41 and Q-58 |
-| M-428 | 2026-12-13 | Local names that said how a value was got, against the Names rule | communication | vocabulary | Q-58 (M-329) |
+| M-428 | 2026-12-13 | Local names that said how a value was got, against the Names rule | communication | vocabulary | accepted: I chose no test for names (2026-12-13) |
 | M-427 | 2026-12-13 | A verb table grouped names by first word, so a verb used as a noun passed as a domain verb | process | how-I-work | when checking names against a rule, read each name, not a count by first word, and list every name the rule covers |
-| M-426 | 2026-12-13 | The next-up brief said the tests pass, with a "#46" that fails one | process | how-I-work | the work-dependency test, which caught it: run the tests after the last edit to a record, before saying they pass |
 | M-425 | 2026-12-13 | Applied 205 renames I hadn't seen, after my answer left the names open | process | how-I-work | none new: CLAUDE.md's roles already say to wait for my choice |
 | M-424 | 2026-12-13 | Rule text introduced as "Following the UE guide" went beyond the guide | recommendation | recommendation | none new: what a source says and what Claude adds are labeled apart, and an addition needs a reason and my OK |
-| M-423 | 2026-12-12 | The project review skipped the fresh-context read that tier 1 turns on | process | how-I-work | none new: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran |
-| M-422 | 2026-12-12 | The review queue named the wrong commit for the next-up brief's fix | process | records-ahead-of-code | none cheap: the queue is emptied into the pull request, whose comments name the right commit |
-| M-421 | 2026-12-12 | ADR-0117's new wording needed the author's context | communication | vocabulary | REVIEW.md Q-38 and Q-40, which caught it |
-| M-420 | 2026-12-12 | Backlog #180 missed the tour's excerpt of a method ADR-0117 removed | process | records-ahead-of-code | REVIEW.md Q-35, which caught it |
-| M-419 | 2026-12-12 | The next-up brief said nothing was uncommitted while listing uncommitted work | process | records-ahead-of-code | none cheap: the brief's own "Keep it current" rule, and `/wrap-up` rewrites the page |
+| M-423 | 2026-12-12 | The project review skipped the fresh-context read that tier 1 turns on | process | how-I-work | accepted: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran |
 | M-418 | 2026-12-11 | A choice dialog asked me to approve two glossary rows it didn't show | communication | how-I-work | working rule 12, widened from code to any text a question asks about (my call, 2026-12-11) |
 | M-417 | 2026-12-09 | The hover program recorded the default take-off height, not the one it flew | design | message-misstates-outcome | `test_the_hover_program_records_the_take_off_height_it_flew` |
 | M-416 | 2026-12-09 | ADR-0115's tests could pass without checking what they claimed | testing | weak-test | REVIEW.md Q-32, which caught it; three new tests in `test_tuning_rules.py`, and the check compares JSON text |
 | M-415 | 2026-12-09 | A format change refused old recordings with an error that read like damage | design | message-misstates-outcome | the older case of `test_a_recording_with_another_format_version_is_refused` |
 | M-414 | 2026-12-09 | ADR-0115's phase 1 broke written rules on wording, terms and log messages | communication | vocabulary | REVIEW.md Q-38, Q-39, Q-44 and Q-46, which caught them; the start-up log test keeps the tuning values off the console |
 | M-413 | 2026-12-09 | A choice dialog said the fitness function lists 33 facts; it lists 35 | communication | said-without-checking | working rule 1 |
-| M-412 | 2026-12-09 | A choice dialog offered a `dict` of raw values across a module boundary | recommendation | recommendation | none built |
+| M-412 | 2026-12-09 | A choice dialog offered a `dict` of raw values across a module boundary | recommendation | recommendation | accepted: it happened once, and the coding style's "Module boundaries" already says it |
 | M-411 | 2026-12-08 | The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice | design | window-between-steps | REVIEW.md Q-19 and Q-28, which caught it; the two tests in `test_adapter_connect.py` |
 | M-410 | 2026-12-08 | ADR-0114 called the radio thread's join unchecked, with no backlog row | process | how-I-work | none cheap: `CLAUDE.md` already says a new open question goes to the backlog |
 | M-409 | 2026-12-08 | ADR-0114's records had a wrong source range, two facts left out and a line the same change made stale | process | said-without-checking | REVIEW.md Q-01, Q-35 and Q-49, which caught them |
 | M-408 | 2026-12-08 | The close's expected warning copied `CLOSE_TIME_LIMIT`'s 5 s | testing | weak-test | REVIEW.md Q-47, which caught it |
-| M-407 | 2026-12-08 | Five terms in ADR-0114's build weren't in the glossary | communication | vocabulary | REVIEW.md Q-38, which caught them |
-| M-406 | 2026-12-08 | Names and comments in ADR-0114's build said more or less than their code | communication | records-ahead-of-code | the fresh-context read (`/project-review` with `fresh`) and REVIEW.md Q-02, which caught them |
 | M-405 | 2026-12-08 | The plant left in `adapter.py` was undone with `git checkout` | process | how-I-work | M-196's: undo a plant by reversing the edit or from a copy taken first, never with `git checkout` or `git restore` |
 | M-404 | 2026-12-08 | ADR-0114's tests were written before Joe approved a test list | testing | how-I-work | `CLAUDE.md`'s "`docs/coding-style.md` before writing code", read before the first test too; an ADR's list of tests to build isn't the approved test list |
 | M-403 | 2026-12-08 | A planted wait with no end hung the test run, and stopping it left the plant in `adapter.py` | testing | how-I-work | a plant script runs pytest with `subprocess.run(timeout=...)` and restores the files from the parent process, and after any stopped plant run, `git diff` looks for a plant left behind |
-| M-402 | 2026-12-08 | The next-up brief's uncommitted line cited backlog #163 after ADR-0114 removed it | process | said-without-checking | `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it |
 | M-401 | 2026-12-08 | Two backlog rows for the same yes-or-no renames | process | how-I-work | working rule 5 (search the backlog for the topic), which applies to adding a row too |
-| M-400 | 2026-12-08 | Backlog #123 stayed open after ADR-0110 answered it | process | how-I-work | none cheap: `/decide` and `CLAUDE.md` already say a decided question leaves the backlog, but this one was decided by a review fix |
-| M-399 | 2026-12-08 | Both of ADR-0113's build commits carried another session's link in their trailer | process | said-without-checking | none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit |
 | M-398 | 2026-12-08 | A choice dialog asked how the limit helper tells a time limit apart, with no code, and named a test file that didn't exist | communication | how-I-work | working rule 12 (a choice dialog about code shows each option's code in its preview, and says when a name doesn't exist yet) |
 | M-397 | 2026-12-08 | The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason | testing | weak-test | ADR-0113's `limit_cases` (0.01 s past a time limit by default) and its sweep of safety code's time limits |
 | M-396 | 2026-12-08 | Planning the limit helper took about 27 steps, a third of them checks nobody asked for | process | how-I-work | answer what was asked in one or two batched calls; ask before an extra check, with its rough step count; options once, in the dialog |
@@ -173,88 +163,59 @@ times so far).
 | M-390 | 2026-12-07 | ADR-0112 widened the commands exemption without amending ADR-0008's and ADR-0030's status lines | process | how-I-work | the `/decide` skill's step for amended ADRs' status lines |
 | M-389 | 2026-12-07 | Relied on pytest skipping an empty parameter set without a facts register row | process | said-without-checking | working rule 1 |
 | M-388 | 2026-12-07 | The test list said no test reached `FaultDrone.take_snapshot`, then the build made one | testing | said-without-checking | ADR-0108's plant and duplicate check |
-| M-387 | 2026-12-07 | A Python edit script wrote Windows line endings into four records again | environment | environment | working rule 11; `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-386 | 2026-12-07 | A take-off didn't end the ignored-estimate-reset streak, so a later flight's refusal went unlogged | design | leftover-state | REVIEW.md Q-18, which now names this entry; the new test |
 | M-385 | 2026-12-07 | Passed on a review finding that misread the coding style's query rule, marked confirmed | communication | said-without-checking | working rule 7; the project review's step 8 now reads a finding that cites a rule against the rule's plain words before marking it verified |
-| M-384 | 2026-12-07 | The next-up brief said the review queue was empty after this session added ADR-0111's decisions | process | how-I-work | the brief's "Keep it current" rule |
-| M-383 | 2026-12-07 | The next-up brief kept a stale last commit and "nothing uncommitted", and named pull request #38 as a bare number | process | how-I-work | the brief's "Keep it current" rule; `tests/docs/test_work_dependencies.py` for the bare number |
 | M-382 | 2026-12-07 | Recommended a `streak.py` in the Crazyflie adapter against ADR-0100's helpers-module rule | recommendation | recommendation | working rule 5 (search the backlog and the ADR index before recommending) |
 | M-381 | 2026-12-07 | Said the adapter hand-writes five once-per-streak flags, counting a counter the plan leaves alone | communication | said-without-checking | working rule 2 (read the code, not an old count of it) |
-| M-380 | 2026-12-07 | A Python edit script wrote Windows line endings into eight files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-379 | 2026-12-07 | The missing-value table's test used a term not in the glossary and named locals by their kind | communication | vocabulary | REVIEW.md Q-38 and Q-58, which now name this entry |
 | M-378 | 2026-12-07 | The missing-value table's completeness test let a new value skip the not-finite case | testing | weak-test | the completeness test itself (ADR-0110) |
 | M-377 | 2026-12-07 | ADR-0110's failure lines didn't match its own table | design | records-ahead-of-code | REVIEW.md Q-24, which now names this entry |
 | M-376 | 2026-12-07 | The touchdown detector read a NaN down range as low, and +∞ made the final descent's time limit infinite | safety design | safety-judgment | `fresh_down_distance()` drops a non-finite distance for all the take-off and landing code, and `test_anything_but_a_fresh_distance_is_no_reading` has NaN and infinite cases (ADR-0110) |
-| M-375 | 2026-12-07 | The plant script's restore wrote Windows line endings into two source files and a test file | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-374 | 2026-12-07 | Two safety checks let a value that isn't finite through as safe | safety design | safety-judgment | the missing-value table, `tests/safety/test_missing_value_table.py` (ADR-0110) |
 | M-373 | 2026-12-07 | A choice dialog said an option changed `CLAUDE.md`'s definition of done when it didn't | communication | said-without-checking | working rule 2 (read a doc before quoting it) |
-| M-372 | 2026-12-07 | A commit went in with a docs test failing, its check piped through `tail` | process | how-I-work | none yet |
 | M-371 | 2026-12-06 | Wrote an ADR for a change in the plan's order, against the 2026-12-04 rule | process | how-I-work | working rule 7 (read the records plainly before acting) |
 | M-370 | 2026-12-06 | A choice dialog asked about new test names with no code to show them | communication | how-I-work | working rule 12, added after M-398 repeated it |
 | M-369 | 2026-12-06 | Recommended keeping a test case that catches no planted bug, against ADR-0097 | recommendation | recommendation | none yet |
-| M-368 | 2026-12-06 | A Python edit script wrote Windows line endings into a test file again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
-| M-367 | 2026-12-06 | A second work session wrote the next-up brief directly | process | how-I-work | none yet |
-| M-366 | 2026-12-06 | A review-queue line pointed at the wrong class's `sleep_until` | process | said-without-checking | none yet |
-| M-365 | 2026-12-06 | Test code with a `\n` escape sent through a Bash heredoc again, against M-256's guard | environment | environment | M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc |
 | M-364 | 2026-12-06 | ADR-0106 put the fake beside "its only users" without searching the rest of `tests/` | recommendation | said-without-checking | none yet |
 | M-363 | 2026-12-06 | Backlog #158's option B argued against with a cost it could fix, and the rewrite sized by file length | recommendation | recommendation | none yet |
-| M-362 | 2026-12-06 | ADR-0105's new names and comments said more than their code | communication | vocabulary | the fresh-context read, and Q-38, Q-41 and Q-58 |
-| M-361 | 2026-12-06 | "Wait for touchdown" and "(proposed)" left after the rename and the glossary row | communication | vocabulary | Q-35 caught it in the project review |
 | M-360 | 2026-12-06 | ADR-0105 said the landing at disconnect passes once a tick without reading its sleep | communication | said-without-checking | `test_the_landing_at_disconnects_passes_start_a_tick_apart_however_long_each_takes` fails on the old sleep (2026-12-06) |
 | M-359 | 2026-12-06 | `drone/first_snapshot.py` added without reading ARCHITECTURE.md's dependency rules | design | how-I-work | none yet |
 | M-358 | 2026-12-06 | Agreed to a test keeping `TOUCHDOWN_POLL_PERIOD` equal to a tick, against "One source for every value" | recommendation | recommendation | none yet |
 | M-357 | 2026-12-06 | ADR-0105 counted nine `raise_if_no_snapshot()` calls in the mock | communication | said-without-checking | none yet |
 | M-356 | 2026-12-06 | Python edits wrote Windows line endings again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-355 | 2026-12-06 | The landing at disconnect's docstring said it finishes a take-off | communication | records-ahead-of-code | none cheap; Q-34 asks whether each function does only what its name and its ADR say |
-| M-354 | 2026-12-05 | ADR-0104's project review ran without its fresh-context read | process | how-I-work | none yet: the skill's argument list says it, but nothing checks it |
-| M-353 | 2026-12-05 | Python edits wrote Windows line endings again, and a grep check called them unchanged | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
+| M-354 | 2026-12-05 | ADR-0104's project review ran without its fresh-context read | process | how-I-work | accepted: the skill's argument list says it, but nothing checks it |
 | M-352 | 2026-12-05 | The clock fitness function didn't say it sees only direct reads | testing | weak-test | REVIEW.md Q-32 |
 | M-351 | 2026-12-05 | A docstring quoted `TAKE_OFF_BLOCK_DURATION`'s 2 s | communication | how-I-work | REVIEW.md Q-46 |
-| M-350 | 2026-12-05 | Three terms not in the glossary, and "readers" with two meanings | communication | vocabulary | working rule 6; REVIEW.md Q-38 |
 | M-349 | 2026-12-05 | ADR-0104's new command rule left ARCHITECTURE.md's tick-step row and ADR-0008's status line behind | process | how-I-work | REVIEW.md Q-33 |
 | M-348 | 2026-12-05 | `Stamped.is_stale` counted a NaN age as fresh | safety design | safety-judgment | `test_a_stamped_value_is_stale_past_its_age_limit_or_with_a_nan_age` |
 | M-347 | 2026-12-05 | disconnect()'s wait for touchdown landed after its first update had already stopped the motors | safety design | window-between-steps | `test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once` |
-| M-346 | 2026-12-05 | Claude said four edited files had Windows line endings, from a check that counts every line | environment | environment | `git ls-files --eol` (its `w/` column) or a byte count for line endings, not grep in Git Bash; M-330's `.gitattributes` keeps CRLF out of commits anyway |
-| M-345 | 2026-12-05 | M-341's guard and takeaway had a line break inside their code | environment | environment | none yet: how the escape became a line break wasn't found |
 | M-344 | 2026-12-05 | Six times moved to the snapshot had tests that couldn't tell them from the clock | testing | weak-test | `test_the_drone_package_reads_the_clock_only_where_listed` in `tests/architecture/test_snapshot_rules.py` (ADR-0104), and the work-time tests (`WORK_TIME`) |
-| M-343 | 2026-12-05 | The next-up brief named removed backlog rows, and a docs test failed | process | how-I-work | `tests/docs/test_work_dependencies.py`; run `tests/docs` after editing the records |
 | M-342 | 2026-12-05 | The tour said a flight ends "in a landing or a motor stop" | communication | message-misstates-outcome | none yet |
-| M-341 | 2026-12-05 | Python edit scripts wrote Windows line endings into twelve files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-340 | 2026-12-05 | ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early | communication | said-without-checking | working rule 1 |
 | M-339 | 2026-12-04 | "For example" put on a sentence that described the mechanism | communication | how-I-work | working rule 7 |
 | M-338 | 2026-12-04 | A lost-link key swatch took the page's `.stop` section style | design | environment | the project-tour skill's screenshot step |
-| M-337 | 2026-12-04 | A shell command that waited for input | process | how-I-work | none yet |
 | M-336 | 2026-12-04 | The tour's "bring back" wording implied failures that had happened | communication | said-without-checking | none yet |
-| M-335 | 2026-12-04 | Shared records written while another work session held them, again | process | how-I-work | none yet |
 | M-334 | 2026-12-04 | ADR-0102 gave a wrong reason for `connect()`'s check coming before the `try` | communication | said-without-checking | working rule 2 |
-| M-333 | 2026-12-04 | A bug-planting script wrote Windows line endings again, against M-330's takeaway | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-332 | 2026-12-04 | A suggested docstring wording that was wrong after a failed `connect()` | communication | said-without-checking | working rule 2 |
-| M-331 | 2026-12-03 | Pushed a commit that fails its tests, because a pipe hid the failure | process | how-I-work | working rule 10; the fix's command checks pytest's own exit status before it commits or pushes |
-| M-330 | 2026-12-03 | A bug-planting script wrote Windows line endings into three files again | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
 | M-329 | 2026-12-03 | The drone status's local variables were named `bitfield`, after their type | communication | vocabulary | Q-58 |
 | M-328 | 2026-12-03 | A drafted review reply put a wait in `connect()` that is in `disconnect()` | communication | said-without-checking | working rule 2: read the code, and its caller, before saying where it runs |
 | M-327 | 2026-12-03 | `_init_drivers_once` set its once-only flag on the calling class | design | said-without-checking | the flag is read and set on `CrazyflieLink` by name, in a static method |
-| M-326 | 2026-12-03 | New names, docstrings and comments broke the rules written that morning | communication | vocabulary | the project review's fresh read (step 7), which caught them |
 | M-325 | 2026-12-03 | The timestamp's docstring cited a facts row that says the unit isn't checked | process | said-without-checking | the VERIFY is back; Q-01 checks each such claim against the register |
 | M-324 | 2026-12-03 | Two ADRs not written: `log_helpers.py`'s rows and backlog #171's decision | process | how-I-work | ADR-0100 and ADR-0101; the project review's ADR step (3), which caught both |
 | M-323 | 2026-12-03 | `VERTICAL_SPEED` kept two parts, against ADR-0099's own rule | process | how-I-work | `VERTICAL_SPEED` is gone, and each use has its own constant and test (ADR-0099) |
 | M-322 | 2026-12-03 | Changes not followed to every record and comment that states them | process | records-ahead-of-code | Q-35 and Q-49, which caught them |
 | M-321 | 2026-12-03 | ADR-0099 gave the 2.0 m case's times as bounds | safety design | said-without-checking | the ADR now states the 2.0 m case and what lengthens it |
 | M-320 | 2026-12-03 | The own-speed tests missed a branch and a use | testing | weak-test | `test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed` and `test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed`, each the only test its planted bug fails |
-| M-319 | 2026-12-03 | A script wrote Windows line endings into eight files the repository keeps in LF | environment | environment | `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06) |
-| M-318 | 2026-12-03 | Backlog #158 waited on the transcript cut, built five days before | process | said-without-checking | `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it |
 | M-317 | 2026-12-03 | Equal speed constants left the final descent's speed test unable to tell them apart | testing | weak-test | the four tests that set one speed constant to a value unlike the others, in `tests/drone/crazyflie/test_adapter_landing.py` and `tests/drone/crazyflie/test_adapter_take_off.py`; each is the only test a swap of its constant fails |
-| M-316 | 2026-12-03 | Backlog #30 asked to rename a function removed a month before | process | records-ahead-of-code | none yet |
 | M-315 | 2026-12-03 | The failed-down-sensor test passed with a time limit three times too long | testing | weak-test | `tests/drone/crazyflie/test_adapter_landing.py` (`test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit`) |
-| M-314 | 2026-12-03 | Take-off and landing's tick updates read the clock though they have the tick's snapshot | design | records-ahead-of-code | none yet |
+| M-314 | 2026-12-03 | Take-off and landing's tick updates read the clock though they have the tick's snapshot | design | records-ahead-of-code | `tests/architecture/test_snapshot_rules.py`: the drone package reads the clock only where listed (ADR-0104) |
 | M-313 | 2026-12-03 | `_settle_whether_the_drone_is_flying` did three jobs under one name | design | records-ahead-of-code | Q-34 |
 | M-312 | 2026-12-03 | `FIRST_TELEMETRY_TIME_LIMIT`'s name and docstring covered one of its two uses | communication | records-ahead-of-code | Q-35 |
 | M-311 | 2026-12-02 | The battery's log variable name written twice | design | records-ahead-of-code | Q-47 |
 | [M-310](claude-mistakes/2026-11.md) | 2026-11-29 | A choice dialog said the overview's `arm()` lines stay put, though its pin would come after the commit that shifts them | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
 | [M-309](claude-mistakes/2026-11.md) | 2026-11-29 | The overview's work order called a card rule built while each excerpt's link sat below its code | process | records-ahead-of-code | working rule 3: before a record says a decision is built, find its code and its test |
-| [M-308](claude-mistakes/2026-11.md) | 2026-11-28 | Ran the whole test suite while the bug-planting script was changing the files it tests | process | how-I-work | start no other run on the working tree while a plant script changes it, and rerun anything that overlapped |
 | [M-307](claude-mistakes/2026-11.md) | 2026-11-28 | Said cflib's thread and the tick's thread meet only at the telemetry buffer's lock | communication | said-without-checking | working rule 1: a fact about the code is read in the source first, or said to be unchecked |
-| [M-306](claude-mistakes/2026-11.md) | 2026-11-28 | Pushed a commit that fails its tests, because the tests ran with an uncommitted file | process | how-I-work | working rule 10: before a push, every file the tests read is committed, or the tests run on the commit being pushed |
 | [M-305](claude-mistakes/2026-11.md) | 2026-11-28 | The tour said the drone takes commands two ways | communication | said-without-checking | none yet |
 | [M-304](claude-mistakes/2026-11.md) | 2026-11-28 | A tour note asked about "the buffer" before naming one | communication | vocabulary | none yet |
 | [M-303](claude-mistakes/2026-11.md) | 2026-11-28 | The hand-over drop-down couldn't be followed | communication | vocabulary | the project-tour skill's "Use the glossary's terms exactly" |
@@ -262,8 +223,6 @@ times so far).
 | [M-301](claude-mistakes/2026-11.md) | 2026-11-28 | A list narrowed to three rules instead of finding the fourth's test | communication | said-without-checking | working rule 2: look for the missing case before narrowing a title to what's there |
 | [M-300](claude-mistakes/2026-11.md) | 2026-11-27 | A transcript flight recommended for a rule it doesn't guard | testing | said-without-checking | working rule 1: before saying a test guards a rule, plant a break of the rule and see that test fail |
 | [M-299](claude-mistakes/2026-11.md) | 2026-11-27 | Work-log hours committed and pushed as ~5, from commit times, when the day was 3 | process | how-I-work | when a work-log figure is above 3 hours, ask Joe for it before committing the row |
-| [M-298](claude-mistakes/2026-11.md) | 2026-11-27 | The brief counted two decisions in a review queue that held three | communication | said-without-checking | working rule 4's habit for the brief: count the queue's lines in the file when writing its totals |
-| [M-297](claude-mistakes/2026-11.md) | 2026-11-27 | The brief said only the tests and the tour's script had changed since the tour's pin | communication | said-without-checking | the project-tour skill: when the pin moves, run `git diff --name-only` from the old pin to the new one, and check every line link into a changed file |
 | [M-296](claude-mistakes/2026-11.md) | 2026-11-27 | Joe's choice on "the link part" stretched to part names on their own, and called his rule | communication | said-without-checking | working rule 7: quote what a choice covered before applying it to a new case, and ask about the new case as its own question |
 | [M-295](claude-mistakes/2026-11.md) | 2026-11-27 | "The PC's clock" called an everyday use without reading the code | communication | said-without-checking | working rule 1 |
 | [M-294](claude-mistakes/2026-11.md) | 2026-11-27 | The tour said the drone lands after an estimate that isn't a number | communication | said-without-checking | working rule 2: read the whole comment block beside the lines a claim cites, and search the backlog for the topic (working rule 5) before writing what happens next |
@@ -278,77 +237,49 @@ times so far).
 | [M-285](claude-mistakes/2026-11.md) | 2026-11-26 | The review's range ran from `0846826`, not from where #30 stopped | process | how-I-work | working rule 7: when two parts of a rule disagree (where `reviewed` starts, and "only what's new since the last one"), say so and ask before acting on either |
 | [M-284](claude-mistakes/2026-11.md) | 2026-11-26 | ADR-0093's index row said built while its D15 cut to two or three transcripts wasn't | process | records-ahead-of-code | rule 3, Q-39 and Q-49: before a Built column says Yes, each line of the ADR's Decision has its code and test found, or a backlog row, end states like D15's included |
 | [M-283](claude-mistakes/2026-11.md) | 2026-11-26 | The comment scanner's tests were all one-line files, so nothing proved it read past line 1 | testing | weak-test | Q-53: a scanner's cases include a multi-line file, and its plants include one that reads only part of the file |
-| [M-282](claude-mistakes/2026-11.md) | 2026-11-26 | The strict-mode test's name claimed more than it checked | testing | records-ahead-of-code | Q-32: a fitness function's name, and the doc line it backs, say what it reads; every other way to break the rule is checked or named as unchecked |
-| [M-281](claude-mistakes/2026-11.md) | 2026-11-26 | Six docstrings in the new fitness functions misdescribed their code | communication | records-ahead-of-code | Q-32 and Q-34: each new docstring is read against its function's body before the project review, its "only", "every" and "is" checked like a record's |
-| [M-280](claude-mistakes/2026-11.md) | 2026-11-26 | New test names coined terms with no glossary proposal | communication | vocabulary | rule 6 and Q-38: a new test name's terms are checked against the glossary like any other name |
-| [M-279](claude-mistakes/2026-11.md) | 2026-11-26 | The review queue's line for C6 before #153 read as the opposite order | communication | message-misstates-outcome | a record of the order of two steps names both with "before" or "after", in the brief's words, never "waits until" |
-| [M-278](claude-mistakes/2026-11.md) | 2026-11-25 | Test code with backslash escapes sent through a Bash heredoc, against M-256's guard | environment | environment | M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc |
 | [M-277](claude-mistakes/2026-11.md) | 2026-11-25 | D13's records counted the flags' clearing as built with no test for it | testing | leftover-state | Q-18 and Q-39: a record that says a reset is built names the test that fails without it, and the plants cover everything the change resets |
 | [M-276](claude-mistakes/2026-11.md) | 2026-11-25 | E20 said a wrong build order shows only on a second connect, against E13 | communication | said-without-checking | rule 2: a note that cites another note reads it first, and a claim about which flight shows a bug is planted before it goes into an answer |
-| [M-275](claude-mistakes/2026-11.md) | 2026-11-25 | D13's decision left out of the review queue | process | how-I-work | a choice Joe makes while building goes into the review queue in the same step as the brief |
-| [M-274](claude-mistakes/2026-11.md) | 2026-11-25 | D13's builder docstring said "everything a new link resets" | communication | records-ahead-of-code | Q-34: an "everything" or "only" in a docstring is checked against the code; a comment points to the fact's owner rather than copying it |
 | [M-273](claude-mistakes/2026-11.md) | 2026-11-25 | The first fix for #162's case-index finding checked something a planted off-by-one left unchanged | testing | weak-test | a check meant to pin where something happened compares the place noted at the event, and the plant that moves the event runs before the fix is called done |
 | [M-272](claude-mistakes/2026-11.md) | 2026-11-25 | The review's failure scenario for the fake's assert was a loss the adapter never hears of | communication | said-without-checking | a review finding's failure scenario is traced to its end, or planted, before it's reported (Q-20) |
 | [M-271](claude-mistakes/2026-11.md) | 2026-11-25 | cflib's full link close can hang on a lost link, and no review asked whether its check could change on another thread | design | window-between-steps | Q-03's question about a guard that changes on another thread is asked of a library's own check-then-wait code too, with the answer in the facts register |
 | [M-270](claude-mistakes/2026-11.md) | 2026-11-25 | ADR-0095 chained the step's error as the lost link's cause, which Python prints as the reverse of what happened | communication | message-misstates-outcome | an error raised while handling another keeps it as its context, with no `from`, unless the other really caused it; read the traceback Python prints before choosing (Q-43) |
 | [M-269](claude-mistakes/2026-11.md) | 2026-11-25 | #162's lost-link tests didn't check where each case lost the link, and three more gaps | testing | weak-test | a test whose cases come from a listed run checks in each case that it acted where its ID says, and each Never line of the ADR gets a planted bug |
-| [M-268](claude-mistakes/2026-11.md) | 2026-11-25 | #162's records and docstrings said more than its code | communication | records-ahead-of-code | before a record says what a test covers, read its parametrize and first case, and count tests with `pytest --collect-only` |
-| [M-267](claude-mistakes/2026-11.md) | 2026-11-25 | "Recording" for the call list made at collection | communication | vocabulary | working rule 6 for every noun in a new name or docstring, everyday words included: a glossary term's word means that term (Q-41) |
 | [M-266](claude-mistakes/2026-11.md) | 2026-11-25 | Test data computed at collection would have stopped the whole run when connect() raised | testing | said-without-checking | code that runs while pytest collects a test file catches its errors and fails a test with them, proved by planting a raise there |
-| [M-265](claude-mistakes/2026-11.md) | 2026-11-25 | The bug-planting script for #162 wrote CRLF into adapter.py and reported it restored | testing | environment | a planting script reads, writes and compares bytes (M-169), and `git ls-files --eol` shows `w/lf` after it |
 | [M-264](claude-mistakes/2026-11.md) | 2026-11-25 | Backlog #161 named one step of a link lost while connecting and missed the others | design | window-between-steps | Q-03 asked of every library call in the function, not only the one that showed the problem, with each answer in the facts register |
-| [M-263](claude-mistakes/2026-11.md) | 2026-11-25 | Two names in stage 6's link part meant something other than their code | communication | vocabulary | working rule 6 for every new name, keyword arguments included: a name that spells a glossary term means that term exactly, and a yes-or-no name says when it's true, in-between states included (Q-38) |
 | [M-262](claude-mistakes/2026-11.md) | 2026-11-25 | The facts register kept pointing at adapter.py after its code moved | process | records-ahead-of-code | each move searches the facts register for the old file's name and re-reads every row it finds against both files, as part of the move's records |
 | [M-261](claude-mistakes/2026-11.md) | 2026-11-25 | Stage 6's move-only report named one difference and missed two | communication | records-ahead-of-code | a move-only claim lists, beside the check's verdict, each moved call whose place in its caller changed and each callback whose owner changed, read off the caller's diff (ADR-0093's D14) |
 | [M-260](claude-mistakes/2026-11.md) | 2026-11-25 | Three cflib facts behind stage 6's move were read but not registered | process | how-I-work | working rule 1: a fact read in source to back a claim goes into the register in the same step, before the claim is written down |
-| [M-259](claude-mistakes/2026-11.md) | 2026-11-25 | The link part's rename left the old name in a waiting explain-back | process | records-ahead-of-code | a rename is searched for across the whole repository, the git-ignored `drafts/` included (ripgrep skips ignored files unless given `--no-ignore`) |
 | [M-258](claude-mistakes/2026-11.md) | 2026-11-25 | The adapter's URI, cache directory and disconnect with no link had no test | testing | weak-test | bug planting covers each argument the adapter passes on to cflib and each early return, not only the logic between them |
 | [M-257](claude-mistakes/2026-11.md) | 2026-11-25 | The move-only check's first run reported a change that wasn't there | testing | weak-test | a check script's verdict counts only once it has passed on the real change and failed on planted ones; stage 6's plants put two changes in moved code that only the check can catch |
-| [M-256](claude-mistakes/2026-11.md) | 2026-11-25 | A Python fix sent through a Bash heredoc lost half its backslashes | environment | environment | code that holds a backslash escape is written with the editor tools, never sent through a heredoc |
 | [M-255](claude-mistakes/2026-11.md) | 2026-11-25 | The take-over list change went against ADR-0093's move-only rule, unflagged | recommendation | recommendation | an option that touches code an ADR governs is checked against that ADR's Never and Always lines before it's offered (CLAUDE.md: point out a conflict with an accepted ADR and ask) |
-| [M-254](claude-mistakes/2026-11.md) | 2026-11-25 | Stage 5's comments and records said more than the code | communication | records-ahead-of-code | before marking an import test-only, search `src/` and `tools/` for its importers, not only `tests/`; a fact another module owns is pointed to, not copied (`docs/coding-style.md`); a record never says what the commit carrying it makes false (Q-46) |
-| [M-253](claude-mistakes/2026-11.md) | 2026-11-25 | "Session", "drone time" and "part" in the Crazyflie adapter's comments | communication | vocabulary | working rule 6, applied to each word of a new or rewritten comment, including words the glossary already uses in another sense (Q-38, Q-41) |
 | [M-252](claude-mistakes/2026-11.md) | 2026-11-25 | A link lost while connecting surfaces as cflib's AttributeError | design | window-between-steps | Q-03, for each cflib call `connect()` relies on: what it does once the link is already gone, read in the source, with the fact in the register |
 | [M-251](claude-mistakes/2026-11.md) | 2026-11-25 | A recommended constructor keyword broke the take-over fitness function | recommendation | recommendation | working rule 5, for a name or keyword an option adds: search `tests/architecture/` for it too, not only the backlog and the ADR index |
-| [M-250](claude-mistakes/2026-11.md) | 2026-11-25 | Two docstrings in stage 4's take-off and landing part said more than the code | communication | records-ahead-of-code | a docstring that says "as X does" is checked against both methods line by line, and a fact another module owns is pointed to, not copied (`docs/coding-style.md`) |
-| [M-249](claude-mistakes/2026-11.md) | 2026-11-25 | A comment that read backwards and a docstring that said "turned into", in ADR-0094's fix | communication | vocabulary | read each new comment as someone who knows only the code and the glossary, before the review does (`/project-review` step 4) |
-| [M-248](claude-mistakes/2026-11.md) | 2026-11-25 | "Lock error" in ADR-0094's code, where the glossary's "lock" is the drone lock | communication | vocabulary | working rule 6, for words the glossary already uses in another sense, not only for missing terms (Q-41) |
 | [M-247](claude-mistakes/2026-11.md) | 2026-11-25 | ADR-0094's fix logged the threading lock error before the cleanup | design | window-between-steps | in an `except` block that cleans up, the cleanup comes first and any logging after it (`time_limit.py`, its order pinned by a test; and Q-19, which names log lines) |
 | [M-246](claude-mistakes/2026-11.md) | 2026-11-25 | The interrupt signal landing inside a threading wait came out as CPython's lock error | design | window-between-steps | ADR-0094: `run_with_time_limit` raises the interrupt signal that CPython hides in a lock error, with a test that sends no real signal; and Q-19 (an interruption landing between two lines) |
-| [M-245](claude-mistakes/2026-11.md) | 2026-11-24 | A work order's bug-planting script was copied from a scratch file a failed edit had broken | process | how-I-work | the handoff skill's step 3: name a script in an order only after running it from where it's saved (added with Joe's OK, 2026-11-24); and M-233's: after a script writes or copies a file, read or run what it wrote |
+| [M-245](claude-mistakes/2026-11.md) | 2026-11-24 | A work order's bug-planting script was copied from a scratch file a failed edit had broken | process | how-I-work | the handoff skill's step 3: name a script in an order only after running it from where it's saved (added with Joe's OK, 2026-11-24); after a script writes or copies a file, read or run what it wrote |
 | [M-244](claude-mistakes/2026-11.md) | 2026-11-24 | The blocking-call fitness function missed a blocking call imported under another name | testing | weak-test | a scanner that matches by name lists every way a name can change (an import alias, an assignment, a stored callable) and has a test for each (`REVIEW.md` Q-32) |
 | [M-243](claude-mistakes/2026-11.md) | 2026-11-24 | The fitness function read the drone interface's methods by one decorator spelling | testing | weak-test | a fitness function's reader of real code doesn't depend on how the code is spelled, or has a test for each spelling (Q-32) |
 | [M-242](claude-mistakes/2026-11.md) | 2026-11-24 | Two forms the blocking-call scanner handles had no test | testing | weak-test | before calling a scanner's tests complete, list each `case` of its `match` and name the test that reaches it (Q-32) |
-| [M-241](claude-mistakes/2026-11.md) | 2026-11-24 | The Blocking call glossary row read as covering locks the check skips | communication | records-ahead-of-code | a definition with "only" is checked against a search for its exceptions in the code, as M-235's guard asks of docstrings (Q-32) |
-| [M-240](claude-mistakes/2026-11.md) | 2026-11-24 | A fitness function's test name said "only" where it checked reachability | communication | records-ahead-of-code | M-235's guard, for test names too: an "only" in a name is checked against what its assert does (Q-32) |
 | [M-239](claude-mistakes/2026-11.md) | 2026-11-24 | ADR-0093 narrowed two older rules without marking either | process | how-I-work | before an ADR is accepted, check its design against CLAUDE.md's Never and Always lists, and mark the status line of every ADR it narrows (Q-33) |
 | [M-238](claude-mistakes/2026-11.md) | 2026-11-24 | ADR-0093 and `commands.py` used Hand-over for more than the glossary's meaning | communication | vocabulary | working rule 6: read a glossary term's row, not only its name, before using it in a new sense; `REVIEW.md` Q-41 |
 | [M-237](claude-mistakes/2026-11.md) | 2026-11-24 | The glossary's Transcript test row repeated the overclaim M-232 fixed in ADR-0093 | testing | weak-test | a fix for an overclaim searches the records written with it (the glossary, the index, the backlog) for the same claim; `REVIEW.md` Q-40 |
 | [M-236](claude-mistakes/2026-11.md) | 2026-11-24 | `ARCHITECTURE.md` kept a module name and a Built status that ADR-0093 had changed | process | records-ahead-of-code | working rule 3, for `ARCHITECTURE.md` too: when a decision names a module or a stage is built, search `ARCHITECTURE.md` for the old name and update its row's Needs cell |
-| [M-235](claude-mistakes/2026-11.md) | 2026-11-24 | `commands.py`'s docstrings said more than its code does | communication | records-ahead-of-code | an "every" or "only" in a docstring is checked against a search for its exceptions (`REVIEW.md` Q-32), and a "because" names the step that makes it true |
 | [M-234](claude-mistakes/2026-11.md) | 2026-11-24 | The transcript fake relied on two cflib facts with no facts-register rows | process | how-I-work | CLAUDE.md's facts-register rule applies to a test fake's docstrings too; `REVIEW.md` Q-01 |
-| [M-233](claude-mistakes/2026-11.md) | 2026-11-24 | A script copied E9's heading into the explain-back notes for E10 | process | how-I-work | after a script writes to a file, read the lines it wrote |
 | [M-232](claude-mistakes/2026-11.md) | 2026-11-24 | ADR-0093 said the transcripts catch a reorder of three orders, but none of its flights reaches the third | testing | weak-test | a claim that tests catch a list of cases names the test or flight that reaches each one, and bug planting a swap of each order proves it |
 | [M-231](claude-mistakes/2026-11.md) | 2026-11-24 | ADR-0093 counted 45 test lines that set the adapter's log level, but there are 49 | process | said-without-checking | working rule 1 applied to counts: search every form the code uses (a name, a string, a constant), and say which forms a count covers |
 | [M-230](claude-mistakes/2026-11.md) | 2026-11-24 | `.gz` reading broke `read_recording`'s promise of a ValueError | testing | weak-test | a new way to read input gets a test for each way it can fail, checked against the errors its function's docstring names |
 | [M-229](claude-mistakes/2026-11.md) | 2026-11-24 | `/debrief`'s new step for committing scripts left out their recordings | process | records-ahead-of-code | working rule 3: before an ADR says a step is in a skill, read the step against each bullet of the Decision |
 | [M-228](claude-mistakes/2026-11.md) | 2026-11-24 | The glossary called an unbuilt tool real, and ADR-0092 called built work unbuilt | process | records-ahead-of-code | working rule 3; for a tool decided but not built, the glossary says "once it's built" and names the backlog row |
-| [M-227](claude-mistakes/2026-11.md) | 2026-11-24 | Searches that skipped `drafts/` reported C6 missing and missed Joe's no to a mutation-testing dependency | process | said-without-checking | working rule 1: when a search for a term Joe uses finds nothing, search `drafts/` too (ripgrep's `--no-ignore`) before saying it doesn't exist |
-| [M-226](claude-mistakes/2026-11.md) | 2026-11-23 | The closing comment on pull request #30 wrote backlog rows as GitHub links | communication | vocabulary | in text GitHub renders (comments, pull request bodies), write "backlog row 149", never a bare `#149` |
 | [M-225](claude-mistakes/2026-11.md) | 2026-11-23 | Two docstrings rewritten after Joe's reply said they read fine | process | how-I-work | working rule 7: before fixing a review finding, read every reply in its thread; a reply that says it's fine closes it |
 | [M-224](claude-mistakes/2026-11.md) | 2026-11-23 | A backlog row offered a fix that doesn't fix it | recommendation | window-between-steps | working rule 2: read the code an option touches (here `finish`) before listing it as a fix |
 | [M-223](claude-mistakes/2026-11.md) | 2026-11-23 | ADR-0034 left an open question with no backlog row | process | how-I-work | backlog #150; `/decide`'s step 8, a row for each follow-up |
 | [M-222](claude-mistakes/2026-11.md) | 2026-11-23 | The format version's bump left with nothing to catch a missed one | testing | weak-test | the golden file's tests in `tests/recording/test_encoding.py` (ADR-0089) and `REVIEW.md` Q-57 |
-| [M-221](claude-mistakes/2026-11.md) | 2026-11-22 | The next-up brief said 84 planted bugs for the recorder; it was 87 | communication | said-without-checking | working rule 4: a count in a record comes from the whole run, recounted when the record is written |
-| [M-220](claude-mistakes/2026-11.md) | 2026-11-22 | New mock test names used terms not in the glossary | communication | vocabulary | working rule 6: check a new name's words against the glossary before using them |
 | [M-219](claude-mistakes/2026-11.md) | 2026-11-22 | `TICK_PERIOD`'s docstring promised exactness that depends on `STALE_AFTER` | communication | said-without-checking | a docstring for a value computed from another module's constant states what its claim depends on |
 | [M-218](claude-mistakes/2026-11.md) | 2026-11-22 | Backlog #133 removed while #142 still waited on it | process | said-without-checking | `tests/docs/test_work_dependencies.py` |
 | [M-217](claude-mistakes/2026-11.md) | 2026-11-22 | Two mock "too long" tests checked a whole tick past the motor cut | testing | weak-test | a test past a time limit checks 0.01 s past it, and a planted limit plus 0.04 s proves it |
 | [M-216](claude-mistakes/2026-11.md) | 2026-11-22 | Two "mid hover" tick-step tests set up mid-climb | testing | weak-test | a test reaches the state its name says by ticking until a condition holds, not by a fixed count of ticks |
-| [M-215](claude-mistakes/2026-11.md) | 2026-11-22 | Said the draft filed every PR #29 entry under "I had to point out" | communication | said-without-checking | working rule 2: read the whole document before saying what it says, not a line found by search |
 | [M-214](claude-mistakes/2026-11.md) | 2026-11-22 | Two tick-loop tests expected a tick's log line without a garbage-collector pause | testing | weak-test | a test that compares a log line exactly holds fixed every optional part the line can carry |
 | [M-213](claude-mistakes/2026-11.md) | 2026-11-22 | A backlog row's removal drafted without searching for pointers to it | process | said-without-checking | before removing a backlog row, search the code and the docs for its number |
-| [M-212](claude-mistakes/2026-11.md) | 2026-11-22 | New names for the wait after the silence and the lost-link flag that said more or less than their code | communication | vocabulary | after a change, reread every name and comment it touched or relied on against what the code now does (M-207's guard) |
 | [M-211](claude-mistakes/2026-11.md) | 2026-11-22 | "Only the snapshot raises" for a lost link, though `land()` reads a snapshot of its own | communication | said-without-checking | rule 1: before writing that only one function does something, search for every caller of it, its own module's included |
 | [M-210](claude-mistakes/2026-11.md) | 2026-11-22 | Removing the mock's lost-link checks let its next update play a tone a real drone never got | testing | window-between-steps | when a change removes a check, list everything the check stopped, in the adapters and their fakes, and keep each one stopped or decide otherwise |
 | [M-209](claude-mistakes/2026-11.md) | 2026-11-22 | A lost-link check copied into every adapter method, with nothing to catch a method without it | design | weak-test | a check every method of a kind needs goes in one place every call passes through; where it can't, a test that takes its list of methods from the class fails for a method without it (`docs/coding-style.md`, "A check every call needs goes in one place") |
@@ -367,7 +298,7 @@ times so far).
 | [M-196](claude-mistakes/2026-11.md) | 2026-11-20 | A planted bug undone with `git checkout` on a file with uncommitted changes | process | how-I-work | undo a planted bug by reversing the edit or restoring a copy taken first, never with `git checkout` or `git restore` |
 | [M-195](claude-mistakes/2026-11.md) | 2026-11-20 | Tests counted by the lines that build a clock | communication | said-without-checking | working rule 1: count tests by the `def test_` lines that reach the code, following helpers |
 | [M-194](claude-mistakes/2026-11.md) | 2026-11-19 | Age-limit tests one tick past the limit, none at it | testing | weak-test | REVIEW.md Q-48; for a limit, plant both a wrong value and the other comparison |
-| [M-193](claude-mistakes/2026-11.md) | 2026-11-19 | Built "Yes" with no test citing the ADR | process | records-ahead-of-code | REVIEW.md Q-39 and `/project-review` step 3, against the index's note on Built |
+| [M-193](claude-mistakes/2026-11.md) | 2026-11-19 | Built "Yes" with no test citing the ADR | process | records-ahead-of-code | accepted: Joe declined a test (2026-11-27) |
 | [M-192](claude-mistakes/2026-11.md) | 2026-11-19 | A stall of the velocity uncertainty alone, which its log block rules out | safety design | said-without-checking | working rule 1: before naming a failure of one input, read where it comes from and what shares its stream |
 | [M-191](claude-mistakes/2026-11.md) | 2026-11-18 | A review packet's "the same" read as "unchanged" | communication | vocabulary | `/review-packet` step 3: every row names its change, as "the same change as `hover.py`", never a bare "the same" |
 | [M-190](claude-mistakes/2026-11.md) | 2026-11-18 | A review pull request misdescribed its copied commits | communication | said-without-checking | working rule 2; `git range-diff` compares copied commits with their originals |
@@ -382,7 +313,6 @@ times so far).
 | [M-181](claude-mistakes/2026-11.md) | 2026-11-17 | The flow check let a negative or infinite uncertainty through | safety design | safety-judgment | REVIEW.md Q-14, and a test for each non-finite value and a negative one |
 | [M-180](claude-mistakes/2026-11.md) | 2026-11-17 | "No flow" logged for an old velocity uncertainty | communication | message-misstates-outcome | REVIEW.md Q-43, and the stale test's check of the line |
 | [M-179](claude-mistakes/2026-11.md) | 2026-11-17 | Wording ADR-0077 left behind, again | communication | records-ahead-of-code | REVIEW.md Q-35 |
-| [M-178](claude-mistakes/2026-11.md) | 2026-11-17 | Words outside the glossary in ADR-0077's fix lines and test names | communication | vocabulary | `/project-review`'s fresh-context read (step 7) |
 | [M-177](claude-mistakes/2026-11.md) | 2026-11-17 | A NaN down range could hand over the initial climb | safety design | safety-judgment | REVIEW.md Q-14, and a test for each non-finite value |
 | [M-176](claude-mistakes/2026-11.md) | 2026-11-17 | Wording ADR-0077 left behind | communication | records-ahead-of-code | REVIEW.md Q-35 and Q-43 |
 | [M-175](claude-mistakes/2026-11.md) | 2026-11-17 | ADR-0077's record out of step with its work | process | records-ahead-of-code | `/project-review` step 3 and REVIEW.md Q-39, Q-48 |
@@ -393,7 +323,6 @@ times so far).
 | [M-170](claude-mistakes/2026-11.md) | 2026-11-17 | ADR-0078's index row recorded as written but missing | process | records-ahead-of-code | `/project-review` step 3 and REVIEW.md Q-39 |
 | [M-169](claude-mistakes/2026-11.md) | 2026-11-17 | The bug-planting script changed a file's line endings | testing | environment | the checksum comparison around the planting |
 | [M-168](claude-mistakes/2026-11.md) | 2026-11-17 | The stuck exit's exit code given from one run | communication | said-without-checking | none yet; the facts register row gives every run |
-| [M-167](claude-mistakes/2026-11.md) | 2026-11-17 | Backlog edits written while another work session held the backlog | process | how-I-work | none yet |
 | [M-166](claude-mistakes/2026-11.md) | 2026-11-17 | Backlog #104's settle heights from part of the logs | communication | reading-field-data | working rule 4 |
 | [M-165](claude-mistakes/2026-11.md) | 2026-11-17 | A docstring said nothing waits on a stuck console write | communication | records-ahead-of-code | Q-02 |
 | [M-164](claude-mistakes/2026-11.md) | 2026-11-17 | ADR-0075 marked built without the test its Consequences name | process | records-ahead-of-code | Q-39 |
@@ -418,7 +347,6 @@ times so far).
 | [M-145](claude-mistakes/2026-11.md) | 2026-11-12 | "Fails the connect, on the floor" for a block the rescue landing starts too | safety design | safety-judgment | Q-22 |
 | [M-144](claude-mistakes/2026-11.md) | 2026-11-12 | Wording that ADR-0062 and ADR-0064 left behind | communication | records-ahead-of-code | Q-35 |
 | [M-143](claude-mistakes/2026-11.md) | 2026-11-12 | A second copy of the staleness rule | design | safety-judgment | none yet |
-| [M-142](claude-mistakes/2026-11.md) | 2026-11-12 | A work-log total that missed three changes to a day's hours | process | how-I-work | none yet |
 | [M-141](claude-mistakes/2026-11.md) | 2026-11-12 | ADR-0064's test list said the take-off rule refuses at 0.03 | communication | records-ahead-of-code | Q-37 |
 | [M-140](claude-mistakes/2026-11.md) | 2026-11-12 | A recommended run at connect that the Bench would only half see | recommendation | recommendation | Q-29 |
 | [M-139](claude-mistakes/2026-11.md) | 2026-11-12 | ADR-0063 designed around a log block created but not started | design | said-without-checking | Q-04 |
@@ -499,12 +427,10 @@ times so far).
 | [M-064](claude-mistakes/2026-11.md) | 2026-11-03 | New vocabulary in code names before proposing it | process | vocabulary | working rule 6 |
 | [M-063](claude-mistakes/2026-11.md) | 2026-11-03 | "No landing command can work" on a NaN estimate | safety design | said-without-checking | Q-02 |
 | [M-062](claude-mistakes/2026-11.md) | 2026-11-03 | An idea of mine credited to the AI | process | how-I-work | none yet |
-| [M-061](claude-mistakes/2026-11.md) | 2026-11-02 | A work-log row raised without its total | process | how-I-work | none yet |
 | [M-060](claude-mistakes/2026-11.md) | 2026-11-02 | A tick period quoted from memory | communication | said-without-checking | working rule 1 |
 | [M-059](claude-mistakes/2026-11.md) | 2026-11-02 | A watchdog recommended that the backlog already ruled out | recommendation | recommendation | working rule 5 |
 | [M-058](claude-mistakes/2026-11.md) | 2026-11-02 | A refusal that drops the drone it protects | safety design | safety-judgment | Q-21 |
 | [M-057](claude-mistakes/2026-11.md) | 2026-11-02 | Manual arming called a barrier that doesn't rely on our code | safety design | safety-judgment | Q-12 |
-| [M-056](claude-mistakes/2026-11.md) | 2026-11-02 | A pushed commit that doesn't pass its own tests | process | how-I-work | working rule 10 |
 | [M-055](claude-mistakes/2026-11.md) | 2026-11-02 | A failsafe whose landing used the value that failed it | safety design | safety-judgment | Q-12 |
 | [M-054](claude-mistakes/2026-11.md) | 2026-11-02 | Wording in the NaN change that missed the project's rules | communication | records-ahead-of-code | none yet |
 | [M-053](claude-mistakes/2026-11.md) | 2026-11-02 | The gap between two lines, a fifth time | design | window-between-steps | Q-19 |
@@ -608,7 +534,7 @@ times so far).
 - **Caught at:** my code review of pull request #46.
 - **Kind:** communication.
 - **Pattern:** vocabulary.
-- **Guard:** Q-58 (M-329). The second entry for it; the ladder's second step would be a test, and I chose none (2026-12-13), so the question stays.
+- **Guard:** accepted: I chose no test for names (2026-12-13). Q-58 (M-329) still asks in reviews.
 - **Takeaway:** a review question alone didn't hold; a name check needs reading each new name, not the diff as a whole.
 
 ### M-427, 2026-12-13: A verb table grouped names by first word, so a verb used as a noun passed as a domain verb
@@ -759,7 +685,7 @@ times so far).
 - **Caught at:** Joe's review of pull request #31 (`take_off_and_landing.py` 285).
 - **Kind:** design.
 - **Pattern:** records-ahead-of-code.
-- **Guard:** none yet. The snapshot revision proposes a fitness function: take-off and landing imports no clock.
+- **Guard:** `tests/architecture/test_snapshot_rules.py`: the drone package reads the clock only where listed (ADR-0104).
 - **Takeaway:** records-ahead-of-code is past its third entry, so the step is a mechanism: the revision's fitness function. A new coding-style rule also gets a search for the code that already breaks it, in the same change.
 
 ### M-313, 2026-12-03: `_settle_whether_the_drone_is_flying` did three jobs under one name
@@ -811,15 +737,6 @@ times so far).
 - **Guard:** the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback.
 - **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
-### M-447, 2026-12-18: A commit went out holding only a deleted golden file, and failed continuous integration
-
-- **What happened:** pushing ADR-0121's build to pull request #73, a failed `git rev-parse` ended a command chain before `git add -A`, so commit `76b16f7` held only the version 2 golden file's deletion (staged earlier) under a message describing the whole build. It was pushed and failed continuous integration. `a86dd86` added the rest, and continuous integration passed. The branch is shared, so `76b16f7` stays as it is.
-- **Caught at:** continuous integration on `76b16f7`, 2026-12-18.
-- **Kind:** process.
-- **Pattern:** said-without-checking.
-- **Guard:** CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it.
-- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
-
 ### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
 
 - **What happened:** building ADR-0121 for pull request #73, the tests were written along with the code, and the list went to Joe afterwards. ADR-0108 has him approve the list first. Reported with the list; the tests were then rewritten to the list he approved.
@@ -827,7 +744,7 @@ times so far).
 - **Kind:** process.
 - **Pattern:** how-I-work.
 - **Guard:** ADR-0108: the test list, then Joe's yes, then the tests.
-- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+- **Takeaway:** a repeat of M-404 (ADR-0114, 2026-12-08), so the escalation ladder applies. No simple test can catch a test written before the list's approval, so marking the guard "accepted" is Joe's call.
 
 ### M-444, 2026-12-17: The testing guideline's project review called the unplug probe a bench test, not a field test
 
@@ -883,15 +800,6 @@ times so far).
 - **Guard:** none yet.
 - **Takeaway:** a plant's "exit" or "hang" outcome is rerun with its output shown before anyone judges it.
 
-### M-432, 2026-12-14: The next-up brief called backlog #190 "ADR-0113's two untested spots"
-
-- **What happened:** `docs/next-up.md` named #190 by ADR-0113's two spots, which Joe had already decided need no test. The row's open work is the longer list from ADR-0107's plants. Joe asked how important the row was.
-- **Caught at:** reading row 190 and ADR-0113 to answer him.
-- **Kind:** communication.
-- **Pattern:** said-without-checking.
-- **Guard:** working rule 2: read a row before summing it up.
-- **Takeaway:** a brief's short name for a row says what is still open in it.
-
 ### M-431, 2026-12-14: A code move in the safety layer was recorded as docstrings and names
 
 - **What happened:** commit `7a8bd17` moved the take-off's floor check from `_judge_take_off_estimate` into `judge`. Its message says "docstrings and names", and the review packet for pull request #54 says `safety_layer.py`'s docstrings were reworded, so the review had no reason to look at the move. The order of the checks is unchanged.
@@ -910,68 +818,14 @@ times so far).
 - **Guard:** Q-35: a rename's search covers the ADRs too.
 - **Takeaway:** a record says what changed where (the rule or the code), not only that something is gone.
 
-### M-429, 2026-12-13: Local renames chose names without checking the value's type and the names around it
-
-- **What happened:** renaming pull request #46's local names, Claude named a `Stamped[float]` distance `down_reading` (the glossary's *Range reading* is another object, and the same value is `down_distance` a few lines on), renamed a comprehension's variable `reading` beside an outer `reading`, and called a step count `index`. The sweep looked only at local variables, so `TuningOverride.group` and `get_override_for(group: str)`, which hold a group's name, were missed.
-- **Caught at:** the project review (`/code-review` and the fresh-context read), before the commit.
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** Q-41 and Q-58. With M-428, Q-58's second step on the ladder is Joe's choice.
-- **Takeaway:** a proposed name is checked against the value's type and the names in its scope, and a name sweep covers fields and parameters too.
-
-### M-426, 2026-12-13: The next-up brief said the tests pass, with a "#46" that fails one
-
-- **What happened:** the 2026-12-12 wrap-up wrote "Tests, pyright and ruff pass" in `docs/next-up.md`, and in the same brief wrote "comments on #46" twice for pull request #46. `test_every_work_dependency_names_a_backlog_row` reads a bare `#46` as backlog row 46, which doesn't exist, so the suite failed.
-- **Caught at:** the full test run after #199's renames, 2026-12-13.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** the work-dependency test, which caught it: run the tests after the last edit to a record, before saying they pass.
-- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
-
 ### M-423, 2026-12-12: The project review skipped the fresh-context read that tier 1 turns on
 
 - **What happened:** ADR-0117's build is in `drone/crazyflie/`, review tier 1, where `/project-review` runs its fresh-context read by default. Claude left it out to save usage, without asking, and recorded only "No `fresh`: it wasn't run".
 - **Caught at:** writing the review's hand-over, by Claude.
 - **Kind:** process.
 - **Pattern:** how-I-work.
-- **Guard:** none new: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran.
+- **Guard:** accepted: the skill's argument list says it's on for tier 1; the queue's line for each review says whether it ran.
 - **Takeaway:** a step a skill turns on by default runs, or the user is asked before it's dropped.
-
-### M-422, 2026-12-12: The review queue named the wrong commit for the next-up brief's fix
-
-- **What happened:** committing ADR-0117's review records, Claude marked all six findings "Fixed in `415e72c`", though the next-up brief's fix went into `9e69bec`, the records commit.
-- **Caught at:** writing the review packet, by Claude; pull request #47's summary corrects it.
-- **Kind:** process.
-- **Pattern:** records-ahead-of-code.
-- **Guard:** none cheap: the queue is emptied into the pull request, whose comments name the right commit.
-- **Takeaway:** a finding's "fixed in" names the commit whose files hold the fix.
-
-### M-421, 2026-12-12: ADR-0117's new wording needed the author's context
-
-- **What happened:** building ADR-0117, Claude wrote a glossary row ending "A landing phase is one of the last two" after a four-item list, so read plainly it meant the final descent or none, and it disagreed with *Landing phase*. `_Phase`'s docstring said "or None between them", though None holds for the whole flight, and the new getter said "backup" for the glossary's "backup time".
-- **Caught at:** the project review before the commit.
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** REVIEW.md Q-38 and Q-40, which caught it.
-- **Takeaway:** a glossary row names its values, never "the last two"; read it as someone who knows only the glossary.
-
-### M-420, 2026-12-12: Backlog #180 missed the tour's excerpt of a method ADR-0117 removed
-
-- **What happened:** ADR-0117 replaced `_update_landing()` with one update method per phase, and the tour's adapter page quotes `_update_landing()` at its pinned commit. Backlog #180, the list of what the tour's next pin move must catch up with, didn't get it.
-- **Caught at:** the project review before the commit.
-- **Kind:** process.
-- **Pattern:** records-ahead-of-code.
-- **Guard:** REVIEW.md Q-35, which caught it.
-- **Takeaway:** when code the tour quotes is renamed or removed, #180 gets a line in the same change.
-
-### M-419, 2026-12-12: The next-up brief said nothing was uncommitted while listing uncommitted work
-
-- **What happened:** after building ADR-0117, Claude rewrote the brief's first "Next three" item to say the build was uncommitted, but left "Uncommitted: nothing", the 2026-12-09 date and a "Last commit" several commits old. Its "Last reviewed" also still named pull request #41, though the review log had #42's row.
-- **Caught at:** the project review before the commit.
-- **Kind:** process.
-- **Pattern:** records-ahead-of-code.
-- **Guard:** none cheap: the brief's own "Keep it current" rule, and `/wrap-up` rewrites the page.
-- **Takeaway:** an edit to any line of the brief re-reads its header lines (date, last commit, uncommitted) in the same step.
 
 ### M-417, 2026-12-09: The hover program recorded the default take-off height, not the one it flew
 
@@ -1024,7 +878,7 @@ times so far).
 - **Caught at:** reading the coding style before writing the code, the same day; Joe then chose a frozen record, `TuningGroup`.
 - **Kind:** recommendation.
 - **Pattern:** recommendation.
-- **Guard:** none built. A cheap mechanism would be the dataclass fitness function refusing a `dict` or `list` field in a record (Joe's call).
+- **Guard:** accepted: it happened once, and the coding style's "Module boundaries" already says it.
 - **Takeaway:** read `docs/coding-style.md` before a choice dialog that shows code, not only before writing it.
 
 ### M-411, 2026-12-08: The close's time limit let a Ctrl+C in `connect()`'s cleanup leave the link to be closed twice
@@ -1034,7 +888,7 @@ times so far).
 - **Kind:** design.
 - **Pattern:** window-between-steps.
 - **Guard:** REVIEW.md Q-19 and Q-28, which caught it; the two tests in `test_adapter_connect.py`.
-- **Takeaway:** a call that gains a time limit can now raise KeyboardInterrupt where it couldn't before, so what follows it goes in a `finally`, and the ADR says what the caller does then. The pattern is past its third entry; its mechanism, a test that interrupts cleanup at every line, is backlog #186.
+- **Takeaway:** a call that gains a time limit can now raise KeyboardInterrupt where it couldn't before, so what follows it goes in a `finally`, and the ADR says what the caller does then. Accepted: no test interrupts cleanup at every line.
 
 ### M-410, 2026-12-08: ADR-0114 called the radio thread's join unchecked, with no backlog row
 
@@ -1063,24 +917,6 @@ times so far).
 - **Guard:** REVIEW.md Q-47, which caught it.
 - **Takeaway:** an expected message builds its numbers from the constants it reports.
 
-### M-407, 2026-12-08: Five terms in ADR-0114's build weren't in the glossary
-
-- **What happened:** the build's comments, docstrings and warning used "abandoned", "the radio", "radio thread", "packet handler" and "a test clock", none of them glossary terms. The glossary now has *Abandoned call* (Joe's wording, 2026-12-09); the rest became Crazyradio, sim clock, or plainer wording.
-- **Caught at:** the project review of the build (Q-38).
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** REVIEW.md Q-38, which caught them.
-- **Takeaway:** each new comment's nouns are checked against the glossary while it's written (working rule 6), not at review.
-
-### M-406, 2026-12-08: Names and comments in ADR-0114's build said more or less than their code
-
-- **What happened:** `what_to_check` was given a sentence with nothing to check; `CLOSE_TIME_LIMIT` read as every close's limit and `LINK_TIME_LIMIT` as the whole link's; `link_close_that_never_returns` returns, and a test named "nothing after it" checked one call. Comments pointed to cflib waits the reader can't see ("the same radio thread", the 2 s and 1 s), implied every close after a lost link hangs, and didn't say why `pytest.fail` gets past `except Exception`. Now `advice`, `CLOSE_LINK_TIME_LIMIT`, `OPEN_LINK_TIME_LIMIT`, `link_close_held_past_its_time_limit`, and reworded comments.
-- **Caught at:** the project review's fresh-context read and Q-02.
-- **Kind:** communication.
-- **Pattern:** records-ahead-of-code.
-- **Guard:** the fresh-context read (`/project-review` with `fresh`) and REVIEW.md Q-02, which caught them.
-- **Takeaway:** before finishing, each new name and comment is read as someone who sees only its file and the glossary would read it.
-
 ### M-405, 2026-12-08: The plant left in `adapter.py` was undone with `git checkout`
 
 - **What happened:** after the hung plant run, Claude restored `adapter.py` with `git checkout`, against M-196's guard. It checked first that the file's only uncommitted change was the plant, so nothing was lost, but the guard allows no exceptions.
@@ -1098,33 +934,6 @@ times so far).
 - **Pattern:** how-I-work.
 - **Guard:** `CLAUDE.md`'s "`docs/coding-style.md` before writing code", read before the first test too; an ADR's list of tests to build isn't the approved test list.
 - **Takeaway:** the test list comes before the tests even when the ADR names them. Not a code-review takeaway, so no step on the escalation ladder.
-
-### M-402, 2026-12-08: The next-up brief's uncommitted line cited backlog #163 after ADR-0114 removed it
-
-- **What happened:** writing ADR-0114's records, I removed #163 from the backlog and in the same script wrote "backlog #163 decided" into the next-up brief's Uncommitted line, outside the Done-last section the check skips. The facts register's row on the close's race also still cited #163.
-- **Caught at:** running the docs tests before reporting: `test_every_work_dependency_names_a_backlog_row` failed on #163; both places are fixed.
-- **Kind:** process.
-- **Pattern:** said-without-checking.
-- **Guard:** `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it.
-- **Takeaway:** a row that leaves the backlog is searched for (`grep '#NNN'` over `docs/`) in the same step, the facts register included, which the check doesn't read.
-
-### M-400, 2026-12-08: Backlog #123 stayed open after ADR-0110 answered it
-
-- **What happened:** ADR-0110 made `fresh_down_distance` treat a NaN or infinite down range as missing, which was #123's own option, but the row stayed in the decision backlog.
-- **Caught at:** reading the backlog to scope Airworthy; the row is now removed.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** none cheap: `/decide` and `CLAUDE.md` already say a decided question leaves the backlog, but this one was decided by a review fix.
-- **Takeaway:** a fix folded into an ADR also closes any backlog row about the same value.
-
-### M-399, 2026-12-08: Both of ADR-0113's build commits carried another session's link in their trailer
-
-- **What happened:** the two commits copied the `Claude-Session` trailer from `260c6a8`, the commit this session brought in from the session that wrote ADR-0113, instead of this session's own link from the attribution reminder.
-- **Caught at:** reading the commits' log before pushing; the messages were fixed before the push.
-- **Kind:** process.
-- **Pattern:** said-without-checking.
-- **Guard:** none needed: the commit trailers come from the session's attribution reminder, never from an earlier commit.
-- **Takeaway:** a value that names this session comes from this session.
 
 ### M-397, 2026-12-08: The rescue landing's time-limit test checked 0.05 s past the limit, in the commit that moved another test to 0.01 s for that reason
 
@@ -1207,15 +1016,6 @@ times so far).
 - **Guard:** ADR-0108's plant and duplicate check.
 - **Takeaway:** a test list's "no other test reaches it" depends on how the new code will be called: decide that before writing the list. Not a code-review takeaway, so no step on the escalation ladder.
 
-### M-387, 2026-12-07: A Python edit script wrote Windows line endings into four records again
-
-- **What happened:** recording ADR-0112, Claude's edit script used `read_text`/`write_text`, which on Windows write CRLF, in the backlog, the ADR index, the review queue and ADR-0041, against M-380's takeaway from the same day.
-- **Caught at:** git's line-ending warnings on the next `git diff --stat`; turned back to LF with `sed` and checked with `git ls-files --eol`, before any commit.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** working rule 11; `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** the fifth slip past this guard (M-256, M-278, M-368, M-375, M-380). A takeaway here doesn't reach the next edit script, since this log isn't read before writing one; Joe added working rule 11 to `CLAUDE.md`, which every work session reads (2026-12-07). Not a code-review takeaway, so no step on the escalation ladder.
-
 ### M-386, 2026-12-07: A take-off didn't end the ignored-estimate-reset streak, so a later flight's refusal went unlogged
 
 - **What happened:** `reset_estimate()`'s once-per-streak warning ended its streak only when a reset went through. The hover streak also ends at each take-off; this one didn't, so a reset ignored just after a second take-off logged nothing when no reset went through between flights (ADR-0020's "never hide a failure"). Older code, from ADR-0054.
@@ -1224,24 +1024,6 @@ times so far).
 - **Pattern:** leftover-state.
 - **Guard:** REVIEW.md Q-18, which now names this entry; the new test.
 - **Takeaway:** a streak whose condition comes back with each flight ends at each take-off. The pattern is past its third entry; no cheap mechanism finds a path that should end a streak, so Q-18 stays.
-
-### M-384, 2026-12-07: The next-up brief said the review queue was empty after this session added ADR-0111's decisions
-
-- **What happened:** the session that logged M-383 added ADR-0111's two decisions to the review queue and left the brief's "Review queue: empty" line, the same stale-status-line slip.
-- **Caught at:** `/code-review` in ADR-0111's project review; fixed before commit.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** the brief's "Keep it current" rule.
-- **Takeaway:** a records step ends by re-reading the brief's status lines: last commit, uncommitted, the review queue. Not a code-review takeaway, so no step on the escalation ladder.
-
-### M-383, 2026-12-07: The next-up brief kept a stale last commit and "nothing uncommitted", and named pull request #38 as a bare number
-
-- **What happened:** the records for opening pull request #38 updated the brief's "In progress" and "Last reviewed" but left "Last commit" at `13ca247` and "Uncommitted: nothing" while three records files were uncommitted, and wrote "pull requests #37 and #38", which reads #38 as a backlog row.
-- **Caught at:** the next work session: `tests/docs/test_work_dependencies.py` failed on the bare #38, and reading the diff showed the stale lines. Fixed before any commit.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** the brief's "Keep it current" rule; `tests/docs/test_work_dependencies.py` for the bare number.
-- **Takeaway:** a records edit to the brief also updates its "Last commit" and "Uncommitted" lines. Not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-382, 2026-12-07: Recommended a `streak.py` in the Crazyflie adapter against ADR-0100's helpers-module rule
 
@@ -1260,15 +1042,6 @@ times so far).
 - **Pattern:** said-without-checking.
 - **Guard:** working rule 2 (read the code, not an old count of it).
 - **Takeaway:** a count from an old draft is checked against the code before it's said. Not a code-review takeaway, so no step on the escalation ladder.
-
-### M-380, 2026-12-07: A Python edit script wrote Windows line endings into eight files again
-
-- **What happened:** the review fixes for ADR-0110 used `read_text`/`write_text`, which on Windows write CRLF, in six tracked files and the two new ones.
-- **Caught at:** git's line-ending warnings on the next `git diff`; fixed with `sed` before the tests ran, and the later edits read and wrote bytes.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** the fourth slip past this guard (M-256, M-278, M-368, M-375): every edit script here reads and writes bytes. Not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-379, 2026-12-07: The missing-value table's test used a term not in the glossary and named locals by their kind
 
@@ -1306,15 +1079,6 @@ times so far).
 - **Guard:** `fresh_down_distance()` drops a non-finite distance for all the take-off and landing code, and `test_anything_but_a_fresh_distance_is_no_reading` has NaN and infinite cases (ADR-0110).
 - **Takeaway:** a fix for a comparison that lets a non-finite value through searches every reader of that value for the same comparison. REVIEW.md Q-14 now names this entry.
 
-### M-375, 2026-12-07: The plant script's restore wrote Windows line endings into two source files and a test file
-
-- **What happened:** #182's plant script read and wrote each planted file with `read_text`/`write_text`, which on Windows write CRLF, so its restore left `snapshot.py` and `safety_layer.py` with Windows line endings; a one-off edit with `write_text` did the same to the new `tests/safety/test_missing_value_table.py`.
-- **Caught at:** `git status` right after the plant run showed `snapshot.py` changed; fixed before anything was committed, and the script now reads and writes bytes.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** a script that restores a file writes back its bytes, not its text.
-
 ### M-374, 2026-12-07: Two safety checks let a value that isn't finite through as safe
 
 - **What happened:** writing the missing-value table (#182) showed that the take-off rule's floor check read a NaN down range distance as the floor (`distance > limit` is false for NaN), the in-flight flow check passed a velocity uncertainty of −∞ (`not value < limit` is false for it), the take-off rule took +∞ as no flow and −∞ as flow, and the pre-check checked only the down range's age. `CLAUDE.md` and ADR-0030 say a value that isn't finite counts as missing. The Crazyflie adapter can't produce these values; the mock or a simulator can.
@@ -1333,51 +1097,6 @@ times so far).
 - **Guard:** working rule 2 (read a doc before quoting it).
 - **Takeaway:** a cost written for one option is checked again before it's put on another.
 
-### M-372, 2026-12-07: A commit went in with a docs test failing, its check piped through `tail`
-
-- **What happened:** committing #158's next-up brief, Claude ran `pytest ... | tail -1 && git add ... && git commit`. The pipeline's exit code is `tail`'s, so the commit (`a1bef78`) ran although `tests/docs/test_work_dependencies.py` failed on a `#158` the brief still named.
-- **Caught at:** the printed summary, right after; fixed in the next commit, before any push.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** none yet.
-- **Takeaway:** a command that commits only on green tests checks pytest's own exit code (`pytest -q; test $? -eq 0 && git commit`), never a piped one.
-
-### M-368, 2026-12-06: A Python edit script wrote Windows line endings into a test file again
-
-- **What happened:** moving `test_adapter_commands.py` onto the shared fake (#158), Claude's edit script saved it with `Path.write_text`, which on Windows writes CRLF.
-- **Caught at:** `tests/test_line_endings.py`, in the full run before any commit, the same work session.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** the guard worked as built. An edit script writes bytes, or passes `newline="\n"`.
-
-### M-367, 2026-12-06: A second work session wrote the next-up brief directly
-
-- **What happened:** grading explain-backs while another work session was building #158, Claude edited `docs/next-up.md` itself instead of leaving the edit in `drafts/`, without checking for a second session. The two sets of edits met as `None. - **E44**`.
-- **Caught at:** reading the diff before a commit, the same work session.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** none yet.
-- **Takeaway:** before writing a shared record, check for another live work session; uncommitted work this one didn't make is the sign.
-
-### M-366, 2026-12-06: A review-queue line pointed at the wrong class's `sleep_until`
-
-- **What happened:** recording #158's choices in `docs/review-queue.md`, Claude pointed the `ValueArrivesAtTheDeadlineClock` line at `test_adapter_connect.py:532`, the file's first `def sleep_until`, which is `BoundedSimClock`'s.
-- **Caught at:** printing those lines in the next command, the same work session; corrected to the class's line before anything read it.
-- **Kind:** process.
-- **Pattern:** said-without-checking.
-- **Guard:** none yet.
-- **Takeaway:** a `file:line` in a record is checked by reading that line, not taken from the first search match.
-
-### M-365, 2026-12-06: Test code with a `\n` escape sent through a Bash heredoc again, against M-256's guard
-
-- **What happened:** adding ADR-0106's scanner tests to `tests/architecture/test_import_rules.py`, Claude sent them through a Python script in a Bash heredoc. The `"\n"` in two lines came out as a real line break, so the file didn't parse; a second try through `python -c` failed the same way. The Edit tool fixed both lines.
-- **Caught at:** ruff, in the same step, before any test ran.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** M-256's guard, unchanged: code that holds a backslash escape is written with the editor tools, never sent through a heredoc.
-- **Takeaway:** the third slip past this guard (M-256, M-278), and the first that broke a file. Not a code-review takeaway, so no step on the escalation ladder.
-
 ### M-364, 2026-12-06: ADR-0106 put the fake beside "its only users" without searching the rest of `tests/`
 
 - **What happened:** recommending ADR-0106's location, Claude said only the tests in `tests/drone/crazyflie/` use the fake, and counted the forwarding properties' users as 83 lines in 4 files. It had searched that folder alone, and not every file in it. `tests/drone/test_commands_need_a_snapshot.py` and `tests/safety/test_failsafe_with_the_crazyflie_adapter.py` use them with bare mocks too, and the connect tests on 22 lines: 104 lines in 7 files. Joe chose the folder on that claim, and a fixture in that folder's `conftest.py` can't reach the other two.
@@ -1395,30 +1114,6 @@ times so far).
 - **Pattern:** recommendation.
 - **Guard:** none yet.
 - **Takeaway:** before writing an option's cost, ask whether a small change inside that option removes it, and size a change by the lines that change, not the files it touches.
-
-### M-362, 2026-12-06: ADR-0105's new names and comments said more than their code
-
-- **What happened:** building ADR-0105, Claude wrote:
-  - a Commands comment saying every command but the emergency stop decides from the snapshot, though the buzzer commands and `disarm()` don't read it;
-  - `NOT_COMMANDS` for a set that holds the emergency stop, which the glossary counts as a command;
-  - `_time_since_the_latest_snapshot` for the time since the snapshot the latest update was given;
-  - "a few milliseconds", which was never measured;
-  - "handed over", the word of the glossary's Hand-over, for something else;
-  - a seven-sentence docstring for `_land_at_disconnect`, against `CLAUDE.local.md`'s "a sentence or two".
-- **Caught at:** the project review of ADR-0105 (`/project-review` high, `fresh`), most of them by its fresh-context read, before any commit. Fixed: reworded or renamed, and the climb setpoint's edge case moved to a comment on its line.
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** the fresh-context read, and Q-38, Q-41 and Q-58.
-- **Takeaway:** before the review, read each new name and docstring as someone who has only the code and the glossary.
-
-### M-361, 2026-12-06: "Wait for touchdown" and "(proposed)" left after the rename and the glossary row
-
-- **What happened:** after `_land_and_wait_for_touchdown` became `_land_at_disconnect`, the old name "wait for touchdown" stayed in ADR-0105's Decision, its index row and two test docstrings. ADR-0105 also still called the glossary row *Landing at disconnect* proposed after Joe approved it and it was added.
-- **Caught at:** the project review of ADR-0105 (`/project-review` high, `fresh`), before any commit. Fixed: all five places.
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** Q-35 caught it in the project review.
-- **Takeaway:** after a rename, search the old name across `src/`, `tests/` and `docs/` before the review, not only the code.
 
 ### M-360, 2026-12-06: ADR-0105 said the landing at disconnect passes once a tick without reading its sleep
 
@@ -1458,7 +1153,7 @@ times so far).
 
 ### M-356, 2026-12-06: Python edits wrote Windows line endings again
 
-- **What happened:** recording ADR-0105, Claude edited four docs with `Path.read_text` and `write_text`, which write CRLF on Windows (M-353's pattern).
+- **What happened:** recording ADR-0105, Claude edited four docs with `Path.read_text` and `write_text`, which write CRLF on Windows.
 - **Caught at:** git's warning "CRLF will be replaced by LF" on the same command, before any commit. Turned back to LF and checked with `git ls-files --eol`.
 - **Kind:** environment.
 - **Pattern:** environment.
@@ -1472,18 +1167,8 @@ times so far).
 - **Caught at:** reading `REVIEW.md`'s tiers before the review's pull request. Joe chose to skip the read for this review; the packet says so.
 - **Kind:** process.
 - **Pattern:** how-I-work.
-- **Guard:** none yet: the skill's argument list says it, but nothing checks it.
+- **Guard:** accepted: the skill's argument list says it, but nothing checks it.
 - **Takeaway:** before a project review, check the touched paths' review tier for `fresh`.
-
-### M-353, 2026-12-05: Python edits wrote Windows line endings again, and a grep check called them unchanged
-
-- **What happened:** fixing the project review's findings, Claude edited fourteen files with `Path.write_text` (M-341's pattern), then counted carriage returns with grep in Git Bash (M-346's pattern) and said the files had been CRLF before.
-- **Caught at:** `git ls-files --eol`, the same work session, before any commit. Turned back to LF.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** write bytes or `newline="
-"`, and check endings with `git ls-files --eol`.
 
 ### M-352, 2026-12-05: The clock fitness function didn't say it sees only direct reads
 
@@ -1502,15 +1187,6 @@ times so far).
 - **Pattern:** how-I-work.
 - **Guard:** REVIEW.md Q-46.
 - **Takeaway:** name the constant, not its value.
-
-### M-350, 2026-12-05: Three terms not in the glossary, and "readers" with two meanings
-
-- **What happened:** building ADR-0104, Claude wrote "landing loop", "the run from connect" and "kept snapshot" in docstrings, tests and the ADR without proposing them, and named a test "two readers" (methods) beside a list and an ADR that say "three readers" (callers).
-- **Caught at:** the project review of ADR-0104 (`/project-review` high), before any commit. Fixed: reworded into existing terms, and the test renamed "two reading methods".
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** working rule 6; REVIEW.md Q-38.
-- **Takeaway:** a phrase used as a name in more than one file is a term: check the glossary.
 
 ### M-349, 2026-12-05: ADR-0104's new command rule left ARCHITECTURE.md's tick-step row and ADR-0008's status line behind
 
@@ -1539,24 +1215,6 @@ times so far).
 - **Guard:** `test_shutdown_that_confirms_touchdown_on_its_first_pass_stops_the_motors_once`.
 - **Takeaway:** when a step runs before a command, check what it may already have done.
 
-### M-346, 2026-12-05: Claude said four edited files had Windows line endings, from a check that counts every line
-
-- **What happened:** after editing four records, Claude counted carriage returns with `grep -c $'\r'` in Git Bash and told me every line in them now ended in CRLF. The carriage return never reaches grep there, so the check counts every line of any file: read as bytes, none of the 41 changed files had one, and `git ls-files --eol` said LF.
-- **Caught at:** the next step, before anything was changed.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `git ls-files --eol` (its `w/` column) or a byte count for line endings, not grep in Git Bash; M-330's `.gitattributes` keeps CRLF out of commits anyway.
-- **Takeaway:** a check that flags every file is more likely broken than right, so try it on a file whose answer is known.
-
-### M-345, 2026-12-05: M-341's guard and takeaway had a line break inside their code
-
-- **What happened:** M-341, logged earlier the same day, had a real line break where `\n` belonged in `newline="\n"`, in its guard and its takeaway, so the index row's guard stopped at `newline="`.
-- **Caught at:** logging the entry above, before any commit. Fixed.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** none yet: how the escape became a line break wasn't found.
-- **Takeaway:** after a script writes a backslash into a doc, read that line back.
-
 ### M-344, 2026-12-05: Six times moved to the snapshot had tests that couldn't tell them from the clock
 
 - **What happened:** building ADR-0104, Claude moved six times to the snapshot's (the take-off's run of the take-off block, the low-light check's age, `arm()`'s logged age, and the mock update's setpoint timeout, final descent start and level setpoint stamp), but every test took its snapshot at the clock's own time, so a clock read planted back in failed no test. The lost-link log's "may be flying" with no snapshot yet had no test either.
@@ -1565,24 +1223,6 @@ times so far).
 - **Pattern:** weak-test.
 - **Guard:** `test_the_drone_package_reads_the_clock_only_where_listed` in `tests/architecture/test_snapshot_rules.py` (ADR-0104), and the work-time tests (`WORK_TIME`).
 - **Takeaway:** a test that takes its snapshot at the clock's own time can't tell the two times apart, so move the clock on between them.
-
-### M-343, 2026-12-05: The next-up brief named removed backlog rows, and a docs test failed
-
-- **What happened:** recording ADR-0104, Claude wrote "backlog #66 and #177 out" in the brief's header, where `#N` must name a row that exists, then called the brief current without running the docs tests. `test_every_work_dependency_names_a_backlog_row` failed.
-- **Caught at:** a test run in another work session, and the wrap-up, before any commit. Reworded.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** `tests/docs/test_work_dependencies.py`; run `tests/docs` after editing the records.
-- **Takeaway:** records have tests too, so "the brief is current" needs them run.
-
-### M-341, 2026-12-05: Python edit scripts wrote Windows line endings into twelve files again
-
-- **What happened:** recording ADR-0104, Claude edited docs with `Path.write_text`, which on Windows turns every newline into CRLF, the pattern of M-330.
-- **Caught at:** git's CRLF warnings, before any commit. Turned back to LF.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** on Windows, write text with `newline="\n"`.
 
 ### M-340, 2026-12-05: ADR-0104's options said times from the snapshot end "up to one tick (about 50 ms)" early
 
@@ -1611,24 +1251,6 @@ times so far).
 - **Guard:** the project-tour skill's screenshot step.
 - **Takeaway:** prefix the class names of a new figure.
 
-### M-337, 2026-12-04: A shell command that waited for input
-
-- **What happened:** writing two scratch files in one Bash call, Claude left a `cat >` with no heredoc in front of the real one. It waited on stdin until the 2-minute time limit, and nothing was written.
-- **Caught at:** the time limit. Stopped, and redone with the Write tool.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** none yet.
-- **Takeaway:** write a file of more than a few lines with the Write tool.
-
-### M-335, 2026-12-04: Shared records written while another work session held them, again
-
-- **What happened:** adding the explain-back rule, Claude edited the next-up brief and the mistakes log (an entry, numbered with `mistakes_log.py write`) without asking whether another work session held them. Both files already had uncommitted changes from today when the session started. Joe was working in another session. Nothing was lost: the files' last changes were Claude's own, so they were undone and the edits moved to `drafts/2026-12-04-explain-back-rule-records.md`.
-- **Caught at:** Joe's answer to a question about ADR-0102, that he was working in another session.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** none yet.
-- **Takeaway:** the second time (M-167), so the ladder's second step: a helper. Proposed to Joe: before a work session edits a shared record, it asks whether another work session is open when `git status` shows uncommitted changes to any of them at its start.
-
 ### M-334, 2026-12-04: ADR-0102 gave a wrong reason for `connect()`'s check coming before the `try`
 
 - **What happened:** ADR-0102, the comment above the check in the Crazyflie adapter's `connect()` and E35's notes say a check inside the `try` would raise into its cleanup, which would close the open link. But `_build_parts()` runs before the `try` and replaces `self._link` with a new, unopened link part: a check there never raises, a second link opens, and the first is orphaned. The cleanup would close only the new link.
@@ -1638,15 +1260,6 @@ times so far).
 - **Guard:** working rule 2.
 - **Takeaway:** a reason why lines must come in an order is a claim about the code: trace what each earlier line changes, here which object `self._link` names.
 
-### M-333, 2026-12-04: A bug-planting script wrote Windows line endings again, against M-330's takeaway
-
-- **What happened:** planting bugs for ADR-0101, the script used `read_text` and `write_text`, though M-330's takeaway the day before said to read and write bytes. `safety_layer.py` came out CRLF, and the script's "restored: True" compared text, which can't see line endings.
-- **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`, before the project review. Converted back to LF; `git ls-files --eol` shows `w/lf`.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** the third time for a planting script (M-169, M-265, M-330), so the ladder's third step: a machine check. A test that fails when a tracked text file's working copy has CRLF would catch it at the planting run's own test pass. Proposed to Joe, who chose no mechanism (2026-12-04): it stays a rule, and a planting script reads and writes bytes.
-
 ### M-332, 2026-12-04: A suggested docstring wording that was wrong after a failed `connect()`
 
 - **What happened:** asked what the drone interface's `connect()` docstring meant, Claude suggested "Raises `RuntimeError` if called again before `disconnect()`", without reading the adapter. A `connect()` that fails closes its own link, so calling it again needs no `disconnect()`. Joe quoted the suggestion in a comment on pull request #33. The line committed says the link of an earlier `connect()` is still open.
@@ -1655,24 +1268,6 @@ times so far).
 - **Pattern:** said-without-checking.
 - **Guard:** working rule 2.
 - **Takeaway:** a suggested rewording is a claim about the code, so read the code before offering it.
-
-### M-331, 2026-12-03: Pushed a commit that fails its tests, because a pipe hid the failure
-
-- **What happened:** the records commit for pull request #33 (`fbcb16e`) said "after #32", which the work-dependency test reads as a backlog row. The command ran the docs tests through `| tail -1`, which returns the pipe's status, not pytest's, so the `&&` chain went on to commit, push `main` and create the review branch. Fixed in `3b81729`; the review branch was deleted and created again at it before the pull request opened.
-- **Caught at:** the test output printed by the same command, right after the push.
-- **Kind:** process.
-- **Pattern:** how-I-work.
-- **Guard:** working rule 10; the fix's command checks pytest's own exit status before it commits or pushes.
-- **Takeaway:** the second push of a failing commit (M-306), so the step is a helper: a pre-push hook that runs the tests and refuses the push when they fail. Proposed to Joe.
-
-### M-330, 2026-12-03: A bug-planting script wrote Windows line endings into three files again
-
-- **What happened:** planting bugs for ADR-0102 and ADR-0103, the script used `read_text` and `write_text`, which write CRLF on Windows. `adapter.py`, `mock_adapter.py` and `docs/decision-backlog.md` came out CRLF: M-319's mistake, the same day, by another script.
-- **Caught at:** git's warning "CRLF will be replaced by LF" on the next `git diff`. Converted back to LF and checked for no `\r`.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** the second time, so the step is a helper: a bug-planting script reads and writes bytes (`read_bytes`, `write_bytes`), never text.
 
 ### M-328, 2026-12-03: A drafted review reply put a wait in `connect()` that is in `disconnect()`
 
@@ -1690,15 +1285,6 @@ times so far).
 - **Pattern:** said-without-checking.
 - **Guard:** the flag is read and set on `CrazyflieLink` by name, in a static method.
 - **Takeaway:** in a class method, `cls` is whichever class the call came through; a flag meant to be shared names its class.
-
-### M-326, 2026-12-03: New names, docstrings and comments broke the rules written that morning
-
-- **What happened:** the day's coding-style rules said a bool reads as a yes-or-no question and a name says what its function does, and a term needs proposing before use. The new code still had `yes_or_no(flag: bool)`; `_reset_the_estimate_at_connect`, which also replaces the whole telemetry buffer; a docstring that copied `BATTERY_PERIOD_MS`'s value; "airborne", "battery block" and "take-off rule", none in the glossary; and docstrings a fresh reader couldn't follow, among them `go_to_relative`'s, which lost what `linear` does.
-- **Caught at:** the project review's fresh read and finders, the same day.
-- **Kind:** communication.
-- **Pattern:** vocabulary.
-- **Guard:** the project review's fresh read (step 7), which caught them. The code now uses `is_yes`, `_reset_the_estimate_and_the_telemetry_buffer` and glossary terms, and *Usable down range* goes to Joe as a glossary proposal.
-- **Takeaway:** rules written during a task apply to the code written in it: reread the new names against them before the review.
 
 ### M-325, 2026-12-03: The timestamp's docstring cited a facts row that says the unit isn't checked
 
@@ -1754,24 +1340,6 @@ times so far).
 - **Guard:** `test_without_a_position_estimate_the_landing_approach_still_goes_at_its_own_speed` and `test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed`, each the only test its planted bug fails. The last-resort time is worked out where it's sent, so a test can patch its speed.
 - **Takeaway:** weak-test is past its third entry, and bug planting (Q-53) is its mechanism: plant at every line that reads a constant, not once per constant.
 
-### M-319, 2026-12-03: A script wrote Windows line endings into eight files the repository keeps in LF
-
-- **What happened:** removing the placeholder headers, I took every working file to be CRLF and had the script write `newline="\r\n"`. `.gitattributes` says `* text=auto eol=lf`, so the working tree is LF, and the eight files the script touched came out CRLF. Git converts them when it adds them, so no commit would have carried it.
-- **Caught at:** the project review's scope step the same day, from git's warning "CRLF will be replaced by LF the next time Git touches it". Converted back to LF.
-- **Kind:** environment.
-- **Pattern:** environment.
-- **Guard:** `tests/test_line_endings.py` fails on CRLF in the working tree (2026-12-06).
-- **Takeaway:** a script that rewrites files writes back the line endings it read (open with `newline=""`), and `.gitattributes` is read before saying what Windows does to a file.
-
-### M-318, 2026-12-03: Backlog #158 waited on the transcript cut, built five days before
-
-- **What happened:** moving #158 after the snapshot revision, I rewrote its Needed-by as "After the snapshot revision (#177) and the transcript cut (#165)", reading the old "Due: the transcripts are cut" as a step still to come. `8a9bc95` built the cut on 2026-11-28, and #165 left the backlog then.
-- **Caught at:** the full checks the same day: `test_every_work_dependency_names_a_backlog_row` failed on #165.
-- **Kind:** process.
-- **Pattern:** said-without-checking.
-- **Guard:** `tests/docs/test_work_dependencies.py` (ADR-0091), which caught it.
-- **Takeaway:** said-without-checking is past its third entry, and for backlog citations the work-dependency test is its mechanism; it caught this before a commit. A Needed-by that says "Due" means its condition is met.
-
 ### M-317, 2026-12-03: Equal speed constants left the final descent's speed test unable to tell them apart
 
 - **What happened:** ADR-0099 gave the high-level final descent `FINAL_DESCENT_SPEED`, the same 0.3 m/s as `VERTICAL_SPEED`, and its test, renamed "...at the final descent speed", checked the move against `FINAL_DESCENT_SPEED`. A planted `VERTICAL_SPEED` in the move passed every test. Any swap among the three 0.3 m/s constants would have, once the landing approach got its own.
@@ -1780,15 +1348,6 @@ times so far).
 - **Pattern:** weak-test.
 - **Guard:** the four tests that set one speed constant to a value unlike the others, in `tests/drone/crazyflie/test_adapter_landing.py` and `tests/drone/crazyflie/test_adapter_take_off.py`; each is the only test a swap of its constant fails.
 - **Takeaway:** weak-test is past its third entry, and bug planting (Q-53) is its mechanism: a test can't tell two constants apart while they're equal, so it sets the one it checks to a value no other has.
-
-### M-316, 2026-12-03: Backlog #30 asked to rename a function removed a month before
-
-- **What happened:** #30's ride-along (decided 2026-11-03) listed `_finish_landing` for a rename. `9deb5a4` removed the function on 2026-11-07, and the row kept naming it until 2026-12-03.
-- **Caught at:** updating #30 after `_settle_whether_the_drone_is_flying` was split.
-- **Kind:** process.
-- **Pattern:** records-ahead-of-code.
-- **Guard:** none yet.
-- **Takeaway:** a change that removes or renames a function searches the backlog for its name too; Q-35's search names the code, the glossary and the ADRs, not the backlog.
 
 ### M-315, 2026-12-03: The failed-down-sensor test passed with a time limit three times too long
 
