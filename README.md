@@ -201,6 +201,7 @@ docs/
   catch-the-bird.md # the rules of the second game
   glossary.md       # the project's shared vocabulary
   coding-style.md   # conventions the tools can't check
+  choosing-what-to-test.md  # what makes a test worth having (advice, not a rule)
   decisions/        # Architecture Decision Records (ADRs)
   decision-backlog.md  # open design questions, in order of need
   field-testing/    # real-world test process, test logs and session docs

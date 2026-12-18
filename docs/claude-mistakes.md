@@ -73,20 +73,20 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 33 | 123 |
+| communication | 33 | 126 |
 | testing | 5 | 57 |
 | process | 14 | 83 |
-| **Total** | **80** | **364** |
+| **Total** | **80** | **367** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 101 |
+| said-without-checking | 103 |
 | how-I-work | 73 |
 | records-ahead-of-code | 54 |
 | weak-test | 46 |
-| vocabulary | 42 |
+| vocabulary | 43 |
 | environment | 25 |
 | recommendation | 21 |
 | message-misstates-outcome | 21 |
@@ -112,9 +112,12 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
-| M-444 | 2026-12-18 | A commit went out holding only a deleted golden file, and failed continuous integration | process | said-without-checking | CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it |
-| M-443 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | process | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
-| M-442 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
+| M-447 | 2026-12-18 | A commit went out holding only a deleted golden file, and failed continuous integration | process | said-without-checking | CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it |
+| M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | process | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
+| M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
+| M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
+| M-443 | 2026-12-17 | The testing guideline credited ADR-0076 for the sim clock | communication | said-without-checking | working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value |
+| M-442 | 2026-12-17 | The testing guideline used "contract test" and "invariant" with no glossary rows | communication | vocabulary | Q-38 |
 | M-441 | 2026-12-15 | The fake drone divided by a move's duration without checking it | design | weak-test | Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0 |
 | M-440 | 2026-12-15 | The fake drone stayed inside the mock adapter's file, though the split tests pointed out | design | how-I-work | Q-61 |
 | M-439 | 2026-12-15 | The fake drone had no glossary row | communication | vocabulary | Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone |
@@ -562,7 +565,7 @@ times so far).
 
 ## Mistakes I had to point out
 
-### M-442, 2026-12-17: ADR-0121's build came with 44 tests, most of them pass-throughs and internals
+### M-445, 2026-12-17: ADR-0121's build came with 44 tests, most of them pass-throughs and internals
 
 - **What happened:** pull request #73's build of ADR-0121 listed 44 tests, one per event path, adapter, program and converter case. Joe called it far too many. Judged by his chapter 5 guide, "Choosing what to test" (contracts at boundaries, parametrized invariants, costly decisions; skip internals, pass-throughs and what's already caught), 11 were worth keeping, and bug planting cut one more as a duplicate.
 - **Caught at:** Joe's reply to the test list, 2026-12-17.
@@ -798,7 +801,7 @@ times so far).
 
 ## Mistakes Claude caught itself
 
-### M-444, 2026-12-18: A commit went out holding only a deleted golden file, and failed continuous integration
+### M-447, 2026-12-18: A commit went out holding only a deleted golden file, and failed continuous integration
 
 - **What happened:** pushing ADR-0121's build to pull request #73, a failed `git rev-parse` ended a command chain before `git add -A`, so commit `76b16f7` held only the version 2 golden file's deletion (staged earlier) under a message describing the whole build. It was pushed and failed continuous integration. `a86dd86` added the rest, and continuous integration passed. The branch is shared, so `76b16f7` stays as it is.
 - **Caught at:** continuous integration on `76b16f7`, 2026-12-18.
@@ -807,7 +810,7 @@ times so far).
 - **Guard:** CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it.
 - **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
-### M-443, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
+### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
 
 - **What happened:** building ADR-0121 for pull request #73, the tests were written along with the code, and the list went to Joe afterwards. ADR-0108 has him approve the list first. Reported with the list; the tests were then rewritten to the list he approved.
 - **Caught at:** writing the test list for Joe, 2026-12-17.
@@ -815,6 +818,33 @@ times so far).
 - **Pattern:** how-I-work.
 - **Guard:** ADR-0108: the test list, then Joe's yes, then the tests.
 - **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-444, 2026-12-17: The testing guideline's project review called the unplug probe a bench test, not a field test
+
+- **What happened:** the project review of pull request #76 said the guideline's unplugged-radio example came from a bench test, not a field test, and suggested relabeling its column. The glossary lists Bench as a field test, and the unplug probe was Airworthy 1's Bench test. Joe approved the fix on that claim; it wasn't made.
+- **Caught at:** checking ADR-0119 and the test log before making the fix.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 6: before naming something, check the glossary.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-443, 2026-12-17: The testing guideline credited ADR-0076 for the sim clock
+
+- **What happened:** pull request #76's `docs/choosing-what-to-test.md` said "The sim clock exists for this (ADR-0076)". ADR-0009 made the sim clock; ADR-0076 put the program tests on it. It also quoted the sim time limit's 120 s, against Q-46.
+- **Caught at:** the project review of pull request #76.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-442, 2026-12-17: The testing guideline used "contract test" and "invariant" with no glossary rows
+
+- **What happened:** pull request #76's `docs/choosing-what-to-test.md` used both terms in a project sense without proposing rows, against CLAUDE.md's rule to propose a term before using it. The review's own fix then named "costly decision" as a kind, and Joe asked for it to be defined too.
+- **Caught at:** the project review of pull request #76 (Q-38); the third term by Joe's question.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-38. No mechanism is cheap for terms in a doc, so the question stays.
+- **Takeaway:** a new doc's terms get the same glossary check as code's.
 
 ### M-438, 2026-12-14: The proposed ADR-0118 said a relative move starts from the target of a move under way
 
