@@ -29,8 +29,9 @@ Nothing.
 
 ## Next three
 
-1. Joe runs the version 2 converter on the recordings folder, on the laptop
-   (ADR-0121): `.venv\Scripts\python tools\convert_recordings_v2_to_v3.py recordings`.
+1. Joe runs the version 2 converter on the recordings folder and its mock
+   runs (ADR-0121):
+   `.venv\Scripts\python tools\convert_recordings_v2_to_v3.py recordings recordings\mock-runs`.
    The Nov 26 recording is format version 1, so it's left as it is and the
    run ends with status 1 for it.
 2. #30, building ADR-0123: move-to mode's speed envelope, which Fetch's

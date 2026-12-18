@@ -288,3 +288,13 @@ it was found.
   valid input, handle it before the division and say what it means. Found in
   the fake drone's high-level move, which divided by its duration unchecked
   (Joe, 2026-12-15).
+- **Two assignments on one line through a tuple.** `events, self._events =
+  tuple(self._events), []` does two separate things in one statement, and
+  the reader has to pair each name with its value by position. Write one
+  assignment per line: `events = tuple(self._events)`, then
+  `self._events = []`. Unpacking a tuple a function returns
+  (`low, high = bounds()`) and a swap (`a, b = b, a`) stay on one line,
+  since there the parts belong together. The C++ Core Guidelines give the
+  same advice for declarations (ES.10, one declaration per statement).
+  Found in the take-off and landing adapter's `drain_events()` (Joe,
+  2026-12-18).
