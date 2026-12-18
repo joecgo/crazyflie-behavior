@@ -5,7 +5,7 @@ an ADR ([ADR-0092](../docs/decisions/0092-cited-analysis-scripts-are-committed-t
 Exploring happens in `drafts/<session>/`; a script comes here in the same
 change as the doc that cites it.
 
-- A script reads only committed recordings (`recordings/*.jsonl.gz`), through
+- A script reads only committed recordings (`recordings/`), through
   `read_recording`. It never reads a text log or touches the drone.
 - Fitness functions: `src/` never imports this folder, and nothing here
   imports cflib.

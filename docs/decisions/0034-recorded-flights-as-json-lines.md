@@ -1,8 +1,8 @@
 # 0034: A recording is one JSON Lines file per run; chosen ones are committed compressed
 
-- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it. Amended 2026-12-11: a reader refuses any format version but its own (see "Amendment, 2026-12-11"). Closes backlog #150.
+- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it. Amended 2026-12-11: a reader refuses any format version but its own (see "Amendment, 2026-12-11"). Amended 2026-12-18: `recordings/` is committed, no longer git-ignored (see "Amendment, 2026-12-18"). Closes backlog #150.
 - **Date:** 2026-11-01
-- **Origin:** AI recommendation accepted. On 2026-12-11, refusing older versions, and recording it as an amendment here: mine.
+- **Origin:** AI recommendation accepted. On 2026-12-11, refusing older versions, and recording it as an amendment here: mine. On 2026-12-18, committing the recordings folder: mine.
 
 ## Context
 
@@ -56,3 +56,21 @@ Option B, with a git-ignored folder.
   found.
 - **An old recording is converted only if a replay test needs it,** the same
   pattern as ADR-0087's old logs.
+
+## Amendment, 2026-12-18
+
+Joe's decision, in his words: "make a change to commit the recordings folder
+(no longer git ignore)". It replaces "chosen ones are committed compressed"
+and the git-ignored folder above.
+
+- **`recordings/` is no longer git-ignored.** Its recordings are committed,
+  not only chosen ones. The real flights are field-test evidence worth
+  keeping, and the six from 2026-12-15 are about 1.9 MB as written (about
+  205 KB with gzip).
+- **Compressing is no longer required.** The reader reads `.jsonl` and
+  `.jsonl.gz` (ADR-0092), so a recording can be committed as the program
+  wrote it.
+- **Pitfall:** a mock run from the repository root also writes to
+  `recordings/`, so it shows as a new file next to the real flights. Tests
+  that run a program change to a temporary folder first, so they don't.
+- Still no Git LFS.

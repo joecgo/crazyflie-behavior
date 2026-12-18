@@ -579,7 +579,7 @@ def _parse_line(line: str) -> dict[str, object]:
 
 
 def _read_text(path: Path) -> str:
-    """A recording's text, through gzip for a path ending `.gz`: committed recordings are compressed (ADR-0034).
+    """A recording's text, through gzip for a path ending `.gz`: a committed recording may be compressed (ADR-0034).
 
     A damaged or cut-off compressed file raises ValueError, like any bad recording.
     """

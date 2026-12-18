@@ -38,8 +38,8 @@ logger = logging.getLogger(__name__)
 LOG_DIRECTORY = Path("logs")
 """Where each run's log file goes, relative to the working directory (git-ignored)."""
 RECORDING_DIRECTORY = Path("recordings")
-"""Where each run's recording goes, relative to the working directory (ADR-0034). Git ignores all but the
-compressed ones committed."""
+"""Where each run's recording goes, relative to the working directory (ADR-0034). The folder is committed
+(ADR-0034, amended 2026-12-18)."""
 
 EXIT_OK = 0
 EXIT_ERROR = 1

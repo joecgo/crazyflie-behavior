@@ -213,7 +213,7 @@ when it shouldn't have), no more flights that session. Write it up first.
 
 ## Recordings
 
-Each run writes one *recording* (JSON Lines) to the git-ignored `recordings/`
-folder. Recordings worth keeping, for replay tests and as field-test evidence,
-are committed compressed, without Git LFS
-([ADR-0034](../decisions/0034-recorded-flights-as-json-lines.md)).
+Each run writes one *recording* (JSON Lines) to the `recordings/` folder,
+which is committed, without Git LFS, for replay tests and as field-test
+evidence ([ADR-0034](../decisions/0034-recorded-flights-as-json-lines.md),
+amended 2026-12-18). A mock run from the repository root writes there too.

@@ -61,7 +61,8 @@ Logs are long, and every step re-reads the conversation.
      new script to `analysis/`, marking those a committed doc cites. One
      kept out is cited as `drafts/` (not in the repository) (ADR-0092).
      A committed script reads only committed recordings: commit each one it
-     reads, compressed as `recordings/<name>.jsonl.gz`, in the same change.
+     reads, from `recordings/`, in the same change (ADR-0034, amended
+     2026-12-18).
    - Run with `.venv\Scripts\python`. Each script's docstring names what it
      computes, its logs and its time base (such as seconds from the take-off
      send, drone clock), as `drafts/ff5/ff5.py` does.
