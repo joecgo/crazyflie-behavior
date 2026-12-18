@@ -17,9 +17,8 @@ time limits: arming too slowly ends it at once, and a take-off that doesn't
 reach the height asks to land, then goes on from the landing as after a hover.
 After any other failure, the safety layer's flight end lands the drone. Every
 failure is logged as an error with its reason, and the test ends failed once
-it's done. A test the flight end interrupted failed too, as when the safety
-layer or a stop request cut the hover short, unless its own landing was over
-with no failure before it (ADR-0062, ADR-0122).
+it's done. A test the flight end interrupted failed too, at any step: the safety
+layer or a stop request cut it short (ADR-0062, ADR-0122).
 """
 
 import logging
@@ -153,15 +152,6 @@ class HoverTest(Behavior):
         """The index of the latest note approved."""
         self._has_failed = False
         """By its own rules: a refused request or a time limit."""
-        self._has_own_landing_ended_without_failing = False
-
-    @property
-    def has_own_landing_ended_without_failing(self) -> bool:
-        """Whether its own landing is over, with no failure before it: during the landing, a snapshot's
-        `may_be_flying` turned false. The drone status says not flying only later, long enough for a failed safety
-        pre-check to end the run while the test still runs; the test is interrupted then, and passed (ADR-0062,
-        ADR-0122)."""
-        return self._has_own_landing_ended_without_failing
 
     def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         status = snapshot.drone_status
@@ -205,8 +195,6 @@ class HoverTest(Behavior):
                     logger.info("Hover test: hovered %g s. Landing.", self._hover_duration)
                     self._land(ask_safety_layer, now)
             case _Step.LANDING:
-                if not snapshot.may_be_flying and not self._has_failed:
-                    self._has_own_landing_ended_without_failing = True
                 if not status.value.is_flying:
                     if self._should_chirp:
                         logger.info("Hover test: landed. Chirping in %g s", self._tuning.landed_chirp_delay)

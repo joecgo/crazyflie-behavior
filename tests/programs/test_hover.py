@@ -157,7 +157,7 @@ def test_a_stop_request_during_charge_leaves_no_tone_playing(
 
     exit_code = main(["--set", "hover_test.hover_duration=0.1", "--chirp"], clock=sim_clock)
 
-    assert exit_code == 0  # the hover test had landed
+    assert exit_code == 1  # interrupted, though the hover test had landed (ADR-0122)
     (drone,) = drones
     assert drone.tone_pitches == [pytest.approx(compute_note_pitch("G", 4))]
     assert drone.playing_tone is None

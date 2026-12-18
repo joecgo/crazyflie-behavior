@@ -172,45 +172,6 @@ def test_it_succeeds_once_the_drone_reports_it_landed() -> None:
     assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height), Land()]
 
 
-def test_its_own_landing_ends_once_the_drone_may_no_longer_be_flying() -> None:
-    """The safety layer or a stop request ends the run without ticking it again: a hover cut short
-    at any step has failed. The drone status says landed only later, so it isn't waited for (ADR-0062)."""
-    safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
-    has_ended_before_any_tick = hover_test.has_own_landing_ended_without_failing
-    has_ended_after_each_tick: list[bool] = []
-
-    for time, status, height, may_be_flying in [
-        (0.0, ON_THE_FLOOR, 0.0, False),  # arms
-        (0.25, ARMED, 0.0, False),  # takes off
-        (0.5, FLYING, HOVER_TEST_TUNING.take_off_height, True),  # hovers
-        (0.5 + HOVER_DURATION, FLYING, HOVER_TEST_TUNING.take_off_height, True),  # lands
-        (2.75, FLYING, 0.25, True),  # still landing
-        (3.0, FLYING, 0.0, False),  # touchdown: the motors are stopped, the status still says flying
-    ]:
-        hover_test.tick(replace(snapshot(time, status, height), may_be_flying=may_be_flying), safety_layer)
-        has_ended_after_each_tick.append(hover_test.has_own_landing_ended_without_failing)
-
-    assert not has_ended_before_any_tick
-    assert has_ended_after_each_tick == [False, False, False, False, False, True]
-    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height), Land()]
-
-
-def test_the_drone_may_no_longer_be_flying_before_its_own_landing_is_no_landing() -> None:
-    """Only its own landing counts (ADR-0062)."""
-    safety_layer = SafetyLayerStandIn()
-    hover_test = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
-    hover_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)  # arms
-    hover_test.tick(snapshot(0.25, ARMED), safety_layer)  # takes off
-
-    hover_test.tick(
-        replace(snapshot(0.5, FLYING, HOVER_TEST_TUNING.take_off_height), may_be_flying=False), safety_layer
-    )
-
-    assert not hover_test.has_own_landing_ended_without_failing
-    assert safety_layer.requests == [Arm(), TakeOff(HOVER_TEST_TUNING.take_off_height)]
-
-
 def test_a_take_off_that_does_not_reach_the_height_in_time_has_failed_even_once_landed() -> None:
     safety_layer = SafetyLayerStandIn()
     hover_test = HoverTest(HOVER_TEST_TUNING)
@@ -221,7 +182,6 @@ def test_a_take_off_that_does_not_reach_the_height_in_time_has_failed_even_once_
     status = hover_test.tick(snapshot(0.75 + HOVER_TEST_TUNING.take_off_time_limit, ARMED, 0.0), safety_layer)
 
     assert status is BehaviorStatus.FAILED
-    assert not hover_test.has_own_landing_ended_without_failing
 
 
 def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time(
@@ -494,12 +454,10 @@ def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog
         HOVER_TEST_TUNING.floor_chirp_wait + HOVER_TEST_TUNING.landed_chirp_delay / 2
     )  # landed, and the chirp after landing not yet due
     flight.run(until=after_landing)
-    passed_when_landed = flight.hover_test.has_own_landing_ended_without_failing
 
     flight.safety_layer = SafetyLayerStandIn(refuse_with="made-up reason")
     flight.run(start=after_landing + TICK, until=60.0)
 
-    assert passed_when_landed
     assert flight.done_at is not None
     assert flight.behavior_status is BehaviorStatus.FAILED
     assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up reason"]
