@@ -63,6 +63,7 @@ from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -353,6 +354,9 @@ class MockAdapter(DroneInterface):
         self._fake_drone.move_on(snapshot.time, snapshot.dt)
         self._take_off_and_landing.update(snapshot)
         self._publish_state()
+
+    def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
+        return self._take_off_and_landing.drain_events()
 
     # --- Internals --------------------------------------------------------------
 

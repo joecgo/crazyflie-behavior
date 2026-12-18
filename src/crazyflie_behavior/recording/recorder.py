@@ -1,8 +1,9 @@
 """The recorder: writes one run's recording (ADR-0034, ADR-0087, ADR-0088).
 
 The program starts it and has it write the last line. The tick step hands it each tick's command requests
-with their verdicts, then the snapshot and the events. The tick loop's `on_tick_measured` makes it write the
-tick's line with the tick's timing. Everything runs on the tick's thread, one write and a flush per line.
+with their verdicts, then the snapshot, the safety layer's events and the take-off and landing events. The tick
+loop's `on_tick_measured` makes it write the tick's line with the tick's timing. Everything runs on the tick's
+thread, one write and a flush per line.
 
 It never raises: its first error is logged with the stack trace, recording stops, and the flight goes on
 (ADR-0020, ADR-0088).
@@ -33,6 +34,7 @@ from crazyflie_behavior.recording.encoding import (
 from crazyflie_behavior.safety.requests import CommandRequest, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyEvents
 from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +93,7 @@ class _TickStepRecord:
 
     snapshot: Snapshot
     events: SafetyEvents
+    take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
     flight_end_reason: FlightEndReason | None
 
 
@@ -122,7 +125,15 @@ class Recorder:
             self._file = _open_new_file(path)
             self._write(
                 encode_header(
-                    RecordingHeader(FORMAT_VERSION, code_version, program, self._adapter, self._arguments, tuning)
+                    RecordingHeader(
+                        FORMAT_VERSION,
+                        code_version,
+                        program,
+                        self._adapter,
+                        self._arguments,
+                        tuning,
+                        converted_from=None,
+                    )
                 )
             )
         except Exception:
@@ -141,12 +152,18 @@ class Recorder:
             logger.exception("Couldn't record a command request. Recording stopped; the flight goes on.")
             self._stop()
 
-    def record_tick(self, snapshot: Snapshot, events: SafetyEvents, flight_end_reason: FlightEndReason | None) -> None:
+    def record_tick(
+        self,
+        snapshot: Snapshot,
+        events: SafetyEvents,
+        take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...],
+        flight_end_reason: FlightEndReason | None,
+    ) -> None:
         """Keep the tick step's record of this tick's line: its snapshot, and its events once it's done."""
         if self._file is None:
             return
         try:
-            self._tick_step_record = _TickStepRecord(snapshot, events, flight_end_reason)
+            self._tick_step_record = _TickStepRecord(snapshot, events, take_off_and_landing_events, flight_end_reason)
         except Exception:
             logger.exception("Couldn't record a tick. Recording stopped; the flight goes on.")
             self._stop()
@@ -175,6 +192,7 @@ class Recorder:
                 requests=requests,
                 pre_check_failures=() if record is None else record.events.pre_check_failures,
                 replaced_requests=() if record is None else record.events.replaced_requests,
+                take_off_and_landing_events=() if record is None else record.take_off_and_landing_events,
                 flight_end_reason=flight_end_reason,
                 lateness=lateness,
                 work_time=work_time,

@@ -77,16 +77,16 @@ entries go at the top of their section without an ID.
 | recommendation | 9 | 15 |
 | environment | 4 | 11 |
 | communication | 33 | 94 |
-| testing | 4 | 55 |
+| testing | 5 | 56 |
 | process | 14 | 53 |
-| **Total** | **79** | **289** |
+| **Total** | **80** | **290** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
 | said-without-checking | 92 |
-| how-I-work | 53 |
+| how-I-work | 55 |
 | weak-test | 46 |
 | records-ahead-of-code | 39 |
 | vocabulary | 26 |
@@ -115,6 +115,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
+| M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
 | M-443 | 2026-12-17 | The testing guideline credited ADR-0076 for the sim clock | communication | said-without-checking | working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value |
 | M-442 | 2026-12-17 | The testing guideline used "contract test" and "invariant" with no glossary rows | communication | vocabulary | Q-38 |
@@ -489,6 +491,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-445, 2026-12-17: ADR-0121's build came with 44 tests, most of them pass-throughs and internals
+
+- **What happened:** pull request #73's build of ADR-0121 listed 44 tests, one per event path, adapter, program and converter case. Joe called it far too many. Judged by his chapter 5 guide, "Choosing what to test" (contracts at boundaries, parametrized invariants, costly decisions; skip internals, pass-throughs and what's already caught), 11 were worth keeping, and bug planting cut one more as a duplicate.
+- **Caught at:** Joe's reply to the test list, 2026-12-17.
+- **Kind:** testing.
+- **Pattern:** how-I-work.
+- **Guard:** ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test.
+- **Takeaway:** test the contract once, parametrized over its cases, not each caller that passes it through.
+
 ### M-441, 2026-12-15: The fake drone divided by a move's duration without checking it
 
 - **What happened:** pull request #59's fake drone (ADR-0118) found its place on a high-level move by dividing by the move's duration, with no check. Both adapters' `move_to` refuse a duration of 0 or less, but take-off and landing sends its own moves straight to the fake drone, so a tuning of 0 s for one of them would have raised in a tick. The guard was added in `2faac38`.
@@ -715,6 +726,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
+
+- **What happened:** building ADR-0121 for pull request #73, the tests were written along with the code, and the list went to Joe afterwards. ADR-0108 has him approve the list first. Reported with the list; the tests were then rewritten to the list he approved.
+- **Caught at:** writing the test list for Joe, 2026-12-17.
+- **Kind:** testing.
+- **Pattern:** how-I-work.
+- **Guard:** ADR-0108: the test list, then Joe's yes, then the tests.
+- **Takeaway:** a repeat of M-404 (ADR-0114, 2026-12-08), so the escalation ladder applies. No simple test can catch a test written before the list's approval, so marking the guard "accepted" is Joe's call.
 
 ### M-444, 2026-12-17: The testing guideline's project review called the unplug probe a bench test, not a field test
 

@@ -15,6 +15,12 @@ how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
 - 2026-12-16, [ADR-0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md): the field test app's STOP and KILL and the emergency stop script are the operator controls; no hover, hotkeys, PS5 controller or kill latch (Joe). Partly superseding ADR-0013 and ADR-0027, not fully: Claude's detail.
+- 2026-12-17, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md): take-off and landing events reach the recording through a drone interface method read after the send; phase starts and ends and how touchdown happened; format version 3; the committed version 2 recordings converted once. Built in pull request #73 (2026-12-18).
+- 2026-12-17, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `src/crazyflie_behavior/take_off_and_landing_events.py`: the event type in a module of its own beside `snapshot.py`, so the recording can read it without importing the drone (decided while building, my call).
+- 2026-12-18, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `src/crazyflie_behavior/loop/tick_step.py`: the tick step drains the events in its `finally` on every tick, with or without a recorder, so none carries over to a later tick (Claude's detail).
+- 2026-12-18, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `src/crazyflie_behavior/take_off_and_landing_events.py`: one event type with a kind and five optional numbers (down distance, height, duration, velocity uncertainty and its age), set only where the matching log line gives them (Claude's detail).
+- 2026-12-18, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py`: a motor stop or emergency stop records an event only when a phase was under way; the event comes before the command, beside its log line (Claude's detail).
+- 2026-12-18, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `tools/convert_recordings_v2_to_v3.py`: the converter writes a `.converting` file, reads it back with the version 3 reader, then replaces the recording; it keeps a cut-off final line, skips version 3 files, and leaves anything else unchanged with exit code 1 (Claude's detail).
 
 ## Project reviews
 
@@ -23,7 +29,9 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 `fresh` if it ran.
 
 - 2026-12-16, uncommitted: `safety/safety_layer.py` (docstring only: the "land now" and "hover" to-do removed, ADR-0120), `docs/glossary.md`, `README.md`. Run inline by its steps, level low (no code changed), no `/code-review` subagents; one finding.
+- 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
+- 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
 
 ## Findings
 
@@ -31,12 +39,25 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
 
 - 2026-12-16, `README.md:165`: the hardware list still offered a PS5 controller for the operator controls, which ADR-0120 drops (Q-35). Fixed in the same commit.
+- 2026-12-17, `docs/glossary.md:230` and `:232`: the *Event* row and the new *Take-off and landing event* row described the events as recorded today, but nothing is built (Q-39, Q-46). Fixed in the review's commit: both say not built yet, backlog #206.
+- 2026-12-17, `docs/decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md:58`: ADR-0121 named "the Flight Viewer (chapter 4)", which nothing in the repo or glossary defines (Q-38). Fixed in the review's commit: "a planned page that shows recorded flights".
+- 2026-12-17, `docs/decision-backlog.md:21`: backlog #206 left out the golden file a format change rewrites (Q-57, ADR-0089). Fixed in the review's commit.
+- 2026-12-17, `docs/decision-backlog.md:21`: nothing says what happens to take-off and landing events no tick step drains: the bench program calls the update itself, and the landing at disconnect runs after the tick loop. Without a rule the list grows unread. Fixed: Joe chose to drop them there (2026-12-17); added to #206 and ADR-0121's failure modes.
 - 2026-12-17, `docs/choosing-what-to-test.md:25`: credited ADR-0076 for the sim clock, which ADR-0009 made. Fixed in the commit after `6294e83`.
 - 2026-12-17, `docs/choosing-what-to-test.md`: "contract test", "invariant" and "costly decision" had no glossary rows (Q-38). Rows added in the commit after `6294e83` (Joe).
 - 2026-12-17, `docs/choosing-what-to-test.md:123`: "When to delete a test" read as a call to prune old tests. A note at the top and a line in that section say existing tests stay (Joe). Fixed in the commit after `6294e83`.
 - 2026-12-17, `docs/choosing-what-to-test.md:119`: the table quoted the sim time limit's 120 s, and "isn't used yet" (Q-46). Fixed in the commit after `6294e83`.
 - 2026-12-17, `docs/choosing-what-to-test.md:121`: the review said the unplugged-radio example was a bench test, not a field test. Wrong: the unplug probe was the Bench field test of Airworthy 1, and the glossary counts Bench as a field test. Left as it was.
 - 2026-12-17, `docs/choosing-what-to-test.md:142`: test list entries didn't show each test's kind or check, which questions 2 and 5 need. Advice added in the commit after `6294e83` (Joe).
+- 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:211`: `land()` on the floor calls the public `stop_motors()`, so a climb that ends with the drone on the floor (time limit up, no flow, stale velocity uncertainty) records "motor stop ended the phase", not the landing it started. Reproduced. Fixed (Joe, 2026-12-18): an initial climb that ends in a landing stops a drone on the floor with no motor stop event, since its own event already says why; a case in the events test, bug-planted.
+- 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:252`: an emergency stop from another thread could add its event while the tick step drains, and the event could be lost. Nothing calls it from another thread today. Left as it is (Joe, 2026-12-18): no lock and no ADR-0121 line about threads.
+- 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:194`: a take-off during a landing approach, with the drone settled on the floor, started a climb with no event saying the approach ended (fresh read). Fixed: the take-off cancels any landing first; a case in the events test, bug-planted.
+- 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:240`: each stop event comes before its command, so a command that raises on a lost link still records the phase as ended, and a retried stop records it twice (fresh read). Kept as it is (Joe, 2026-12-18): each event sits beside its log line, which says the same.
+- 2026-12-18, `tools/convert_recordings_v2_to_v3.py`: a recording with bad UTF-8 or a broken gzip stream stopped the whole run, and a NaN literal passed the check. Fixed: each is reported and the file left unchanged.
+- 2026-12-18, `tools/convert_recordings_v2_to_v3.py`: an error writing the `.converting` file could leave it beside the recording. Fixed: removed in a `finally`.
+- 2026-12-18, `tools/convert_recordings_v2_to_v3.py:60`: read the file with `read_text`, against CLAUDE.md rule 11. Fixed: bytes, decoded.
+- 2026-12-18, `docs/glossary.md:230` and `:232`: the *Recording event* and *Take-off and landing event* rows still say the events aren't recorded or built yet (backlog #206), now that they are (Q-39). Fixed (Joe, 2026-12-18): both rows drop the words; backlog #206 removed.
+- 2026-12-18, `tests/architecture/`: no fitness test that `take_off_and_landing_events.py` imports nothing from the project, as the log helpers' fitness test does for its module. Fixed (Joe, 2026-12-18): that test is parametrized over both modules; bug-planted. Later widened to all seven modules that `ARCHITECTURE.md` says import nothing, and that row marked **[fitness]** (Joe, 2026-12-18); each new case bug-planted.
 
 ## Explain-backs
 
@@ -45,4 +66,20 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-The next one is E63.
+- E63, ADR-0121's take-off and landing events, 2026-12-17: the tick step will read the events like this:
+
+  ```python
+  self._safety_layer.send()        # sends this tick's approved commands to the drone
+  events = self._drone.drain_events()
+  ```
+
+  And `TakeOffAndLanding.land()` does this during the initial climb:
+
+  ```python
+  elif isinstance(self._phase, _InitialClimb):
+      self._start_final_descent(snapshot)   # the phase changes right here, inside the send
+  ```
+
+  If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
+
+The next one is E64.

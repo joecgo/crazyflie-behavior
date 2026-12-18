@@ -52,6 +52,7 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
 COMMAND_REQUESTS: list[CommandRequest] = [
     Arm(),
@@ -119,6 +120,10 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
         ),
         pre_check_failures=("battery at 3.10 V (land below 3.20 V)",),
         replaced_requests=(ReplacedRequest("movement", Hover(), Land()),),
+        take_off_and_landing_events=(
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW, down_distance=0.42),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=0.42),
+        ),
         flight_end_reason=flight_end_reason,
         lateness=0.0005,
         work_time=0.0021,
@@ -140,11 +145,13 @@ def command_request_types(alias: object = CommandRequest) -> set[type]:
 
 
 def keys_that_arent_field_names(record: object, encoded: object, where: str) -> list[str]:
-    """Where a record's JSON keys, but `kind` and `type`, aren't its field names, through every record inside it."""
+    """Where a record's JSON keys, but `kind` and `type`, aren't its field names, through every record inside it.
+
+    A take-off and landing event's `kind` is a field too, which its line names under `kind` (ADR-0121)."""
     if dataclasses.is_dataclass(record) and not isinstance(record, type):
         assert isinstance(encoded, dict), where
         encoded_fields = typing.cast(dict[str, object], encoded)
-        names = {field.name for field in dataclasses.fields(record)}
+        names = {field.name for field in dataclasses.fields(record)} - {"kind", "type"}
         keys = set(encoded_fields) - {"kind", "type"}
         problems = [] if keys == names else [f"{where}: keys {sorted(keys)}, fields {sorted(names)}"]
         for name in sorted(names & keys):
@@ -174,6 +181,7 @@ HEADER = RecordingHeader(
     "mock",
     ("--chirp",),
     (TuningGroupRecord("safety", (("low_battery_voltage", 3.2),)),),
+    converted_from=None,
 )
 HEADER_LINE = as_line(encode_header(HEADER))
 TICK_LINE = as_line(encode_tick(full_tick()))
@@ -237,8 +245,12 @@ def test_a_tick_with_every_field_set_comes_back_the_same_whatever_its_flight_end
 
 @pytest.mark.parametrize(
     "header",
-    [HEADER, RecordingHeader(FORMAT_VERSION, CodeVersion(None, None), "bench", "crazyflie", (), ())],
-    ids=["with a commit", "without git"],
+    [
+        HEADER,
+        RecordingHeader(FORMAT_VERSION, CodeVersion(None, None), "bench", "crazyflie", (), (), converted_from=None),
+        dataclasses.replace(HEADER, converted_from="format version 2"),
+    ],
+    ids=["with a commit", "without git", "converted"],
 )
 def test_a_header_comes_back_the_same(header: RecordingHeader) -> None:
     assert decode_header(through_json(encode_header(header))) == header
@@ -383,6 +395,7 @@ GOLDEN_HEADER = RecordingHeader(
         TuningGroupRecord("safety", (("low_battery_voltage", 3.2), ("battery_stale_after", 3.0))),
         TuningGroupRecord("drone_profile", (("thrust_base", 43_000),)),
     ),
+    converted_from=None,
 )
 """Its tuning values include a whole-number float and an integer, so a change in how either is written shows."""
 
@@ -434,6 +447,7 @@ GOLDEN_TICKS = (
         requests=(),
         pre_check_failures=(),
         replaced_requests=(),
+        take_off_and_landing_events=(),
         flight_end_reason=None,
         lateness=0.0,
         work_time=0.0031,
@@ -458,6 +472,23 @@ GOLDEN_TICKS = (
             ReplacedRequest("movement", Hover(), MoveTo(Vector3(1.0, -0.5, 0.5), 2.5)),
             ReplacedRequest("buzzer", Chirp(), Tone(523.25)),
         ),
+        take_off_and_landing_events=(
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED),
+            TakeOffAndLandingEvent(
+                TakeOffAndLandingEventKind.INITIAL_CLIMB_HANDED_OVER, down_distance=0.375, height=0.5
+            ),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_TIME_LIMIT_UP),
+            TakeOffAndLandingEvent(
+                TakeOffAndLandingEventKind.INITIAL_CLIMB_STALE_VELOCITY_UNCERTAINTY, velocity_uncertainty_age=0.375
+            ),
+            TakeOffAndLandingEvent(
+                TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW, down_distance=0.25, velocity_uncertainty=0.0625
+            ),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW, down_distance=0.25),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED, height=0.25, duration=1.5),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED, duration=2.5),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_APPROACH_BACKUP_TIME_UP),
+        ),
         flight_end_reason=None,
         lateness=0.0004,
         work_time=0.0027,
@@ -468,13 +499,22 @@ GOLDEN_TICKS = (
         requests=(),
         pre_check_failures=("no drone status", "the position estimate isn't finite"),
         replaced_requests=(ReplacedRequest("movement", Hover(), Land()),),
+        take_off_and_landing_events=(
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=0.3125),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_HIGH_LEVEL, duration=4.75),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.TOUCHDOWN_CONFIRMED),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_TIME_LIMIT_UP),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_CANCELLED),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE),
+            TakeOffAndLandingEvent(TakeOffAndLandingEventKind.EMERGENCY_STOP_ENDED_PHASE),
+        ),
         flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
         lateness=0.0125,
         work_time=0.0019,
     ),
-    RecordedTick(3, GOLDEN_SNAPSHOT, (), (), (), FlightEndReason.STOP_REQUEST, lateness=0.0, work_time=0.0022),
+    RecordedTick(3, GOLDEN_SNAPSHOT, (), (), (), (), FlightEndReason.STOP_REQUEST, lateness=0.0, work_time=0.0022),
     RecordedTick(
-        4, GOLDEN_SNAPSHOT, (), (), (), FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, lateness=0.0, work_time=0.0024
+        4, GOLDEN_SNAPSHOT, (), (), (), (), FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, lateness=0.0, work_time=0.0024
     ),
 )
 """Every kind of tick line. Not a real run: a run records one flight end reason, and this holds each one."""
@@ -548,7 +588,7 @@ def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path
             recorder.record_request(answered.request, answered.verdict)
         if tick.snapshot is not None:
             events = SafetyEvents(tick.pre_check_failures, tick.replaced_requests)
-            recorder.record_tick(tick.snapshot, events, tick.flight_end_reason)
+            recorder.record_tick(tick.snapshot, events, tick.take_off_and_landing_events, tick.flight_end_reason)
         recorder.write_tick(tick.lateness, tick.work_time)
     recorder.finish(ConnectionError("the link is lost"))
 
@@ -556,7 +596,7 @@ def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path
     assert path.read_bytes().decode("utf-8").split("\n") == lines[:4] + lines[-2:]
 
 
-def test_the_golden_files_data_has_each_command_request_type_flight_end_reason_and_range_status() -> None:
+def test_the_golden_files_data_has_each_command_request_type_flight_end_reason_range_status_and_event_kind() -> None:
     """So a new one can't be left out of the golden file."""
     range_readings = [tick.snapshot.range_readings for tick in GOLDEN_TICKS if tick.snapshot is not None]
     range_statuses = {
@@ -569,3 +609,6 @@ def test_the_golden_files_data_has_each_command_request_type_flight_end_reason_a
     assert {type(answered.request) for tick in GOLDEN_TICKS for answered in tick.requests} == command_request_types()
     assert {tick.flight_end_reason for tick in GOLDEN_TICKS} == {*FlightEndReason, None}
     assert range_statuses == set(RangeStatus)
+    assert {event.kind for tick in GOLDEN_TICKS for event in tick.take_off_and_landing_events} == set(
+        TakeOffAndLandingEventKind
+    )

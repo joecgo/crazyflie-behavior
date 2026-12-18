@@ -31,8 +31,9 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -46,6 +47,24 @@ _FLIGHT_END_REASONS = {
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: "behavior_done_in_flight",
 }
 """Each flight end reason's name in a recording. Its value is a sentence for the log, free to change."""
+
+_TAKE_OFF_AND_LANDING_EVENT_KINDS = {
+    TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED: "initial_climb_started",
+    TakeOffAndLandingEventKind.INITIAL_CLIMB_HANDED_OVER: "initial_climb_handed_over",
+    TakeOffAndLandingEventKind.INITIAL_CLIMB_TIME_LIMIT_UP: "initial_climb_time_limit_up",
+    TakeOffAndLandingEventKind.INITIAL_CLIMB_STALE_VELOCITY_UNCERTAINTY: "initial_climb_stale_velocity_uncertainty",
+    TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW: "initial_climb_no_flow",
+    TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED: "landing_approach_started",
+    TakeOffAndLandingEventKind.LANDING_APPROACH_BACKUP_TIME_UP: "landing_approach_backup_time_up",
+    TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL: "final_descent_started_level",
+    TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_HIGH_LEVEL: "final_descent_started_high_level",
+    TakeOffAndLandingEventKind.TOUCHDOWN_CONFIRMED: "touchdown_confirmed",
+    TakeOffAndLandingEventKind.FINAL_DESCENT_TIME_LIMIT_UP: "final_descent_time_limit_up",
+    TakeOffAndLandingEventKind.LANDING_CANCELLED: "landing_cancelled",
+    TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE: "motor_stop_ended_phase",
+    TakeOffAndLandingEventKind.EMERGENCY_STOP_ENDED_PHASE: "emergency_stop_ended_phase",
+}
+"""Each take-off and landing event kind's name in a recording (ADR-0121)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +100,10 @@ class RecordingHeader:
     """The program's command-line arguments, as given. With a clean tree, the commit and these fix every setting."""
     tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
+    converted_from: str | None
+    """What the recording was converted from, such as "format version 2", or None for one written during its run. A
+    converted recording has no take-off and landing events, so it never reads as a run where none happened
+    (ADR-0121)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,8 +126,10 @@ class RecordedTick:
     pre_check_failures: tuple[str, ...]
     """Why the safety pre-check failed, on the tick it failed."""
     replaced_requests: tuple[ReplacedRequest, ...]
+    take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
+    """Drained after the send, so a command's event is on the tick that sent it (ADR-0121)."""
     flight_end_reason: FlightEndReason | None
-    """Only on the tick the flight end was set (glossary: Event)."""
+    """Only on the tick the flight end was set (glossary: Recording event)."""
     lateness: float
     work_time: float
 
@@ -433,6 +458,38 @@ def _decode_replaced_request(value: object) -> ReplacedRequest:
     )
 
 
+def _encode_take_off_and_landing_event(event: TakeOffAndLandingEvent) -> Json:
+    return {
+        "kind": _TAKE_OFF_AND_LANDING_EVENT_KINDS[event.kind],
+        "down_distance": _encode_optional_float(event.down_distance),
+        "height": _encode_optional_float(event.height),
+        "duration": _encode_optional_float(event.duration),
+        "velocity_uncertainty": _encode_optional_float(event.velocity_uncertainty),
+        "velocity_uncertainty_age": _encode_optional_float(event.velocity_uncertainty_age),
+    }
+
+
+def _decode_take_off_and_landing_event(value: object) -> TakeOffAndLandingEvent:
+    fields = _get_fields(
+        value, "kind", "down_distance", "height", "duration", "velocity_uncertainty", "velocity_uncertainty_age"
+    )
+    return TakeOffAndLandingEvent(
+        _decode_take_off_and_landing_event_kind(fields["kind"]),
+        down_distance=_decode_optional_float(fields["down_distance"]),
+        height=_decode_optional_float(fields["height"]),
+        duration=_decode_optional_float(fields["duration"]),
+        velocity_uncertainty=_decode_optional_float(fields["velocity_uncertainty"]),
+        velocity_uncertainty_age=_decode_optional_float(fields["velocity_uncertainty_age"]),
+    )
+
+
+def _decode_take_off_and_landing_event_kind(value: object) -> TakeOffAndLandingEventKind:
+    for kind, name in _TAKE_OFF_AND_LANDING_EVENT_KINDS.items():
+        if value == name:
+            return kind
+    raise ValueError(f"Not a take-off and landing event: {value!r}")
+
+
 def _decode_flight_end_reason(value: object) -> FlightEndReason | None:
     if value is None:
         return None
@@ -455,11 +512,15 @@ def encode_header(header: RecordingHeader) -> dict[str, Json]:
         "adapter": header.adapter,
         "arguments": [argument for argument in header.arguments],
         "tuning": [_encode_tuning_group(group) for group in header.tuning],
+        "converted_from": header.converted_from,
     }
 
 
 def decode_header(value: object) -> RecordingHeader:
-    fields = _get_fields(value, "kind", "format_version", "code_version", "program", "adapter", "arguments", "tuning")
+    fields = _get_fields(
+        value, "kind", "format_version", "code_version", "program", "adapter", "arguments", "tuning", "converted_from"
+    )
+    converted_from = fields["converted_from"]
     code_version = _get_fields(fields["code_version"], "commit", "is_tree_clean")
     commit = code_version["commit"]
     is_tree_clean = code_version["is_tree_clean"]
@@ -473,6 +534,7 @@ def decode_header(value: object) -> RecordingHeader:
         adapter=_decode_str(fields["adapter"]),
         arguments=tuple(_decode_str(argument) for argument in _decode_list(fields["arguments"])),
         tuning=tuple(_decode_tuning_group(group) for group in _decode_list(fields["tuning"])),
+        converted_from=None if converted_from is None else _decode_str(converted_from),
     )
 
 
@@ -514,6 +576,9 @@ def encode_tick(tick: RecordedTick) -> dict[str, Json]:
         "requests": [_encode_request_and_verdict(answered) for answered in tick.requests],
         "pre_check_failures": [failure for failure in tick.pre_check_failures],
         "replaced_requests": [_encode_replaced_request(replaced) for replaced in tick.replaced_requests],
+        "take_off_and_landing_events": [
+            _encode_take_off_and_landing_event(event) for event in tick.take_off_and_landing_events
+        ],
         "flight_end_reason": None if reason is None else _FLIGHT_END_REASONS[reason],
         "lateness": encode_float(tick.lateness),
         "work_time": encode_float(tick.work_time),
@@ -529,6 +594,7 @@ def decode_tick(value: object) -> RecordedTick:
         "requests",
         "pre_check_failures",
         "replaced_requests",
+        "take_off_and_landing_events",
         "flight_end_reason",
         "lateness",
         "work_time",
@@ -541,6 +607,9 @@ def decode_tick(value: object) -> RecordedTick:
         pre_check_failures=tuple(_decode_str(failure) for failure in _decode_list(fields["pre_check_failures"])),
         replaced_requests=tuple(
             _decode_replaced_request(replaced) for replaced in _decode_list(fields["replaced_requests"])
+        ),
+        take_off_and_landing_events=tuple(
+            _decode_take_off_and_landing_event(event) for event in _decode_list(fields["take_off_and_landing_events"])
         ),
         flight_end_reason=_decode_flight_end_reason(fields["flight_end_reason"]),
         lateness=decode_float(fields["lateness"]),

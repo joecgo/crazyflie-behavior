@@ -41,6 +41,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOL
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEventKind
 
 TICK = 0.05
 CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
@@ -228,6 +229,35 @@ def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: Bou
 
 
 # --- The landing approach -------------------------------------------------------------
+
+
+def test_the_landing_approach_logs_its_start(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -> None:
+    # Each take-off and landing event has its own log line (ADR-0121).
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.land()
+
+    assert "Landing approach: down to" in caplog.text
+
+
+def test_a_hover_during_the_landing_approach_cancels_the_landing_and_logs_it(
+    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+) -> None:
+    adapter.land()
+
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.hover()
+
+    assert not adapter._take_off_and_landing.is_landing
+    assert "Landing cancelled" in caplog.text
+
+
+def test_a_hover_with_no_landing_under_way_logs_no_cancel(
+    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        adapter.hover()
+
+    assert "Landing cancelled" not in caplog.text
 
 
 def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_not_the_firmware_landing(
@@ -660,6 +690,21 @@ def test_shutdown_with_a_failed_down_sensor_lands_and_closes_the_link(
 
     assert motors_stopped(fake_cflib)
     assert len(fake_cflib.calls_since_mark("close_link")) == 1
+
+
+def test_the_landing_at_disconnect_drops_its_take_off_and_landing_events(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+) -> None:
+    # No tick step reads them after the disconnect, so they'd wait for nobody (ADR-0121).
+    adapter.drain_events()  # the fixture's take-off
+    adapter.land()
+    assert [event.kind for event in adapter.drain_events()] == [TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED]
+    send_down_range(fake_cflib, OUT_OF_RANGE)
+
+    adapter.disconnect()
+
+    assert motors_stopped(fake_cflib)
+    assert adapter.drain_events() == ()
 
 
 def test_a_landing_that_raises_sends_the_firmwares_land_then_the_release_then_closes_only_the_radio_link(
