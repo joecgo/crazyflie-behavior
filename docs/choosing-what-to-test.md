@@ -8,6 +8,9 @@ and
 what makes a test worth having, and how to judge a test list before Claude
 writes it.
 
+Existing tests don't have to be fixed, changed or removed to match this
+guideline. It applies to new test lists.
+
 ## What a good test is
 
 A test is worth having when it scores well on four things at once. They pull
@@ -19,7 +22,7 @@ against each other, so every test is a trade.
    still behaves the same. A test that breaks on every rename costs time and
    teaches people to ignore red.
 3. **Fast:** it runs in the normal suite in milliseconds, so it runs on every
-   push. The sim clock exists for this
+   push. Program tests run on the sim clock for this
    ([ADR-0076](decisions/0076-program-tests-run-on-the-sim-clock.md)).
 4. **Cheap to keep:** it is short, reads like the behavior it guards, and
    doesn't need edits each time nearby code changes.
@@ -51,7 +54,7 @@ and it survives refactoring because it never looks inside.
 across every case at once, not one happy path, so a new case can't slip by.
 The project does this by parametrizing over every value of an enum or every
 method. Property-based testing (a tool such as Hypothesis makes up the
-inputs) isn't used yet and would be one more way.
+inputs) isn't used and would be one more way.
 
 - `tests/safety/test_safety_layer.py`: once the flight ends, for every flight
   end reason, the safety layer lands once, stops behaviors and refuses every
@@ -60,9 +63,12 @@ inputs) isn't used yet and would be one more way.
 - `tests/recording/test_encoding.py`: a tick with every field set comes back
   the same after writing and reading, whatever its flight end reason.
 
-**Decisions where a bug is costly.** Safety code (see the glossary) always
-gets tests, even if it rarely changes (ADR-0108), and only there do tests
-check just under, at and just over each limit (ADR-0109,
+**Costly decisions.** A costly decision is a choice in the code where
+picking wrong is expensive: a crash, a landing that doesn't happen, a take-off
+refused that should have flown, or bad data saved in a recording. It earns a
+test even when it isn't a contract or an invariant. Safety code (see the
+glossary) always gets tests, even if it rarely changes (ADR-0108), and only
+there do tests check just under, at and just over each limit (ADR-0109,
 [ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md)).
 A wrong landing decision drops a drone; a wrong log line doesn't.
 
@@ -110,11 +116,14 @@ into a unit test.
 | A wrong decision from given readings | Unit test | The safety layer's verdicts in `tests/safety/` |
 | A mock drifting from the real drone | Contract test on both adapters | `tests/drone/test_commands_need_a_snapshot.py` |
 | A broken structural rule | Fitness function | `tests/architecture/` |
-| Timing, ordering, a loop that never ends | Program test on the sim clock | The 120 s sim time limit ([ADR-0080](decisions/0080-sim-clock-program-tests-fail-after-120-s.md)) |
+| Timing, ordering, a loop that never ends | Program test on the sim clock | The sim time limit ([ADR-0080](decisions/0080-sim-clock-program-tests-fail-after-120-s.md)) |
 | A program wired up wrong on the commit that flies | Mock run at the desk | Before every session ([field testing](field-testing/README.md)) |
 | Physics, sensors, firmware, hardware | Field test | Landing drift from the firmware's trim restart ([ADR-0073](decisions/0073-landing-drift-accepted-25-cm-clearance.md)); an unplugged Crazyradio hanging the program ([ADR-0119](decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md)) |
 
 ## When to delete a test
+
+This applies only when a change already touches a test. Existing tests
+aren't removed just to match this guideline.
 
 - The behavior it guards is gone.
 - It breaks on refactors that keep the behavior, without ever finding a real
@@ -130,7 +139,10 @@ easier to trust when one turns red.
 
 ## Questions for a test list
 
-Ask these of the list Claude proposes before it writes any tests.
+Ask these of the list Claude proposes before it writes any tests. Beside
+ADR-0108's name, bug and why the bug is likely, each entry should name its
+kind (contract, invariant or costly decision) and its check from the table
+above, so questions 2 and 5 can be answered from the list.
 
 1. What bug does this test catch, and could that bug really happen here?
 2. Does it test through a boundary, or reach inside one?
