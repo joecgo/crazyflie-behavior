@@ -339,7 +339,7 @@ def test_behaviors_never_import_the_take_off_and_landing_events() -> None:
     offenders = [
         path
         for path in python_files(BEHAVIORS_ROOT)
-        if imports_any(path, ["crazyflie_behavior.take_off_and_landing_events"])
+        if imports_any_in_any_form(path, ["crazyflie_behavior.take_off_and_landing_events"])
     ]
 
     assert relative_paths(offenders) == []
@@ -431,11 +431,11 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
     "module",
     [
         "log_helpers.py",  # ADR-0100
-        "take_off_and_landing_events.py",  # ADR-0121: the drone, the tick step and the recording all use it
+        "take_off_and_landing_events.py",  # ADR-0121: the drone, the fault drone and the recording use it
     ],
 )
 def test_each_module_every_layer_may_use_imports_nothing_from_the_project(module: str) -> None:
-    """Every layer may use it, so it uses none of them."""
+    """Shared values: each layer that needs them may use them, so they use no layer."""
     imported = imported_modules(PACKAGE_ROOT / module)
 
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
