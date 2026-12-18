@@ -30,8 +30,8 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 
 - 2026-12-16, uncommitted: `safety/safety_layer.py` (docstring only: the "land now" and "hover" to-do removed, ADR-0120), `docs/glossary.md`, `README.md`. Run inline by its steps, level low (no code changed), no `/code-review` subagents; one finding.
 - 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
-- 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
+- 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
 
 ## Findings
 
@@ -43,6 +43,12 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-17, `docs/decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md:58`: ADR-0121 named "the Flight Viewer (chapter 4)", which nothing in the repo or glossary defines (Q-38). Fixed in the review's commit: "a planned page that shows recorded flights".
 - 2026-12-17, `docs/decision-backlog.md:21`: backlog #206 left out the golden file a format change rewrites (Q-57, ADR-0089). Fixed in the review's commit.
 - 2026-12-17, `docs/decision-backlog.md:21`: nothing says what happens to take-off and landing events no tick step drains: the bench program calls the update itself, and the landing at disconnect runs after the tick loop. Without a rule the list grows unread. Fixed: Joe chose to drop them there (2026-12-17); added to #206 and ADR-0121's failure modes.
+- 2026-12-17, `docs/choosing-what-to-test.md:25`: credited ADR-0076 for the sim clock, which ADR-0009 made. Fixed in the commit after `6294e83`.
+- 2026-12-17, `docs/choosing-what-to-test.md`: "contract test", "invariant" and "costly decision" had no glossary rows (Q-38). Rows added in the commit after `6294e83` (Joe).
+- 2026-12-17, `docs/choosing-what-to-test.md:123`: "When to delete a test" read as a call to prune old tests. A note at the top and a line in that section say existing tests stay (Joe). Fixed in the commit after `6294e83`.
+- 2026-12-17, `docs/choosing-what-to-test.md:119`: the table quoted the sim time limit's 120 s, and "isn't used yet" (Q-46). Fixed in the commit after `6294e83`.
+- 2026-12-17, `docs/choosing-what-to-test.md:121`: the review said the unplugged-radio example was a bench test, not a field test. Wrong: the unplug probe was the Bench field test of Airworthy 1, and the glossary counts Bench as a field test. Left as it was.
+- 2026-12-17, `docs/choosing-what-to-test.md:142`: test list entries didn't show each test's kind or check, which questions 2 and 5 need. Advice added in the commit after `6294e83` (Joe).
 - 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:211`: `land()` on the floor calls the public `stop_motors()`, so a climb that ends with the drone on the floor (time limit up, no flow, stale velocity uncertainty) records "motor stop ended the phase", not the landing it started. Reproduced. Fixed (Joe, 2026-12-18): an initial climb that ends in a landing stops a drone on the floor with no motor stop event, since its own event already says why; a case in the events test, bug-planted.
 - 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:252`: an emergency stop from another thread could add its event while the tick step drains, and the event could be lost. Nothing calls it from another thread today. Left as it is (Joe, 2026-12-18): no lock and no ADR-0121 line about threads.
 - 2026-12-18, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:194`: a take-off during a landing approach, with the drone settled on the floor, started a climb with no event saying the approach ended (fresh read). Fixed: the take-off cancels any landing first; a case in the events test, bug-planted.
@@ -52,12 +58,6 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-18, `tools/convert_recordings_v2_to_v3.py:60`: read the file with `read_text`, against CLAUDE.md rule 11. Fixed: bytes, decoded.
 - 2026-12-18, `docs/glossary.md:230` and `:232`: the *Recording event* and *Take-off and landing event* rows still say the events aren't recorded or built yet (backlog #206), now that they are (Q-39). Fixed (Joe, 2026-12-18): both rows drop the words; backlog #206 removed.
 - 2026-12-18, `tests/architecture/`: no fitness test that `take_off_and_landing_events.py` imports nothing from the project, as the log helpers' fitness test does for its module. Fixed (Joe, 2026-12-18): that test is parametrized over both modules; bug-planted. Later widened to all seven modules that `ARCHITECTURE.md` says import nothing, and that row marked **[fitness]** (Joe, 2026-12-18); each new case bug-planted.
-- 2026-12-17, `docs/choosing-what-to-test.md:25`: credited ADR-0076 for the sim clock, which ADR-0009 made. Fixed in the commit after `6294e83`.
-- 2026-12-17, `docs/choosing-what-to-test.md`: "contract test", "invariant" and "costly decision" had no glossary rows (Q-38). Rows added in the commit after `6294e83` (Joe).
-- 2026-12-17, `docs/choosing-what-to-test.md:123`: "When to delete a test" read as a call to prune old tests. A note at the top and a line in that section say existing tests stay (Joe). Fixed in the commit after `6294e83`.
-- 2026-12-17, `docs/choosing-what-to-test.md:119`: the table quoted the sim time limit's 120 s, and "isn't used yet" (Q-46). Fixed in the commit after `6294e83`.
-- 2026-12-17, `docs/choosing-what-to-test.md:121`: the review said the unplugged-radio example was a bench test, not a field test. Wrong: the unplug probe was the Bench field test of Airworthy 1, and the glossary counts Bench as a field test. Left as it was.
-- 2026-12-17, `docs/choosing-what-to-test.md:142`: test list entries didn't show each test's kind or check, which questions 2 and 5 need. Advice added in the commit after `6294e83` (Joe).
 
 ## Explain-backs
 

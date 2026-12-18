@@ -77,8 +77,8 @@ entries go at the top of their section without an ID.
 | recommendation | 9 | 15 |
 | environment | 4 | 11 |
 | communication | 33 | 94 |
-| testing | 5 | 55 |
-| process | 14 | 54 |
+| testing | 5 | 56 |
+| process | 14 | 53 |
 | **Total** | **80** | **290** |
 <!-- end generated -->
 
@@ -115,7 +115,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
-| M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | process | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
+| M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
 | M-443 | 2026-12-17 | The testing guideline credited ADR-0076 for the sim clock | communication | said-without-checking | working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value |
@@ -731,7 +731,7 @@ times so far).
 
 - **What happened:** building ADR-0121 for pull request #73, the tests were written along with the code, and the list went to Joe afterwards. ADR-0108 has him approve the list first. Reported with the list; the tests were then rewritten to the list he approved.
 - **Caught at:** writing the test list for Joe, 2026-12-17.
-- **Kind:** process.
+- **Kind:** testing.
 - **Pattern:** how-I-work.
 - **Guard:** ADR-0108: the test list, then Joe's yes, then the tests.
 - **Takeaway:** a repeat of M-404 (ADR-0114, 2026-12-08), so the escalation ladder applies. No simple test can catch a test written before the list's approval, so marking the guard "accepted" is Joe's call.
