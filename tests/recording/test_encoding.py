@@ -550,7 +550,7 @@ def test_the_golden_file_reads_back_as_its_data() -> None:
 
 
 def test_a_compressed_recording_reads_back_as_its_data(tmp_path: Path) -> None:
-    """Committed recordings are compressed with gzip (ADR-0034), and analysis scripts read them (ADR-0092)."""
+    """A committed recording may be compressed with gzip (ADR-0034), and analysis scripts read it (ADR-0092)."""
     path = tmp_path / "run.jsonl.gz"
     path.write_bytes(gzip.compress(GOLDEN_FILE.read_bytes()))
 
