@@ -33,6 +33,7 @@ DECIDE_FROM_SNAPSHOTS_ONLY = [
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""
 PYPROJECT = REPO_ROOT / "pyproject.toml"
+ARCHITECTURE = REPO_ROOT / "ARCHITECTURE.md"
 PYRIGHT_SETTINGS = {
     "include": ["src", "tests", "tools", "analysis"],
     "typeCheckingMode": "strict",
@@ -427,16 +428,24 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
     assert offenders == []
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        "log_helpers.py",  # ADR-0100
-        "take_off_and_landing_events.py",  # ADR-0121: the drone, the tick step and the recording all use it
-    ],
-)
-def test_each_module_every_layer_may_use_imports_nothing_from_the_project(module: str) -> None:
-    """Every layer may use it, so it uses none of them."""
-    imported = imported_modules(PACKAGE_ROOT / module)
+def read_modules_that_import_nothing() -> list[str]:
+    """The modules in ARCHITECTURE.md section 4's "nothing" row, so a module added there is tested too."""
+    lines = ARCHITECTURE.read_text(encoding="utf-8").splitlines()
+    rows = [line for line in lines if line.startswith("|") and line.rstrip("| ").endswith("| nothing **[fitness]**")]
+    if len(rows) != 1:
+        raise AssertionError(f"ARCHITECTURE.md needs one row ending in 'nothing **[fitness]**', found {len(rows)}")
+    modules = re.findall(r"`([\w/]+\.py)`", rows[0])
+    if not modules:
+        raise AssertionError(f"ARCHITECTURE.md's 'nothing' row names no `.py` module: {rows[0]}")
+    return modules
+
+
+@pytest.mark.parametrize("module", read_modules_that_import_nothing())
+def test_each_shared_module_imports_nothing_from_the_project(module: str) -> None:
+    """ARCHITECTURE.md section 4: shared values. Each layer that needs them may use them, so they use no layer."""
+    path = PACKAGE_ROOT / module
+    assert path.is_file(), f"ARCHITECTURE.md names {module}, which isn't in the package"
+    imported = imported_modules(path)
 
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
 

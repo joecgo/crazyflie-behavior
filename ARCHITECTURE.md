@@ -122,7 +122,7 @@ layer, then the drone, then the shared values.
 
 | Module | May import, from the project |
 |---|---|
-| `geometry.py`, `log_helpers.py` (ADR-0100), `tuning.py` (ADR-0115), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105), `take_off_and_landing_events.py` (ADR-0121) | nothing |
+| `geometry.py`, `log_helpers.py` (ADR-0100), `tuning.py` (ADR-0115), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105), `take_off_and_landing_events.py` (ADR-0121) | nothing **[fitness]** |
 | `snapshot.py`, `safety/requests.py` | `geometry` |
 | `drone/interface.py` | `geometry`, `snapshot`, `tuning`, `take_off_and_landing_events` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
