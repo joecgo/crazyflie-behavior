@@ -91,7 +91,10 @@
 @media (max-width: 700px) { .fv .two { grid-template-columns: minmax(0, 1fr); } }
 .fv .cmpk label { font-size: 0.8rem; color: var(--ink-2); margin: 0 0.75rem 0.4rem 0; display: inline-flex; gap: 0.4rem; align-items: baseline; max-width: 100%; }
 .fv .cmpk .ct small { display: block; color: var(--ink-3); font-size: 0.72rem; }
-.fv svg#cmpxy { max-width: 300px; margin: 0 auto; }
+.fv details.cmps { border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; margin-bottom: 0.5rem; }
+.fv details.cmps summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.fv details.cmps summary small { font-weight: 400; color: var(--ink-3); margin-left: 0.5rem; }
+.fv details.cmps[open] summary { margin-bottom: 0.4rem; }
 .fv .meas { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8rem; color: var(--ink-2); margin: 0.4rem 0; }
 .fv .meas input { width: 64px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: 0.8rem var(--font-mono); }
 .fv a.dig { font-size: 0.75rem; margin-left: 0.4rem; white-space: nowrap; }
@@ -194,14 +197,9 @@
 
       <details class="tool" id="cmpTool">
         <summary>Compare flights</summary>
-        <p>Flights drawn on one time axis from each take-off request. Below them, every header value that differs between the ticked flights, so a change in code or tuning sits next to the change it made in the air.</p>
+        <p>Check flights to draw them together in the 3D view or the Timeline above. Below the list, every header value that differs between the ticked flights, so a change in code or tuning sits next to the change it made in the air.</p>
         <div class="cmpk" id="cmpk"></div>
-        <h3 style="margin-top:10px">Height</h3>
-        <svg class="st" id="cmp" viewBox="0 0 800 170"></svg>
-        <div class="two" style="margin-top:10px">
-          <div><h3>Seen from above</h3><svg class="st" id="cmpxy" viewBox="0 0 220 220"></svg></div>
-          <div><h3>What differs in the headers</h3><div id="diff"></div><p class="empty" style="margin-top:8px">Motor power isn't in <span class="term" tabindex="0" data-term="Recording">recordings</span>; the log file's diagnostic lines hold it. Adding it would be a change to the recording format.</p></div>
-        </div>
+        <div style="margin-top:10px"><h3>What differs in the headers</h3><div id="diff"></div><p class="empty" style="margin-top:8px">Motor power isn't in <span class="term" tabindex="0" data-term="Recording">recordings</span>; the log file's diagnostic lines hold it. Adding it would be a change to the recording format.</p></div>
       </details>
     </div>
     <p class="caption">Heights and positions are the drone's own estimates, not measurements from outside. The recordings, their landing measurements and the mock runs are in the repository's <a href="https://github.com/joecgo/crazyflie-behavior/tree/7a1eec1e19bc8a435c2c72c4cadbda8782025f3c/recordings">recordings folder</a>, and this page reads them from there.</p>
@@ -882,12 +880,16 @@ function drawMockNote(){const m=mockOf(cur),el=$('mocknote');if(!el)return;$('mo
 const X0=40,X1=790,TOP=12,BOT=150;
 const xOf=(i,n)=>X0+(n>1?i/(n-1):0)*(X1-X0);
 const zmaxOf=f=>Math.max(.6,...f.z.filter(ok));
-function drawTl(){const f=cur,n=f.ticks.length,zmax=zmaxOf(f);const y=z=>BOT-(z/zmax)*(BOT-TOP);let s='';
+const tlZ=()=>Math.max(zmaxOf(cur),...reals().filter(g=>shown.has(g)).map(zmaxOf));
+const tko=g=>{const i=g.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i};
+function drawTl(){const f=cur,n=f.ticks.length,zmax=tlZ();const y=z=>BOT-(z/zmax)*(BOT-TOP);let s='';
  for(const g of [0,.25,.5])s+=`<path d="M${X0},${y(g)} H${X1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${X0-6}" y="${y(g)+4}" text-anchor="end" font-size="10" fill="var(--ink3)">${g} m</text>`;
  let d='',pen=false;f.z.forEach((z,i)=>{if(!ok(z)){pen=false;return}d+=(pen?' L':' M')+xOf(i,n).toFixed(1)+','+y(z).toFixed(1);pen=true});
  const mk=mockOn?mockOf(f):null;if(mk){const st=g=>{const i=g.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i},off=st(f)-st(mk);let md='',mp=false;
   mk.z.forEach((z,j)=>{const i=j+off;if(i<0||i>=n||!ok(z)||z>zmax*1.05){mp=false;return}md+=(mp?' L':' M')+xOf(i,n).toFixed(1)+','+y(z).toFixed(1);mp=true});
   s+=`<path d="${md}" stroke="var(--bp)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>`;if(mk.ticks.length+off>n)s+=`<text x="${X1}" y="${TOP+10}" text-anchor="end" font-size="10" fill="var(--bp)">mock run goes on after this flight's last tick</text>`}
+ // Other ticked flights, in their list colours, lined up on their take-off requests.
+ for(const g of reals().filter(g=>shown.has(g)&&g!==f)){const off=tko(f)-tko(g);let od='',op=false;g.z.forEach((z,j)=>{const i=j+off;if(i<0||i>=n||!ok(z)){op=false;return}od+=(op?' L':' M')+xOf(i,n).toFixed(1)+','+y(z).toFixed(1);op=true});s+=`<path d="${od}" stroke="${colOf(g)}" stroke-width="1.3" stroke-opacity=".85" fill="none"/>`}
  s+=`<path d="${d}" stroke="var(--proj)" stroke-width="1.8" fill="none"/>`;
  f.ticks.forEach((t,i)=>{if(!t.snapshot)s+=`<rect x="${xOf(i,n)-1}" y="${BOT-6}" width="2" height="6" fill="var(--line2)"/>`});
  f.ev.forEach(e=>{const x=xOf(e.i,n),ry={req:5,pre:11,rep:11,end:17}[e.k];s+=`<path d="M${x},${TOP} V${BOT}" stroke="${e.c}" stroke-opacity=".35"/><rect x="${x-3}" y="${BOT+ry}" width="6" height="5" rx="1" fill="${e.c}"/>`});
@@ -895,7 +897,7 @@ function drawTl(){const f=cur,n=f.ticks.length,zmax=zmaxOf(f);const y=z=>BOT-(z/
  f.ticks.forEach((t,i)=>{const h=Math.min(1,L[i]/lm)*20;if(h>.4)s+=`<rect x="${xOf(i,n)-.7}" y="${204-h}" width="1.4" height="${h}" fill="var(--bp)" opacity=".6"/>`});
  s+=`<path d="M${X0},204 H${X1}" stroke="var(--line)"/><text x="${X0-6}" y="204" text-anchor="end" font-size="10" fill="var(--ink3)">late</text><text x="${X1}" y="182" text-anchor="end" font-size="10" fill="var(--ink3)">latest tick: ${(lm*1000).toFixed(1)} ms</text><g id="cur"></g>`;
  $('tl').innerHTML=s;drawCursor()}
-function drawCursor(){const n=cur.ticks.length,x=xOf(tick,n),z=cur.z[tick],zmax=zmaxOf(cur);
+function drawCursor(){const n=cur.ticks.length,x=xOf(tick,n),z=cur.z[tick],zmax=tlZ();
  const g=$('cur');if(g)g.innerHTML=`<path d="M${x},${TOP-6} V${BOT+24}" stroke="var(--accent)" stroke-width="1.4"/>`+(ok(z)?`<circle cx="${x}" cy="${BOT-(z/zmax)*(BOT-TOP)}" r="4" fill="var(--accent)"/>`:'');
  $('tickno').textContent=`tick ${cur.ticks[tick].tick_number} of ${cur.ticks[cur.ticks.length-1].tick_number}`;
  const frag=`#flight=${encodeURIComponent(cur.stem)}&tick=${tick}`;$('linkbox').value=frag;
@@ -970,27 +972,13 @@ const colOf=f=>f.src==='mock'?'var(--bp)':COL[Math.max(0,reals().indexOf(f))%COL
 function setMock(v){mockOn=v;const c=$('mockOn');if(c)c.checked=v}
 function hv(h){const o={'adapter':h.adapter,'commit':(h.code_version.commit||'?').slice(0,7)+(h.code_version.is_tree_clean===false?' +changes':''),'arguments':h.arguments.join(' ')||'none'};for(const g of h.tuning)for(const[k,v]of g.values)o[g.name+'.'+k]=String(v);return o}
 function drawCmp(){
- $('cmpk').innerHTML=reals().map(f=>`<label><input type="checkbox" data-i="${flights.indexOf(f)}"${shown.has(f)?' checked':''}> <span style="color:${colOf(f)}">■</span><span class="ct">${esc(f.title)}<small>${esc(f.date||f.name)}</small></span></label>`).join('');
+ // The check boxes sit in one drop-down per session. Ticked flights are drawn together in the 3D view and the Timeline above.
+ const groups=new Map();for(const f of reals()){const key=f.session+', '+f.day;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
+ const old=new Map([...document.querySelectorAll('#cmpk details')].map(d=>[d.dataset.k,d.open]));
+ $('cmpk').innerHTML=[...groups].map(([key,fs])=>{const n=fs.filter(f=>shown.has(f)).length;return`<details class="cmps" data-k="${esc(key)}"${old.has(key)?(old.get(key)?' open':''):' open'}><summary>${esc(key)}<small>${fs.length} flight${fs.length>1?'s':''}${n?', '+n+' checked':''}</small></summary>${fs.map(f=>`<label><input type="checkbox" data-i="${flights.indexOf(f)}"${shown.has(f)?' checked':''}> <span style="color:${colOf(f)}">■</span><span class="ct">${esc(f.title)}<small>${esc(f.date||f.name)}</small></span></label>`).join('')}</details>`}).join('');
  document.querySelectorAll('#cmpk input').forEach(c=>c.onchange=()=>{const f=flights[+c.dataset.i];c.checked?shown.add(f):shown.delete(f);setMock(shown.size<=1);drawMockNote();drawTl();drawCmp()});
  const sel=[...reals().filter(f=>shown.has(f)),...mocksShown()].map(f=>({f,i:flights.indexOf(f)}));
- const start=f=>{const i=f.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i};
- const span=Math.max(20,...sel.map(o=>o.f.ticks.length-start(o.f)));const zmax=Math.max(.6,...sel.flatMap(o=>o.f.z.filter(ok)));
- // On a narrow screen the height chart is drawn narrower and its labels larger, so they stay readable on a phone.
- const nar=!!(v3mq&&v3mq.matches),CW=nar?400:800,CH=nar?200:170,FS=nar?13:10,A0=nar?46:X0,A1=CW-10,BASE=CH-22;if($('cmp').setAttribute)$('cmp').setAttribute('viewBox','0 0 '+CW+' '+CH);
- const x=i=>A0+i/span*(A1-A0),y=z=>BASE-(z/zmax)*(BASE-12);let s='';
- for(const g of [0,.25,.5])s+=`<path d="M${A0},${y(g)} H${A1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${A0-6}" y="${y(g)+FS*.4}" text-anchor="end" font-size="${FS}" fill="var(--ink3)">${g} m</text>`;
- for(let sec=0;sec*20<=span;sec+=2)s+=`<text x="${x(sec*20)}" y="${CH-4}" text-anchor="middle" font-size="${FS}" fill="var(--ink3)">${sec} s</text>`;
- // The view from above is scaled, like the 3D view, so each path up to touchdown fits inside the outer ring; drift on the floor after touchdown is cut at the edge.
- let xy='';const C=110;let ext=30;for(const{f}of sel){const j0=f.x.findIndex(ok);if(j0<0||!ok(f.y[j0]))continue;const t=touchdown(f),te=t.rule==='range'?t.i:f.ticks.length-1;f.x.forEach((xv,j)=>{if(j<=te&&ok(xv)&&ok(f.y[j]))ext=Math.max(ext,Math.abs(xv-f.x[j0])*100,Math.abs(f.y[j]-f.y[j0])*100)})}
- const step=[10,20,50,100,200,500].find(v=>ext/v<=4)||1000,rout=Math.ceil(ext/step)*step,k=90/rout;
- xy+=`<defs><clipPath id="xyclip"><circle cx="${C}" cy="${C}" r="100"/></clipPath></defs>`;let xyp='';
- for(let r=step;r<=rout;r+=step)xy+=`<circle cx="${C}" cy="${C}" r="${(r*k).toFixed(1)}" stroke="var(--line)" fill="none" stroke-dasharray="${r===rout?'':'2 3'}"/>`;
- xy+=`<path d="M${C-6},${C} H${C+6} M${C},${C-6} V${C+6}" stroke="var(--ink2)"/><text x="${C}" y="10" text-anchor="middle" font-size="10" fill="var(--ink3)">forward</text><text x="216" y="217" text-anchor="end" font-size="9" fill="var(--ink3)">rings ${step} cm apart</text>`;
- for(const{f,i}of sel){const s0=start(f);let d='',pen=false;f.z.forEach((z,j)=>{if(j<s0||!ok(z)){pen=false;return}d+=(pen?' L':' M')+x(j-s0).toFixed(1)+','+y(z).toFixed(1);pen=true});
-  s+=`<path d="${d}" stroke="${colOf(f)}" stroke-width="${f===cur?2.4:1.5}"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;
-  const j0=f.x.findIndex(ok);if(j0>=0&&ok(f.y[j0])){let p='',pn=false;f.x.forEach((xv,j)=>{if(!ok(xv)||!ok(f.y[j])){pn=false;return}p+=(pn?' L':' M')+(C-(f.y[j]-f.y[j0])*100*k).toFixed(1)+','+(C-(xv-f.x[j0])*100*k).toFixed(1);pn=true});
-   xyp+=`<path d="${p}" stroke="${colOf(f)}" stroke-width="1.6"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;const{i:ti}=touchdown(f);if(ok(f.x[ti])&&ok(f.y[ti]))xyp+=`<circle cx="${(C-(f.y[ti]-f.y[j0])*100*k).toFixed(1)}" cy="${(C-(f.x[ti]-f.x[j0])*100*k).toFixed(1)}" r="3.5" fill="${colOf(f)}"/>`}}
- draw3d();$('cmp').innerHTML=sel.length?s:`<text x="${CW/2}" y="${CH/2}" text-anchor="middle" font-size="${FS+2}" fill="var(--ink3)">Tick a flight to compare.</text>`;$('cmpxy').innerHTML=xy+`<g clip-path="url(#xyclip)">${xyp}</g>`;
+ draw3d();
  if(sel.length<2){$('diff').innerHTML='<p class="empty">Tick two or more flights.</p>';return}
  const H=sel.map(o=>hv(o.f.h));const keys=[...new Set(H.flatMap(Object.keys))].filter(k=>new Set(H.map(h=>h[k]??'—')).size>1);
  $('diff').innerHTML=keys.length?`<div style="overflow-x:auto"><table class="fv-kv"><tr><th>Value</th>${sel.map(o=>`<th style="color:${colOf(o.f)}">${esc(o.f.src==='mock'?'Mock run of '+(reals().find(r=>o.f.for.includes(r.stem))||{title:'?'}).title:o.f.title)}<br><span class="mono" style="font-size:11px">${esc(o.f.date)}</span></th>`).join('')}</tr>${keys.map(k=>`<tr><td class="mono">${esc(k)}</td>${H.map(h=>`<td class="mono">${esc(h[k]??'—')}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="empty">The headers match: same code, same arguments, same tuning.</p>'}
