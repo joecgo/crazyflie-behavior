@@ -140,7 +140,7 @@
   </div>
 
   <div class="fig fv" id="viewer">
-    <p class="interact"><b>How to interact</b>Pick a flight. It opens in 3D; press 2D to swap in the side view of its height over time, with its events. The buttons below the view move from tick to tick or event to event, Play runs the flight, and the arrow keys step too; in 2D you can also drag along the chart. In 3D, drag the path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), and scroll or pinch to zoom it (Controls beside the buttons lists these). The check box shows or hides the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
+    <p class="interact"><b>How to interact</b>Pick a flight. It opens in 3D; press Timeline to swap in the side view of its height over time, with its events. The buttons below the view move from tick to tick or event to event, Play runs the flight, and the arrow keys step too; in Timeline you can also drag along the chart. In 3D, drag the path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), and scroll or pinch to zoom it (Controls beside the buttons lists these). The check box shows or hides the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
     <p class="fv-load" id="fvload">Loading the recordings from the repository...</p>
     <div id="gal"></div>
 
@@ -150,7 +150,7 @@
         <div class="head" id="head"></div>
         <div class="v3" id="v3wrap">
           <svg id="v3d" viewBox="0 0 800 400" role="img" aria-label="The drone's estimated path in 3D, with the current tick marked."></svg>
-          <div class="fv-key"><span><i style="background:var(--proj)"></i>estimated path</span><span><i style="background:var(--ink)"></i>this tick</span><span><i style="border:1.5px solid var(--ink2);background:none;border-radius:50%"></i>take-off point</span><span><i style="background:var(--proj);border-radius:50%"></i>touchdown estimate</span><span><i style="background:var(--accent)"></i>measured landing</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span><span>dots on the path mark events, in the colours of the 2D view</span></div>
+          <div class="fv-key"><span><i style="background:var(--proj)"></i>estimated path</span><span><i style="background:var(--ink)"></i>this tick</span><span><i style="border:1.5px solid var(--ink2);background:none;border-radius:50%"></i>take-off point</span><span><i style="background:var(--proj);border-radius:50%"></i>touchdown estimate</span><span><i style="background:var(--accent)"></i>measured landing</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span><span>dots on the path mark events, in the colours of the Timeline view</span></div>
           <p class="empty" id="v3note"></p>
         </div>
         <div class="v2" id="v2wrap" hidden>
@@ -165,7 +165,7 @@
           <button class="fv-btn" id="nextEv">event ▶</button>
           <span class="tickno" id="tickno"></span>
         </div>
-        <div class="vsw" role="group" aria-label="Which view"><button class="fv-btn" id="vw3" aria-pressed="true">3D</button><button class="fv-btn" id="vw2" aria-pressed="false">2D</button><span class="v3only" id="v3btns"><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span></span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
+        <div class="vsw" role="group" aria-label="Which view"><button class="fv-btn" id="vw3" aria-pressed="true">3D</button><button class="fv-btn" id="vw2" aria-pressed="false">Timeline</button><span class="v3only" id="v3btns"><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span></span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
         <p class="mocknote" id="mocknote"></p>
         <div class="link">Link to this moment <input id="linkbox" readonly aria-label="Link to this moment"></div>
         <div class="cols">
@@ -1045,7 +1045,7 @@ function draw3d(){const svg=$('v3d');if(!cur||!svg)return;
  if(v3mq&&v3mq.addEventListener)v3mq.addEventListener('change',()=>draw3d());
  $('v3reset').onclick=()=>{cam.yaw=-0.6;cam.pitch=.45;cam.zoom=1;cam.panX=0;cam.panY=0;draw3d()};$('v3top').onclick=()=>{cam.yaw=0;cam.pitch=Math.PI/2;cam.panX=0;cam.panY=0;draw3d()};})();
 // ---------- files and links ----------
-// 3D or 2D: one view at a time, 3D first. 2D is the side view of height over time, with the events.
+// 3D or Timeline: one view at a time, 3D first. Timeline is the side view of height over time, with the events.
 const setView=v=>{$('v3wrap').hidden=v!=='3d';$('v2wrap').hidden=v!=='2d';$('v3btns').hidden=v!=='3d';$('vw3').setAttribute('aria-pressed',String(v==='3d'));$('vw2').setAttribute('aria-pressed',String(v==='2d'));if(cur){v==='3d'?draw3d():drawTl()}};
 $('vw3').onclick=()=>setView('3d');$('vw2').onclick=()=>setView('2d');
 $('mockOn').onchange=e=>{mockOn=e.target.checked;if(cur){drawMockNote();drawTl();drawCmp()}};
