@@ -93,7 +93,7 @@ class BehaviorTickStep(TickStep):
                 self._behavior_status = self._behavior.tick(snapshot, ask)
                 self._has_behavior_ticked = True
                 if self._behavior_status is BehaviorStatus.INTERRUPTED:
-                    raise ValueError("A behavior reported interrupted, which only the tick step sets (ADR-0122)")
+                    raise RuntimeError("A behavior reported interrupted, which only the tick step sets (ADR-0122)")
                 if self._behavior_status is not BehaviorStatus.RUNNING and snapshot.may_be_flying:
                     self._safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
             self._safety_layer.send()

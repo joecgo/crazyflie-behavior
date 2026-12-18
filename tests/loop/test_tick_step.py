@@ -336,7 +336,7 @@ def test_a_behavior_that_reports_interrupted_itself_raises(sim_clock: SimClock) 
     drone = connected_mock(clock)
     tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), InterruptedBehavior(), TICK_TUNING)
 
-    with pytest.raises(ValueError, match="only the tick step sets"):
+    with pytest.raises(RuntimeError, match="only the tick step sets"):
         tick_step.run(clock.now(), TICK_PERIOD)
 
 

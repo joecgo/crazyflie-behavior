@@ -74,7 +74,7 @@ class SafetyTuning(TuningGroup):
     """Meters per second squared: a move's peak acceleration."""
     flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
     """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054). Each
-    range keeps the launch point inside the box."""
+    x and y range keeps the launch point inside the box; the height range starts above the floor it launches from."""
     flight_box_max_x: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")
     flight_box_min_y: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
     flight_box_max_y: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")
