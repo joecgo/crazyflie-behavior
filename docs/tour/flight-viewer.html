@@ -666,7 +666,7 @@
     "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-hover.md",
     "landing": true,
     "mock": "2026-12-15_15-52-58_hover_mock",
-    "note": "Hover test, flight 2, first attempt: the regression hover, with chirps. It landed about 25.5 cm from the mark, over the 15 cm limit, and was flown again at 16:13."
+    "note": "Hover test, flight 2, first attempt: the regression hover, with chirps. It landed about 25.5 cm from the mark, over the 15 cm limit, and was flown again at 4:13 PM."
    },
    {
     "stem": "2026-12-15_15-55-14_failsafe",
@@ -706,7 +706,7 @@
     "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-rescue-landing.md",
     "landing": false,
     "mock": "2026-12-15_15-59-05_rescue_landing_mock",
-    "note": "Rescue landing test, flight 1: the rescue landing brought down the 15:58 hover, which was killed while it hovered. A first try at 15:58:55 was stopped before its first tick. The drone tumbled off the pillow, so no landing was measured."
+    "note": "Rescue landing test, flight 1: the rescue landing brought down the 3:58 PM hover, which was killed while it hovered. A first try at 3:58 PM was stopped before its first tick. The drone tumbled off the pillow, so no landing was measured."
    },
    {
     "stem": "2026-12-15_16-07-56_hover",
@@ -746,7 +746,7 @@
     "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-rescue-landing.md",
     "landing": false,
     "mock": "2026-12-15_15-59-05_rescue_landing_mock",
-    "note": "Rescue landing test, flight 2: the rescue landing brought down the 16:24 hover. Joe saw it land about 4 cm back and to the right, with no right figure, so no landing is drawn."
+    "note": "Rescue landing test, flight 2: the rescue landing brought down the 4:24 PM hover. Joe saw it land about 4 cm back and to the right, with no right figure, so no landing is drawn."
    },
    {
     "stem": "2026-12-15_16-25-41_hover",
@@ -762,7 +762,7 @@
     "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-rescue-landing.md",
     "landing": false,
     "mock": "2026-12-15_15-59-05_rescue_landing_mock",
-    "note": "Rescue landing test, flight 3: the rescue landing brought down the 16:25 hover. Joe saw it land about where reflight 1 did, so no landing is drawn."
+    "note": "Rescue landing test, flight 3: the rescue landing brought down the 4:25 PM hover. Joe saw it land about where reflight 1 did, so no landing is drawn."
    }
   ]
  }
@@ -830,10 +830,12 @@ function parse(text,name,src){
  else{out='Done';cls='b-ok'}
  const m=name.match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/);
  const pos=ticks.map(t=>t.snapshot&&t.snapshot.position_estimate?t.snapshot.position_estimate.value:null);
- return{name,stem:stemOf(name),src,h,ticks,last,ev,out,cls,kind:kindOf(h),
-  date:m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+', '+m[4]+':'+m[5]:'',
+ const o={name,stem:stemOf(name),src,h,ticks,last,ev,out,cls,kind:kindOf(h),
+  day:m?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[2]-1]+' '+(+m[3])+', '+m[1]:'',
+  time:m?((+m[4])%12||12)+':'+m[5]+(+m[4]<12?' AM':' PM'):'',
   session:(INFO[stemOf(name)]||{}).session||'',
   z:pos.map(p=>p?num(p.z):null),x:pos.map(p=>p?num(p.x):null),y:pos.map(p=>p?num(p.y):null),title:(INFO[stemOf(name)]||{}).title||kindOf(h),meas:null,note:(INFO[stemOf(name)]||{}).note||''};
+ o.date=o.day&&o.time?o.day+', '+o.time:o.day;return o;
 }
 // ---------- gallery ----------
 function spark(f){const n=f.ticks.length;const zm=Math.max(.6,...f.z.filter(ok));let d='',pen=false;
@@ -841,9 +843,9 @@ function spark(f){const n=f.ticks.length;const zm=Math.max(.6,...f.z.filter(ok))
  const ends=f.ev.filter(e=>e.k==='pre'||e.k==='end').map(e=>`<path d="M${(4+e.i/Math.max(1,n-1)*212).toFixed(1)},6 V56" stroke="${e.c}" stroke-opacity=".6" stroke-dasharray="2 2"/>`).join('');
  return`<svg viewBox="0 0 220 60" aria-hidden="true"><path d="M4,56 H216" stroke="var(--line)"/>${ends}<path d="${d}" stroke="var(--proj)" stroke-width="1.8" fill="none"/></svg>`}
 function gallery(){const groups=new Map();
- for(const f of reals()){const k=f.session+'|'+(f.date.split(',')[0]||'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f)}
+ for(const f of reals()){const k=f.session+'|'+f.day;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f)}
  const old=new Map([...document.querySelectorAll('details.sess')].map(d=>[d.dataset.k,d.open]));
- $('gal').innerHTML=[...groups].map(([k,fs])=>{const[s,d]=k.split('|');return`<details class="sess" data-k="${esc(k)}"${old.has(k)?(old.get(k)?' open':''):' open'}><summary>${esc(s)}<small>${esc(d)} · ${fs.length} flight${fs.length>1?'s':''} with recordings</small></summary>${INFO[fs[0].stem]&&INFO[fs[0].stem].sessionDoc?`<p class="fnote">The <a href="${BLOB+INFO[fs[0].stem].sessionDoc}">session doc</a> has the plan and what each test found.</p>`:''}<div class="gal">${fs.map(f=>`<button class="card${f===cur?' sel':''}" data-i="${flights.indexOf(f)}"><b>${esc(f.title)}</b><small>${f.title!==f.kind?esc(f.kind)+' · ':''}${esc((f.date.split(', ')[1])||f.name)} · ${(f.ticks.length/20).toFixed(1)} s</small>${spark(f)}<span class="badge ${f.cls}">${esc(f.out)}</span></button>`).join('')}</div></details>`}).join('');
+ $('gal').innerHTML=[...groups].map(([k,fs])=>{const[s,d]=k.split('|');return`<details class="sess" data-k="${esc(k)}"${old.has(k)?(old.get(k)?' open':''):' open'}><summary>${esc(s)}<small>${esc(d)} · ${fs.length} flight${fs.length>1?'s':''} with recordings</small></summary>${INFO[fs[0].stem]&&INFO[fs[0].stem].sessionDoc?`<p class="fnote">The <a href="${BLOB+INFO[fs[0].stem].sessionDoc}">session doc</a> has the plan and what each test found.</p>`:''}<div class="gal">${fs.map(f=>`<button class="card${f===cur?' sel':''}" data-i="${flights.indexOf(f)}"><b>${esc(f.title)}</b><small>${f.title!==f.kind?esc(f.kind)+' · ':''}${esc(f.date||f.name)} · ${(f.ticks.length/20).toFixed(1)} s</small>${spark(f)}<span class="badge ${f.cls}">${esc(f.out)}</span></button>`).join('')}</div></details>`}).join('');
  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>open(flights[+b.dataset.i],null,true));
 }
 // ---------- one flight ----------
