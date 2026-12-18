@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Amends [ADR-0005](0005-control-modes-steering-and-fast.md): *Fast mode* is renamed *Move-to mode*, and its approval by visibility, latency, tightness and battery waits (backlog #10). Amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md): `MoveTo` is no longer always refused.
 - **Date:** 2026-12-17
-- **Origin:** Mixed. Move-to mode only, renaming fast mode, never failing a behavior for speed, a new move replacing a running one, and an adjustable flight box for a 2 m by 2 m space launched from a corner, were mine. Peak speed and acceleration worked out from the firmware's curve, the safety layer picking the duration, the name *Move-to mode*, the box to the drone's left, and the default values: AI recommendations accepted. Added in the review of PR #74 (2026-12-17): refusing a move during the initial climb, my call; checking the velocity estimate in the `MoveTo` rule and the minimum duration, AI recommendations accepted.
+- **Origin:** Mixed. Move-to mode only, renaming fast mode, never failing a behavior for speed, a new move replacing a running one, and an adjustable flight box for a 2 m by 2 m space launched from a corner, were mine. Peak speed and acceleration worked out from the firmware's curve, the safety layer picking the duration, the name *Move-to mode*, the box to the drone's left, and the default values: AI recommendations accepted. Added in the review of PR #74 (2026-12-17): refusing a move during the initial climb, my call; checking the velocity estimate in the `MoveTo` rule and the minimum duration, AI recommendations accepted. Added in the code review of PR #74's code (2026-12-18): picking a duration must not take milliseconds, and the fastest exact way, mine; working it out point by point, AI recommendation accepted.
 
 ## Context
 
@@ -35,9 +35,18 @@ times the average speed (distance over duration), and its top acceleration
   envelope, and never less than the minimum move duration
   (`min_move_duration`): a target where the drone already is would give 0,
   which the adapter's `move_to` refuses with an error. A longer duration the
-  behavior asks for is kept. The verdict is
+  behavior asks for is kept, since every longer duration fits too. The verdict is
   clamped, carrying the move as it will be sent, so the behavior sets its
   deadline from that duration. No move is refused for speed.
+- **How the duration is worked out** (added 2026-12-18): at each point along
+  the curve, the speed limit gives the shortest duration in closed form (the
+  speed there is a quadratic in 1 / duration), and the acceleration limit as
+  the largest root of a quartic, found by Newton's method. The move takes the
+  longest of those, checked at 32 points and then narrowed to the exact peak
+  around the worst one. That is the shortest duration from which every longer
+  one fits, exact to float rounding, with no search over durations: about
+  0.1 to 0.2 ms a move in Python, where the first build's search over 400
+  sampled points took about 4 to 5 ms.
 - **A new move replaces a running one.** The curve then starts from the
   drone's current speed, so the duration is picked from the velocity
   estimate: the move never goes faster than the envelope, or than the drone
