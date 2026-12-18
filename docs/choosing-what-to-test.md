@@ -32,7 +32,7 @@ Principles, Practices, and Patterns*.
 
 ## What to test
 
-Three kinds of test usually earn their place. Each example below is a real
+Four kinds of test usually earn their place. Each example below is a real
 test in this repo.
 
 **Contracts at boundaries between abstractions.** Test what a boundary
@@ -71,6 +71,34 @@ glossary) always gets tests, even if it rarely changes (ADR-0108), and only
 there do tests check just under, at and just over each limit (ADR-0109,
 [ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md)).
 A wrong landing decision drops a drone; a wrong log line doesn't.
+
+**Quiet failure points.** A quiet failure point is a spot where a bug gives a
+wrong but believable result and nothing fails: no error, no failed check, no
+crash. Signs of one: a fallback or default that hides a problem, data that
+can be dropped, a check that can switch itself off, units or frames that can
+mix (cflib uses degrees in some places and radians in others). A spot counts
+only when all three hold:
+
+- **Likely to break:** by the signs under "Judging "likely to break"" below.
+- **Unseen if it breaks:** the result still looks right.
+- **Costly if missed:** a skipped safety check, a wrong landing, bad data in
+  a recording.
+
+Most changes have none. When one does, make it loud first: raise, refuse, or
+write a flagged line that a check reads. Then test that it is loud; often the
+tests already there catch it once it is. Where it can't be loud, pin the
+output instead, with a golden file or a check of field data such as the log
+file check.
+
+- `tests/safety/test_missing_value_table.py`: two safety checks once let a
+  value that isn't finite through as safe (M-374).
+  [ADR-0110](decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md)
+  made every such value count as missing, so the check fails, and the table
+  has a row for every snapshot value, so a new field can't skip the question.
+- `tests/recording/golden/`: the golden file
+  ([ADR-0089](decisions/0089-a-golden-file-of-the-current-format-version-makes-a-format-change-fail-the-tests-until-the-version-goes-up.md))
+  makes any change to what a recording holds fail the tests until the format
+  version goes up, so a reader never takes a new layout for an old one.
 
 ## What not to test
 
@@ -141,8 +169,9 @@ easier to trust when one turns red.
 
 Ask these of the list Claude proposes before it writes any tests. Beside
 ADR-0108's name, bug and why the bug is likely, each entry should name its
-kind (contract, invariant or costly decision) and its check from the table
-above, so questions 2 and 5 can be answered from the list.
+kind (contract, invariant, costly decision or quiet failure point) and its
+check from the table above, so questions 2 and 5 can be answered from the
+list.
 
 1. What bug does this test catch, and could that bug really happen here?
 2. Does it test through a boundary, or reach inside one?
