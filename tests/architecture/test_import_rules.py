@@ -333,6 +333,18 @@ def test_behaviors_never_import_the_drone_package() -> None:
     assert relative_paths(offenders) == []
 
 
+def test_behaviors_never_import_the_take_off_and_landing_events() -> None:
+    """ADR-0121: only the tick step reads the take-off and landing events, for the recording; behaviors never see
+    them."""
+    offenders = [
+        path
+        for path in python_files(BEHAVIORS_ROOT)
+        if imports_any(path, ["crazyflie_behavior.take_off_and_landing_events"])
+    ]
+
+    assert relative_paths(offenders) == []
+
+
 def test_behaviors_use_only_the_request_types_from_the_safety_package() -> None:
     """ADR-0008: behaviors make command requests. They never hold the safety layer,
     which holds the drone."""
@@ -463,14 +475,16 @@ def test_only_the_tick_steps_and_the_programs_import_the_recording_package() -> 
     assert relative_paths(offenders) == []
 
 
-def test_the_recording_package_imports_only_the_snapshot_the_geometry_and_the_safety_package() -> None:
+def test_the_recording_package_imports_only_the_snapshot_the_geometry_the_safety_package_and_the_events() -> None:
     """ADR-0088: a recording holds the snapshots, the command requests and the events, so the recorder needs
-    nothing else from the project: not the drone package, the tick loop or a behavior."""
+    nothing else from the project: not the drone package, the tick loop or a behavior. The take-off and landing
+    events' module, not the drone interface (ADR-0121)."""
     allowed = [
         RECORDING_PACKAGE,
         "crazyflie_behavior.snapshot",
         "crazyflie_behavior.geometry",
         "crazyflie_behavior.safety",
+        "crazyflie_behavior.take_off_and_landing_events",
     ]
     offenders = sorted(
         f"{path.name}: {name}"

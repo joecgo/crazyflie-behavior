@@ -124,6 +124,7 @@ WITHOUT_THE_FIRST_SNAPSHOT_RULE = {
     "disconnect",
     "take_snapshot",
     "update_take_off_and_landing",
+    "drain_events",
     "emergency_stop",
 }
 """The drone interface's methods that don't carry `@after_first_snapshot`: those that aren't commands, and the

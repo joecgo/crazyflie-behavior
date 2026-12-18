@@ -93,8 +93,10 @@ amendment 2026-12-11); the Airworthy 1 recordings of 2026-12-15 are version 2.
   phase changes.
 - Harder: one more drone interface method on every adapter, and one more
   field in each tick line.
-- Built: no. Backlog #206 (the events, the method, format version 3) and
-  #207 (the version 2 converter).
+- Built: yes (2026-12-18). The events are in
+  `take_off_and_landing_events.py`, a module of its own that imports nothing,
+  so the recording can import them without importing the drone (Joe,
+  2026-12-18). The converter is `tools/convert_recordings_v2_to_v3.py`.
 - Glossary: *Event*, renamed *Recording event* (Joe, 2026-12-17), gains the take-off and landing events; *Take-off and
   landing event* added; *Recording*'s converted mark now covers any
   older log or format.

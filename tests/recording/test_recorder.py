@@ -28,6 +28,7 @@ from crazyflie_behavior.recording.recorder import Recorder, make_code_version_fr
 from crazyflie_behavior.safety.requests import Arm, Hover, Land, TakeOff, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
 from crazyflie_behavior.snapshot import RangeReading, RangeReadings, Snapshot, Stamped
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
 RECORDER_LOGGER = "crazyflie_behavior.recording.recorder"
 CODE_VERSION = CodeVersion("0123abc", True)
@@ -60,6 +61,11 @@ def snapshot_at(time: float) -> Snapshot:
 
 TUNING = (TuningGroupRecord("safety", (("low_battery_voltage", 3.2),)),)
 
+LANDING_EVENTS = (
+    TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED, height=0.25, duration=1.5),
+    TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=0.2),
+)
+
 
 def started_recorder(path: Path) -> Recorder:
     recorder = Recorder("mock", ["--hover-seconds", "0.1"])
@@ -71,7 +77,7 @@ def record_ticks(recorder: Recorder, count: int) -> None:
     """Hand over and write `count` ticks, each with one request, as the tick step and the tick loop do."""
     for tick_number in range(count):
         recorder.record_request(Hover(), Verdict.approved())
-        recorder.record_tick(snapshot_at(tick_number * 0.05), NO_EVENTS, None)
+        recorder.record_tick(snapshot_at(tick_number * 0.05), NO_EVENTS, (), None)
         recorder.write_tick(0.0, 0.002)
 
 
@@ -90,15 +96,15 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
 
     recorder.record_request(Hover(), Verdict.approved())
     recorder.record_request(Land(), Verdict.approved())
-    recorder.record_tick(snapshot_at(0.0), replaced, None)
+    recorder.record_tick(snapshot_at(0.0), replaced, LANDING_EVENTS, None)
     recorder.write_tick(0.001, 0.002)
-    recorder.record_tick(snapshot_at(0.05), pre_check_failed, FlightEndReason.PRE_CHECK_FAILED)
+    recorder.record_tick(snapshot_at(0.05), pre_check_failed, (), FlightEndReason.PRE_CHECK_FAILED)
     recorder.write_tick(0.0005, 0.003)
     recorder.finish(None)
 
     recording = read_recording(path)
     assert recording.header == RecordingHeader(
-        FORMAT_VERSION, CODE_VERSION, "hover", "mock", ("--hover-seconds", "0.1"), TUNING
+        FORMAT_VERSION, CODE_VERSION, "hover", "mock", ("--hover-seconds", "0.1"), TUNING, converted_from=None
     )
     assert recording.ticks == (
         RecordedTick(
@@ -107,6 +113,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             requests=(RequestAndVerdict(Hover(), Verdict.approved()), RequestAndVerdict(Land(), Verdict.approved())),
             pre_check_failures=(),
             replaced_requests=replaced.replaced_requests,
+            take_off_and_landing_events=LANDING_EVENTS,
             flight_end_reason=None,
             lateness=0.001,
             work_time=0.002,
@@ -117,6 +124,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             requests=(),
             pre_check_failures=pre_check_failed.pre_check_failures,
             replaced_requests=(),
+            take_off_and_landing_events=(),
             flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
             lateness=0.0005,
             work_time=0.003,
@@ -132,7 +140,7 @@ def test_a_refused_request_is_recorded_with_its_reason(tmp_path: Path) -> None:
 
     recorder.record_request(Arm(), Verdict.approved())
     recorder.record_request(TakeOff(0.4), Verdict.refused("the drone isn't armed"))
-    recorder.record_tick(snapshot_at(0.0), NO_EVENTS, None)
+    recorder.record_tick(snapshot_at(0.0), NO_EVENTS, (), None)
     recorder.write_tick(0.0, 0.002)
     recorder.finish(None)
 
@@ -174,7 +182,7 @@ def test_the_flight_end_reason_is_recorded_only_on_the_tick_it_was_set(tmp_path:
     recorder = started_recorder(path)
 
     for tick_number, flight_end_reason in enumerate([None, FlightEndReason.STOP_REQUEST, FlightEndReason.STOP_REQUEST]):
-        recorder.record_tick(snapshot_at(tick_number * 0.05), NO_EVENTS, flight_end_reason)
+        recorder.record_tick(snapshot_at(tick_number * 0.05), NO_EVENTS, (), flight_end_reason)
         recorder.write_tick(0.0, 0.002)
     recorder.finish(None)
 
@@ -194,7 +202,7 @@ def test_a_tick_with_no_snapshot_handed_over_gets_its_timing_only(tmp_path: Path
     recorder.write_tick(0.001, 0.25)
     recorder.finish(RuntimeError("the snapshot broke"))
 
-    assert read_recording(path).ticks[1] == RecordedTick(1, None, (), (), (), None, 0.001, 0.25)
+    assert read_recording(path).ticks[1] == RecordedTick(1, None, (), (), (), (), None, 0.001, 0.25)
 
 
 def test_the_last_line_names_the_error_that_ended_the_run(tmp_path: Path) -> None:

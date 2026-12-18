@@ -65,8 +65,10 @@ class BenchTickStep(TickStep):
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
         if self._recorder is not None:
-            self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), None)
+            self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), (), None)
         self._drone.update_take_off_and_landing(snapshot)
+        # The bench sends no command, so there are none, but no tick step reads them here: dropped (ADR-0121).
+        self._drone.drain_events()
         if self._next_summary_time is None or time >= self._next_summary_time:
             logger.info("%s", format_snapshot_summary(snapshot))
             self._next_summary_time = time + SUMMARY_PERIOD

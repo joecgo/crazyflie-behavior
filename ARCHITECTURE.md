@@ -48,6 +48,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
 | `tuning.py` | `TuningGroup`, the base of every tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116). Each group is a frozen dataclass beside the code that uses it, built once at start-up and passed in. |
+| `take_off_and_landing_events.py` | `TakeOffAndLandingEvent`: what take-off and landing reports to the tick step after the send, for the recording. Behaviors never see it (ADR-0121). |
 | `log_helpers.py` | Helpers for log messages: `format_yes_or_no` puts a value into words (ADR-0100), and `Streak` tells when a repeating condition is new, for a line once per streak (ADR-0111). |
 | `drone/interface.py` | `DroneInterface`, which every adapter implements (ADR-0008), and `ReadingLimits`, the tuning group the safety layer and the adapters share (ADR-0115). |
 | `drone/first_snapshot.py` | `@after_first_snapshot`, which makes each command raise before the first snapshot, in both adapters (ADR-0105). |
@@ -120,16 +121,16 @@ layer, then the drone, then the shared values.
 
 | Module | May import, from the project |
 |---|---|
-| `geometry.py`, `log_helpers.py` (ADR-0100), `tuning.py` (ADR-0115), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105) | nothing |
+| `geometry.py`, `log_helpers.py` (ADR-0100), `tuning.py` (ADR-0115), `timing/clock.py`, `timing/tick_rate.py`, `drone/first_snapshot.py` (ADR-0105), `take_off_and_landing_events.py` (ADR-0121) | nothing |
 | `snapshot.py`, `safety/requests.py` | `geometry` |
-| `drone/interface.py` | `geometry`, `snapshot`, `tuning` |
+| `drone/interface.py` | `geometry`, `snapshot`, `tuning`, `take_off_and_landing_events` |
 | `drone/telemetry_buffer.py` | `geometry`, `snapshot`, `timing.clock` |
 | `drone/crazyflie/` | the four rows above, its own modules, and cflib |
 | `drone/fake_drone.py` | `geometry` **[fitness]** |
 | `drone/mock_adapter.py` | the same four rows, `drone.fake_drone`, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118), and `adapter_tuning.py` for the numbers it mimics. **[fitness]** |
 | `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
-| `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors |
-| `recording/` | `snapshot`, `geometry`, `safety` |
+| `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors; never `take_off_and_landing_events` (ADR-0121) **[fitness]** |
+| `recording/` | `snapshot`, `geometry`, `safety`, `take_off_and_landing_events` (ADR-0121) |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
 | `loop/tick_step.py` | `loop.tick_loop`, `behaviors.behavior`, `safety.safety_layer`, `drone.interface`, `recording`, `tuning` |
 | `programs/` | anything in `src/` |
@@ -262,8 +263,8 @@ the repository until they're decided. Module names are working names.
 
 | Target | Changes here | Needs |
 |---|---|---|
-| A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open. Deferred to milestone 3: C8, the behavior state machine's building blocks, after #206 (backlog #112; Joe, 2026-12-16) |
-| Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred until Fetch turns out to need them (backlog #204, Future features); the take-off and landing events in recordings come first in milestone 3 (ADR-0121, built by backlog #206 and #207; Joe, 2026-12-16) |
+| A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open. Deferred to milestone 3: C8, the behavior state machine's building blocks (backlog #112; Joe, 2026-12-16) |
+| Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred until Fetch turns out to need them (backlog #204, Future features); recordings keep the take-off and landing events (ADR-0121, built 2026-12-18) |
 | Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
 | The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |
 

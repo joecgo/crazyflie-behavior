@@ -41,6 +41,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOL
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEventKind
 
 TICK = 0.05
 CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
@@ -689,6 +690,21 @@ def test_shutdown_with_a_failed_down_sensor_lands_and_closes_the_link(
 
     assert motors_stopped(fake_cflib)
     assert len(fake_cflib.calls_since_mark("close_link")) == 1
+
+
+def test_the_landing_at_disconnect_drops_its_take_off_and_landing_events(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+) -> None:
+    # No tick step reads them after the disconnect, so they'd wait for nobody (ADR-0121).
+    adapter.drain_events()  # the fixture's take-off
+    adapter.land()
+    assert [event.kind for event in adapter.drain_events()] == [TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED]
+    send_down_range(fake_cflib, OUT_OF_RANGE)
+
+    adapter.disconnect()
+
+    assert motors_stopped(fake_cflib)
+    assert adapter.drain_events() == ()
 
 
 def test_a_landing_that_raises_sends_the_firmwares_land_then_the_release_then_closes_only_the_radio_link(
