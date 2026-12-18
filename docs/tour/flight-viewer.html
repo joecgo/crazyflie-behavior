@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Flight Viewer Tour</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="The project tour's fourth chapter: the Flight Viewer, which draws the drone's real field-test flights tick by tick from their recordings, beside a mock run of each.">
+<link rel="stylesheet" href="tour.css">
+<script src="tour.js" defer></script>
+<style>
+/* Chapter 4, the Flight Viewer. Its classes start with fv- or sit inside .fv, so tour.css's own .panel, .key,
+   .kv and .b keep their meaning elsewhere. */
+.fv { --proj: var(--own-project); --bp: var(--blueprint); --crit: var(--critical); --cflib: var(--own-cflib); --fw: var(--own-firmware); --ink2: var(--ink-2); --ink3: var(--ink-3); --line2: var(--line-2); --panel2: var(--panel-2); font-size: 0.95rem; line-height: 1.55; }
+.fv h3 { font: 600 0.78rem/1.3 var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin: 0 0 0.4rem; }
+.fv p { margin: 0 0 0.6rem; }
+.fv .mono { font-family: var(--font-mono); font-size: 0.82rem; }
+.fv .fnote { color: var(--ink-2); font-size: 0.85rem; margin: 0.4rem 0 0; }
+.fv-holds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin: 1rem 0 1.6rem; }
+@media (max-width: 760px) { .fv-holds { grid-template-columns: minmax(0, 1fr); } }
+.fv-holds .panel b { font: 600 1rem/1.3 var(--font-display); display: block; margin-bottom: 0.2rem; }
+.fv-holds .panel p { color: var(--ink-2); font-size: 0.9rem; margin: 0; }
+.fv-load { color: var(--ink-3); font-style: italic; }
+.fv .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.75rem; }
+.fv .card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem; cursor: pointer; text-align: left; color: var(--ink); font: inherit; }
+.fv .card:hover { border-color: var(--line-2); }
+.fv .card.sel { border-color: var(--own-project); }
+.fv .card b { font: 600 1.05rem/1.3 var(--font-display); display: block; }
+.fv .card small { color: var(--ink-3); display: block; font-size: 0.8rem; }
+.fv .card svg { width: 100%; height: auto; display: block; margin: 0.5rem 0 0.4rem; }
+.fv .badge { display: inline-block; font: 700 0.7rem/1.5 var(--font-body); padding: 1px 8px; border-radius: 4px; }
+.fv .b-ok { background: #1f4a42; color: #8fe3d2; }
+.fv .b-safe { background: #4a3a22; color: #f4c38f; }
+.fv .b-err { background: #4a2624; color: #ffb3ab; }
+.fv .b-cut { background: #3a3f42; color: var(--ink-2); }
+.fv details.sess { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.9rem; margin-bottom: 0.6rem; }
+.fv details.sess summary { cursor: pointer; font: 600 1.05rem/1.4 var(--font-display); }
+.fv details.sess summary small { font: 400 0.8rem var(--font-body); color: var(--ink-3); margin-left: 0.5rem; }
+.fv details.sess[open] summary { margin-bottom: 0.5rem; }
+.fv #detail[hidden] { display: none; }
+.fv-flight { margin-top: 1.4rem; }
+.fv-flight h3.fv-title { font: 600 1.25rem/1.3 var(--font-display); text-transform: none; letter-spacing: 0.02em; color: var(--ink); margin: 0 0 0.6rem; }
+.fv .head { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; color: var(--ink-2); font-size: 0.82rem; margin-bottom: 0.5rem; }
+.fv .head span b { color: var(--ink); font-weight: 600; }
+.fv svg.tl { width: 100%; height: auto; display: block; touch-action: none; cursor: ew-resize; user-select: none; }
+.fv svg.st { width: 100%; height: auto; display: block; }
+.fv .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0 0.25rem; }
+.fv-btn { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line-2); border-radius: 6px; padding: 0.25rem 0.65rem; font: 600 0.8rem var(--font-body); cursor: pointer; }
+.fv-btn:hover { border-color: var(--own-project); }
+.fv .tickno { font: 600 0.88rem var(--font-mono); color: var(--accent); margin-left: auto; }
+.fv-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; font-size: 0.75rem; color: var(--ink-3); margin-top: 0.25rem; }
+.fv-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.fv .link { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem; font-size: 0.8rem; color: var(--ink-3); }
+.fv .link input { flex: 1; min-width: 0; background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.5rem; font: 0.75rem var(--font-mono); }
+.fv .v3 { margin-top: 0.9rem; }
+.fv .v3h { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.fv .v3h h3 { margin: 0; }
+.fv .v3h small { color: var(--ink-3); }
+.fv #v3d { width: 100%; height: auto; display: block; touch-action: none; cursor: grab; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; margin-top: 0.4rem; }
+.fv label.mk { font-size: 0.8rem; color: var(--ink-2); display: inline-flex; gap: 0.4rem; align-items: center; margin-left: auto; }
+.fv .mocknote { color: var(--ink-2); font-size: 0.8rem; margin: 0.25rem 0 0; }
+.fv .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.9rem; margin-top: 0.9rem; }
+@media (max-width: 700px) { .fv .cols { grid-template-columns: minmax(0, 1fr); } }
+.fv table.fv-kv { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+.fv table.fv-kv td, .fv table.fv-kv th { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+.fv table.fv-kv th { color: var(--ink-3); font-weight: 600; }
+.fv table.fv-kv td:first-child { color: var(--ink-3); }
+.fv td.age { color: var(--ink-3); font: 0.7rem var(--font-mono); text-align: right; width: 62px; }
+.fv .fv-stale { color: var(--critical) !important; }
+.fv .req { background: var(--panel-2); border-radius: 6px; padding: 0.4rem 0.55rem; margin-bottom: 0.4rem; font-size: 0.8rem; }
+.fv .ok { color: var(--own-project); }
+.fv .no { color: var(--critical); }
+.fv .warn { color: var(--own-cflib); }
+.fv .acc { color: var(--accent); }
+.fv .empty { color: var(--ink-3); font-size: 0.8rem; font-style: italic; }
+.fv details.tool { margin-top: 0.9rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.9rem; }
+.fv details.tool summary { cursor: pointer; font: 600 1.05rem/1.4 var(--font-display); }
+.fv details.tool[open] summary { margin-bottom: 0.5rem; }
+.fv details.tool > p { color: var(--ink-2); max-width: var(--measure); }
+.fv .two { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 700px) { .fv .two { grid-template-columns: minmax(0, 1fr); } }
+.fv .cmpk label { font-size: 0.8rem; color: var(--ink-2); margin-right: 0.75rem; white-space: nowrap; display: inline-block; }
+.fv .meas { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8rem; color: var(--ink-2); margin: 0.4rem 0; }
+.fv .meas input { width: 64px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: 0.8rem var(--font-mono); }
+.fv a.dig { font-size: 0.75rem; margin-left: 0.4rem; white-space: nowrap; }
+</style>
+</head>
+<body class="flight-viewer-chapter">
+
+<header class="bar">
+  <div class="bar-inner">
+    <div class="bar-title">Flight Viewer <span>· project tour, chapter 4</span></div>
+    <nav class="route" aria-label="Sections">
+      <a href="#flights">The Flights</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="hero-grid">
+    <div class="hero-head">
+      <p class="eyebrow"><span class="term" tabindex="0" data-term="Project tour">Project tour</span> · <span class="term" tabindex="0" data-term="Chapter">chapter</span> 4</p>
+      <h1>Flight Viewer</h1>
+    </div>
+    <p class="lede">Every run of the drone program leaves a <span class="term" tabindex="0" data-term="Recording">recording</span>: <span class="from-code" tabindex="0" data-const="TICK_RATE" data-form="number">20</span> lines a second, one per <span class="term" tabindex="0" data-term="Tick">tick</span>, with what the drone reported, what the program asked for and what the <span class="term" tabindex="0" data-term="Safety layer">safety layer</span> allowed. The Flight Viewer draws those recordings. It holds the real flights from the drone's <span class="term" tabindex="0" data-term="Field test">field tests</span>, and beside each one a mock run: the same program with the same arguments, flown on the <span class="term" tabindex="0" data-term="Mock adapter">mock adapter</span>, which does exactly what it's told.</p>
+    <dl class="spec">
+      <div><dt>Drone</dt><dd>Crazyflie 2.1+, flown by a PC over a USB radio</dd></div>
+      <div><dt>Code</dt><dd>Every link opens commit <code>d26ec98</code></dd></div>
+      <div><dt>Start</dt><dd><a href="index.html">The overview, Data In, Commands Out</a></dd></div>
+      <div><dt>Before</dt><dd><a href="tick.html">Chapter 3, the tick</a></dd></div>
+    </dl>
+    <figure class="sheet" aria-hidden="true">
+      <svg class="s" viewBox="0 0 480 230" id="fv-hero" data-hero='{"x0":48,"dx":1.8364,"y":[179.5,179.8,179.8,179.2,179.3,179.7,179.6,179.8,179.0,174.6,169.6,160.1,152.3,144.0,136.5,129.5,124.5,119.7,116.4,114.1,112.8,111.4,110.8,110.2,109.5,108.2,107.4,105.1,102.8,99.3,96.3,92.5,88.5,84.6,81.4,77.2,74.3,70.4,67.5,64.5,62.3,59.8,58.1,57.0,56.0,55.7,55.2,54.9,54.8,55.0,55.0,55.3,55.4,55.4,55.6,55.8,55.7,55.4,55.5,55.8,55.8,55.8,56.0,56.1,55.8,55.5,55.3,55.1,55.0,55.4,55.4,55.2,55.3,55.5,55.6,55.5,55.3,55.3,55.1,55.0,55.0,54.9,55.2,55.1,54.9,54.9,54.8,54.5,54.9,54.8,54.8,54.4,54.6,55.1,55.2,55.6,55.6,55.5,55.3,55.7,55.6,55.2,55.4,55.4,55.4,55.8,55.8,55.4,55.1,55.1,55.3,55.1,55.2,55.6,55.3,55.4,55.7,56.1,56.3,55.7,55.5,55.7,55.7,56.0,56.2,56.4,56.4,56.3,56.4,56.9,56.7,56.3,56.0,56.4,56.8,56.8,56.7,56.9,57.1,56.9,57.0,57.4,57.4,57.3,57.7,57.9,58.4,59.6,60.6,62.2,64.6,67.7,70.8,75.8,80.6,87.3,92.7,99.7,106.1,113.4,119.7,127.6,134.1,140.8,145.7,149.4,152.1,155.8,158.5,160.7,163.6,166.7,169.5,171.9,174.6,178.8,183.1,184.0,184.0,184.0,183.8,181.2,181.8,182.8,181.5,179.3,178.6,178.4,177.9,177.8,178.1,178.1,178.3,178.5,178.8,179.1,179.1,179.6,179.6,180.2,179.9,179.5,179.7,179.5,179.4,179.3,179.7,179.6,179.7,179.9,179.8,179.7,179.3,179.4,179.6,179.6,179.7,179.7,179.5,179.7,179.8],"z":[0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.04,0.06,0.1,0.13,0.16,0.19,0.22,0.24,0.26,0.27,0.28,0.28,0.29,0.29,0.3,0.3,0.3,0.31,0.32,0.32,0.34,0.35,0.37,0.38,0.4,0.41,0.43,0.44,0.45,0.47,0.48,0.49,0.5,0.5,0.51,0.51,0.51,0.52,0.52,0.52,0.52,0.52,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.52,0.52,0.51,0.51,0.52,0.51,0.51,0.51,0.51,0.51,0.51,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.52,0.51,0.51,0.51,0.51,0.51,0.51,0.52,0.51,0.51,0.51,0.51,0.51,0.51,0.52,0.52,0.51,0.52,0.52,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.51,0.5,0.5,0.5,0.49,0.49,0.48,0.47,0.45,0.43,0.41,0.39,0.37,0.34,0.31,0.28,0.26,0.23,0.2,0.17,0.15,0.14,0.13,0.11,0.1,0.09,0.08,0.07,0.06,0.05,0.04,0.02,0.0,-0.01,-0.01,-0.01,0.0,0.01,0.01,0.0,0.01,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02,0.02],"t0":0}'><path d="M0,0 V230 M20,0 V230 M40,0 V230 M60,0 V230 M80,0 V230 M100,0 V230 M120,0 V230 M140,0 V230 M160,0 V230 M180,0 V230 M200,0 V230 M220,0 V230 M240,0 V230 M260,0 V230 M280,0 V230 M300,0 V230 M320,0 V230 M340,0 V230 M360,0 V230 M380,0 V230 M400,0 V230 M420,0 V230 M440,0 V230 M460,0 V230 M480,0 V230 M0,0 H480 M0,20 H480 M0,40 H480 M0,60 H480 M0,80 H480 M0,100 H480 M0,120 H480 M0,140 H480 M0,160 H480 M0,180 H480 M0,200 H480 M0,220 H480 " stroke="#8fc3ff" stroke-opacity=".07"/><path d="M4,16 V4 H16 M464,4 H476 V16 M476,214 V226 H464 M16,226 H4 V214" stroke="#8fc3ff" stroke-opacity=".55" stroke-width="1.2"/><path d="M48,184 H452 M51,184 l-3,4 M57,184 l-3,4 M63,184 l-3,4 M69,184 l-3,4 M75,184 l-3,4 M81,184 l-3,4 M87,184 l-3,4 M93,184 l-3,4 M99,184 l-3,4 M105,184 l-3,4 M111,184 l-3,4 M117,184 l-3,4 M123,184 l-3,4 M129,184 l-3,4 M135,184 l-3,4 M141,184 l-3,4 M147,184 l-3,4 M153,184 l-3,4 M159,184 l-3,4 M165,184 l-3,4 M171,184 l-3,4 M177,184 l-3,4 M183,184 l-3,4 M189,184 l-3,4 M195,184 l-3,4 M201,184 l-3,4 M207,184 l-3,4 M213,184 l-3,4 M219,184 l-3,4 M225,184 l-3,4 M231,184 l-3,4 M237,184 l-3,4 M243,184 l-3,4 M249,184 l-3,4 M255,184 l-3,4 M261,184 l-3,4 M267,184 l-3,4 M273,184 l-3,4 M279,184 l-3,4 M285,184 l-3,4 M291,184 l-3,4 M297,184 l-3,4 M303,184 l-3,4 M309,184 l-3,4 M315,184 l-3,4 M321,184 l-3,4 M327,184 l-3,4 M333,184 l-3,4 M339,184 l-3,4 M345,184 l-3,4 M351,184 l-3,4 M357,184 l-3,4 M363,184 l-3,4 M369,184 l-3,4 M375,184 l-3,4 M381,184 l-3,4 M387,184 l-3,4 M393,184 l-3,4 M399,184 l-3,4 M405,184 l-3,4 M411,184 l-3,4 M417,184 l-3,4 M423,184 l-3,4 M429,184 l-3,4 M435,184 l-3,4 M441,184 l-3,4 M447,184 l-3,4 M453,184 l-3,4 " stroke="#8fc3ff" stroke-opacity=".45" stroke-width=".7"/><path d="M44,121.5 H48" stroke="#8fc3ff" stroke-opacity=".55"/><text x="41" y="124.5" text-anchor="end" font-size="9" style="fill:#9fb0ae">0.25 m</text><path d="M44,59.0 H48" stroke="#8fc3ff" stroke-opacity=".55"/><text x="41" y="62.0" text-anchor="end" font-size="9" style="fill:#9fb0ae">0.5 m</text><path d="M48,59.0 H452" stroke="#8fc3ff" stroke-opacity=".18" stroke-dasharray="2 4"/><path d="M48.0,181.5L49.8,181.5L51.7,181.5L53.5,176.5L55.3,171.5L57.2,166.5L59.0,161.5L60.9,156.5L62.7,151.5L64.5,146.4L66.4,141.5L68.2,138.0L70.0,134.4L71.9,130.9L73.7,127.3L75.5,123.8L77.4,120.3L79.2,116.7L81.1,113.2L82.9,109.7L84.7,106.1L86.6,102.6L88.4,99.0L90.2,95.5L92.1,92.0L93.9,88.4L95.7,84.9L97.6,81.3L99.4,77.8L101.3,74.3L103.1,70.7L104.9,67.2L106.8,63.6L108.6,60.1L110.4,59.0L112.3,59.0L114.1,59.0L115.9,59.0L117.8,59.0L119.6,59.0L121.5,59.0L123.3,59.0L125.1,59.0L127.0,59.0L128.8,59.0L130.6,59.0L132.5,59.0L134.3,59.0L136.1,59.0L138.0,59.0L139.8,59.0L141.7,59.0L143.5,59.0L145.3,59.0L147.2,59.0L149.0,59.0L150.8,59.0L152.7,59.0L154.5,59.0L156.3,59.0L158.2,59.0L160.0,59.0L161.9,59.0L163.7,59.0L165.5,59.0L167.4,59.0L169.2,59.0L171.0,59.0L172.9,59.0L174.7,59.0L176.5,59.0L178.4,59.0L180.2,59.0L182.1,59.0L183.9,59.0L185.7,59.0L187.6,59.0L189.4,59.0L191.2,59.0L193.1,59.0L194.9,59.0L196.7,59.0L198.6,59.0L200.4,59.0L202.3,59.0L204.1,59.0L205.9,59.0L207.8,59.0L209.6,59.0L211.4,59.0L213.3,59.0L215.1,59.0L216.9,59.0L218.8,59.0L220.6,59.0L222.5,59.0L224.3,59.0L226.1,59.0L228.0,59.0L229.8,59.0L231.6,59.0L233.5,59.0L235.3,59.0L237.1,59.0L239.0,59.0L240.8,59.0L242.7,59.0L244.5,59.0L246.3,59.0L248.2,59.0L250.0,59.0L251.8,59.0L253.7,59.0L255.5,59.0L257.3,59.0L259.2,59.0L261.0,59.0L262.9,59.0L264.7,59.0L266.5,59.0L268.4,59.0L270.2,59.0L272.0,59.0L273.9,59.0L275.7,59.0L277.5,59.0L279.4,59.0L281.2,59.0L283.1,59.0L284.9,59.0L286.7,62.8L288.6,66.5L290.4,70.3L292.2,74.0L294.1,77.8L295.9,81.5L297.7,85.2L299.6,89.0L301.4,92.8L303.3,96.5L305.1,100.2L306.9,104.0L308.8,107.8L310.6,111.5L312.4,115.3L314.3,119.0L316.1,122.8L317.9,126.5L319.8,130.3L321.6,134.0L323.5,137.7L325.3,141.5L327.1,145.3L329.0,149.0L330.8,152.8L332.6,156.5L334.5,160.3L336.3,164.0L338.1,167.7L340.0,171.5L341.8,175.3L343.7,179.0L345.5,181.5L347.3,181.5L349.2,181.5L351.0,181.5L352.8,181.5" stroke="#8fc3ff" stroke-width="1.3" stroke-dasharray="5 4" stroke-opacity=".85"/><path d="M48.0,179.5L49.8,179.8L51.7,179.8L53.5,179.2L55.3,179.3L57.2,179.7L59.0,179.6L60.9,179.8L62.7,179.0L64.5,174.6L66.4,169.6L68.2,160.1L70.0,152.3L71.9,144.0L73.7,136.5L75.5,129.5L77.4,124.5L79.2,119.7L81.1,116.4L82.9,114.1L84.7,112.8L86.6,111.4L88.4,110.8L90.2,110.2L92.1,109.5L93.9,108.2L95.7,107.4L97.6,105.1L99.4,102.8L101.3,99.3L103.1,96.3L104.9,92.5L106.8,88.5L108.6,84.6L110.4,81.4L112.3,77.2L114.1,74.3L115.9,70.4L117.8,67.5L119.6,64.5L121.5,62.3L123.3,59.8L125.1,58.1L127.0,57.0L128.8,56.0L130.6,55.7L132.5,55.2L134.3,54.9L136.1,54.8L138.0,55.0L139.8,55.0L141.7,55.3L143.5,55.4L145.3,55.4L147.2,55.6L149.0,55.8L150.8,55.7L152.7,55.4L154.5,55.5L156.3,55.8L158.2,55.8L160.0,55.8L161.9,56.0L163.7,56.1L165.5,55.8L167.4,55.5L169.2,55.3L171.0,55.1L172.9,55.0L174.7,55.4L176.5,55.4L178.4,55.2L180.2,55.3L182.1,55.5L183.9,55.6L185.7,55.5L187.6,55.3L189.4,55.3L191.2,55.1L193.1,55.0L194.9,55.0L196.7,54.9L198.6,55.2L200.4,55.1L202.3,54.9L204.1,54.9L205.9,54.8L207.8,54.5L209.6,54.9L211.4,54.8L213.3,54.8L215.1,54.4L216.9,54.6L218.8,55.1L220.6,55.2L222.5,55.6L224.3,55.6L226.1,55.5L228.0,55.3L229.8,55.7L231.6,55.6L233.5,55.2L235.3,55.4L237.1,55.4L239.0,55.4L240.8,55.8L242.7,55.8L244.5,55.4L246.3,55.1L248.2,55.1L250.0,55.3L251.8,55.1L253.7,55.2L255.5,55.6L257.3,55.3L259.2,55.4L261.0,55.7L262.9,56.1L264.7,56.3L266.5,55.7L268.4,55.5L270.2,55.7L272.0,55.7L273.9,56.0L275.7,56.2L277.5,56.4L279.4,56.4L281.2,56.3L283.1,56.4L284.9,56.9L286.7,56.7L288.6,56.3L290.4,56.0L292.2,56.4L294.1,56.8L295.9,56.8L297.7,56.7L299.6,56.9L301.4,57.1L303.3,56.9L305.1,57.0L306.9,57.4L308.8,57.4L310.6,57.3L312.4,57.7L314.3,57.9L316.1,58.4L317.9,59.6L319.8,60.6L321.6,62.2L323.5,64.6L325.3,67.7L327.1,70.8L329.0,75.8L330.8,80.6L332.6,87.3L334.5,92.7L336.3,99.7L338.1,106.1L340.0,113.4L341.8,119.7L343.7,127.6L345.5,134.1L347.3,140.8L349.2,145.7L351.0,149.4L352.8,152.1L354.7,155.8L356.5,158.5L358.3,160.7L360.2,163.6L362.0,166.7L363.9,169.5L365.7,171.9L367.5,174.6L369.4,178.8L371.2,183.1L373.0,184.0L374.9,184.0L376.7,184.0L378.5,183.8L380.4,181.2L382.2,181.8L384.1,182.8L385.9,181.5L387.7,179.3L389.6,178.6L391.4,178.4L393.2,177.9L395.1,177.8L396.9,178.1L398.7,178.1L400.6,178.3L402.4,178.5L404.3,178.8L406.1,179.1L407.9,179.1L409.8,179.6L411.6,179.6L413.4,180.2L415.3,179.9L417.1,179.5L418.9,179.7L420.8,179.5L422.6,179.4L424.5,179.3L426.3,179.7L428.1,179.6L430.0,179.7L431.8,179.9L433.6,179.8L435.5,179.7L437.3,179.3L439.1,179.4L441.0,179.6L442.8,179.6L444.7,179.7L446.5,179.7L448.3,179.5L450.2,179.7L452.0,179.8" stroke="#3fc1a8" stroke-width="1.8" stroke-linejoin="round"/><g id="fv-hero-cur"><path d="M48,20 V190" stroke="#f4a261" stroke-width="1.2"/><circle cx="48" cy="184" r="3.5" style="fill:#f4a261" stroke="none"/></g><text x="452" y="22" text-anchor="end" font-size="10" style="fill:#9fb0ae">Hardware check hover, Dec 15, height in metres</text></svg>
+      <div class="sheet-readout"><span class="tick">tick <b id="fv-hero-tick">00000</b></span><span>height <b id="fv-hero-z">0.00 m</b></span><span class="keys"><span class="key"><i class="project"></i>real flight</span><span class="key"><i style="background:var(--blueprint)"></i>mock run</span></span></div>
+    </figure>
+  </div>
+  <div class="howto">
+    <div><b>Go deeper</b>Open any drop-down.</div>
+    <div><b><span class="term" tabindex="0" data-term="Interactive diagram">Interactive diagrams</span></b>Each one says how to use it, in a "How to interact" line just above it.</div>
+    <div><b>Words with dots</b>Hover or tap one to see its definition from the project's <a href="https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/glossary.md">glossary</a>.</div>
+  </div>
+</section>
+
+<section class="stop" id="flights">
+  <div class="stop-head"><h2>The Flights</h2></div>
+  <p class="lede">The flights are grouped by <span class="term" tabindex="0" data-term="Session">session</span>, a day of <span class="term" tabindex="0" data-term="Field test">field tests</span> flown in order. Pick one to open it, then step through it one <span class="term" tabindex="0" data-term="Tick">tick</span> at a time: its height and events over time, its path in 3D, and on the tick you pick, what the drone reported and what the program decided. Its mock run is drawn dashed in blue beside it. What differs between the two is what the real drone, the air and the floor did.</p>
+
+  <div class="fv-holds fv">
+    <div class="panel"><b>One header line</b><p>Which code flew (its commit), which program, the command line and every tuning value in force.</p></div>
+    <div class="panel"><b>One line per tick</b><p>What the drone reported (height, position, speed, battery, status), what the program asked for, what the safety layer allowed or refused, and how late the tick ran.</p></div>
+    <div class="panel"><b>One last line</b><p>Whether the program ended with an error. No last line means the program stopped before it could close the file.</p></div>
+  </div>
+
+  <div class="fig fv" id="viewer">
+    <p class="interact"><b>How to interact</b>Pick a flight. Drag along the height chart, or use the arrow keys, to move from tick to tick, and press Play to run it. Drag the 3D path to turn it, scroll or pinch to zoom it, and use the check box to show or hide the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
+    <p class="fv-load" id="fvload">Loading the recordings from the repository...</p>
+    <div id="gal"></div>
+
+    <div id="detail" class="fv-flight" hidden>
+      <h3 class="fv-title" id="dtitle">Flight</h3>
+      <div class="panel">
+        <div class="head" id="head"></div>
+        <svg class="tl" id="tl" viewBox="0 0 800 210" role="img" aria-label="Height over time, with events. Drag to pick a tick."></svg>
+        <div class="ctrl">
+          <button class="fv-btn" id="prevEv">◀ event</button>
+          <button class="fv-btn" id="prev" title="Left arrow">◀ tick</button>
+          <button class="fv-btn" id="play">Play</button>
+          <button class="fv-btn" id="next" title="Right arrow">tick ▶</button>
+          <button class="fv-btn" id="nextEv">event ▶</button>
+          <span class="tickno" id="tickno"></span>
+        </div>
+        <div class="fv-key"><span><i style="background:var(--proj)"></i>request allowed</span><span><i style="background:var(--crit)"></i>pre-check failed or request refused</span><span><i style="background:var(--cflib)"></i>request replaced</span><span><i style="background:var(--accent)"></i>flight ended</span><span><i style="background:var(--bp);opacity:.6"></i>how late each tick ran</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span></div>
+        <div class="link">Link to this moment <input id="linkbox" readonly aria-label="Link to this moment"></div>
+        <div class="v3">
+          <div class="v3h"><h3>The path in 3D</h3><small>The dot follows the tick above.</small><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
+          <p class="mocknote" id="mocknote"></p>
+          <svg id="v3d" viewBox="0 0 800 400" role="img" aria-label="The drone's estimated path in 3D, with the current tick marked."></svg>
+          <div class="fv-key"><span><i style="background:var(--proj)"></i>estimated path</span><span><i style="background:var(--ink)"></i>this tick</span><span><i style="border:1.5px solid var(--ink2);background:none;border-radius:50%"></i>take-off point</span><span><i style="background:var(--proj);border-radius:50%"></i>touchdown estimate</span><span><i style="background:var(--accent)"></i>measured landing</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span><span>dots on the path use the event colours above</span></div>
+          <p class="empty" id="v3note"></p>
+        </div>
+        <div class="cols">
+          <div><h3>What the drone reported</h3><div id="snap"></div></div>
+          <div><h3>What the program decided</h3><div id="dec"></div></div>
+        </div>
+      </div>
+
+      <details class="tool" id="landTool">
+        <summary>Where it landed: measured against the estimate</summary>
+        <p>The drone's estimate of where it came down, from the <span class="term" tabindex="0" data-term="Recording">recording</span>, beside where it was measured on the floor after the flight. The measurement comes from the flight's <span class="term" tabindex="0" data-term="Test log">test log</span>, copied into a small file beside the recording (<span class="mono">&lt;same name&gt;.landing.json</span>), because a recording holds only what the program knew.</p>
+        <div class="two">
+          <svg class="st" id="land" viewBox="0 0 220 220"></svg>
+          <div>
+            <div class="meas">Measured: <input id="mf" type="number" step="1" aria-label="Measured forward, in cm"> cm forward (minus is back), <input id="ml" type="number" step="1" aria-label="Measured left, in cm"> cm left (minus is right)</div>
+            <div id="landtxt"></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="tool" id="cmpTool">
+        <summary>Compare flights</summary>
+        <p>Flights drawn on one time axis from each take-off request. Below them, every header value that differs between the ticked flights, so a change in code or tuning sits next to the change it made in the air.</p>
+        <div class="cmpk" id="cmpk"></div>
+        <h3 style="margin-top:10px">Height</h3>
+        <svg class="st" id="cmp" viewBox="0 0 800 170"></svg>
+        <div class="two" style="margin-top:10px">
+          <div><h3>Seen from above</h3><svg class="st" id="cmpxy" viewBox="0 0 220 220"></svg></div>
+          <div><h3>What differs in the headers</h3><div id="diff"></div><p class="empty" style="margin-top:8px">Motor power isn't in <span class="term" tabindex="0" data-term="Recording">recordings</span>; the log file's diagnostic lines hold it. Adding it would be a change to the recording format.</p></div>
+        </div>
+      </details>
+    </div>
+    <p class="caption">Heights and positions are the drone's own estimates, not measurements from outside. The recordings, their landing measurements and the mock runs are in the repository's <a href="https://github.com/joecgo/crazyflie-behavior/tree/d26ec981b3298c9916628493b4bff54138983d36/recordings">recordings folder</a>, and this page reads them from there.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot-inner">
+</section>
+    <p>Every link opens the repository at commit <code>d26ec98</code>.</p>
+  </div>
+</footer>
+<script type="application/json" id="tour-numbers">
+{
+ "commit": "d26ec981b3298c9916628493b4bff54138983d36",
+ "constants": {
+  "reading_limits.stale_after": {
+   "value": 0.25,
+   "text": "0.25 s",
+   "code": "reading_limits.stale_after = 0.25",
+   "description": "Seconds. The age limit of every value but the battery voltage (ADR-0081).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/interface.py#L38-L39",
+   "label": "interface.py 38"
+  },
+  "reading_limits.touchdown_down_range": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "reading_limits.touchdown_down_range = 0.05",
+   "description": "Meters. A down range at or below this means the drone is resting on something (ADR-0012).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/interface.py#L40-L41",
+   "label": "interface.py 40"
+  },
+  "reading_limits.flow_velocity_uncertainty": {
+   "value": 0.03,
+   "text": "0.03 m/s",
+   "code": "reading_limits.flow_velocity_uncertainty = 0.03",
+   "description": "Meters per second. A velocity uncertainty under this means flow is arriving (ADR-0054). In flight, the safety pre-check's limit grows from this with height (ADR-0064).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/interface.py#L42-L44",
+   "label": "interface.py 42"
+  },
+  "reading_limits.floor_max_speed": {
+   "value": 0.05,
+   "text": "0.05 m/s",
+   "code": "reading_limits.floor_max_speed = 0.05",
+   "description": "Meters per second. A drone on the floor is still, so with flow arriving its horizontal speed estimate is under this (ADR-0054, ADR-0060).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/interface.py#L45-L47",
+   "label": "interface.py 45"
+  },
+  "take_off_and_landing.initial_climb_speed": {
+   "value": 0.4,
+   "text": "0.4 m/s",
+   "code": "take_off_and_landing.initial_climb_speed = 0.4",
+   "description": "Meters per second: up in the level initial climb (ADR-0070, ADR-0077).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L21-L22",
+   "label": "adapter_tuning.py 21"
+  },
+  "take_off_and_landing.final_descent_speed": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "take_off_and_landing.final_descent_speed = 0.3",
+   "description": "Meters per second: down in the final descent, level or by one high-level move; it also sets the final descent's time limit (ADR-0072, ADR-0099).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L23-L25",
+   "label": "adapter_tuning.py 23"
+  },
+  "take_off_and_landing.final_descent_height": {
+   "value": 0.15,
+   "text": "0.15 m",
+   "code": "take_off_and_landing.final_descent_height = 0.15",
+   "description": "Meters, by the down range: the initial climb ends here and the final descent starts here. Take-off targets must be above it.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L26-L28",
+   "label": "adapter_tuning.py 26"
+  },
+  "take_off_and_landing.initial_climb_time_limit": {
+   "value": 1.5,
+   "text": "1.5 s",
+   "code": "take_off_and_landing.initial_climb_time_limit = 1.5",
+   "description": "Seconds from the take-off to the end of the initial climb, or the drone lands.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L29-L30",
+   "label": "adapter_tuning.py 29"
+  },
+  "take_off_and_landing.landing_approach_aim_below": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "take_off_and_landing.landing_approach_aim_below = 0.05",
+   "description": "How far below the final descent height the landing approach aims, in meters (ADR-0068).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L32-L33",
+   "label": "adapter_tuning.py 32"
+  },
+  "take_off_and_landing.landing_approach_backup_time": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "take_off_and_landing.landing_approach_backup_time = 1.0",
+   "description": "Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if the down range hasn't started it (ADR-0068).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L34-L36",
+   "label": "adapter_tuning.py 34"
+  },
+  "take_off_and_landing.landing_approach_speed": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "take_off_and_landing.landing_approach_speed = 0.3",
+   "description": "Meters per second: down in the landing approach's high-level move (ADR-0099).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L37-L38",
+   "label": "adapter_tuning.py 37"
+  },
+  "take_off_and_landing.take_off_height_speed": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "take_off_and_landing.take_off_height_speed = 0.3",
+   "description": "Meters per second: the high-level move to a take-off height, up or down (ADR-0099).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L39-L40",
+   "label": "adapter_tuning.py 39"
+  },
+  "take_off_and_landing.hover_settle_duration": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "take_off_and_landing.hover_settle_duration = 1.0",
+   "description": "Seconds to settle into a hover.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L41-L42",
+   "label": "adapter_tuning.py 41"
+  },
+  "take_off_and_landing.min_move_duration": {
+   "value": 0.5,
+   "text": "0.5 s",
+   "code": "take_off_and_landing.min_move_duration = 0.5",
+   "description": "Seconds. The shortest move ever requested from the high-level commander.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L43-L44",
+   "label": "adapter_tuning.py 43"
+  },
+  "take_off_and_landing.take_off_status_grace": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "take_off_and_landing.take_off_status_grace = 1.0",
+   "description": "Seconds after a take-off is sent during which the drone may be flying before its status shows it (ADR-0032).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L45-L47",
+   "label": "adapter_tuning.py 45"
+  },
+  "take_off_and_landing.touchdown_hold": {
+   "value": 0.3,
+   "text": "0.3 s",
+   "code": "take_off_and_landing.touchdown_hold = 0.3",
+   "description": "Seconds the down range must stay at or below the reading limits' `touchdown_down_range` to confirm touchdown, so one noisy reading can't.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L50-L52",
+   "label": "adapter_tuning.py 50"
+  },
+  "take_off_and_landing.recent_down_range_window": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "take_off_and_landing.recent_down_range_window = 1.0",
+   "description": "Seconds of down range history used to set the final descent's time limit.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L53-L54",
+   "label": "adapter_tuning.py 53"
+  },
+  "take_off_and_landing.final_descent_time_margin": {
+   "value": 2.0,
+   "text": "2 s",
+   "code": "take_off_and_landing.final_descent_time_margin = 2.0",
+   "description": "Seconds added to the final descent's time limit.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L55-L56",
+   "label": "adapter_tuning.py 55"
+  },
+  "take_off_and_landing.height_if_unknown": {
+   "value": 2.0,
+   "text": "2 m",
+   "code": "take_off_and_landing.height_if_unknown = 2.0",
+   "description": "Meters. The most the drone could be above the floor (about the ceiling), assumed when its height is unknown.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L57-L59",
+   "label": "adapter_tuning.py 57"
+  },
+  "take_off_and_landing.last_resort_landing_speed": {
+   "value": 0.3,
+   "text": "0.3 m/s",
+   "code": "take_off_and_landing.last_resort_landing_speed = 0.3",
+   "description": "Meters per second: sets the last-resort landing's fixed time, the time to come down from the highest height assumed (ADR-0084, ADR-0099).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L61-L63",
+   "label": "adapter_tuning.py 61"
+  },
+  "link.open_link_time_limit": {
+   "value": 15.0,
+   "text": "15 s",
+   "code": "link.open_link_time_limit = 15.0",
+   "description": "Seconds to open the link and get the drone's variable lists. A first connect, with nothing cached, downloads more.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L78-L80",
+   "label": "adapter_tuning.py 78"
+  },
+  "link.parameters_time_limit": {
+   "value": 10.0,
+   "text": "10 s",
+   "code": "link.parameters_time_limit = 10.0",
+   "description": "Seconds to read the parameter values.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L81-L82",
+   "label": "adapter_tuning.py 81"
+  },
+  "link.telemetry_wait_time_limit": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "link.telemetry_wait_time_limit = 3.0",
+   "description": "Seconds for telemetry to arrive for the first time, in each of connect's two waits: for the drone status (ADR-0038), then for every value (ADR-0031). The battery voltage comes last: it streams least often (`battery_period_ms`).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L86-L89",
+   "label": "adapter_tuning.py 86"
+  },
+  "link.not_flying_time_limit": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "link.not_flying_time_limit = 3.0",
+   "description": "Seconds that closing the link waits, after a motor stop, for the drone to report not flying (ADR-0058). Its status keeps saying flying for 2 s after the motors stop.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L90-L92",
+   "label": "adapter_tuning.py 90"
+  },
+  "link.wait_after_silence": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "link.wait_after_silence = 1.0",
+   "description": "Seconds the link stays open after the silence at disconnect: closing it throws away writes not yet sent (ADR-0085).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L93-L95",
+   "label": "adapter_tuning.py 93"
+  },
+  "log_periods.state_period_ms": {
+   "value": 20,
+   "text": "20 ms",
+   "code": "log_periods.state_period_ms = 20",
+   "description": "Position, velocity and drone status. The estimate itself updates at 100 Hz (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L105-L106",
+   "label": "adapter_tuning.py 105"
+  },
+  "log_periods.down_range_period_ms": {
+   "value": 20,
+   "text": "20 ms",
+   "code": "log_periods.down_range_period_ms = 20",
+   "description": "The Flow deck reads the down range every 25 ms (ADR-0023).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L107-L108",
+   "label": "adapter_tuning.py 107"
+  },
+  "log_periods.multiranger_period_ms": {
+   "value": 100,
+   "text": "100 ms",
+   "code": "log_periods.multiranger_period_ms = 100",
+   "description": "The firmware reads the Multi-ranger every 100 ms (ADR-0022); faster only repeats.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L109-L110",
+   "label": "adapter_tuning.py 109"
+  },
+  "log_periods.battery_period_ms": {
+   "value": 1000,
+   "text": "1,000 ms",
+   "code": "log_periods.battery_period_ms = 1000",
+   "description": "",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py#L111",
+   "label": "adapter_tuning.py 111"
+  },
+  "safety.battery_stale_after": {
+   "value": 3.0,
+   "text": "3 s",
+   "code": "safety.battery_stale_after = 3.0",
+   "description": "Seconds. The battery voltage streams once a second. Every other value's age limit is the reading limits' `stale_after` (ADR-0081).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L54-L56",
+   "label": "safety_layer.py 54"
+  },
+  "safety.low_battery_voltage": {
+   "value": 3.2,
+   "text": "3.2 V",
+   "code": "safety.low_battery_voltage = 3.2",
+   "description": "Volts. The low-battery limit: the safety pre-check fails when two readings in a row are below it (ADR-0069).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L58-L59",
+   "label": "safety_layer.py 58"
+  },
+  "safety.battery_sag_voltage": {
+   "value": 0.42,
+   "text": "0.42 V",
+   "code": "safety.battery_sag_voltage = 0.42",
+   "description": "Volts. The sag value the take-off limit allows for.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L60-L61",
+   "label": "safety_layer.py 60"
+  },
+  "safety.take_off_max_distance_from_reset_point": {
+   "value": 0.05,
+   "text": "0.05 m",
+   "code": "safety.take_off_max_distance_from_reset_point = 0.05",
+   "description": "Meters: on a take-off request with flow arriving, how far from the reset point (0, 0) the horizontal position estimate may be (ADR-0054). Its speed limit is the reading limits' `floor_max_speed` (ADR-0060).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L62-L64",
+   "label": "safety_layer.py 62"
+  },
+  "safety.velocity_uncertainty_limit_per_meter": {
+   "value": 0.1,
+   "text": "0.1 m/s",
+   "code": "safety.velocity_uncertainty_limit_per_meter = 0.1",
+   "description": "Meters per second, per meter of height: the in-flight check's velocity uncertainty limit grows with height from the reading limits' `flow_velocity_uncertainty` up to a cap (ADR-0064).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L65-L67",
+   "label": "safety_layer.py 65"
+  },
+  "safety.max_velocity_uncertainty_limit": {
+   "value": 0.1,
+   "text": "0.1 m/s",
+   "code": "safety.max_velocity_uncertainty_limit = 0.1",
+   "description": "Meters per second: that cap.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/safety/safety_layer.py#L68-L69",
+   "label": "safety_layer.py 68"
+  },
+  "tick.flight_end_time_limit": {
+   "value": 60.0,
+   "text": "60 s",
+   "code": "tick.flight_end_time_limit = 60.0",
+   "description": "Seconds from the flight end until a drone that may still be flying is an error: the tick step raises, and `disconnect()` lands it (ADR-0083).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/loop/tick_step.py#L22-L24",
+   "label": "tick_step.py 22"
+  },
+  "tick.hang_timeout": {
+   "value": 1.0,
+   "text": "1 s",
+   "code": "tick.hang_timeout = 1.0",
+   "description": "Seconds a tick may run before the hang watchdog reports it (ADR-0026). Well below the firmware's ~2 s setpoint timeout, so the report comes before a drop.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/loop/tick_step.py#L25-L27",
+   "label": "tick_step.py 25"
+  },
+  "LOG_TIMESTAMP_RANGE_MS": {
+   "value": 16777216,
+   "text": "16,777,216 ms",
+   "code": "LOG_TIMESTAMP_RANGE_MS = 1 << 24",
+   "description": "cflib unpacks log timestamps as 24 bits, so they restart at zero every 16,777,216 ms: about 4.7 hours of drone uptime.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/conversions.py#L38-L40",
+   "label": "conversions.py 38"
+  },
+  "WAIT_SLICE": {
+   "value": 0.1,
+   "text": "0.1 s",
+   "code": "WAIT_SLICE = 0.1",
+   "description": "Seconds a blocking wait sleeps between its checks (the glossary's Wait slice). A wait for a helper thread checks this often so the interrupt signal gets through, even on Windows.",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/drone/crazyflie/time_limit.py#L17-L19",
+   "label": "time_limit.py 17"
+  },
+  "TICK_RATE": {
+   "value": 20.0,
+   "text": "20 Hz",
+   "code": "TICK_RATE = 20.0",
+   "description": "Ticks per second (ADR-0023). Before raising it: the firmware stops the motors and restarts, in flight too, if a packet arrives while its queue of 5 incoming radio packets is full (`docs/verified-facts.md`).",
+   "url": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/src/crazyflie_behavior/timing/tick_rate.py#L4-L9",
+   "label": "tick_rate.py 4"
+  }
+ },
+ "formulas": {
+  "deadline-at-final-descent-height": {
+   "value": 2.5,
+   "text": "2.5 s",
+   "formula": "take_off_and_landing.final_descent_height / take_off_and_landing.final_descent_speed + take_off_and_landing.final_descent_time_margin",
+   "worked": "0.15 m / 0.3 m/s + 2 s",
+   "uses": [
+    "take_off_and_landing.final_descent_height",
+    "take_off_and_landing.final_descent_speed",
+    "take_off_and_landing.final_descent_time_margin"
+   ],
+   "description": "How long after the final descent starts its deadline comes, when the highest recent down range is the final descent height."
+  },
+  "deadline-without-down-range": {
+   "value": 8.666666666666668,
+   "text": "8.7 s",
+   "formula": "take_off_and_landing.height_if_unknown / take_off_and_landing.final_descent_speed + take_off_and_landing.final_descent_time_margin",
+   "worked": "2 m / 0.3 m/s + 2 s",
+   "uses": [
+    "take_off_and_landing.height_if_unknown",
+    "take_off_and_landing.final_descent_speed",
+    "take_off_and_landing.final_descent_time_margin"
+   ],
+   "description": "How long after the final descent starts its deadline comes, with no recent down range: a descent at the final descent's speed from the most the drone could be above the floor (ADR-0099)."
+  },
+  "landing-approach-aim": {
+   "value": 0.09999999999999999,
+   "text": "0.1 m",
+   "formula": "take_off_and_landing.final_descent_height - take_off_and_landing.landing_approach_aim_below",
+   "worked": "0.15 m - 0.05 m",
+   "uses": [
+    "take_off_and_landing.final_descent_height",
+    "take_off_and_landing.landing_approach_aim_below"
+   ],
+   "description": "The height the landing approach aims at."
+  },
+  "last-resort-landing-duration": {
+   "value": 6.666666666666667,
+   "text": "6.7 s",
+   "formula": "take_off_and_landing.height_if_unknown / take_off_and_landing.last_resort_landing_speed",
+   "worked": "2 m / 0.3 m/s",
+   "uses": [
+    "take_off_and_landing.height_if_unknown",
+    "take_off_and_landing.last_resort_landing_speed"
+   ],
+   "description": "The last-resort landing's fixed time: down from the most the drone could be above the floor, at the last-resort landing's speed (ADR-0084)."
+  },
+  "take-off-battery-voltage": {
+   "value": 3.62,
+   "text": "3.62 V",
+   "formula": "safety.low_battery_voltage + safety.battery_sag_voltage",
+   "worked": "3.2 V + 0.42 V",
+   "uses": [
+    "safety.low_battery_voltage",
+    "safety.battery_sag_voltage"
+   ],
+   "description": "The take-off limit: a take-off is refused below this, so the sag doesn't fail the safety pre-check at once (ADR-0051)."
+  },
+  "velocity-uncertainty-limit-grows-from": {
+   "value": 0.3,
+   "text": "0.3 m",
+   "formula": "reading_limits.flow_velocity_uncertainty / safety.velocity_uncertainty_limit_per_meter",
+   "worked": "0.03 m/s / 0.1 m/s",
+   "uses": [
+    "reading_limits.flow_velocity_uncertainty",
+    "safety.velocity_uncertainty_limit_per_meter"
+   ],
+   "description": "The height where the in-flight velocity uncertainty limit starts to grow: below it the limit is the flow threshold (ADR-0064)."
+  },
+  "velocity-uncertainty-limit-capped-from": {
+   "value": 1.0,
+   "text": "1 m",
+   "formula": "safety.max_velocity_uncertainty_limit / safety.velocity_uncertainty_limit_per_meter",
+   "worked": "0.1 m/s / 0.1 m/s",
+   "uses": [
+    "safety.max_velocity_uncertainty_limit",
+    "safety.velocity_uncertainty_limit_per_meter"
+   ],
+   "description": "The height where the in-flight velocity uncertainty limit reaches its cap (ADR-0064)."
+  }
+ },
+ "adrs": {
+  "ADR-0012": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0012-landing-confirms-touchdown.md",
+  "ADR-0022": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0022-multi-ranger-keeps-stock-firmware-rate.md",
+  "ADR-0023": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0023-tick-rate-20-hz.md",
+  "ADR-0026": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0026-tick-loop-calls-one-tick-step.md",
+  "ADR-0031": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0031-connect-waits-for-first-telemetry.md",
+  "ADR-0032": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0032-landing-with-a-go-to.md",
+  "ADR-0038": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0038-connecting-to-a-flying-drone.md",
+  "ADR-0051": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0051-battery-flight-limit-and-take-off-limit.md",
+  "ADR-0054": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0054-a-fresh-estimate-for-every-take-off.md",
+  "ADR-0058": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0058-release-setpoint-priority-after-motor-stop.md",
+  "ADR-0060": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0060-pre-check-flow-while-the-drone-may-be-flying.md",
+  "ADR-0064": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0064-in-flight-flow-limit-grows-with-height.md",
+  "ADR-0068": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0068-landing-approach-aims-below-the-final-descent-height.md",
+  "ADR-0069": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0069-low-battery-needs-two-readings-in-a-row.md",
+  "ADR-0070": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0070-initial-climb-default-0-4-m-per-s.md",
+  "ADR-0072": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0072-final-descent-0-3-m-per-s.md",
+  "ADR-0077": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0077-initial-climb-ends-at-a-fixed-0-15-m.md",
+  "ADR-0081": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0081-one-age-limit-for-every-reading.md",
+  "ADR-0083": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0083-every-flight-end-lands-inside-the-tick-loop.md",
+  "ADR-0084": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md",
+  "ADR-0085": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0085-the-silence-waits-a-fixed-1-s-with-no-confirmation.md",
+  "ADR-0099": "https://github.com/joecgo/crazyflie-behavior/blob/d26ec981b3298c9916628493b4bff54138983d36/docs/decisions/0099-the-final-descent-without-a-usable-down-range-goes-at-the-final-descent-speed.md"
+ },
+ "terms": {
+  "Chapter": "One page of the project tour, on one part of the project, such as the Crazyflie adapter.",
+  "Field test": "One test of the real drone (Bench, Failsafe low, Hover, ...), with a goal and pass criteria, planned and recorded in a test log as docs/field-testing/ describes (ADR-0033, ADR-0043).",
+  "Interactive diagram": "A figure in the project tour that changes when the reader clicks, steps through or plays it. A \"How to interact\" line above it says what to do.",
+  "Mock adapter": "Adapter for tests and development, with no real drone: it makes up telemetry in-process and runs the Crazyflie adapter's take-off and landing on the fake drone.",
+  "Project tour": "An interactive guide that walks a reader through the project: what's interesting and unique about it, and how it's designed to be easy to understand and change. Each claim links to its evidence in the repository (an ADR, a test, a flight log or a doc).",
+  "Recording": "A file of one run: a header (the code version, the program, the adapter, the settings, the tuning values, the format version), then each tick's snapshot, command requests and verdicts, events and timing, then a last line saying how the run ended, as JSON Lines. One converted from an older text log is marked as converted. Kept in recordings/, which is committed (ADR-0034, ADR-0087, ADR-0115).",
+  "Safety layer": "The layer between behaviors and the drone interface. It runs the safety pre-check on each snapshot, answers command requests at once, and is the only code that sends commands to the drone, apart from the kill switch (ADR-0013) and fault drones, which only pass them on (ADR-0112): it approves, clamps to the speed envelope, or overrides command requests.",
+  "Session": "One trip with one or more field tests, flown in order (for example Bench, Failsafe low, Failsafe high, Hover). Its session doc has the planned order, links to its test logs, and what the next session depends on (ADR-0043).",
+  "Test log": "The record of one field test: goal, pass criteria, checklist, observations and analysis, tied to the git commit that flew. Observations come from the operator or recorded data, never from an AI.",
+  "Tick": "One iteration of the behavior update loop."
+ }
+}
+</script>
+<script type="application/json" id="fv-flights">
+[
+ {
+  "name": "Airworthy 1",
+  "doc": "docs/field-testing/sessions/2026-12-15-airworthy-1.md",
+  "flights": [
+   {
+    "stem": "2026-12-15_15-50-01_hover",
+    "title": "Hardware check hover",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-hover.md",
+    "landing": true,
+    "mock": "2026-12-15_15-50-01_hover_mock",
+    "note": "Hover test, flight 1: the hardware check before the measured flights."
+   },
+   {
+    "stem": "2026-12-15_15-52-58_hover",
+    "title": "Regression hover, first attempt",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-hover.md",
+    "landing": true,
+    "mock": "2026-12-15_15-52-58_hover_mock",
+    "note": "Hover test, flight 2, first attempt: the regression hover, with chirps. It was flown again at 16:13; that recording isn't on this page yet."
+   },
+   {
+    "stem": "2026-12-15_15-55-14_failsafe",
+    "title": "Failsafe during the climb",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-failsafe-low.md",
+    "landing": true,
+    "mock": "2026-12-15_15-55-14_failsafe_mock",
+    "note": "Failsafe low: the battery reading was forged to 3.00 V during the climb, on purpose, to make the safety layer land it."
+   },
+   {
+    "stem": "2026-12-15_15-56-17_failsafe",
+    "title": "Failsafe during the hover",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-failsafe-high.md",
+    "landing": true,
+    "mock": "2026-12-15_15-56-17_failsafe_mock",
+    "note": "Failsafe high: the battery reading was forged to 3.00 V during the hover, on purpose, to make the safety layer land it."
+   },
+   {
+    "stem": "2026-12-15_15-57-55_hover",
+    "title": "Hover refused at take-off",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-rescue-landing.md",
+    "landing": false,
+    "mock": "2026-12-15_15-57-55_hover_mock",
+    "note": "Refused at take-off: the estimate was moving on the floor at 0.051 m/s, and the limit is under 0.05. It never flew."
+   },
+   {
+    "stem": "2026-12-15_15-58-23_hover",
+    "title": "Hover for the rescue landing test",
+    "log": "docs/field-testing/field-tests/2026-12-15-airworthy-1-rescue-landing.md",
+    "landing": false,
+    "mock": "2026-12-15_15-57-55_hover_mock",
+    "note": "The hover for the rescue landing test. The program was killed on purpose while it hovered, which is why the recording has no last line."
+   }
+  ]
+ }
+]
+</script>
+<script>
+// The hero: a cursor runs along the hardware check hover's height, 20 ticks a second, and the readout shows its
+// tick and height. Still at the top of the climb for a reader who prefers reduced motion.
+(function () {
+  const svg = document.getElementById("fv-hero");
+  if (!svg) return;
+  const d = JSON.parse(svg.getAttribute("data-hero"));
+  const cur = document.getElementById("fv-hero-cur"), tk = document.getElementById("fv-hero-tick"), zt = document.getElementById("fv-hero-z");
+  const show = (i) => {
+    cur.setAttribute("transform", "translate(" + (i * d.dx).toFixed(1) + " 0)");
+    cur.lastElementChild.setAttribute("cy", d.y[i]);
+    tk.textContent = String(d.t0 + i).padStart(5, "0");
+    zt.textContent = d.z[i].toFixed(2) + " m";
+  };
+  const peak = d.z.indexOf(Math.max.apply(null, d.z));
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { show(peak); return; }
+  let i = 0;
+  show(0);
+  setInterval(() => { i = (i + 1) % (d.y.length + 30); show(Math.min(i, d.y.length - 1)); }, 50);
+})();
+</script>
+<script>
+
+const SESSIONS=JSON.parse(document.getElementById('fv-flights').textContent);
+const COMMIT=JSON.parse(document.getElementById('tour-numbers').textContent).commit;
+const RAW='https://raw.githubusercontent.com/joecgo/crazyflie-behavior/'+COMMIT+'/';
+const BLOB=document.querySelector('.howto a[href$="/docs/glossary.md"]').href.replace(/docs\/glossary\.md$/,''); // the repository at the page's commit
+const INFO={};for(const s of SESSIONS)for(const f of s.flights)INFO[f.stem]=Object.assign({session:s.name,sessionDoc:s.doc},f);
+const $=id=>document.getElementById(id);
+const num=v=>v===null||v===undefined?null:typeof v==='string'?(v==='nan'?NaN:v==='inf'?Infinity:v==='-inf'?-Infinity:NaN):v;
+const ok=v=>v!==null&&v!==undefined&&isFinite(v);
+const fmt=(v,d=2)=>{v=num(v);if(v===null)return'—';if(Number.isNaN(v))return'nan';if(!isFinite(v))return v>0?'inf':'-inf';return v.toFixed(d)};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const stemOf=n=>n.replace(/\.gz$/,'').replace(/\.jsonl$/,'').replace(/\.landing\.json$/,'');
+const flights=[];let cur=null,tick=0,playing=null;
+
+async function gunzip(bytes){const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));return await new Response(s).text()}
+function kindOf(h){const a=h.arguments.join(' ');if(h.program==='failsafe')return a.includes('climb')?'Failsafe low':'Failsafe high';return h.program.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())}
+function parse(text,name,src){
+ const lines=text.split('\n');const recs=[];
+ lines.forEach((l,i)=>{if(!l.trim())return;try{recs.push(JSON.parse(l))}catch(e){if(!(i>=lines.length-2&&!name.endsWith('.gz')))throw new Error('line '+(i+1)+' is not JSON')}});
+ const h=recs[0];if(!h||h.kind!=='header')throw new Error('no header line');
+ if(h.format_version!==2)throw new Error('format version '+h.format_version+'; this viewer reads 2');
+ const ticks=recs.filter(r=>r.kind==='tick');const last=recs.find(r=>r.kind==='last_line');
+ const ev=[];
+ ticks.forEach((t,i)=>{
+  if(t.requests.length)ev.push({i,c:t.requests.some(r=>!r.verdict.is_approved)?'var(--crit)':'var(--proj)',k:'req'});
+  if(t.pre_check_failures.length)ev.push({i,c:'var(--crit)',k:'pre'});
+  if(t.replaced_requests.length)ev.push({i,c:'var(--cflib)',k:'rep'});
+  if(t.flight_end_reason)ev.push({i,c:'var(--accent)',k:'end'});
+ });
+ const end=ticks.find(t=>t.flight_end_reason);let out,cls;
+ if(ticks.some(t=>t.requests.some(r=>r.request.type==='take_off'&&!r.verdict.is_approved))){out='Take-off refused';cls='b-safe'}
+ else if(!last){out='Cut off: no last line';cls='b-cut'}
+ else if(last.error){out='Ended with an error: '+last.error.type_name;cls='b-err'}
+ else if(end&&end.flight_end_reason==='pre_check_failed'){out='Landed by the safety layer';cls='b-safe'}
+ else if(end&&end.flight_end_reason==='stop_request'){out='Stopped on request';cls='b-safe'}
+ else if(end){out='Behavior ended in the air';cls='b-safe'}
+ else{out='Done';cls='b-ok'}
+ const m=name.match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/);
+ const pos=ticks.map(t=>t.snapshot&&t.snapshot.position_estimate?t.snapshot.position_estimate.value:null);
+ return{name,stem:stemOf(name),src,h,ticks,last,ev,out,cls,kind:kindOf(h),
+  date:m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+', '+m[4]+':'+m[5]:'',
+  session:(INFO[stemOf(name)]||{}).session||'',
+  z:pos.map(p=>p?num(p.z):null),x:pos.map(p=>p?num(p.x):null),y:pos.map(p=>p?num(p.y):null),title:(INFO[stemOf(name)]||{}).title||kindOf(h),meas:null,note:(INFO[stemOf(name)]||{}).note||''};
+}
+// ---------- gallery ----------
+function spark(f){const n=f.ticks.length;const zm=Math.max(.6,...f.z.filter(ok));let d='',pen=false;
+ f.z.forEach((z,i)=>{if(!ok(z)){pen=false;return}d+=(pen?' L':' M')+(4+i/(Math.max(1,n-1))*212).toFixed(1)+','+(54-z/zm*46).toFixed(1);pen=true});
+ const ends=f.ev.filter(e=>e.k==='pre'||e.k==='end').map(e=>`<path d="M${(4+e.i/Math.max(1,n-1)*212).toFixed(1)},6 V56" stroke="${e.c}" stroke-opacity=".6" stroke-dasharray="2 2"/>`).join('');
+ return`<svg viewBox="0 0 220 60" aria-hidden="true"><path d="M4,56 H216" stroke="var(--line)"/>${ends}<path d="${d}" stroke="var(--proj)" stroke-width="1.8" fill="none"/></svg>`}
+function gallery(){const groups=new Map();
+ for(const f of reals()){const k=f.session+'|'+(f.date.split(',')[0]||'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f)}
+ const old=new Map([...document.querySelectorAll('details.sess')].map(d=>[d.dataset.k,d.open]));
+ $('gal').innerHTML=[...groups].map(([k,fs])=>{const[s,d]=k.split('|');return`<details class="sess" data-k="${esc(k)}"${old.has(k)?(old.get(k)?' open':''):' open'}><summary>${esc(s)}<small>${esc(d)} · ${fs.length} flight${fs.length>1?'s':''} with recordings</small></summary>${INFO[fs[0].stem]&&INFO[fs[0].stem].sessionDoc?`<p class="fnote">The <a href="${BLOB+INFO[fs[0].stem].sessionDoc}">session doc</a> has the plan and what each test found.</p>`:''}<div class="gal">${fs.map(f=>`<button class="card${f===cur?' sel':''}" data-i="${flights.indexOf(f)}"><b>${esc(f.title)}</b><small>${f.title!==f.kind?esc(f.kind)+' · ':''}${esc((f.date.split(', ')[1])||f.name)} · ${(f.ticks.length/20).toFixed(1)} s</small>${spark(f)}<span class="badge ${f.cls}">${esc(f.out)}</span></button>`).join('')}</div></details>`}).join('');
+ document.querySelectorAll('.card').forEach(b=>b.onclick=()=>open(flights[+b.dataset.i],null,true));
+}
+// ---------- one flight ----------
+function open(f,atTick,scroll){cur=f;stop();
+ if(atTick===null||atTick===undefined){const e=f.ev.find(e=>e.k==='pre'||e.k==='end');tick=e?e.i:0}else tick=Math.max(0,Math.min(f.ticks.length-1,atTick));
+ $('detail').hidden=false;$('dtitle').textContent=f.title+(f.date?', '+f.date:'');
+ shown.clear();shown.add(f);setMock(true);
+ gallery();drawHead();drawMockNote();drawTl();drawTick();drawLand();drawCmp();
+ if(scroll&&$('detail').scrollIntoView)$('detail').scrollIntoView({behavior:'smooth'})}
+function drawHead(){const h=cur.h,cv=h.code_version;
+ $('head').innerHTML=`<span><b>${esc(h.program)}</b> on the <b>${esc(h.adapter)}</b> adapter</span><span>commit <b class="mono">${esc(cv.commit?cv.commit.slice(0,7):'unknown')}</b>${cv.is_tree_clean===false?' <span class="warn">(with changed files)</span>':''}</span><span>arguments <b class="mono">${esc(h.arguments.join(' ')||'none')}</b></span><span>${cur.ticks.length} ticks</span>`+(cur.note?`<p class="fnote">${esc(cur.note)}${INFO[cur.stem]&&INFO[cur.stem].log?` <a class="dig" href="${BLOB+INFO[cur.stem].log}">test log</a>`:''}</p>`:'')}
+function drawMockNote(){const m=mockOf(cur),el=$('mocknote');if(!el)return;$('mockOn').disabled=!m;
+ if(!m){el.textContent='This flight has no mock run yet.';return}
+ if(!mockOn){el.textContent='';return}
+ let s='The dashed line is the mock run: '+cur.h.program+(m.h.arguments.length?' '+m.h.arguments.join(' '):'')+', on the mock adapter at commit '+(m.h.code_version.commit||'?').slice(0,7)+(cur.h.code_version.is_tree_clean===false?'. The real flight also had changed files at that commit, which the mock run didn\'t have.':'.');
+ if(cur.out==='Take-off refused'&&m.out!=='Take-off refused')s+=' The mock run took off: the mock drone\'s estimate never moves on the floor.';
+ if(!cur.last&&m.last)s+=' The real flight was cut off on purpose; the mock run flew the whole program and landed.';
+ if(m.out!==cur.out&&cur.out!=='Take-off refused'&&cur.last)s+=' Mock run: '+m.out.toLowerCase()+'.';
+ el.textContent=s}
+const X0=40,X1=790,TOP=12,BOT=150;
+const xOf=(i,n)=>X0+(n>1?i/(n-1):0)*(X1-X0);
+const zmaxOf=f=>Math.max(.6,...f.z.filter(ok));
+function drawTl(){const f=cur,n=f.ticks.length,zmax=zmaxOf(f);const y=z=>BOT-(z/zmax)*(BOT-TOP);let s='';
+ for(const g of [0,.25,.5])s+=`<path d="M${X0},${y(g)} H${X1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${X0-6}" y="${y(g)+4}" text-anchor="end" font-size="10" fill="var(--ink3)">${g} m</text>`;
+ let d='',pen=false;f.z.forEach((z,i)=>{if(!ok(z)){pen=false;return}d+=(pen?' L':' M')+xOf(i,n).toFixed(1)+','+y(z).toFixed(1);pen=true});
+ const mk=mockOn?mockOf(f):null;if(mk){const st=g=>{const i=g.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i},off=st(f)-st(mk);let md='',mp=false;
+  mk.z.forEach((z,j)=>{const i=j+off;if(i<0||i>=n||!ok(z)||z>zmax*1.05){mp=false;return}md+=(mp?' L':' M')+xOf(i,n).toFixed(1)+','+y(z).toFixed(1);mp=true});
+  s+=`<path d="${md}" stroke="var(--bp)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>`;if(mk.ticks.length+off>n)s+=`<text x="${X1}" y="${TOP+10}" text-anchor="end" font-size="10" fill="var(--bp)">mock run goes on after this flight's last tick</text>`}
+ s+=`<path d="${d}" stroke="var(--proj)" stroke-width="1.8" fill="none"/>`;
+ f.ticks.forEach((t,i)=>{if(!t.snapshot)s+=`<rect x="${xOf(i,n)-1}" y="${BOT-6}" width="2" height="6" fill="var(--line2)"/>`});
+ f.ev.forEach(e=>{const x=xOf(e.i,n),ry={req:5,pre:11,rep:11,end:17}[e.k];s+=`<path d="M${x},${TOP} V${BOT}" stroke="${e.c}" stroke-opacity=".35"/><rect x="${x-3}" y="${BOT+ry}" width="6" height="5" rx="1" fill="${e.c}"/>`});
+ const L=f.ticks.map(t=>num(t.lateness)||0),lm=Math.max(.01,...L);
+ f.ticks.forEach((t,i)=>{const h=Math.min(1,L[i]/lm)*20;if(h>.4)s+=`<rect x="${xOf(i,n)-.7}" y="${204-h}" width="1.4" height="${h}" fill="var(--bp)" opacity=".6"/>`});
+ s+=`<path d="M${X0},204 H${X1}" stroke="var(--line)"/><text x="${X0-6}" y="204" text-anchor="end" font-size="10" fill="var(--ink3)">late</text><text x="${X1}" y="182" text-anchor="end" font-size="10" fill="var(--ink3)">latest tick: ${(lm*1000).toFixed(1)} ms</text><g id="cur"></g>`;
+ $('tl').innerHTML=s;drawCursor()}
+function drawCursor(){const n=cur.ticks.length,x=xOf(tick,n),z=cur.z[tick],zmax=zmaxOf(cur);
+ const g=$('cur');if(g)g.innerHTML=`<path d="M${x},${TOP-6} V${BOT+24}" stroke="var(--accent)" stroke-width="1.4"/>`+(ok(z)?`<circle cx="${x}" cy="${BOT-(z/zmax)*(BOT-TOP)}" r="4" fill="var(--accent)"/>`:'');
+ $('tickno').textContent=`tick ${cur.ticks[tick].tick_number} of ${cur.ticks[cur.ticks.length-1].tick_number}`;
+ const frag=`#flight=${encodeURIComponent(cur.stem)}&tick=${tick}`;$('linkbox').value=frag;
+ try{history.replaceState(null,'',frag)}catch(e){}}
+const age=(r,now)=>r&&r.arrival_time!=null&&now!=null?now-num(r.arrival_time):null;
+function row(k,v,a,lim){const st=a!==null&&lim&&a>lim;return`<tr><td>${k}</td><td>${v}</td><td class="age${st?' fv-stale':''}">${a===null?'':(a*1000).toFixed(0)+' ms'}</td></tr>`}
+function drawTick(){const t=cur.ticks[tick],s=t.snapshot;
+ if(!s)$('snap').innerHTML='<p class="empty">No snapshot on this tick: the tick raised an error before one was built.</p>';
+ else{const now=num(s.time),P=s.position_estimate,V=s.velocity_estimate,B=s.battery_voltage,D=s.range_readings&&s.range_readings.down,S=s.drone_status;
+  let h='<table class="fv-kv">';
+  h+=row('Height',P?fmt(P.value.z)+' m':'—',age(P,now),.25);
+  h+=row('Position x, y',P?fmt(P.value.x)+', '+fmt(P.value.y)+' m':'—',age(P,now),.25);
+  h+=row('Speed up or down',V?fmt(V.value.z)+' m/s':'—',age(V,now),.25);
+  h+=row('Range sensor, down',D&&D.value?(D.value.status==='distance'?fmt(D.value.distance)+' m':D.value.status.replace(/_/g,' ')):'—',age(D,now),.25);
+  h+=row('Battery',B?`<span class="${num(B.value)<3.2?'no':''}">${fmt(B.value)} V</span>`:'—',age(B,now),3);
+  if(S){const v=S.value;h+=row('Status',['armed','flying','crashed','tumbled','locked'].filter(k=>v['is_'+k]).join(', ')||'none',age(S,now),.25)}
+  h+=row('In the first climb',s.is_in_initial_climb?'yes':'no',null)+row('May be flying',s.may_be_flying?'yes':'no',null);
+  $('snap').innerHTML=h+'</table><p class="empty" style="margin-top:6px">The right column is how old each reading was at this tick.</p>'}
+ let d='';
+ if(t.requests.length)d+=t.requests.map(r=>{const q=r.request,v=r.verdict;return`<div class="req"><b>${esc(q.type.replace(/_/g,' '))}</b>${q.height!=null?` to ${fmt(q.height)} m`:''}: ${v.is_approved?'<span class="ok">allowed</span>':`<span class="no">refused</span>, ${esc(v.reason)}`}</div>`}).join('');
+ if(t.pre_check_failures.length)d+=`<div class="req"><span class="no">Pre-check failed:</span> ${t.pre_check_failures.map(esc).join('; ')}</div>`;
+ if(t.replaced_requests.length)d+=`<div class="req"><span class="warn">Replaced:</span> ${t.replaced_requests.map(r=>esc(typeof r==='string'?r:JSON.stringify(r))).join('; ')}</div>`;
+ if(t.flight_end_reason)d+=`<div class="req"><span class="acc">Flight ended:</span> ${esc(t.flight_end_reason.replace(/_/g,' '))}</div>`;
+ if(!d)d='<p class="empty">No requests on this tick: the drone kept doing what it was last told.</p>';
+ d+=`<table class="fv-kv" style="margin-top:8px"><tr><td>Tick started late by</td><td>${fmt(num(t.lateness)*1000)} ms</td></tr><tr><td>Work time</td><td>${fmt(num(t.work_time)*1000)} ms</td></tr></table>`;
+ if(tick===cur.ticks.length-1)d+=cur.last?(cur.last.error?`<div class="req" style="margin-top:8px"><span class="no">Last line:</span> ${esc(cur.last.error.type_name)}: ${esc(cur.last.error.message)}</div>`:'<div class="req" style="margin-top:8px">Last line: <span class="ok">ended without an error</span></div>'):'<div class="req" style="margin-top:8px"><span class="no">No last line:</span> the program stopped without closing the recording.</div>';
+ if(t.requests.length||t.pre_check_failures.length)d+='<p class="empty">Allowed or refused by the safety layer: <a href="safety.html">chapter 2</a>.</p>';d=d.replace('<td>Tick started late by</td>','<td>Tick started late by <a class="dig" href="tick.html">chapter 3</a></td>');$('dec').innerHTML=d;drawCursor();draw3d()}
+function go(i){tick=Math.max(0,Math.min(cur.ticks.length-1,i));drawTick()}
+function stop(){if(playing){clearInterval(playing);playing=null;$('play').textContent='Play'}}
+$('play').onclick=()=>{if(playing)return stop();if(tick>=cur.ticks.length-1)tick=0;$('play').textContent='Pause';playing=setInterval(()=>{if(tick>=cur.ticks.length-1)return stop();go(tick+1)},50)};
+$('prev').onclick=()=>{stop();go(tick-1)};$('next').onclick=()=>{stop();go(tick+1)};
+$('nextEv').onclick=()=>{stop();const e=cur.ev.find(e=>e.i>tick);if(e)go(e.i)};
+$('prevEv').onclick=()=>{stop();const e=[...cur.ev].reverse().find(e=>e.i<tick);if(e)go(e.i)};
+document.addEventListener('keydown',e=>{if(!cur||e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'){stop();go(tick-1)}if(e.key==='ArrowRight'){stop();go(tick+1)}});
+const tl=$('tl');const pick=e=>{const r=tl.getBoundingClientRect();go(Math.round(((e.clientX-r.left)/r.width*800-X0)/(X1-X0)*(cur.ticks.length-1)))};
+tl.addEventListener('pointerdown',e=>{stop();tl.setPointerCapture(e.pointerId);pick(e)});tl.addEventListener('pointermove',e=>{if(e.buttons)pick(e)});
+// ---------- landing ----------
+const dir=(f,l,d=1)=>`${fmt(Math.abs(f),d)} cm ${f<0?'back':'forward'}, ${fmt(Math.abs(l),d)} cm ${l<0?'right':'left'}`;
+function touchdownRange(h){for(const g of h.tuning||[])for(const[k,v]of g.values)if(k==='touchdown_down_range')return num(v);return null}
+function touchdown(f){let flew=false;const i0=f.ticks.findIndex(t=>t.snapshot&&t.snapshot.position_estimate);
+ const lim=touchdownRange(f.h),ld=f.ticks.findIndex(t=>t.flight_end_reason||t.requests.some(r=>r.request.type==='land'));
+ if(lim!==null&&ld>=0)for(let i=ld;i<f.ticks.length;i++){const s=f.ticks[i].snapshot,d=s&&s.range_readings&&s.range_readings.down&&s.range_readings.down.value;if(d&&d.status==='distance'&&num(d.distance)<=lim&&ok(f.x[i]))return{i0,i,rule:'range',lim}}
+ for(let i=0;i<f.ticks.length;i++){const s=f.ticks[i].snapshot;const fl=s&&s.drone_status&&s.drone_status.value.is_flying;if(fl)flew=true;else if(flew&&s)return{i0,i}}
+ let i=f.ticks.length-1;while(i>0&&!ok(f.x[i]))i--;return{i0,i}}
+function drawLand(){const f=cur,td=touchdown(f),{i0,i}=td;const m=f.meas;
+ $('mf').value=m?m.forward_cm:'';$('ml').value=m?m.left_cm:'';
+ const ex=i0>=0&&ok(f.x[i])&&ok(f.x[i0])?(f.x[i]-f.x[i0])*100:null,ey=i0>=0&&ok(f.y[i])&&ok(f.y[i0])?(f.y[i]-f.y[i0])*100:null;
+ const C=110,k=3;
+ const P=(fw,lf)=>[C-lf*k,C-fw*k];let s='';
+ for(let r=10;r<=30;r+=10)s+=`<circle cx="${C}" cy="${C}" r="${r*k}" stroke="var(--line)" fill="none" stroke-dasharray="${r===30?'':'2 3'}"/><text x="${C+r*k*.71+2}" y="${C-r*k*.71-2}" font-size="9" fill="var(--ink3)">${r} cm</text>`;
+ s+=`<path d="M${C-6},${C} H${C+6} M${C},${C-6} V${C+6}" stroke="var(--ink2)"/><text x="${C}" y="10" text-anchor="middle" font-size="10" fill="var(--ink3)">forward</text>`;
+ let txt='';
+ if(ex!==null&&ey!==null){const[a,b]=P(ex,ey);s+=`<circle cx="${a}" cy="${b}" r="5" fill="var(--proj)"/>`;txt+=`<p><span class="ok">●</span> Estimate at touchdown (tick ${f.ticks[i].tick_number}): ${dir(ex,ey)} of where it sat at the start.</p>`}
+ else txt+='<p class="empty">No position estimate to place the touchdown.</p>';
+ const mf=parseFloat($('mf').value),ml=parseFloat($('ml').value);
+ if(ok(mf)&&ok(ml)){const[a,b]=P(mf,ml);s+=`<rect x="${a-5}" y="${b-5}" width="10" height="10" fill="var(--accent)"/>`;
+  txt+=`<p><span class="acc">■</span> Measured: ${dir(mf,ml,0)} from the mark${m&&m.note&&mf===m.forward_cm&&ml===m.left_cm?' ('+esc(m.note)+')':''}.</p>`;
+  if(ex!==null&&ey!==null){const[a0,b0]=P(ex,ey);s+=`<path d="M${a0},${b0} H${a} V${b}" stroke="var(--ink3)" stroke-dasharray="3 3" fill="none"/>`;
+   txt+=`<p>The estimate and the measurement are <b>${Math.hypot(mf-ex,ml-ey).toFixed(1)} cm</b> apart: ${Math.abs(mf-ex).toFixed(1)} cm forward or back, ${Math.abs(ml-ey).toFixed(1)} cm sideways.</p>`}}
+ else txt+='<p class="empty">No measurement for this flight. Type one in to see it here; it stays in this page.</p>';
+ txt+=(td.rule==='range'?`<p class="empty">Touchdown here is the first tick after the landing began whose down range reading is within ${fmt(td.lim*100,0)} cm, the touchdown limit in this flight's tuning. The recording doesn't yet say when the landing phases began, so this is read from the sensor.`:'<p class="empty">The recording doesn\'t yet say when the landing phases began, so touchdown here is the first tick the drone reports not flying.')+'</p>';if(f.src==='mock')txt+='<p class="empty">The mock drone never drifts, so its estimate always sits on the take-off point.</p>';
+ $('land').innerHTML=s;$('landtxt').innerHTML=txt;draw3d()}
+$('mf').oninput=$('ml').oninput=()=>{const mf=parseFloat($('mf').value),ml=parseFloat($('ml').value);cur.meas=ok(mf)&&ok(ml)?{forward_cm:mf,left_cm:ml,note:''}:null;drawLand()};
+// ---------- compare ----------
+const COL=['var(--proj)','var(--accent)','var(--bp)','var(--cflib)','var(--fw)','#c9a0ff','#a0d08f'];
+const shown=new Set();
+const reals=()=>flights.filter(f=>f.src!=='mock');
+const mockOf=f=>flights.find(m=>m.src==='mock'&&m.for&&m.for.includes(f.stem));
+let mockOn=true;
+const mocksShown=()=>mockOn?[...shown].map(mockOf).filter(Boolean):[];
+const colOf=f=>f.src==='mock'?'var(--bp)':COL[Math.max(0,reals().indexOf(f))%COL.length];
+function setMock(v){mockOn=v;const c=$('mockOn');if(c)c.checked=v}
+function hv(h){const o={'adapter':h.adapter,'commit':(h.code_version.commit||'?').slice(0,7)+(h.code_version.is_tree_clean===false?' +changes':''),'arguments':h.arguments.join(' ')||'none'};for(const g of h.tuning)for(const[k,v]of g.values)o[g.name+'.'+k]=String(v);return o}
+function drawCmp(){
+ $('cmpk').innerHTML=reals().map(f=>`<label><input type="checkbox" data-i="${flights.indexOf(f)}"${shown.has(f)?' checked':''}> <span style="color:${colOf(f)}">■</span> ${esc(f.title)}, ${esc(f.date||f.name)}</label>`).join('');
+ document.querySelectorAll('#cmpk input').forEach(c=>c.onchange=()=>{const f=flights[+c.dataset.i];c.checked?shown.add(f):shown.delete(f);setMock(shown.size<=1);drawMockNote();drawTl();drawCmp()});
+ const sel=[...reals().filter(f=>shown.has(f)),...mocksShown()].map(f=>({f,i:flights.indexOf(f)}));
+ const start=f=>{const i=f.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i};
+ const span=Math.max(20,...sel.map(o=>o.f.ticks.length-start(o.f)));const zmax=Math.max(.6,...sel.flatMap(o=>o.f.z.filter(ok)));
+ const x=i=>X0+i/span*(X1-X0),y=z=>150-(z/zmax)*138;let s='';
+ for(const g of [0,.25,.5])s+=`<path d="M${X0},${y(g)} H${X1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${X0-6}" y="${y(g)+4}" text-anchor="end" font-size="10" fill="var(--ink3)">${g} m</text>`;
+ for(let sec=0;sec*20<=span;sec+=2)s+=`<text x="${x(sec*20)}" y="166" text-anchor="middle" font-size="10" fill="var(--ink3)">${sec} s</text>`;
+ let xy='';const C=110,k=3;
+ for(let r=10;r<=30;r+=10)xy+=`<circle cx="${C}" cy="${C}" r="${r*k}" stroke="var(--line)" fill="none" stroke-dasharray="${r===30?'':'2 3'}"/>`;
+ xy+=`<path d="M${C-6},${C} H${C+6} M${C},${C-6} V${C+6}" stroke="var(--ink2)"/><text x="${C}" y="10" text-anchor="middle" font-size="10" fill="var(--ink3)">forward</text><text x="216" y="217" text-anchor="end" font-size="9" fill="var(--ink3)">rings 10 cm apart</text>`;
+ for(const{f,i}of sel){const s0=start(f);let d='',pen=false;f.z.forEach((z,j)=>{if(j<s0||!ok(z)){pen=false;return}d+=(pen?' L':' M')+x(j-s0).toFixed(1)+','+y(z).toFixed(1);pen=true});
+  s+=`<path d="${d}" stroke="${colOf(f)}" stroke-width="${f===cur?2.4:1.5}"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;
+  const j0=f.x.findIndex(ok);if(j0>=0&&ok(f.y[j0])){let p='',pn=false;f.x.forEach((xv,j)=>{if(!ok(xv)||!ok(f.y[j])){pn=false;return}p+=(pn?' L':' M')+(C-(f.y[j]-f.y[j0])*100*k).toFixed(1)+','+(C-(xv-f.x[j0])*100*k).toFixed(1);pn=true});
+   xy+=`<path d="${p}" stroke="${colOf(f)}" stroke-width="1.6"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;const{i:ti}=touchdown(f);if(ok(f.x[ti])&&ok(f.y[ti]))xy+=`<circle cx="${(C-(f.y[ti]-f.y[j0])*100*k).toFixed(1)}" cy="${(C-(f.x[ti]-f.x[j0])*100*k).toFixed(1)}" r="3.5" fill="${colOf(f)}"/>`}}
+ draw3d();$('cmp').innerHTML=sel.length?s:'<text x="400" y="80" text-anchor="middle" fill="var(--ink3)">Tick a flight to compare.</text>';$('cmpxy').innerHTML=xy;
+ if(sel.length<2){$('diff').innerHTML='<p class="empty">Tick two or more flights.</p>';return}
+ const H=sel.map(o=>hv(o.f.h));const keys=[...new Set(H.flatMap(Object.keys))].filter(k=>new Set(H.map(h=>h[k]??'—')).size>1);
+ $('diff').innerHTML=keys.length?`<div style="overflow-x:auto"><table class="fv-kv"><tr><th>Value</th>${sel.map(o=>`<th style="color:${colOf(o.f)}">${esc(o.f.src==='mock'?'Mock run of '+(reals().find(r=>o.f.for.includes(r.stem))||{title:'?'}).title:o.f.title)}<br><span class="mono" style="font-size:11px">${esc(o.f.date)}</span></th>`).join('')}</tr>${keys.map(k=>`<tr><td class="mono">${esc(k)}</td>${H.map(h=>`<td class="mono">${esc(h[k]??'—')}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="empty">The headers match: same code, same arguments, same tuning.</p>'}
+
+// ---------- 3D path ----------
+const cam={yaw:-0.6,pitch:0.45,zoom:1};
+function origin(f){const j=f.x.findIndex((v,i)=>ok(v)&&ok(f.y[i]));return j<0?null:[f.x[j],f.y[j]]}
+function draw3d(){const svg=$('v3d');if(!cur||!svg)return;
+ const fs=[...mocksShown(),...flights.filter(f=>shown.has(f)&&f!==cur),cur];
+ const tdEnd=f=>{const t=touchdown(f);return t.rule==='range'?t.i:f.ticks.length-1};
+ let R=0.3,Z=0.5;for(const f of fs){const o=origin(f);if(!o)continue;const te=tdEnd(f);f.x.forEach((v,i)=>{if(i<=te&&ok(v)&&ok(f.y[i]))R=Math.max(R,Math.abs(v-o[0])+.05,Math.abs(f.y[i]-o[1])+.05)});Z=Math.max(Z,...f.z.filter(ok))}
+ const m=cur.meas;if(m)R=Math.max(R,Math.abs(m.forward_cm)/100+.05,Math.abs(m.left_cm)/100+.05);
+ R=Math.ceil(R*10)/10;
+ const W=800,Hh=400,cz=Z/2,rho=Math.hypot(R*1.414,Z/2),D=3.2*rho,ca=Math.cos(cam.yaw),sa=Math.sin(cam.yaw),cb=Math.cos(cam.pitch),sb=Math.sin(cam.pitch);
+ const sc=175/rho*cam.zoom;
+ const P=(x,y,z)=>{z-=cz;const r=x*sa-y*ca,h=x*ca+y*sa,up=z*cb+h*sb,dep=h*cb-z*sb,k=D/(D+dep);return[(W/2+r*sc*k).toFixed(1),(Hh/2-up*sc*k).toFixed(1)]};
+ const depth=(x,y)=>(x*ca+y*sa)*cb;
+ const L=(pts,attr)=>`<path d="${pts.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')}" ${attr}/>`;
+ let s='';
+ for(let g=-R;g<=R+1e-9;g+=.1){const gg=+g.toFixed(2),major=Math.abs(gg)<1e-9;
+  s+=L([P(gg,-R,0),P(gg,R,0)],`stroke="var(--line)" stroke-width="${major?1.2:.7}" fill="none"`)+L([P(-R,gg,0),P(R,gg,0)],`stroke="var(--line)" stroke-width="${major?1.2:.7}" fill="none"`)}
+ const fw=P(R+.06,0,0);s+=`<text x="${fw[0]}" y="${fw[1]}" font-size="11" fill="var(--ink3)" text-anchor="middle">forward</text>`;
+ const post=[[-R,-R],[-R,R],[R,-R],[R,R]].sort((a,b)=>depth(b[0],b[1])-depth(a[0],a[1]))[0];s+=L([P(post[0],post[1],0),P(post[0],post[1],Z)],'stroke="var(--line2)" fill="none"');
+ for(let h=0;h<=Z+1e-9;h+=.25){const a=P(post[0],post[1],h);s+=`<text x="${(+a[0]+6)}" y="${(+a[1]+4)}" font-size="10" fill="var(--ink3)">${h.toFixed(2)} m</text>`}
+ s+=`<text x="${W-10}" y="${Hh-8}" font-size="10" fill="var(--ink3)" text-anchor="end">grid 10 cm</text>`;
+ for(const f of fs){const o=origin(f);if(!o)continue;const me=f===cur,ci=flights.indexOf(f);
+  const te=tdEnd(f),col=me?'var(--proj)':colOf(f),mk=f.src==='mock';
+  for(const[lo,hi,after]of[[0,te,false],[te,f.ticks.length-1,true]]){if(after&&hi<=lo)continue;const all=[];let c2=[];
+   for(let i=lo;i<=hi;i++){const v=f.x[i];if(ok(v)&&ok(f.y[i])&&ok(f.z[i]))c2.push(P(v-o[0],f.y[i]-o[1],f.z[i]));else if(c2.length){all.push(c2);c2=[]}}if(c2.length)all.push(c2);
+   for(const a of all)s+=L(a,`stroke="${col}" stroke-width="${me?(after?1.4:2.4):mk?1.8:1.3}" stroke-opacity="${after?.55:me?1:.85}" ${after||mk?'stroke-dasharray="5 4"':''} fill="none" stroke-linejoin="round"`)}}
+ const o=origin(cur);
+ if(o){const to=P(0,0,0);s+=`<circle cx="${to[0]}" cy="${to[1]}" r="7" stroke="var(--ink2)" stroke-width="1.5" fill="none"/>`;
+  for(const e of cur.ev){const i=e.i;if(ok(cur.x[i])&&ok(cur.y[i])&&ok(cur.z[i])){const p=P(cur.x[i]-o[0],cur.y[i]-o[1],cur.z[i]);s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${e.c}"/>`}}
+  const{i:ti}=touchdown(cur);if(ok(cur.x[ti])&&ok(cur.y[ti])){const p=P(cur.x[ti]-o[0],cur.y[ti]-o[1],0);s+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--proj)"/>`}
+  if(m){const p=P(m.forward_cm/100,m.left_cm/100,0);s+=`<rect x="${+p[0]-5}" y="${+p[1]-5}" width="10" height="10" fill="var(--accent)"/>`}
+  const i=tick;if(ok(cur.x[i])&&ok(cur.y[i])&&ok(cur.z[i])){const a=P(cur.x[i]-o[0],cur.y[i]-o[1],cur.z[i]),b=P(cur.x[i]-o[0],cur.y[i]-o[1],0);
+   s+=`<path d="M${a[0]},${a[1]} L${b[0]},${b[1]}" stroke="var(--ink2)" stroke-dasharray="3 3"/><circle cx="${a[0]}" cy="${a[1]}" r="6.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`}}
+ else s+=`<text x="${W/2}" y="${Hh/2}" text-anchor="middle" fill="var(--ink3)">This flight has no position estimate to draw.</text>`;
+ svg.innerHTML=s;
+ const others=fs.length-1;
+ $('v3note').innerHTML=(cur.src==='mock'?'The mock drone never drifts, so a mock path is a straight line up and down. ':'')+(()=>{const t=touchdown(cur);if(t.rule!=='range')return'';const e=cur.ticks.length-1;if(!ok(cur.x[e])||!ok(cur.x[t.i]))return'';const dd=Math.hypot(cur.x[e]-cur.x[t.i],cur.y[e]-cur.y[t.i])*100;return dd>5?`After touchdown the estimate moved another ${dd.toFixed(0)} cm while the down range sensor kept reading the floor; drawn dashed, and the view is sized to the flight up to touchdown. `:''})()+'Up and sideways use the same scale, so a few centimetres of drift look small next to the height.'+(others?` The thinner paths are the ${others} other flight${others>1?'s':''} ticked under Compare, each drawn from its own take-off point.`:'')}
+(()=>{const svg=$('v3d');if(!svg||!svg.addEventListener)return;const pts=new Map();let pinch=0;
+ svg.addEventListener('pointerdown',e=>{svg.setPointerCapture&&svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
+  if(pts.size===1){cam.yaw-=(e.clientX-p[0])*.01;cam.pitch=Math.max(.05,Math.min(Math.PI/2,cam.pitch+(e.clientY-p[1])*.008))}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const[a,b]=[...pts.values()];const dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.zoom=Math.max(.4,Math.min(6,cam.zoom*dd/pinch));pinch=dd}
+  draw3d()});
+ const up=e=>{pts.delete(e.pointerId);pinch=0};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+ svg.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(.4,Math.min(6,cam.zoom*Math.exp(-e.deltaY*.0015)));draw3d()},{passive:false});
+ $('v3reset').onclick=()=>{cam.yaw=-0.6;cam.pitch=.45;cam.zoom=1;draw3d()};$('v3top').onclick=()=>{cam.yaw=0;cam.pitch=Math.PI/2;draw3d()};})();
+// ---------- files and links ----------
+$('mockOn').onchange=e=>{mockOn=e.target.checked;if(cur){drawMockNote();drawTl();drawCmp()}};
+function fromHash(){const m=location.hash.match(/flight=([^&]+)&tick=(\d+)/);if(!m)return false;const f=reals().find(f=>f.stem===decodeURIComponent(m[1]));if(!f)return false;open(f,+m[2],true);return true}
+async function fetchBytes(path){const r=await fetch(RAW+path);if(!r.ok)throw new Error(path+': '+r.status);return new Uint8Array(await r.arrayBuffer())}
+async function textOf(bytes){if(bytes[0]===0x1f&&bytes[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('this browser can\'t unpack .gz files');return gunzip(bytes)}return new TextDecoder().decode(bytes)}
+async function load(){const st=$('fvload');
+ try{const jobs=[];const mocks=new Map();
+  for(const s of SESSIONS)for(const f of s.flights){
+   jobs.push(fetchBytes('recordings/'+f.stem+'.jsonl.gz').then(textOf).then(t=>({t,name:f.stem+'.jsonl.gz',src:'real'})));
+   if(f.landing)jobs.push(fetchBytes('recordings/'+f.stem+'.landing.json').then(b=>({land:JSON.parse(new TextDecoder().decode(b)),stem:f.stem})));
+   if(f.mock){if(!mocks.has(f.mock))mocks.set(f.mock,[]);mocks.get(f.mock).push(f.stem)}}
+  for(const[m,fors]of mocks)jobs.push(fetchBytes('recordings/mock-runs/'+m+'.jsonl.gz').then(textOf).then(t=>({t,name:m+'.jsonl.gz',src:'mock',for:fors})));
+  const got=await Promise.all(jobs);const lands={};
+  for(const g of got){if(g.land){lands[g.stem]=g.land;continue}const f=parse(g.t,g.name,g.src);if(g.for){f.for=g.for;f.title='Mock run'}flights.push(f)}
+  const order=SESSIONS.flatMap(s=>s.flights.map(f=>f.stem));flights.sort((a,b)=>(a.src==='mock')-(b.src==='mock')||order.indexOf(a.stem)-order.indexOf(b.stem));
+  for(const f of flights){const l=lands[f.stem];if(l)f.meas={forward_cm:l.forward_cm,left_cm:l.left_cm,note:'measured by '+l.measured_by+(l.flight?', '+l.flight:'')+', from the test log'}}
+  st.hidden=true;gallery();fromHash()}
+ catch(e){st.textContent='The recordings couldn\'t be loaded ('+e.message+'). They are in the repository\'s recordings folder, linked below.'}}
+load();
+window.addEventListener('hashchange',fromHash);
+</script>
+<div id="term-pop" role="tooltip" hidden></div>
+<script data-goatcounter="https://joecgo.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
