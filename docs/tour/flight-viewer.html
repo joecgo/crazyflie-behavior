@@ -89,7 +89,9 @@
 .fv details.tool > p { color: var(--ink-2); max-width: var(--measure); }
 .fv .two { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 700px) { .fv .two { grid-template-columns: minmax(0, 1fr); } }
-.fv .cmpk label { font-size: 0.8rem; color: var(--ink-2); margin-right: 0.75rem; white-space: nowrap; display: inline-block; }
+.fv .cmpk label { font-size: 0.8rem; color: var(--ink-2); margin: 0 0.75rem 0.4rem 0; display: inline-flex; gap: 0.4rem; align-items: baseline; max-width: 100%; }
+.fv .cmpk .ct small { display: block; color: var(--ink-3); font-size: 0.72rem; }
+.fv svg#cmpxy { max-width: 300px; margin: 0 auto; }
 .fv .meas { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8rem; color: var(--ink-2); margin: 0.4rem 0; }
 .fv .meas input { width: 64px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: 0.8rem var(--font-mono); }
 .fv a.dig { font-size: 0.75rem; margin-left: 0.4rem; white-space: nowrap; }
@@ -968,22 +970,27 @@ const colOf=f=>f.src==='mock'?'var(--bp)':COL[Math.max(0,reals().indexOf(f))%COL
 function setMock(v){mockOn=v;const c=$('mockOn');if(c)c.checked=v}
 function hv(h){const o={'adapter':h.adapter,'commit':(h.code_version.commit||'?').slice(0,7)+(h.code_version.is_tree_clean===false?' +changes':''),'arguments':h.arguments.join(' ')||'none'};for(const g of h.tuning)for(const[k,v]of g.values)o[g.name+'.'+k]=String(v);return o}
 function drawCmp(){
- $('cmpk').innerHTML=reals().map(f=>`<label><input type="checkbox" data-i="${flights.indexOf(f)}"${shown.has(f)?' checked':''}> <span style="color:${colOf(f)}">■</span> ${esc(f.title)}, ${esc(f.date||f.name)}</label>`).join('');
+ $('cmpk').innerHTML=reals().map(f=>`<label><input type="checkbox" data-i="${flights.indexOf(f)}"${shown.has(f)?' checked':''}> <span style="color:${colOf(f)}">■</span><span class="ct">${esc(f.title)}<small>${esc(f.date||f.name)}</small></span></label>`).join('');
  document.querySelectorAll('#cmpk input').forEach(c=>c.onchange=()=>{const f=flights[+c.dataset.i];c.checked?shown.add(f):shown.delete(f);setMock(shown.size<=1);drawMockNote();drawTl();drawCmp()});
  const sel=[...reals().filter(f=>shown.has(f)),...mocksShown()].map(f=>({f,i:flights.indexOf(f)}));
  const start=f=>{const i=f.ticks.findIndex(t=>t.requests.some(r=>r.request.type==='take_off'));return i<0?0:i};
  const span=Math.max(20,...sel.map(o=>o.f.ticks.length-start(o.f)));const zmax=Math.max(.6,...sel.flatMap(o=>o.f.z.filter(ok)));
- const x=i=>X0+i/span*(X1-X0),y=z=>150-(z/zmax)*138;let s='';
- for(const g of [0,.25,.5])s+=`<path d="M${X0},${y(g)} H${X1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${X0-6}" y="${y(g)+4}" text-anchor="end" font-size="10" fill="var(--ink3)">${g} m</text>`;
- for(let sec=0;sec*20<=span;sec+=2)s+=`<text x="${x(sec*20)}" y="166" text-anchor="middle" font-size="10" fill="var(--ink3)">${sec} s</text>`;
- let xy='';const C=110,k=3;
- for(let r=10;r<=30;r+=10)xy+=`<circle cx="${C}" cy="${C}" r="${r*k}" stroke="var(--line)" fill="none" stroke-dasharray="${r===30?'':'2 3'}"/>`;
- xy+=`<path d="M${C-6},${C} H${C+6} M${C},${C-6} V${C+6}" stroke="var(--ink2)"/><text x="${C}" y="10" text-anchor="middle" font-size="10" fill="var(--ink3)">forward</text><text x="216" y="217" text-anchor="end" font-size="9" fill="var(--ink3)">rings 10 cm apart</text>`;
+ // On a narrow screen the height chart is drawn narrower and its labels larger, so they stay readable on a phone.
+ const nar=!!(v3mq&&v3mq.matches),CW=nar?400:800,CH=nar?200:170,FS=nar?13:10,A0=nar?46:X0,A1=CW-10,BASE=CH-22;if($('cmp').setAttribute)$('cmp').setAttribute('viewBox','0 0 '+CW+' '+CH);
+ const x=i=>A0+i/span*(A1-A0),y=z=>BASE-(z/zmax)*(BASE-12);let s='';
+ for(const g of [0,.25,.5])s+=`<path d="M${A0},${y(g)} H${A1}" stroke="var(--line)" stroke-dasharray="${g?'2 3':''}"/><text x="${A0-6}" y="${y(g)+FS*.4}" text-anchor="end" font-size="${FS}" fill="var(--ink3)">${g} m</text>`;
+ for(let sec=0;sec*20<=span;sec+=2)s+=`<text x="${x(sec*20)}" y="${CH-4}" text-anchor="middle" font-size="${FS}" fill="var(--ink3)">${sec} s</text>`;
+ // The view from above is scaled, like the 3D view, so each path up to touchdown fits inside the outer ring; drift on the floor after touchdown is cut at the edge.
+ let xy='';const C=110;let ext=30;for(const{f}of sel){const j0=f.x.findIndex(ok);if(j0<0||!ok(f.y[j0]))continue;const t=touchdown(f),te=t.rule==='range'?t.i:f.ticks.length-1;f.x.forEach((xv,j)=>{if(j<=te&&ok(xv)&&ok(f.y[j]))ext=Math.max(ext,Math.abs(xv-f.x[j0])*100,Math.abs(f.y[j]-f.y[j0])*100)})}
+ const step=[10,20,50,100,200,500].find(v=>ext/v<=4)||1000,rout=Math.ceil(ext/step)*step,k=90/rout;
+ xy+=`<defs><clipPath id="xyclip"><circle cx="${C}" cy="${C}" r="100"/></clipPath></defs>`;let xyp='';
+ for(let r=step;r<=rout;r+=step)xy+=`<circle cx="${C}" cy="${C}" r="${(r*k).toFixed(1)}" stroke="var(--line)" fill="none" stroke-dasharray="${r===rout?'':'2 3'}"/>`;
+ xy+=`<path d="M${C-6},${C} H${C+6} M${C},${C-6} V${C+6}" stroke="var(--ink2)"/><text x="${C}" y="10" text-anchor="middle" font-size="10" fill="var(--ink3)">forward</text><text x="216" y="217" text-anchor="end" font-size="9" fill="var(--ink3)">rings ${step} cm apart</text>`;
  for(const{f,i}of sel){const s0=start(f);let d='',pen=false;f.z.forEach((z,j)=>{if(j<s0||!ok(z)){pen=false;return}d+=(pen?' L':' M')+x(j-s0).toFixed(1)+','+y(z).toFixed(1);pen=true});
   s+=`<path d="${d}" stroke="${colOf(f)}" stroke-width="${f===cur?2.4:1.5}"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;
   const j0=f.x.findIndex(ok);if(j0>=0&&ok(f.y[j0])){let p='',pn=false;f.x.forEach((xv,j)=>{if(!ok(xv)||!ok(f.y[j])){pn=false;return}p+=(pn?' L':' M')+(C-(f.y[j]-f.y[j0])*100*k).toFixed(1)+','+(C-(xv-f.x[j0])*100*k).toFixed(1);pn=true});
-   xy+=`<path d="${p}" stroke="${colOf(f)}" stroke-width="1.6"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;const{i:ti}=touchdown(f);if(ok(f.x[ti])&&ok(f.y[ti]))xy+=`<circle cx="${(C-(f.y[ti]-f.y[j0])*100*k).toFixed(1)}" cy="${(C-(f.x[ti]-f.x[j0])*100*k).toFixed(1)}" r="3.5" fill="${colOf(f)}"/>`}}
- draw3d();$('cmp').innerHTML=sel.length?s:'<text x="400" y="80" text-anchor="middle" fill="var(--ink3)">Tick a flight to compare.</text>';$('cmpxy').innerHTML=xy;
+   xyp+=`<path d="${p}" stroke="${colOf(f)}" stroke-width="1.6"${f.src==='mock'?' stroke-dasharray="5 4"':''} fill="none"/>`;const{i:ti}=touchdown(f);if(ok(f.x[ti])&&ok(f.y[ti]))xyp+=`<circle cx="${(C-(f.y[ti]-f.y[j0])*100*k).toFixed(1)}" cy="${(C-(f.x[ti]-f.x[j0])*100*k).toFixed(1)}" r="3.5" fill="${colOf(f)}"/>`}}
+ draw3d();$('cmp').innerHTML=sel.length?s:`<text x="${CW/2}" y="${CH/2}" text-anchor="middle" font-size="${FS+2}" fill="var(--ink3)">Tick a flight to compare.</text>`;$('cmpxy').innerHTML=xy+`<g clip-path="url(#xyclip)">${xyp}</g>`;
  if(sel.length<2){$('diff').innerHTML='<p class="empty">Tick two or more flights.</p>';return}
  const H=sel.map(o=>hv(o.f.h));const keys=[...new Set(H.flatMap(Object.keys))].filter(k=>new Set(H.map(h=>h[k]??'—')).size>1);
  $('diff').innerHTML=keys.length?`<div style="overflow-x:auto"><table class="fv-kv"><tr><th>Value</th>${sel.map(o=>`<th style="color:${colOf(o.f)}">${esc(o.f.src==='mock'?'Mock run of '+(reals().find(r=>o.f.for.includes(r.stem))||{title:'?'}).title:o.f.title)}<br><span class="mono" style="font-size:11px">${esc(o.f.date)}</span></th>`).join('')}</tr>${keys.map(k=>`<tr><td class="mono">${esc(k)}</td>${H.map(h=>`<td class="mono">${esc(h[k]??'—')}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="empty">The headers match: same code, same arguments, same tuning.</p>'}
@@ -1051,6 +1058,7 @@ function draw3d(){const svg=$('v3d');if(!cur||!svg)return;
 // ---------- files and links ----------
 // 3D or Timeline: one view at a time, 3D first. Timeline is the side view of height over time, with the events.
 const setView=v=>{$('v3wrap').hidden=v!=='3d';$('v2wrap').hidden=v!=='2d';$('v3btns').hidden=v!=='3d';$('v3text').hidden=v!=='3d';$('vw3').setAttribute('aria-pressed',String(v==='3d'));$('vw2').setAttribute('aria-pressed',String(v==='2d'));if(cur){v==='3d'?draw3d():drawTl()}};
+if(v3mq&&v3mq.addEventListener)v3mq.addEventListener('change',()=>{if(cur)drawCmp()});
 $('vw3').onclick=()=>setView('3d');$('vw2').onclick=()=>setView('2d');
 $('mockOn').onchange=e=>{mockOn=e.target.checked;if(cur){drawMockNote();drawTl();drawCmp()}};
 function fromHash(){const m=location.hash.match(/flight=([^&]+)&tick=(\d+)/);if(!m)return false;const f=reals().find(f=>f.stem===decodeURIComponent(m[1]));if(!f)return false;open(f,+m[2],true);return true}
