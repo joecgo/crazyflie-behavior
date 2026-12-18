@@ -17,6 +17,8 @@
 .fv .mono { font-family: var(--font-mono); font-size: 0.82rem; }
 .fv .fnote { color: var(--ink-2); font-size: 0.85rem; margin: 0.4rem 0 0; }
 .fv-holds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin: 1rem 0 1.6rem; }
+#term-pop { white-space: pre-line; }
+.fv .v3ctl { font-size: 0.85rem; color: var(--ink-2); margin-left: 0.25rem; }
 @media (max-width: 760px) { .fv-holds { grid-template-columns: minmax(0, 1fr); } }
 .fv-holds .panel b { font: 600 1rem/1.3 var(--font-display); display: block; margin-bottom: 0.2rem; }
 .fv-holds .panel p { color: var(--ink-2); font-size: 0.9rem; margin: 0; }
@@ -134,7 +136,7 @@
   </div>
 
   <div class="fig fv" id="viewer">
-    <p class="interact"><b>How to interact</b>Pick a flight. Drag along the height chart, or use the arrow keys, to move from tick to tick, and press Play to run it. Drag the 3D path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), scroll or pinch to zoom it, and use the check box to show or hide the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
+    <p class="interact"><b>How to interact</b>Pick a flight. Drag along the height chart, or use the arrow keys, to move from tick to tick, and press Play to run it. Drag the 3D path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), scroll or pinch to zoom it (Controls beside it lists these), and use the check box to show or hide the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
     <p class="fv-load" id="fvload">Loading the recordings from the repository...</p>
     <div id="gal"></div>
 
@@ -154,7 +156,7 @@
         <div class="fv-key"><span><i style="background:var(--proj)"></i>request allowed</span><span><i style="background:var(--crit)"></i>pre-check failed or request refused</span><span><i style="background:var(--cflib)"></i>request replaced</span><span><i style="background:var(--accent)"></i>flight ended</span><span><i style="background:var(--bp);opacity:.6"></i>how late each tick ran</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span></div>
         <div class="link">Link to this moment <input id="linkbox" readonly aria-label="Link to this moment"></div>
         <div class="v3">
-          <div class="v3h"><h3>The path in 3D</h3><small>The dot follows the tick above.</small><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
+          <div class="v3h"><h3>The path in 3D</h3><small>The dot follows the tick above.</small><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
           <p class="mocknote" id="mocknote"></p>
           <svg id="v3d" viewBox="0 0 800 400" role="img" aria-label="The drone's estimated path in 3D, with the current tick marked."></svg>
           <div class="fv-key"><span><i style="background:var(--proj)"></i>estimated path</span><span><i style="background:var(--ink)"></i>this tick</span><span><i style="border:1.5px solid var(--ink2);background:none;border-radius:50%"></i>take-off point</span><span><i style="background:var(--proj);border-radius:50%"></i>touchdown estimate</span><span><i style="background:var(--accent)"></i>measured landing</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span><span>dots on the path use the event colours above</span></div>
