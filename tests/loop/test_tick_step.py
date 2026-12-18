@@ -303,11 +303,41 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 
     assert tick_count > 1  # it kept ticking while the drone landed
     assert behavior.tick_count == ticks_before_the_stop_request
-    assert tick_step.behavior_status is BehaviorStatus.RUNNING  # its last status, from before the stop request
+    assert tick_step.behavior_status is BehaviorStatus.INTERRUPTED  # the flight end cut it off while it ran
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert not drone.take_snapshot(0.0).may_be_flying
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
     assert not safety_layer.pre_check_has_failed  # so it can't count as the failsafe program's pass
+
+
+def test_the_flight_end_marks_a_running_behavior_interrupted_on_the_next_tick(sim_clock: SimClock) -> None:
+    clock = sim_clock
+    drone = connected_mock(clock)
+    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), TickCountingHoverTest(), TICK_TUNING)
+    tick_until_it_may_be_flying(tick_step, drone, clock)
+    tick_step.request_stop()
+
+    status_before_the_tick = tick_step.behavior_status
+    tick_step.run(clock.now(), TICK_PERIOD)
+
+    assert status_before_the_tick is BehaviorStatus.RUNNING
+    assert tick_step.behavior_status is BehaviorStatus.INTERRUPTED
+
+
+class InterruptedBehavior(Behavior):
+    """Reports interrupted itself, which only the tick step may set."""
+
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
+        return BehaviorStatus.INTERRUPTED
+
+
+def test_a_behavior_that_reports_interrupted_itself_raises(sim_clock: SimClock) -> None:
+    clock = sim_clock
+    drone = connected_mock(clock)
+    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), InterruptedBehavior(), TICK_TUNING)
+
+    with pytest.raises(ValueError, match="only the tick step sets"):
+        tick_step.run(clock.now(), TICK_PERIOD)
 
 
 def test_a_stop_request_on_the_floor_sends_a_land_and_ends_the_run_on_that_tick(sim_clock: SimClock) -> None:

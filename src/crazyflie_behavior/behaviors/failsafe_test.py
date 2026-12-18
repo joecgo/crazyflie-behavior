@@ -8,7 +8,7 @@ pre-check fails, and the safety layer lands the drone and ends the flight. From
 then on the tick step no longer runs this behavior, so it never sees the
 landing: the tick loop goes on ticking while the drone lands, and the run ends
 once it's down (ADR-0083). So this behavior never succeeds: the test passes
-when the run ends with it still running (ADR-0122), and the only ways it
+when the tick step reports it interrupted (ADR-0122), and the only ways it
 reports done are the ways the test failed.
 
 Failure rule (ADR-0033): the first refused request ends the test, since the
@@ -152,7 +152,7 @@ class FailsafeTest(Behavior):
                     self._start_step(_Step.DONE, now)
             case _Step.DONE:
                 pass
-        # Every way to DONE is a failure: a passing test is still running when the run ends.
+        # Every way to DONE is a failure: a passing test is interrupted by the flight end while it runs.
         return BehaviorStatus.FAILED if self._step is _Step.DONE else BehaviorStatus.RUNNING
 
     def _land(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:

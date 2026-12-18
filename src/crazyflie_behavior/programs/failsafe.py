@@ -112,11 +112,11 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if exit_code != EXIT_OK:
         return exit_code
     # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the
-    # safety pre-check failed, and the test was still running: it didn't fail by its own rules (ADR-0122).
+    # safety pre-check failed, and the flight end interrupted the test: it didn't end by its own rules (ADR-0122).
     has_test_passed = (
         drone.has_forged_battery_voltage
         and safety_layer.pre_check_has_failed
-        and tick_step.behavior_status is BehaviorStatus.RUNNING
+        and tick_step.behavior_status is BehaviorStatus.INTERRUPTED
     )
     return EXIT_OK if has_test_passed else EXIT_ERROR
 

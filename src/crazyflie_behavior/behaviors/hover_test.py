@@ -17,9 +17,9 @@ time limits: arming too slowly ends it at once, and a take-off that doesn't
 reach the height asks to land, then goes on from the landing as after a hover.
 After any other failure, the safety layer's flight end lands the drone. Every
 failure is logged as an error with its reason, and the test ends failed once
-it's done. A run that ends while the test still runs failed too, unless its own
-landing was over with no failure before it, as when the safety layer or a stop
-request cut the hover short (ADR-0062, ADR-0122).
+it's done. A test the flight end interrupted failed too, as when the safety
+layer or a stop request cut the hover short, unless its own landing was over
+with no failure before it (ADR-0062, ADR-0122).
 """
 
 import logging
@@ -159,7 +159,8 @@ class HoverTest(Behavior):
     def has_own_landing_ended_without_failing(self) -> bool:
         """Whether its own landing is over, with no failure before it: during the landing, a snapshot's
         `may_be_flying` turned false. The drone status says not flying only later, long enough for a failed safety
-        pre-check to end the run while the test still runs; the run passed then (ADR-0062, ADR-0122)."""
+        pre-check to end the run while the test still runs; the test is interrupted then, and passed (ADR-0062,
+        ADR-0122)."""
         return self._has_own_landing_ended_without_failing
 
     def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:

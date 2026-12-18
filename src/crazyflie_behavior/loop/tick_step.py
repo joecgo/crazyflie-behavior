@@ -1,5 +1,6 @@
 """The tick step for flying (ADR-0026, ADR-0055): snapshot, safety pre-check, take-off and landing, behavior, send."""
 
+import logging
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -10,6 +11,8 @@ from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.requests import CommandRequest, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyLayer
 from crazyflie_behavior.tuning import TuningGroup
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +42,8 @@ class BehaviorTickStep(TickStep):
     5. Send: the safety layer sends this tick's commands.
 
     Done when the behavior is, on the floor. It keeps the behavior's last
-    status, which the program reads for its exit code (ADR-0122). After the
+    status, which the program reads for its exit code, and sets it to
+    interrupted when the flight end cuts the behavior off (ADR-0122). After the
     flight end (a failed pre-check, a stop request, or the behavior done while
     the drone may be flying) the behavior is skipped and the ticks go on until
     a snapshot says the drone isn't flying, so the landing runs inside the tick
@@ -64,13 +68,15 @@ class BehaviorTickStep(TickStep):
         self._behavior = behavior
         self._recorder = recorder
         self._behavior_status = BehaviorStatus.RUNNING
+        self._has_behavior_ticked = False
         self._flight_ended_at: float | None = None
         """The snapshot time the flight end's time limit counts from: its first tick with the drone that may be
         flying."""
 
     @property
     def behavior_status(self) -> BehaviorStatus:
-        """The behavior's last status: running until its tick reports otherwise, also if it never ran (ADR-0122)."""
+        """The behavior's last status: running until its tick reports otherwise, and interrupted if the flight end
+        cut it off while it ran. A behavior that never ran stays running (ADR-0122)."""
         return self._behavior_status
 
     def request_stop(self) -> None:
@@ -85,6 +91,9 @@ class BehaviorTickStep(TickStep):
             if behavior_may_run:
                 ask = self._safety_layer.request if self._recorder is None else self._ask_and_record
                 self._behavior_status = self._behavior.tick(snapshot, ask)
+                self._has_behavior_ticked = True
+                if self._behavior_status is BehaviorStatus.INTERRUPTED:
+                    raise ValueError("A behavior reported interrupted, which only the tick step sets (ADR-0122)")
                 if self._behavior_status is not BehaviorStatus.RUNNING and snapshot.may_be_flying:
                     self._safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
             self._safety_layer.send()
@@ -94,8 +103,12 @@ class BehaviorTickStep(TickStep):
                 self._recorder.record_tick(
                     snapshot, self._safety_layer.events_this_tick, self._safety_layer.flight_end_reason
                 )
-        if self._safety_layer.flight_end_reason is None:
+        flight_end_reason = self._safety_layer.flight_end_reason
+        if flight_end_reason is None:
             return self._behavior_status is not BehaviorStatus.RUNNING
+        if self._behavior_status is BehaviorStatus.RUNNING and self._has_behavior_ticked:
+            self._behavior_status = BehaviorStatus.INTERRUPTED
+            logger.info("The behavior was interrupted: %s", flight_end_reason.value)
         if not snapshot.may_be_flying:
             return True
         self._check_the_flight_end_time_limit(snapshot.time)

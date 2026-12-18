@@ -91,14 +91,14 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     exit_code = run_program("hover", description, drone, tick_step, clock, tuning, recorder)
     if exit_code != EXIT_OK:
         return exit_code
-    # A failed hover test exits 1 even though the program itself ran fine. A run that ended with the test still
-    # running passed only if its own landing was over (ADR-0062, ADR-0122).
+    # A failed hover test exits 1 even though the program itself ran fine. One the flight end interrupted passed
+    # only if its own landing was over, with no failure before it (ADR-0062, ADR-0122).
     match tick_step.behavior_status:
         case BehaviorStatus.SUCCEEDED:
             has_test_passed = True
-        case BehaviorStatus.FAILED:
+        case BehaviorStatus.FAILED | BehaviorStatus.RUNNING:
             has_test_passed = False
-        case BehaviorStatus.RUNNING:
+        case BehaviorStatus.INTERRUPTED:
             has_test_passed = hover_test.has_own_landing_ended_without_failing
     return EXIT_OK if has_test_passed else EXIT_ERROR
 
