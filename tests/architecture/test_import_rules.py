@@ -430,7 +430,12 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
 @pytest.mark.parametrize(
     "module",
     [
+        "geometry.py",
         "log_helpers.py",  # ADR-0100
+        "tuning.py",  # ADR-0115
+        "timing/clock.py",
+        "timing/tick_rate.py",
+        "drone/first_snapshot.py",  # ADR-0105
         "take_off_and_landing_events.py",  # ADR-0121: the drone, the fault drone and the recording use it
     ],
 )
