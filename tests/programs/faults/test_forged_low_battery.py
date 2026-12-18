@@ -17,6 +17,7 @@ from crazyflie_behavior.snapshot import (
     Snapshot,
     Stamped,
 )
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 
 HEIGHT = 0.5
 FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
@@ -50,6 +51,9 @@ class StandInDrone(DroneInterface):
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         self.updated_with.append(snapshot)
+
+    def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
+        return ()
 
     def arm(self) -> None:
         self.calls.append("arm")

@@ -1,7 +1,7 @@
 """The drone interface: how the safety layer commands a drone (ADR-0008).
 
-The safety layer sends the commands; the tick step takes the snapshots and
-updates take-off and landing; a program connects and disconnects. Behaviors never use it:
+The safety layer sends the commands; the tick step takes the snapshots,
+updates take-off and landing and drains its events; a program connects and disconnects. Behaviors never use it:
 they send command requests to the safety layer.
 
 Rules every adapter follows:
@@ -26,6 +26,7 @@ from typing import ClassVar, Self
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 from crazyflie_behavior.tuning import TuningGroup
 
 
@@ -168,4 +169,13 @@ class DroneInterface(ABC):
         """Called once per tick by the tick step, after the safety pre-check, even a failed one (ADR-0055).
 
         Moves a take-off or landing under way on by one tick, deciding from `snapshot`.
+        """
+
+    @abstractmethod
+    def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
+        """Called once per tick by the tick step, after the send: the take-off and landing events since the last call,
+        oldest first, and empties that list (ADR-0121).
+
+        It sends nothing, changes no phase and never raises, since the tick step calls it in a `finally`. Events no
+        tick step drains, as in the bench program and the landing at disconnect, are dropped.
         """

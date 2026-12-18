@@ -51,7 +51,9 @@ class BehaviorTickStep(TickStep):
 
     With a recorder, the behavior's command requests and their verdicts are
     recorded as they're asked, then the snapshot and the events once the send
-    is done (ADR-0088).
+    is done (ADR-0088). The take-off and landing events are drained after the
+    send on every tick, recorder or not, so a tick that raises part way still
+    records those that happened before the error (ADR-0121).
     """
 
     def __init__(
@@ -98,10 +100,15 @@ class BehaviorTickStep(TickStep):
                     self._safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
             self._safety_layer.send()
         finally:
+            # After the send, or after an error part way, so the recording keeps what this tick saw. Drained with no
+            # recorder too, so the list never grows (ADR-0121).
+            take_off_and_landing_events = self._drone.drain_events()
             if self._recorder is not None:
-                # After the send, or after an error part way, so the recording keeps what this tick saw.
                 self._recorder.record_tick(
-                    snapshot, self._safety_layer.events_this_tick, self._safety_layer.flight_end_reason
+                    snapshot,
+                    self._safety_layer.events_this_tick,
+                    take_off_and_landing_events,
+                    self._safety_layer.flight_end_reason,
                 )
         flight_end_reason = self._safety_layer.flight_end_reason
         if flight_end_reason is None:

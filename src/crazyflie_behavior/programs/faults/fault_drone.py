@@ -3,6 +3,7 @@
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 
 
 class FaultDrone(DroneInterface):
@@ -58,3 +59,6 @@ class FaultDrone(DroneInterface):
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         self._drone.update_take_off_and_landing(snapshot)
+
+    def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
+        return self._drone.drain_events()

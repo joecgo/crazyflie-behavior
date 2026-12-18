@@ -74,16 +74,16 @@ entries go at the top of their section without an ID.
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
 | communication | 33 | 123 |
-| testing | 4 | 57 |
-| process | 14 | 81 |
-| **Total** | **79** | **362** |
+| testing | 5 | 57 |
+| process | 14 | 83 |
+| **Total** | **80** | **364** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 100 |
-| how-I-work | 71 |
+| said-without-checking | 101 |
+| how-I-work | 73 |
 | records-ahead-of-code | 54 |
 | weak-test | 46 |
 | vocabulary | 42 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-444 | 2026-12-18 | A commit went out holding only a deleted golden file, and failed continuous integration | process | said-without-checking | CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it |
+| M-443 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | process | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
+| M-442 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-441 | 2026-12-15 | The fake drone divided by a move's duration without checking it | design | weak-test | Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0 |
 | M-440 | 2026-12-15 | The fake drone stayed inside the mock adapter's file, though the split tests pointed out | design | how-I-work | Q-61 |
 | M-439 | 2026-12-15 | The fake drone had no glossary row | communication | vocabulary | Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone |
@@ -559,6 +562,15 @@ times so far).
 
 ## Mistakes I had to point out
 
+### M-442, 2026-12-17: ADR-0121's build came with 44 tests, most of them pass-throughs and internals
+
+- **What happened:** pull request #73's build of ADR-0121 listed 44 tests, one per event path, adapter, program and converter case. Joe called it far too many. Judged by his chapter 5 guide, "Choosing what to test" (contracts at boundaries, parametrized invariants, costly decisions; skip internals, pass-throughs and what's already caught), 11 were worth keeping, and bug planting cut one more as a duplicate.
+- **Caught at:** Joe's reply to the test list, 2026-12-17.
+- **Kind:** testing.
+- **Pattern:** how-I-work.
+- **Guard:** ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test.
+- **Takeaway:** test the contract once, parametrized over its cases, not each caller that passes it through.
+
 ### M-441, 2026-12-15: The fake drone divided by a move's duration without checking it
 
 - **What happened:** pull request #59's fake drone (ADR-0118) found its place on a high-level move by dividing by the move's duration, with no check. Both adapters' `move_to` refuse a duration of 0 or less, but take-off and landing sends its own moves straight to the fake drone, so a tuning of 0 s for one of them would have raised in a tick. The guard was added in `2faac38`.
@@ -785,6 +797,24 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-444, 2026-12-18: A commit went out holding only a deleted golden file, and failed continuous integration
+
+- **What happened:** pushing ADR-0121's build to pull request #73, a failed `git rev-parse` ended a command chain before `git add -A`, so commit `76b16f7` held only the version 2 golden file's deletion (staged earlier) under a message describing the whole build. It was pushed and failed continuous integration. `a86dd86` added the rest, and continuous integration passed. The branch is shared, so `76b16f7` stays as it is.
+- **Caught at:** continuous integration on `76b16f7`, 2026-12-18.
+- **Kind:** process.
+- **Pattern:** said-without-checking.
+- **Guard:** CLAUDE.md rule 10: check `git show --stat` on the commit before pushing it.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-443, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
+
+- **What happened:** building ADR-0121 for pull request #73, the tests were written along with the code, and the list went to Joe afterwards. ADR-0108 has him approve the list first. Reported with the list; the tests were then rewritten to the list he approved.
+- **Caught at:** writing the test list for Joe, 2026-12-17.
+- **Kind:** process.
+- **Pattern:** how-I-work.
+- **Guard:** ADR-0108: the test list, then Joe's yes, then the tests.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-438, 2026-12-14: The proposed ADR-0118 said a relative move starts from the target of a move under way
 

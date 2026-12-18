@@ -40,6 +40,7 @@ from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak, format_yes_or_no
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
+from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
 from crazyflie_behavior.timing.clock import Clock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -238,6 +239,8 @@ class CrazyflieAdapter(DroneInterface):
             self._clock.sleep_until(start + LANDING_AT_DISCONNECT_PASS_PERIOD)
             previous_start, start = start, self._clock.now()
             self._take_off_and_landing.update(self.take_snapshot(start - previous_start))
+        # No tick step reads the landing at disconnect's events, so they're dropped (ADR-0121).
+        self._take_off_and_landing.drain_events()
 
     def _compute_time_since_the_latest_update(self, start: float) -> float:
         """The first `dt` of a wait at disconnect: since the snapshot the latest update was given, or 0.0 with none
@@ -380,6 +383,9 @@ class CrazyflieAdapter(DroneInterface):
         (ADR-0055, ADR-0104). Also runs the take-off block's part of the tick (ADR-0065)."""
         self._take_off_and_landing.update(snapshot)
         self._log_blocks.update_take_off_block(snapshot)
+
+    def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
+        return self._take_off_and_landing.drain_events()
 
     # --- Internals ----------------------------------------------------------
 
