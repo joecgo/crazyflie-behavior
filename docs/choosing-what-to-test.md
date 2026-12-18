@@ -106,9 +106,13 @@ file check.
   a class, a value held in a private field. Test them through what the
   boundary promises; a direct test breaks on the next refactor and catches
   nothing the contract test misses.
+- **Mocked internals:** don't mock a part inside a boundary and assert that
+  it was called, how often or in what order. Test what the boundary promises
+  instead.
 - **Pass-through code:** a function that only hands its arguments on. One
   contract test that covers every method at once, like the fault drone's, is
-  enough; one test per method is not.
+  enough; one test per method is not. A new wrapper around the drone interface
+  still gets that one test: pass-through doesn't mean skip it.
 - **What another check already catches:** wrong types (pyright, strict), a
   forbidden import or a non-frozen dataclass (fitness functions), formatting
   (ruff). A unit test for these is a second guard on the same door.
@@ -116,7 +120,13 @@ file check.
   against their source and [`verified-facts.md`](verified-facts.md), and test
   only what this project does with them.
 - **Exact edges outside safety code:** no just-under, at, just-over cases
-  there (ADR-0109).
+  there (ADR-0109). A costly limit there still gets a test of the decision it
+  drives. If it seems to need its edges tested, ask whether it belongs in
+  safety code.
+
+If a likely, costly bug can only be tested by reaching inside a boundary,
+raise it as a design question in the test list instead of writing the fragile
+test.
 
 ## Judging "likely to break"
 
@@ -142,6 +152,7 @@ into a unit test.
 | Risk | Cheapest check that can see it | Example |
 |---|---|---|
 | A wrong decision from given readings | Unit test | The safety layer's verdicts in `tests/safety/` |
+| A change that plays out over several ticks: a hold, a wait, two readings in a row | Unit test that ticks it with made-up snapshots at set times | `tests/behaviors/test_rescue_landing.py` |
 | A mock drifting from the real drone | Contract test on both adapters | `tests/drone/test_commands_need_a_snapshot.py` |
 | A broken structural rule | Fitness function | `tests/architecture/` |
 | Timing, ordering, a loop that never ends | Program test on the sim clock | The sim time limit ([ADR-0080](decisions/0080-sim-clock-program-tests-fail-after-120-s.md)) |
@@ -178,6 +189,7 @@ list.
 3. Would it still pass after a refactor that keeps the behavior?
 4. Does another test, pyright or a fitness function already catch that bug?
 5. Is this the cheapest check that can see the bug, or does it need a mock
-   run or a field test?
+   run or a field test? For the tick loop's timing, does it run on the sim
+   clock, not sleeps in real time?
 6. Could it be one more case of an existing parametrized test?
 7. In safety code: does it check just under, at and just over the limit?
