@@ -86,4 +86,16 @@ under the same number. I can answer by number in any work session.
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
-The next one is E64.
+- E64, ADR-0123's move duration, 2026-12-18: `pick_move_duration` checks points along the move (s is the fraction of the move done, 0 to 1) and works out, for each point, the shortest duration that keeps that point within the limits:
+
+  ```python
+  for s, shape in _SHAPES:                               # 32 points along the move
+      duration = _get_speed_duration(move, shape)        # speed: |d / T + v| at this point
+      if duration > speed_duration:                      # keeps the largest
+          speed_duration, speed_s = duration, s
+      duration = _get_acceleration_duration(move, shape) # acceleration: |a / T^2 + b / T|
+  ```
+
+  (1) Why does it keep the largest of the points' durations, not the smallest? (2) Why does the speed's duration come straight from a formula, while the acceleration's takes a few Newton steps?
+
+The next one is E65.
