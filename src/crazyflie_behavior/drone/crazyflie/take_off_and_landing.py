@@ -218,6 +218,14 @@ class TakeOffAndLanding:
             self._start_landing_approach(snapshot)
         # Otherwise already landing: a new landing approach could climb back up (ADR-0056).
 
+    def _land_after_its_cause_is_recorded(self) -> None:
+        """`land()` for an initial climb that ends in a landing, whose event has just said why. On the floor, the motor
+        stop adds no event of its own: "motor stop ended the phase" would name the wrong cause (ADR-0121)."""
+        if self.may_be_flying(self.get_snapshot_for_commands()):
+            self.land()
+        else:
+            self._stop_motors_after_landing()
+
     def update(self, snapshot: Snapshot) -> None:
         """Keep `snapshot` for the commands that follow it, then move a take-off or landing under way on by one tick
         (ADR-0055, ADR-0104)."""
@@ -324,7 +332,7 @@ class TakeOffAndLanding:
         if snapshot.time - self._take_off_sent_at >= time_limit:
             logger.warning("The initial climb hasn't ended %g s after the take-off. Landing.", time_limit)
             self._add_event(TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_TIME_LIMIT_UP))
-            self.land()
+            self._land_after_its_cause_is_recorded()
             return
         down_distance = get_fresh_down_distance(snapshot, self._reading_limits)
         if down_distance is None or down_distance.value < self._tuning.final_descent_height:
@@ -357,7 +365,7 @@ class TakeOffAndLanding:
                         velocity_uncertainty=None if uncertainty is None else uncertainty.value,
                     )
                 )
-            self.land()
+            self._land_after_its_cause_is_recorded()
 
     def _end_initial_climb(self, snapshot: Snapshot, down_distance: float, take_off_height: float) -> None:
         """Hand over to a high-level climb to the take-off height, at the current x and y (ADR-0048, ADR-0077)."""

@@ -427,9 +427,16 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
     assert offenders == []
 
 
-def test_log_helpers_imports_nothing_from_the_project() -> None:
-    """ADR-0100: every layer may use it, so it uses none of them."""
-    imported = imported_modules(PACKAGE_ROOT / "log_helpers.py")
+@pytest.mark.parametrize(
+    "module",
+    [
+        "log_helpers.py",  # ADR-0100
+        "take_off_and_landing_events.py",  # ADR-0121: the drone, the tick step and the recording all use it
+    ],
+)
+def test_each_module_every_layer_may_use_imports_nothing_from_the_project(module: str) -> None:
+    """Every layer may use it, so it uses none of them."""
+    imported = imported_modules(PACKAGE_ROOT / module)
 
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
 

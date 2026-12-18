@@ -152,6 +152,16 @@ def climb_time_limit_up(commands: Mock) -> EventsAndExpected:
     ]
 
 
+def climb_time_limit_up_on_the_floor(commands: Mock) -> EventsAndExpected:
+    take_off_and_landing = climbing(commands)
+    now = START + TUNING.initial_climb_time_limit
+    take_off_and_landing.update(
+        snapshot_at(now, down=0.02, velocity_uncertainty=Stamped(FLOW, now, None), status=ON_THE_FLOOR)
+    )
+    # The time limit says why the motors stopped: no motor stop event after it.
+    return take_off_and_landing.drain_events(), [event(Kind.INITIAL_CLIMB_TIME_LIMIT_UP)]
+
+
 def climb_ends_with_no_flow(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = climbing(commands)
     now = START + TICK
@@ -283,6 +293,7 @@ PATHS: list[Callable[[Mock], EventsAndExpected]] = [
     climb_starts,
     climb_hands_over,
     climb_time_limit_up,
+    climb_time_limit_up_on_the_floor,
     climb_ends_with_no_flow,
     climb_ends_with_no_velocity_uncertainty,
     climb_ends_with_a_stale_velocity_uncertainty,
