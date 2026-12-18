@@ -29,6 +29,8 @@ MOVES = [
     pytest.param(Vector3(-1.0, 0.0, 0.0), Vector3(0.4, 0.0, 0.0), id="replacing a move, turning back"),
     pytest.param(Vector3(0.5, 0.5, 0.1), Vector3(-0.315, -0.654, 0.006), id="faster than the limit, three axes"),
     pytest.param(Vector3(1.0, 0.5, 0.2), Vector3(0.3, 0.2, 0.1), id="speeding up along its velocity"),
+    # Without the halving fallback, Newton's method stops early here and picks a duration about 22% too long.
+    pytest.param(Vector3(0.2, 0.0, 0.0), Vector3(0.47, 0.0, 0.0), id="too fast to stop, so it passes and comes back"),
 ]
 
 
@@ -155,13 +157,22 @@ def test_an_input_that_isnt_finite_raises(distance: Vector3, start_velocity: Vec
         pick(distance, start_velocity)
 
 
-@pytest.mark.parametrize("max_speed", [0.0, -0.5, math.nan])
-def test_a_limit_that_isnt_positive_raises(max_speed: float) -> None:
+BAD_VALUES = [0.0, -0.5, math.nan, math.inf]
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        *(
+            (limit, value)
+            for limit in ["max_speed", "max_acceleration", "min_duration"]
+            for value in [*BAD_VALUES, 1e-170]
+        ),
+        *(("asked_duration", value) for value in BAD_VALUES),
+    ],
+)
+def test_a_limit_or_asked_duration_that_isnt_positive_and_finite_raises(name: str, value: float) -> None:
+    # A limit of 1e-170 is positive, but its square rounds to 0.
+    arguments = {"max_speed": MAX_SPEED, "max_acceleration": MAX_ACCELERATION, "min_duration": MIN_DURATION}
     with pytest.raises(ValueError, match="positive and finite"):
-        pick_move_duration(
-            Vector3(1.0, 0.0, 0.0),
-            Vector3.ZERO,
-            max_speed=max_speed,
-            max_acceleration=MAX_ACCELERATION,
-            min_duration=MIN_DURATION,
-        )
+        pick_move_duration(Vector3(1.0, 0.0, 0.0), Vector3.ZERO, **(arguments | {name: value}))

@@ -16,7 +16,7 @@ from crazyflie_behavior.geometry import Vector3
 _POINT_COUNT = 32
 """Points along the curve checked first; the worst one is then narrowed down to the exact peak."""
 _NARROWING_STEPS = 25
-"""Golden-section steps around the worst point: enough to find the peak to float precision."""
+"""Golden-section steps around the worst point: they find the peak to about 1e-13 of the limit."""
 _ROOT_STEPS = 100
 """At most this many steps to solve one point's acceleration limit; it takes about five."""
 _RELATIVE_PRECISION = 1e-12
@@ -72,6 +72,8 @@ def _get_speed_duration(move: _Move, shape: _Shape) -> float:
     margin = move.speed_limit_squared - move.speed_squared
     margin += move.speed_squared * shape.velocity_speed_lost * (1.0 + shape.velocity_speed)
     if margin <= 0.0:
+        # Above 0 for every point after the start. It rounds to 0 only right at the start of a move already at
+        # the speed limit, which _get_start_speed_duration covers.
         return 0.0
     return move.distance * shape.distance_speed * (root + shape.velocity_speed * move.velocity_along) / margin
 
@@ -92,7 +94,7 @@ def _get_acceleration_duration(move: _Move, shape: _Shape, at_least: float = 0.0
     Returns early with a duration that isn't shorter, once it can't beat `at_least`.
 
     The acceleration is |a / T^2 + b / T|, so the duration is the largest root of
-    A^2 T^4 - |b|^2 T^2 - 2 (a.b) T - |a|^2.
+    limit^2 T^4 - |b|^2 T^2 - 2 (a.b) T - |a|^2.
     """
     limit = move.max_acceleration
     a = abs(shape.distance_acceleration) * move.distance
@@ -189,14 +191,16 @@ def pick_move_duration(
     `max_speed` (or the starting speed, if faster) and peak acceleration within `max_acceleration`, never under
     `min_duration`. A longer `asked_duration` is kept.
 
-    Raises ValueError on an input that isn't finite or a limit that isn't positive: the safety layer refuses
-    those moves before asking.
+    Raises ValueError on an input that isn't finite, or a limit or asked duration that isn't positive: the safety
+    layer refuses those moves before asking.
     """
     if not (distance.is_finite() and start_velocity.is_finite()):
         raise ValueError(f"A move needs a finite distance and velocity: {distance}, {start_velocity}")
     limits = (max_speed, max_acceleration, min_duration)
-    if not all(math.isfinite(limit) and limit > 0.0 for limit in limits):
-        raise ValueError(f"A move's limits must be positive and finite: {limits}")
+    if not all(math.isfinite(limit) and limit > 0.0 and limit * limit > 0.0 for limit in limits):
+        raise ValueError(f"A move's limits must be positive and finite, with a square above 0: {limits}")
+    if asked_duration is not None and not (math.isfinite(asked_duration) and asked_duration > 0.0):
+        raise ValueError(f"A move's asked duration must be positive and finite: {asked_duration}")
     length = math.sqrt(distance.x**2 + distance.y**2 + distance.z**2)
     speed_squared = start_velocity.x**2 + start_velocity.y**2 + start_velocity.z**2
     dot = distance.x * start_velocity.x + distance.y * start_velocity.y + distance.z * start_velocity.z

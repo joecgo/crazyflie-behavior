@@ -41,10 +41,11 @@ times the average speed (distance over duration), and its top acceleration
 - **How the duration is worked out** (added 2026-12-18): at each point along
   the curve, the speed limit gives the shortest duration in closed form (the
   speed there is a quadratic in 1 / duration), and the acceleration limit as
-  the largest root of a quartic, found by Newton's method. The move takes the
-  longest of those, checked at 32 points and then narrowed to the exact peak
-  around the worst one. That is the shortest duration from which every longer
-  one fits, exact to float rounding, with no search over durations: about
+  the largest root of a quartic, found by Newton's method, or by halving when
+  the root lies where Newton's method can stop early. The move takes the
+  longest of those, checked at 32 points and then narrowed to the peak around
+  the worst one. That is the shortest duration from which every longer one
+  fits, to about 1e-13 of the limit, with no search over durations: about
   0.1 to 0.2 ms a move in Python, where the first build's search over 400
   sampled points took about 4 to 5 ms.
 - **A new move replaces a running one.** The curve then starts from the
