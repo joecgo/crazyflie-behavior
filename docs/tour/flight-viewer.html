@@ -85,6 +85,11 @@
 .fv .meas { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.8rem; color: var(--ink-2); margin: 0.4rem 0; }
 .fv .meas input { width: 64px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: 0.8rem var(--font-mono); }
 .fv a.dig { font-size: 0.75rem; margin-left: 0.4rem; white-space: nowrap; }
+.fv .vsw, .vsw { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.9rem; }
+.vsw button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.vsw .mk { margin-left: 0.6rem; }
+.v2 { margin-top: 0.6rem; } .v2 h3 { margin: 0.2rem 0; display: inline-block; } .v2 .v2s { color: var(--ink-3, var(--ink3)); margin-left: 0.6rem; }
+.v2 svg.v2xy { max-width: 360px; }
 </style>
 </head>
 <body class="flight-viewer-chapter">
@@ -136,7 +141,7 @@
   </div>
 
   <div class="fig fv" id="viewer">
-    <p class="interact"><b>How to interact</b>Pick a flight. Drag along the height chart, or use the arrow keys, to move from tick to tick, and press Play to run it. Drag the 3D path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), scroll or pinch to zoom it (Controls beside it lists these), and use the check box to show or hide the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
+    <p class="interact"><b>How to interact</b>Pick a flight. Drag along the height chart, or use the arrow keys, to move from tick to tick, and press Play to run it. Switch between the 3D path and the 2D charts with 3D and 2D. Drag the 3D path to turn it, right-drag or Shift-drag to move it (two fingers on a phone), scroll or pinch to zoom it (Controls beside it lists these), and use the check box to show or hide the mock run. The two drop-downs below the flight compare it with where it landed and with other flights.</p>
     <p class="fv-load" id="fvload">Loading the recordings from the repository...</p>
     <div id="gal"></div>
 
@@ -155,12 +160,19 @@
         </div>
         <div class="fv-key"><span><i style="background:var(--proj)"></i>request allowed</span><span><i style="background:var(--crit)"></i>pre-check failed or request refused</span><span><i style="background:var(--cflib)"></i>request replaced</span><span><i style="background:var(--accent)"></i>flight ended</span><span><i style="background:var(--bp);opacity:.6"></i>how late each tick ran</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span></div>
         <div class="link">Link to this moment <input id="linkbox" readonly aria-label="Link to this moment"></div>
-        <div class="v3">
-          <div class="v3h"><h3>The path in 3D</h3><small>The dot follows the tick above.</small><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
-          <p class="mocknote" id="mocknote"></p>
+        <div class="vsw" role="group" aria-label="Which view"><button class="fv-btn" id="vw3" aria-pressed="true">3D</button><button class="fv-btn" id="vw2" aria-pressed="false">2D</button><label class="mk"><input type="checkbox" id="mockOn" checked> Show the mock run</label></div>
+        <p class="mocknote" id="mocknote"></p>
+        <div class="v3" id="v3wrap">
+          <div class="v3h"><h3>The path in 3D</h3><small>The dot follows the tick above.</small><button class="fv-btn" id="v3top">Top view</button> <button class="fv-btn" id="v3reset">Reset view</button> <span class="term v3ctl" tabindex="0" data-pop-title="Controls for the 3D view" data-pop-text="Turn: drag on a PC, drag one finger on a phone.&#10;Zoom: scroll on a PC, pinch on a phone.&#10;Move side to side and up and down: right-drag or Shift-drag on a PC, drag two fingers on a phone.&#10;Top view: looks straight down on the path.&#10;Reset view: back to the first angle, zoom and position." data-pop-from="Not from the project's glossary">Controls</span></div>
           <svg id="v3d" viewBox="0 0 800 400" role="img" aria-label="The drone's estimated path in 3D, with the current tick marked."></svg>
           <div class="fv-key"><span><i style="background:var(--proj)"></i>estimated path</span><span><i style="background:var(--ink)"></i>this tick</span><span><i style="border:1.5px solid var(--ink2);background:none;border-radius:50%"></i>take-off point</span><span><i style="background:var(--proj);border-radius:50%"></i>touchdown estimate</span><span><i style="background:var(--accent)"></i>measured landing</span><span><i style="border-top:2px dashed var(--bp);height:0;background:none"></i>mock run</span><span>dots on the path use the event colours above</span></div>
           <p class="empty" id="v3note"></p>
+        </div>
+        <div class="v2" id="v2wrap" hidden>
+          <h3>Height</h3><small class="v2s">Each flight from its take-off request, on one time axis. The ticked flights in Compare flights below are drawn together.</small>
+          <svg class="st" id="cmp" viewBox="0 0 800 170"></svg>
+          <h3 style="margin-top:10px">Seen from above</h3>
+          <svg class="st v2xy" id="cmpxy" viewBox="0 0 220 220"></svg>
         </div>
         <div class="cols">
           <div><h3>What the drone reported</h3><div id="snap"></div></div>
@@ -182,14 +194,9 @@
 
       <details class="tool" id="cmpTool">
         <summary>Compare flights</summary>
-        <p>Flights drawn on one time axis from each take-off request. Below them, every header value that differs between the ticked flights, so a change in code or tuning sits next to the change it made in the air.</p>
+        <p>Check flights to draw them together, in the 3D view or the 2D charts. Below the list, every header value that differs between the ticked flights, so a change in code or tuning sits next to the change it made in the air.</p>
         <div class="cmpk" id="cmpk"></div>
-        <h3 style="margin-top:10px">Height</h3>
-        <svg class="st" id="cmp" viewBox="0 0 800 170"></svg>
-        <div class="two" style="margin-top:10px">
-          <div><h3>Seen from above</h3><svg class="st" id="cmpxy" viewBox="0 0 220 220"></svg></div>
-          <div><h3>What differs in the headers</h3><div id="diff"></div><p class="empty" style="margin-top:8px">Motor power isn't in <span class="term" tabindex="0" data-term="Recording">recordings</span>; the log file's diagnostic lines hold it. Adding it would be a change to the recording format.</p></div>
-        </div>
+        <div style="margin-top:10px"><h3>What differs in the headers</h3><div id="diff"></div><p class="empty" style="margin-top:8px">Motor power isn't in <span class="term" tabindex="0" data-term="Recording">recordings</span>; the log file's diagnostic lines hold it. Adding it would be a change to the recording format.</p></div>
       </details>
     </div>
     <p class="caption">Heights and positions are the drone's own estimates, not measurements from outside. The recordings, their landing measurements and the mock runs are in the repository's <a href="https://github.com/joecgo/crazyflie-behavior/tree/7a1eec1e19bc8a435c2c72c4cadbda8782025f3c/recordings">recordings folder</a>, and this page reads them from there.</p>
@@ -1039,6 +1046,9 @@ function draw3d(){const svg=$('v3d');if(!cur||!svg)return;
  if(v3mq&&v3mq.addEventListener)v3mq.addEventListener('change',()=>draw3d());
  $('v3reset').onclick=()=>{cam.yaw=-0.6;cam.pitch=.45;cam.zoom=1;cam.panX=0;cam.panY=0;draw3d()};$('v3top').onclick=()=>{cam.yaw=0;cam.pitch=Math.PI/2;cam.panX=0;cam.panY=0;draw3d()};})();
 // ---------- files and links ----------
+// 3D or 2D: one view at a time, 3D first. The tick chart above and the flight list work with both.
+const setView=v=>{$('v3wrap').hidden=v!=='3d';$('v2wrap').hidden=v!=='2d';$('vw3').setAttribute&&$('vw3').setAttribute('aria-pressed',String(v==='3d'));$('vw2').setAttribute&&$('vw2').setAttribute('aria-pressed',String(v==='2d'));if(cur){v==='3d'?draw3d():drawCmp()}};
+$('vw3').onclick=()=>setView('3d');$('vw2').onclick=()=>setView('2d');
 $('mockOn').onchange=e=>{mockOn=e.target.checked;if(cur){drawMockNote();drawTl();drawCmp()}};
 function fromHash(){const m=location.hash.match(/flight=([^&]+)&tick=(\d+)/);if(!m)return false;const f=reals().find(f=>f.stem===decodeURIComponent(m[1]));if(!f)return false;open(f,+m[2],true);return true}
 async function fetchBytes(path){const r=await fetch(RAW+path);if(!r.ok)throw new Error(path+': '+r.status);return new Uint8Array(await r.arrayBuffer())}
