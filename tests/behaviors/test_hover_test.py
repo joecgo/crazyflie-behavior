@@ -378,9 +378,11 @@ class ScriptedFlight:
                 case Arm():
                     self._status = ARMED
                 case TakeOff(height=height):
-                    self._status, self._height = FLYING, height
+                    self._status = FLYING
+                    self._height = height
                 case Land():
-                    self._height, self._land_requested_at = 0.0, time + TICK
+                    self._height = 0.0
+                    self._land_requested_at = time + TICK
                 case _:
                     pass
         if is_done:

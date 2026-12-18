@@ -374,7 +374,8 @@ class _CommandSlot[T: CommandRequest]:
 
     def take(self) -> T | None:
         """The request to send this tick, if any. Empties the slot for the next tick."""
-        request, self._request = self._request, None
+        request = self._request
+        self._request = None
         self._replaced_last_tick = self._replaced_this_tick
         self._replaced_this_tick = False
         return request

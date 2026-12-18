@@ -225,7 +225,8 @@ class CrazyflieCommands:
         if position is None or velocity is None:
             logger.info("Estimate reset, with no estimate before it.")
             return
-        p, v = position.value, velocity.value
+        p = position.value
+        v = velocity.value
         speed = math.hypot(v.x, v.y)
         # The comparison is false for NaN too: a horizontal speed that isn't finite is implausible.
         floor_max_speed = self._reading_limits.floor_max_speed
