@@ -1,8 +1,8 @@
 # 0122: A behavior holds its state as one frozen object per state, and its tick returns a status the tick step keeps
 
-- **Status:** Accepted. Amends [ADR-0036](0036-game-logic-is-a-state-machine.md) (settles how states are written, and renames its outcome *Behavior status*) [ADR-0062](0062-hover-program-fails-when-the-hover-is-cut-short.md) (the hover program reads a status, not `has_failed`), and [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md) (the failsafe program's pass reads the failsafe test's status).
+- **Status:** Accepted. Amends [ADR-0036](0036-game-logic-is-a-state-machine.md) (settles how states are written, and renames its outcome *Behavior status*) [ADR-0062](0062-hover-program-fails-when-the-hover-is-cut-short.md) (the hover program reads a status, not `has_failed`), and [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md) (the failsafe program's pass reads the failsafe test's status). Amended 2026-12-17, before its build merged, so edited in place: a fourth status, *interrupted*, which the tick step sets when the flight end cuts a running behavior off, so a program reads what happened instead of guessing it from "still running".
 - **Date:** 2026-12-17
-- **Origin:** Mixed. Modeling states on take-off and landing, the *Behavior* prefix on the status's name, and general names (a point, `is_above_point` with a maximum distance), were mine. Flying to a point and landing as two states, over my one `_LandAtPoint`, *status* in place of *outcome*, the status kept by the tick step, the existing behaviors moving to a status first, a deadline and a unit test per waiting state, and a time limit on waits for a person: AI recommendations accepted.
+- **Origin:** Mixed. Modeling states on take-off and landing, the *Behavior* prefix on the status's name, and general names (a point, `is_above_point` with a maximum distance), were mine. Flying to a point and landing as two states, over my one `_LandAtPoint`, *status* in place of *outcome*, the status kept by the tick step, the existing behaviors moving to a status first, a deadline and a unit test per waiting state, and a time limit on waits for a person: AI recommendations accepted. Added 2026-12-17: ending a cut-off behavior with a status of its own, not leaving it running, was mine; the name *interrupted*, the tick step setting it, and the hover program keeping its own-landing rule for it: AI recommendations accepted.
 
 ## Context
 
@@ -43,7 +43,14 @@ outlives its state.
   `SUCCEEDED` or `FAILED`, ADR-0036's outcome under a new name, since
   running isn't a result yet (UE's StateTree calls it a run status).
   `has_failed` goes away. The tick step keeps the behavior's last status, and
-  the program reads it for its exit code. The tick loop doesn't change
+  the program reads it for its exit code.
+- **Interrupted** (amended 2026-12-17): when the flight end (a failed safety
+  pre-check or a stop request) cuts off a behavior that was running, the tick
+  step sets its status to `INTERRUPTED`, as UE's behavior tree aborts a task.
+  Neither the behavior nor the safety layer sets it, and a behavior that
+  reports it raises. A behavior that never ran stays running. It's logged,
+  not recorded. The failsafe program passes on it; the hover program fails on
+  it, unless the hover test's own landing was over first. The tick loop doesn't change
   (ADR-0026): `TickStep.run` still returns done.
 - **Time limits:** every state that waits on the world carries a `deadline`
   (a snapshot time) and checks it in its `case`, with one unit test per
@@ -56,13 +63,16 @@ outlives its state.
   failsafe test keep their `_Step` enum until a backlog row converts them;
   the rescue landing has no states to convert. The hover test keeps a
   read-only "its own landing ended" fact (ADR-0062), since a failed pre-check
-  can end the run during its after-landing steps, while it still runs.
+  or a stop request can interrupt it during its after-landing steps, which
+  passes.
 
 ## Failure modes
 
 - **A status other than running while the drone may be flying:** sets the flight
   end as a done behavior does today (ADR-0083), so the safety layer lands it
   and refuses every later request.
+- **A behavior that reports interrupted itself:** a bug; the tick step
+  raises, so the run ends with an error.
 - **A waiting state without a deadline:** waits forever on the floor, or
   until the safety layer's limits in flight. Guarded by its unit test and
   review, not by code.
@@ -74,8 +84,7 @@ outlives its state.
 
 - Easier: Fetch's states read like `TakeOffAndLanding`; programs share one
   exit-code rule: `FAILED` exits 1. The failsafe program's pass (ADR-0041)
-  becomes "still running when the run ended", which already matches its
-  docstring.
+  becomes "interrupted by the flight end".
 - Harder: data a state hands on is copied explicitly; the two field-test
   behaviors keep the old shape for a while.
 - Follow-ups: build this (backlog #112); convert the hover test and failsafe
