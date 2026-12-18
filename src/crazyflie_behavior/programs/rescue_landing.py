@@ -9,8 +9,10 @@ It uses the mock adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.rescue_landing --crazyflie
 
 The exit code is 0 unless the rescue failed (a refused landing, or the drone still reporting
-flying after the time limit), the program stopped with an error, or the interrupt signal stopped it
-before the tick loop started (130).
+flying after the time limit), was interrupted (a stop request or a failed safety pre-check cut it
+short, so the flight end landed the drone instead), the program stopped with an error, or the
+interrupt signal stopped it before the tick loop started (130). A rescue whose behavior never
+ticked exits 0 (ADR-0122).
 
 If this can't bring the drone down, the last resort is `tools/emergency_stop.py`:
 slide something soft under the drone first.
@@ -64,8 +66,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     tick_step = BehaviorTickStep(drone, safety_layer, rescue_landing, shared_tuning.tick, recorder)
     description = f"Rescue landing program, {adapter_name}"
     exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
-    # A refused landing or the time limit is a failed rescue, even though the program itself ran fine.
-    is_failed = tick_step.behavior_status is BehaviorStatus.FAILED
+    # A rescue that failed or was cut short fails the program, even though the program itself ran fine.
+    is_failed = tick_step.behavior_status in (BehaviorStatus.FAILED, BehaviorStatus.INTERRUPTED)
     return EXIT_ERROR if exit_code == EXIT_OK and is_failed else exit_code
 
 
