@@ -62,7 +62,7 @@ Logs are long, and every step re-reads the conversation.
      kept out is cited as `drafts/` (not in the repository) (ADR-0092).
      A committed script reads only committed recordings: commit each one it
      reads, from `recordings/`, in the same change (ADR-0034, amended
-     2026-12-18).
+     2026-12-17).
    - Run with `.venv\Scripts\python`. Each script's docstring names what it
      computes, its logs and its time base (such as seconds from the take-off
      send, drone clock), as `drafts/ff5/ff5.py` does.

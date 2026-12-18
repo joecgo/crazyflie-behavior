@@ -216,4 +216,4 @@ when it shouldn't have), no more flights that session. Write it up first.
 Each run writes one *recording* (JSON Lines) to the `recordings/` folder,
 which is committed, without Git LFS, for replay tests and as field-test
 evidence ([ADR-0034](../decisions/0034-recorded-flights-as-json-lines.md),
-amended 2026-12-18). A mock run from the repository root writes there too.
+amended 2026-12-17). A mock run from the repository root writes there too.

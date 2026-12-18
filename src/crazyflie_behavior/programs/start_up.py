@@ -39,7 +39,7 @@ LOG_DIRECTORY = Path("logs")
 """Where each run's log file goes, relative to the working directory (git-ignored)."""
 RECORDING_DIRECTORY = Path("recordings")
 """Where each run's recording goes, relative to the working directory (ADR-0034). The folder is committed
-(ADR-0034, amended 2026-12-18)."""
+(ADR-0034, amended 2026-12-17)."""
 
 EXIT_OK = 0
 EXIT_ERROR = 1

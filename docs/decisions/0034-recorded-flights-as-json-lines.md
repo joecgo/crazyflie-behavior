@@ -1,8 +1,8 @@
 # 0034: A recording is one JSON Lines file per run; chosen ones are committed compressed
 
-- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it. Amended 2026-12-11: a reader refuses any format version but its own (see "Amendment, 2026-12-11"). Amended 2026-12-18: `recordings/` is committed, no longer git-ignored (see "Amendment, 2026-12-18"). Closes backlog #150.
+- **Status:** Accepted. Amended by [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (2026-11-22): non-finite floats as strings, the first version's events, a last line for how the run ended, old logs converted on demand. Amended by [ADR-0092](0092-cited-analysis-scripts-are-committed-to-analysis-and-the-snapshot-line-goes-after-the-first-recorded-session.md) (2026-11-24): the snapshot line goes once the first recorded session's recordings match it. Amended 2026-12-11: a reader refuses any format version but its own (see "Amendment, 2026-12-11"). Amended 2026-12-17: `recordings/` is committed, no longer git-ignored (see "Amendment, 2026-12-17"). Closes backlog #150.
 - **Date:** 2026-11-01
-- **Origin:** AI recommendation accepted. On 2026-12-11, refusing older versions, and recording it as an amendment here: mine. On 2026-12-18, committing the recordings folder: mine.
+- **Origin:** AI recommendation accepted. On 2026-12-11, refusing older versions, and recording it as an amendment here: mine. On 2026-12-17, committing the recordings folder: mine.
 
 ## Context
 
@@ -57,7 +57,7 @@ Option B, with a git-ignored folder.
 - **An old recording is converted only if a replay test needs it,** the same
   pattern as ADR-0087's old logs.
 
-## Amendment, 2026-12-18
+## Amendment, 2026-12-17
 
 Joe's decision, in his words: "make a change to commit the recordings folder
 (no longer git ignore)". It replaces "chosen ones are committed compressed"
