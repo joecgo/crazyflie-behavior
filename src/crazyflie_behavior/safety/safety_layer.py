@@ -40,7 +40,7 @@ from crazyflie_behavior.safety.requests import (
     Verdict,
 )
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
-from crazyflie_behavior.tuning import TuningGroup
+from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +67,20 @@ class SafetyTuning(TuningGroup):
     height from the reading limits' `flow_velocity_uncertainty` up to a cap (ADR-0064)."""
     max_velocity_uncertainty_limit: float = 0.1
     """Meters per second: that cap."""
+    # Move-to mode's speed envelope and flight box (ADR-0123). Not used yet: `MoveTo` is still refused (#30).
+    move_max_speed: float = make_overridable_field(0.5, lowest=0.1, highest=1.0, unit="m/s")
+    """Meters per second: a move's peak speed, unless the drone is already going faster."""
+    move_max_acceleration: float = make_overridable_field(1.0, lowest=0.2, highest=2.0, unit="m/s^2")
+    """Meters per second squared: a move's peak acceleration."""
+    flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
+    """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054). Each
+    x and y range keeps the launch point inside the box; the height range starts above the floor it launches from."""
+    flight_box_max_x: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")
+    flight_box_min_y: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
+    flight_box_max_y: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")
+    """+y is to the drone's left at launch, so the default box is the square to the left of a corner launch."""
+    flight_box_min_height: float = make_overridable_field(0.4, lowest=0.3, highest=0.5, unit="m")
+    flight_box_max_height: float = make_overridable_field(1.0, lowest=0.6, highest=1.5, unit="m")
 
     @property
     def take_off_battery_voltage(self) -> float:

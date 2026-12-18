@@ -1,6 +1,6 @@
 # 0036: Game logic is a state machine per game; a behavior's tick reports an outcome
 
-- **Status:** Accepted. Amends [ADR-0026](0026-tick-loop-calls-one-tick-step.md): the tick step reports an outcome, not only "done". Amended 2026-11-03: the exit-code rule has an exception for a program that tests a failsafe ([ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md)).
+- **Status:** Accepted. Amends [ADR-0026](0026-tick-loop-calls-one-tick-step.md): the tick step reports an outcome, not only "done". Amended 2026-11-03: the exit-code rule has an exception for a program that tests a failsafe ([ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md)). Amended 2026-12-17: how states are written, how the outcome reaches the program, and its new name *Behavior status*, by [ADR-0122](0122-a-behavior-holds-its-state-as-one-frozen-object-per-state-and-its-tick-returns-a-status-the-tick-step-keeps.md).
 - **Date:** 2026-11-01
 - **Origin:** Mixed. A state machine now and a behavior tree later: mine. `Behavior` as the shared base instead of a new brain class, and the outcome: AI recommendations accepted.
 

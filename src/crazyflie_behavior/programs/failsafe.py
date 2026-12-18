@@ -12,8 +12,9 @@ It uses the mock adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover
     .venv\\Scripts\\python -m crazyflie_behavior.programs.failsafe --crazyflie --fault-at hover --take-off-log
 
-If the fault never takes effect, the failsafe test lands the drone normally
-after a time limit and has failed. The exit code is 0 only if the fault was
+If the fault never takes effect, the failsafe test fails at a time limit and
+the flight end lands the drone normally; a fault that fires during that
+landing doesn't make it pass (ADR-0122). The exit code is 0 only if the fault was
 injected, the safety pre-check failed, the test didn't fail by its own
 rules, and the run ended without an error: the failsafe's landing runs inside
 the tick loop (ADR-0083), and a lost link or a landing that raises makes the
@@ -33,6 +34,7 @@ and the test hasn't passed.
 import argparse
 import sys
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, FailsafeTestTuning
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.faults.forged_low_battery import (
@@ -111,9 +113,11 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if exit_code != EXIT_OK:
         return exit_code
     # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the
-    # safety pre-check failed, and the test didn't fail by its own rules.
+    # safety pre-check failed, and the flight end interrupted the test: it didn't end by its own rules (ADR-0122).
     has_test_passed = (
-        drone.has_forged_battery_voltage and safety_layer.pre_check_has_failed and not failsafe_test.has_failed
+        drone.has_forged_battery_voltage
+        and safety_layer.pre_check_has_failed
+        and tick_step.behavior_status is BehaviorStatus.INTERRUPTED
     )
     return EXIT_OK if has_test_passed else EXIT_ERROR
 

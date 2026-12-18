@@ -74,18 +74,18 @@ entries go at the top of their section without an ID.
 |---|---|---|
 | design | 10 | 34 |
 | safety design | 5 | 27 |
-| recommendation | 9 | 15 |
+| recommendation | 9 | 16 |
 | environment | 4 | 11 |
 | communication | 33 | 94 |
 | testing | 5 | 56 |
 | process | 14 | 53 |
-| **Total** | **80** | **290** |
+| **Total** | **80** | **291** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 92 |
+| said-without-checking | 93 |
 | how-I-work | 55 |
 | weak-test | 46 |
 | records-ahead-of-code | 39 |
@@ -115,6 +115,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
@@ -726,6 +727,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-448, 2026-12-18: Said removing the duration math's halving fallback changes no move's duration
+
+- **What happened:** in the code review of pull request #74's duration math, asked whether the halving fallback could go, the answer said removing it changed no move's duration in 20,000 tries. Those tries had few moves where the drone flies at the target too fast to stop. For those, Newton's method alone stops early and picks a duration up to about 22% too long. Corrected to Joe the same day; the fallback stays, with a test move that needs it.
+- **Caught at:** timing Newton's method alone against halving alone, 2026-12-18.
+- **Kind:** recommendation.
+- **Pattern:** said-without-checking.
+- **Guard:** the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
 

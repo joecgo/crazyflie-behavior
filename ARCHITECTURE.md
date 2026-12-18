@@ -58,6 +58,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
 | `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
+| `safety/move_envelope.py` | How long a move-to mode move takes: the shortest duration whose curve stays inside the speed envelope, worked out point by point along it (ADR-0123). The safety layer uses it once `MoveTo` is built (backlog #30). |
 | `behaviors/` | Decisions: a snapshot in, command requests out. Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/tick_step.py` | The order of one tick. |
@@ -98,7 +99,7 @@ mostly create wide interfaces. By review: no fitness function.
 
 | Boundary | Contract | Rules |
 |---|---|---|
-| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> bool` (done). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a reason, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. **[target]** `tick` reports an outcome (ADR-0036, accepted, not built). |
+| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> BehaviorStatus` (running, succeeded or failed; the tick step sets interrupted when the flight end cuts it off; ADR-0122). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a reason, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. The tick step keeps the last status for the program's exit code. |
 | Safety layer to drone | `DroneInterface`: `arm`, `disarm`, `take_off`, `land`, `set_velocity`, `move_to`, `hover`, `emergency_stop`, `reset_estimate`, `chirp`, `play_tone`, `silence`. | A command starts an action and returns; what happened shows in later snapshots (ADR-0003, ADR-0008). Exceptions are for bugs and broken connections, never for a refusal: a lost link raises at the tick's next snapshot (ADR-0084, ADR-0086). |
 | Tick step to drone | `take_snapshot(dt) -> Snapshot`. `update_take_off_and_landing(snapshot)`. | The first only copies. The second moves a take-off or landing on by one tick (ADR-0055), and keeps the snapshot the tick's commands decide from: every command but the emergency stop raises before the first update after `connect()` (ADR-0104). |
 | Program to drone | `connect()`, `disconnect()`. | The only calls that may block. `connect()` has time limits and returns with every telemetry value present (ADR-0029, ADR-0031). `disconnect()` lands a drone that may be flying (ADR-0038), except after a lost link; when its own landing raises with the link up, it sends the last-resort landing (ADR-0084). |
@@ -129,6 +130,7 @@ layer, then the drone, then the shared values.
 | `drone/fake_drone.py` | `geometry` **[fitness]** |
 | `drone/mock_adapter.py` | the same four rows, `drone.fake_drone`, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118), and `adapter_tuning.py` for the numbers it mimics. **[fitness]** |
 | `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
+| `safety/move_envelope.py` | `geometry` |
 | `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors; never `take_off_and_landing_events` (ADR-0121) **[fitness]** |
 | `recording/` | `snapshot`, `geometry`, `safety`, `take_off_and_landing_events` (ADR-0121) |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
@@ -263,7 +265,7 @@ the repository until they're decided. Module names are working names.
 
 | Target | Changes here | Needs |
 |---|---|---|
-| A tick reports an outcome, up to the program. | Section 3 | ADR-0036 is accepted; how the outcome travels is open. Deferred to milestone 3: C8, the behavior state machine's building blocks (backlog #112; Joe, 2026-12-16) |
+| A tick reports a behavior status, up to the program. | Section 3 | Built (ADR-0036, ADR-0122) |
 | Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred until Fetch turns out to need them (backlog #204, Future features); recordings keep the take-off and landing events (ADR-0121, built 2026-12-18) |
 | Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
 | The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |

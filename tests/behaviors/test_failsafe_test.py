@@ -6,9 +6,10 @@ from dataclasses import replace
 import pytest
 from tests.default_tuning import FAILSAFE_TEST_TUNING, HOVER_TEST_TUNING
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, is_at_take_off_height
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, Land, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import Arm, CommandRequest, TakeOff, Verdict
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 HEIGHT = 0.5
@@ -73,7 +74,7 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
 
-    done = [
+    statuses = [
         failsafe_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer),
         failsafe_test.tick(snapshot(0.25, ARMED), safety_layer),
         failsafe_test.tick(snapshot(0.5, FLYING, HEIGHT), safety_layer),
@@ -81,8 +82,7 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
     ]
 
     assert safety_layer.requests == [Arm(), TakeOff(HEIGHT)]
-    assert done == [False, False, False, False]
-    assert not failsafe_test.has_failed
+    assert statuses == [BehaviorStatus.RUNNING] * 4
 
 
 def test_it_takes_off_to_the_height_it_was_given() -> None:
@@ -100,11 +100,10 @@ def test_hovering_never_ends_by_itself_up_to_and_at_the_time_limit() -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = hovering_test(safety_layer)
 
-    done = failsafe_test.tick(snapshot(FAILSAFE_TEST_TUNING.hover_time_limit, FLYING, HEIGHT), safety_layer)
+    status = failsafe_test.tick(snapshot(FAILSAFE_TEST_TUNING.hover_time_limit, FLYING, HEIGHT), safety_layer)
 
-    assert not done
+    assert status is BehaviorStatus.RUNNING
     assert safety_layer.requests == []
-    assert not failsafe_test.has_failed
 
 
 @pytest.mark.parametrize("height", [0.1, 0.5])
@@ -133,24 +132,22 @@ def test_within_the_height_tolerance_of_the_take_off_height_counts_as_there(heig
 # --- When the fault never takes effect -------------------------------------------------
 
 
-def test_a_fault_that_never_takes_effect_lands_the_drone_normally_and_fails_the_test(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_a_fault_that_never_takes_effect_fails_the_test_at_once(caplog: pytest.LogCaptureFixture) -> None:
+    # The flight end then lands the drone normally (ADR-0122).
     safety_layer = SafetyLayerStandIn()
     failsafe_test = hovering_test(safety_layer)
 
     with caplog.at_level(logging.ERROR):
-        done = failsafe_test.tick(snapshot(FAILSAFE_TEST_TUNING.hover_time_limit + 0.01, FLYING, HEIGHT), safety_layer)
+        status = failsafe_test.tick(
+            snapshot(FAILSAFE_TEST_TUNING.hover_time_limit + 0.01, FLYING, HEIGHT), safety_layer
+        )
 
-    assert not done  # it waits for the landing
-    assert safety_layer.requests == [Land()]
-    assert failsafe_test.has_failed
-    assert (
-        f"didn't land the drone within {FAILSAFE_TEST_TUNING.hover_time_limit:g} s of hovering. Landing" in caplog.text
-    )
+    assert status is BehaviorStatus.FAILED
+    assert safety_layer.requests == []
+    assert f"didn't land the drone within {FAILSAFE_TEST_TUNING.hover_time_limit:g} s of hovering" in caplog.text
 
 
-def test_after_the_normal_landing_it_reports_done() -> None:
+def test_once_failed_it_stays_failed_and_asks_for_nothing() -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = hovering_test(safety_layer)
     failsafe_test.tick(snapshot(FAILSAFE_TEST_TUNING.hover_time_limit + 0.05, FLYING, HEIGHT), safety_layer)
@@ -158,8 +155,9 @@ def test_after_the_normal_landing_it_reports_done() -> None:
     still_flying = failsafe_test.tick(snapshot(11.0, FLYING, 0.2), safety_layer)
     landed = failsafe_test.tick(snapshot(11.05, ARMED, 0.0), safety_layer)
 
-    assert not still_flying
-    assert landed
+    assert still_flying is BehaviorStatus.FAILED
+    assert landed is BehaviorStatus.FAILED
+    assert safety_layer.requests == []
 
 
 # --- Failures (ADR-0033: it stops at its first refused request) -------------------------
@@ -169,11 +167,11 @@ def test_a_refused_request_ends_the_test_with_an_error_naming_the_reason(caplog:
     safety_layer = SafetyLayerStandIn(refuse_with="the drone is already flying")
 
     with caplog.at_level(logging.ERROR):
-        done = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT)).tick(
+        status = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT)).tick(
             snapshot(0.0, FLYING, HEIGHT), safety_layer
         )
 
-    assert done
+    assert status is BehaviorStatus.FAILED
     assert "Arm() was refused: the drone is already flying" in caplog.text
 
 
@@ -182,10 +180,9 @@ def test_arming_may_take_up_to_and_exactly_the_time_limit() -> None:
     failsafe_test = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
     failsafe_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
-    done = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit, ON_THE_FLOOR), safety_layer)
+    status = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit, ON_THE_FLOOR), safety_layer)
 
-    assert not done
-    assert not failsafe_test.has_failed
+    assert status is BehaviorStatus.RUNNING
 
 
 def test_the_take_off_may_take_up_to_and_exactly_the_time_limit() -> None:
@@ -194,10 +191,9 @@ def test_the_take_off_may_take_up_to_and_exactly_the_time_limit() -> None:
     failsafe_test.tick(snapshot(-0.25, ON_THE_FLOOR), safety_layer)
     failsafe_test.tick(snapshot(0.0, ARMED), safety_layer)  # the take-off starts at 0 s, so the limit is exact
 
-    done = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.2), safety_layer)
+    status = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.2), safety_layer)
 
-    assert not done
-    assert not failsafe_test.has_failed
+    assert status is BehaviorStatus.RUNNING
     assert safety_layer.requests == [Arm(), TakeOff(HEIGHT)]  # no landing
 
 
@@ -207,28 +203,26 @@ def test_arming_too_slowly_ends_the_test_at_once(caplog: pytest.LogCaptureFixtur
     failsafe_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     with caplog.at_level(logging.ERROR):
-        done = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit + 0.1, ON_THE_FLOOR), safety_layer)
+        status = failsafe_test.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit + 0.1, ON_THE_FLOOR), safety_layer)
 
-    assert done
-    assert failsafe_test.has_failed
+    assert status is BehaviorStatus.FAILED
     assert safety_layer.requests == [Arm()]  # nothing flies, so no landing
     assert "didn't report armed" in caplog.text
 
 
-def test_a_take_off_that_doesnt_reach_the_height_lands_first(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_take_off_that_doesnt_reach_the_height_fails_the_test_at_once(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn()
     failsafe_test = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
     failsafe_test.tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
     failsafe_test.tick(snapshot(0.25, ARMED), safety_layer)
 
     with caplog.at_level(logging.ERROR):
-        done = failsafe_test.tick(
+        status = failsafe_test.tick(
             snapshot(0.25 + HOVER_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.2), safety_layer
         )
 
-    assert not done  # it waits for the landing
-    assert failsafe_test.has_failed
-    assert safety_layer.requests == [Arm(), TakeOff(HEIGHT), Land()]
+    assert status is BehaviorStatus.FAILED
+    assert safety_layer.requests == [Arm(), TakeOff(HEIGHT)]
     assert "not at 0.50 m" in caplog.text
 
 

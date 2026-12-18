@@ -3,6 +3,7 @@
 Every test except the one that runs it as a program uses the sim clock (ADR-0076).
 """
 
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import rescue_landing as rescue_landing_program
 from crazyflie_behavior.programs.rescue_landing import main
 from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
 
@@ -97,3 +99,37 @@ def test_a_rescue_that_fails_exits_with_1_though_the_program_itself_ran_fine(
 
     assert exit_code == 1
     assert "Rescue landing failed: the drone still reports flying" in the_log_file_text(tmp_path / "logs")
+
+
+class StopRequestWhileLandingMockAdapter(MockAdapterWithDefaults):
+    """A mock drone that sends the interrupt signal once, on its third tick: the rescue's landing has started."""
+
+    def __init__(self, clock: Clock, *, take_over_flight: bool) -> None:
+        super().__init__(clock, take_over_flight=take_over_flight)
+        self._tick_count = 0
+
+    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
+        super().update_take_off_and_landing(snapshot)
+        self._tick_count += 1
+        if self._tick_count == 3:
+            signal.raise_signal(signal.SIGINT)
+
+
+def test_a_rescue_a_stop_request_cuts_short_exits_with_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    """The flight end lands the drone, but the rescue didn't finish on its own (ADR-0122)."""
+    monkeypatch.chdir(tmp_path)
+
+    def make_drone(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+    ) -> DroneInterface:
+        return StopRequestWhileLandingMockAdapter(clock, take_over_flight=take_over_flight)
+
+    monkeypatch.setattr(rescue_landing_program, "make_drone", make_drone)
+
+    exit_code = main([], clock=sim_clock)
+
+    assert exit_code == 1
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert "The behavior was interrupted: a stop request" in log_text

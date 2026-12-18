@@ -14,6 +14,8 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-17, [ADR-0123](decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md): move-to mode (was fast mode) gets a speed envelope; the safety layer picks each move's duration and never refuses for speed; a new move replaces a running one (option A, Joe). The name *Move-to mode* and the flight box to the drone's left (+y): Claude's suggestions, kept by Joe. The default values: Claude's, accepted by Joe.
+- 2026-12-17, [ADR-0122](decisions/0122-a-behavior-holds-its-state-as-one-frozen-object-per-state-and-its-tick-returns-a-status-the-tick-step-keeps.md): a behavior's state is one frozen dataclass per state with one `match` (option A, Joe), and `tick` returns a status the tick step keeps; the four smaller defaults accepted with A. Two states for flying to a point and landing, and *Behavior status* (Joe). Keeping the ADR-0062 landing flag: Claude's detail.
 - 2026-12-16, [ADR-0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md): the field test app's STOP and KILL and the emergency stop script are the operator controls; no hover, hotkeys, PS5 controller or kill latch (Joe). Partly superseding ADR-0013 and ADR-0027, not fully: Claude's detail.
 - 2026-12-17, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md): take-off and landing events reach the recording through a drone interface method read after the send; phase starts and ends and how touchdown happened; format version 3; the committed version 2 recordings converted once. Built in pull request #73 (2026-12-18).
 - 2026-12-17, [ADR-0121](decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md), `src/crazyflie_behavior/take_off_and_landing_events.py`: the event type in a module of its own beside `snapshot.py`, so the recording can read it without importing the drone (decided while building, my call).
@@ -30,6 +32,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 
 - 2026-12-16, uncommitted: `safety/safety_layer.py` (docstring only: the "land now" and "hover" to-do removed, ADR-0120), `docs/glossary.md`, `README.md`. Run inline by its steps, level low (no code changed), no `/code-review` subagents; one finding.
 - 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
+- 2026-12-17, pull request #74 (`af840da..37e009e`, docs only: ADR-0122, ADR-0123, the glossary, the backlog, the ADR index, ADR-0005, 0030, 0036 and 0062's status lines). Run inline by its steps, level high, no `/code-review` subagents; eight findings.
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
 - 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
 
@@ -43,6 +46,14 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-17, `docs/decisions/0121-take-off-and-landing-events-reach-the-recording-through-a-drone-interface-method-read-after-the-send.md:58`: ADR-0121 named "the Flight Viewer (chapter 4)", which nothing in the repo or glossary defines (Q-38). Fixed in the review's commit: "a planned page that shows recorded flights".
 - 2026-12-17, `docs/decision-backlog.md:21`: backlog #206 left out the golden file a format change rewrites (Q-57, ADR-0089). Fixed in the review's commit.
 - 2026-12-17, `docs/decision-backlog.md:21`: nothing says what happens to take-off and landing events no tick step drains: the bench program calls the update itself, and the landing at disconnect runs after the tick loop. Without a rule the list grows unread. Fixed: Joe chose to drop them there (2026-12-17); added to #206 and ADR-0121's failure modes.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:53`: said a stale velocity estimate fails the safety pre-check; the pre-check doesn't check it (`safety/safety_layer.py:306`). Fixed in `a0e7c00`: the `MoveTo` rule checks it, as the take-off rule does (ADR-0101).
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:34`: the shortest duration for a target where the drone already is comes out 0, and the adapter's `move_to` raises on that (Q-60). Fixed in `a0e7c00`: never under the minimum move duration.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:42`: the safety layer would approve a move during the initial climb, which the adapter ignores (ADR-0056), so a behavior's deadline runs with the drone not moving. Fixed in `a0e7c00`: refused during the initial climb (Joe's call).
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:3`: ADR-0123 and ADR-0005 sent move-to mode's approval criteria to #209 (the test conversion), and #10 still held them under the old name. Fixed in the review's commit: both point to #10, renamed, and #211 points to #10.
+- 2026-12-17, `ARCHITECTURE.md:265`, `docs/next-up.md:36`: still said how the outcome travels is open, after ADR-0122 settled it; #112 and #30 didn't list the records their builds change (Q-35). Fixed in the review's commit.
+- 2026-12-17, `docs/decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md:14`: the curve's factors were read on the firmware's master branch, with no facts register row (Q-01); the acceleration factor is 7.51. Fixed in `fa6f54c`: checked at 2026.08 (`54f31e2`), the same curve, with a register row.
+- 2026-12-17, `docs/decisions/0041-failsafe-tests-inject-a-fault-into-the-pre-check.md:3`: ADR-0122 changes how the failsafe program reads its pass, and ADR-0041's status line didn't say so (Q-33). Fixed in the review's commit.
+- 2026-12-17, `docs/decisions/0005-control-modes-steering-and-fast.md:3` and ADR-0122's Decision: a missing period and an unwrapped line. Fixed in the review's commit.
 - 2026-12-17, `docs/choosing-what-to-test.md:25`: credited ADR-0076 for the sim clock, which ADR-0009 made. Fixed in the commit after `6294e83`.
 - 2026-12-17, `docs/choosing-what-to-test.md`: "contract test", "invariant" and "costly decision" had no glossary rows (Q-38). Rows added in the commit after `6294e83` (Joe).
 - 2026-12-17, `docs/choosing-what-to-test.md:123`: "When to delete a test" read as a call to prune old tests. A note at the top and a line in that section say existing tests stay (Joe). Fixed in the commit after `6294e83`.
@@ -82,4 +93,16 @@ under the same number. I can answer by number in any work session.
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
-The next one is E64.
+- E64, ADR-0123's move duration, 2026-12-18: `pick_move_duration` checks points along the move (s is the fraction of the move done, 0 to 1) and works out, for each point, the shortest duration that keeps that point within the limits:
+
+  ```python
+  for s, shape in _SHAPES:                               # 32 points along the move
+      duration = _get_speed_duration(move, shape)        # speed: |d / T + v| at this point
+      if duration > speed_duration:                      # keeps the largest
+          speed_duration, speed_s = duration, s
+      duration = _get_acceleration_duration(move, shape) # acceleration: |a / T^2 + b / T|
+  ```
+
+  (1) Why does it keep the largest of the points' durations, not the smallest? (2) Why does the speed's duration come straight from a formula, while the acceleration's takes a few Newton steps?
+
+The next one is E65.
