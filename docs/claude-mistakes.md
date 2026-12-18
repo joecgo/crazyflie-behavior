@@ -73,20 +73,20 @@ entries go at the top of their section without an ID.
 | safety design | 5 | 27 |
 | recommendation | 9 | 15 |
 | environment | 4 | 25 |
-| communication | 33 | 123 |
+| communication | 33 | 126 |
 | testing | 4 | 57 |
 | process | 14 | 81 |
-| **Total** | **79** | **362** |
+| **Total** | **79** | **365** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 100 |
+| said-without-checking | 102 |
 | how-I-work | 71 |
 | records-ahead-of-code | 54 |
 | weak-test | 46 |
-| vocabulary | 42 |
+| vocabulary | 43 |
 | environment | 25 |
 | recommendation | 21 |
 | message-misstates-outcome | 21 |
@@ -112,6 +112,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
+| M-443 | 2026-12-17 | The testing guideline credited ADR-0076 for the sim clock | communication | said-without-checking | working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value |
+| M-442 | 2026-12-17 | The testing guideline used "contract test" and "invariant" with no glossary rows | communication | vocabulary | Q-38 |
 | M-441 | 2026-12-15 | The fake drone divided by a move's duration without checking it | design | weak-test | Q-60 and the coding style's "Patterns to avoid" line on a division by a value that can be 0 |
 | M-440 | 2026-12-15 | The fake drone stayed inside the mock adapter's file, though the split tests pointed out | design | how-I-work | Q-61 |
 | M-439 | 2026-12-15 | The fake drone had no glossary row | communication | vocabulary | Q-38, which now asks about new objects too, and the review map, which now walks "Rules and records" for the mock adapter and the fake drone |
@@ -785,6 +788,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-444, 2026-12-17: The testing guideline's project review called the unplug probe a bench test, not a field test
+
+- **What happened:** the project review of pull request #76 said the guideline's unplugged-radio example came from a bench test, not a field test, and suggested relabeling its column. The glossary lists Bench as a field test, and the unplug probe was Airworthy 1's Bench test. Joe approved the fix on that claim; it wasn't made.
+- **Caught at:** checking ADR-0119 and the test log before making the fix.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 6: before naming something, check the glossary.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-443, 2026-12-17: The testing guideline credited ADR-0076 for the sim clock
+
+- **What happened:** pull request #76's `docs/choosing-what-to-test.md` said "The sim clock exists for this (ADR-0076)". ADR-0009 made the sim clock; ADR-0076 put the program tests on it. It also quoted the sim time limit's 120 s, against Q-46.
+- **Caught at:** the project review of pull request #76.
+- **Kind:** communication.
+- **Pattern:** said-without-checking.
+- **Guard:** working rule 2: before quoting an ADR, read it, not its title; Q-46 for the value.
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
+
+### M-442, 2026-12-17: The testing guideline used "contract test" and "invariant" with no glossary rows
+
+- **What happened:** pull request #76's `docs/choosing-what-to-test.md` used both terms in a project sense without proposing rows, against CLAUDE.md's rule to propose a term before using it. The review's own fix then named "costly decision" as a kind, and Joe asked for it to be defined too.
+- **Caught at:** the project review of pull request #76 (Q-38); the third term by Joe's question.
+- **Kind:** communication.
+- **Pattern:** vocabulary.
+- **Guard:** Q-38. No mechanism is cheap for terms in a doc, so the question stays.
+- **Takeaway:** a new doc's terms get the same glossary check as code's.
 
 ### M-438, 2026-12-14: The proposed ADR-0118 said a relative move starts from the target of a move under way
 
