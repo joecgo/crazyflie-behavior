@@ -952,6 +952,10 @@ function drawLand(){const f=cur,td=touchdown(f),{i0,i}=td;const m=f.meas;
  let txt='';
  if(ex!==null&&ey!==null){const[a,b]=P(ex,ey);s+=`<circle cx="${a}" cy="${b}" r="5" fill="var(--proj)"/>`;txt+=`<p><span class="ok">●</span> Estimate at touchdown (tick ${f.ticks[i].tick_number}): ${dir(ex,ey)} of where it sat at the start.</p>`}
  else txt+='<p class="empty">No position estimate to place the touchdown.</p>';
+ // The matching mock run's own touchdown estimate, when its recording has one (found by the same touchdown rule). Nothing is drawn when it has none.
+ const mk=mockOf(f);if(mk){const tm=touchdown(mk);if(tm.rule==='range'&&tm.i0>=0&&ok(mk.x[tm.i])&&ok(mk.x[tm.i0])&&ok(mk.y[tm.i])&&ok(mk.y[tm.i0])){const mx=(mk.x[tm.i]-mk.x[tm.i0])*100,my=(mk.y[tm.i]-mk.y[tm.i0])*100,[a,b]=P(mx,my);
+  s+=`<circle cx="${a}" cy="${b}" r="6" fill="none" stroke="var(--bp)" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+  txt+=`<p><span style="color:var(--bp)">◌</span> Mock run's estimate at touchdown (tick ${mk.ticks[tm.i].tick_number}): ${dir(mx,my)} of where it sat at the start. The mock drone doesn't drift, so it comes down where it took off.</p>`}}
  const mf=parseFloat($('mf').value),ml=parseFloat($('ml').value);
  if(ok(mf)&&ok(ml)){const[a,b]=P(mf,ml);s+=`<rect x="${a-5}" y="${b-5}" width="10" height="10" fill="var(--accent)"/>`;
   txt+=`<p><span class="acc">■</span> Measured: ${dir(mf,ml,0)} from the mark${m&&m.note&&mf===m.forward_cm&&ml===m.left_cm?' ('+esc(m.note)+')':''}.</p>`;
