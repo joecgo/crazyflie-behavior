@@ -33,6 +33,8 @@ in the backlog.
 - Open questions live in `docs/decision-backlog.md`. When a new open question
   comes up (an ADR follow-up, a deferral, an idea for later), add it there.
   When one is decided, write the ADR and remove it from the backlog.
+  **Ask the user before adding a row**, with its text; this covers every rule
+  and skill that says to add one.
 - If a later request conflicts with an accepted ADR, point out the conflict and
   ask before proceeding. Changing a decision means a new ADR that supersedes the
   old one.
