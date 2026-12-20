@@ -50,6 +50,9 @@ READ_OUTSIDE_SNAPSHOTS = {
     "latest_image_quality": {
         f"{ADAPTER}._log_low_light_warning": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
     },
+    "is_velocity_cap_confirmed": {
+        f"{ADAPTER}._log_velocity_cap_warning": "the link's own state, not telemetry (ADR-0126)",
+    },
     "is_thrust_base_confirmed": {
         f"{ADAPTER}._log_thrust_base_warning": "the link's own state, not telemetry (ADR-0061)",
     },

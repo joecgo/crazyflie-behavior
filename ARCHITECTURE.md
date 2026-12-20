@@ -192,11 +192,11 @@ Forbidden:
   signal handler; cflib's receive thread, where a callback converts, writes
   and returns; cflib's own radio and parameter threads; helper threads only
   while connecting and closing the link (ADR-0029, ADR-0114). Telemetry
-  crosses threads through the telemetry buffer. Four single values cross
+  crosses threads through the telemetry buffer. Four kinds of value cross
   outside it, each set by a cflib callback and read by the adapter: the
-  latest status flags and image quality, the thrust base's confirmation and
-  the lost link's message. `request_stop()` is the only call into the loop
-  from another thread.
+  latest status flags and image quality, the thrust base's and velocity
+  cap's confirmations and the lost link's message. `request_stop()` is the
+  only call into the loop from another thread.
 - **Time:** behaviors and the safety layer take time from the snapshot
   (ADR-0009, ADR-0030, ADR-0046). Only programs, the tick loop and the drone
   package hold a clock. In the drone package, commands and the take-off and
@@ -228,8 +228,8 @@ Forbidden:
   last-resort landing (ADR-0084).
 - cflib's `close_link()` is called on a drone that may be flying: it sends
   zero thrust first (ADR-0038).
-- An estimate reset or a new thrust base goes to a drone that may be flying
-  (ADR-0054, ADR-0061).
+- An estimate reset, a new thrust base or a new velocity cap goes to a drone
+  that may be flying (ADR-0054, ADR-0061, ADR-0126).
 - Fault injection or a take-over is reachable from a game program (ADR-0038,
   ADR-0041). **[fitness]**
 - An interrupt signal cuts a landing short (ADR-0026).

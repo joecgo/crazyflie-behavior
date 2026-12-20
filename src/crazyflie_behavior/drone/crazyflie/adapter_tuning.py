@@ -128,3 +128,6 @@ class DroneProfile(TuningGroup):
     thrust_base: int = 43_000
     """Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's
     motor outputs."""
+    velocity_cap: float = 0.5
+    """Meters per second, on each axis: written to the drone at connect. The firmware keeps a high-level move's
+    speed under it, plus 10% (ADR-0126). Under 0.5 the firmware still uses 0.5 up and down. VERIFY in flight."""
