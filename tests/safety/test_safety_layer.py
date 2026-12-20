@@ -1037,7 +1037,9 @@ def test_an_estimate_reset_is_approved_only_on_the_floor() -> None:
     assert judge(
         ResetEstimate(), snapshot(ARMED, velocity_uncertainty=NO_FLOW), SAFETY_TUNING, READING_LIMITS
     ).is_approved
-    assert not judge(ResetEstimate(), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).is_approved
+    # Reading the floor, so only the drone status can refuse it.
+    flying = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.0))
+    assert not judge(ResetEstimate(), flying, SAFETY_TUNING, READING_LIMITS).is_approved
     lifted = with_down_range(snapshot(ON_THE_FLOOR), RangeReading.at_distance(0.3))
     assert not judge(ResetEstimate(), lifted, SAFETY_TUNING, READING_LIMITS).is_approved
 

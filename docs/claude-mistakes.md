@@ -20,6 +20,11 @@ pointed it out. Before adding an entry, Claude searches the index below for
 the same mistake. Log it anyway if it lost work, or reached flight code or a
 flight. When I say I won't fix a mistake, Claude marks its guard "accepted".
 
+Also not logged: a slip in how Claude explains something in conversation,
+such as a claim stated too strongly or a missed case, even if I pointed it
+out: there's nothing to escalate to. Log it if it reached code or a committed
+doc.
+
 Two sections, newest first in each:
 - **Mistakes I had to point out.** Entries before 2026-11-16 also say
   whether a later Claude review would probably have caught it anyway.
@@ -72,14 +77,14 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 10 | 34 |
+| design | 10 | 35 |
 | safety design | 5 | 27 |
 | recommendation | 9 | 16 |
 | environment | 4 | 11 |
 | communication | 33 | 94 |
-| testing | 5 | 56 |
+| testing | 5 | 57 |
 | process | 14 | 53 |
-| **Total** | **80** | **291** |
+| **Total** | **80** | **293** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -87,11 +92,11 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 93 |
 | how-I-work | 55 |
-| weak-test | 46 |
+| weak-test | 47 |
 | records-ahead-of-code | 39 |
 | vocabulary | 26 |
+| safety-judgment | 22 |
 | recommendation | 21 |
-| safety-judgment | 21 |
 | message-misstates-outcome | 20 |
 | window-between-steps | 19 |
 | reading-field-data | 15 |
@@ -115,7 +120,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
-| M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback |
+| M-450 | 2026-12-20 | The move duration math missed that a replaced move first swings the wrong way | design | safety-judgment | the picker is removed |
+| M-449 | 2026-12-19 | The estimate reset's in-flight check could go without a test failing | testing | weak-test | the test's flying case now reads the floor, so only the in-flight check can refuse it; bug-planted |
+| M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20) |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
@@ -728,13 +735,31 @@ times so far).
 
 ## Mistakes Claude caught itself
 
+### M-450, 2026-12-20: The move duration math missed that a replaced move first swings the wrong way
+
+- **What happened:** ADR-0123 and its duration picker checked a move's speed and acceleration along the whole curve, but only the target against the flight box. For a drone moving at 0.4 m/s and sent 1 m back, the picked 8.9 s made the planned curve go 0.68 m the wrong way first, which could leave the box. The long duration made it worse. It was never flown: `MoveTo` isn't built.
+- **Caught at:** comparing the picker with a simple formula, in pull request #74's review, 2026-12-20.
+- **Kind:** design.
+- **Pattern:** safety-judgment.
+- **Guard:** the picker is removed. ADR-0126 names the swing, which is smaller with the new formula (0.34 m) but still there.
+- **Takeaway:** applies to reviews. A check on a move covers the whole path, not only its target.
+
+### M-449, 2026-12-19: The estimate reset's in-flight check could go without a test failing
+
+- **What happened:** `test_an_estimate_reset_is_approved_only_on_the_floor` checked its flying case with the drone at 0.5 m. Without `judge`'s in-flight check, the floor check still refused that reset, so the test passed either way. The adapter also refuses a reset in flight, with its own test, so the drone was protected.
+- **Caught at:** dropping each safety rule in turn, in a trial of ADR-0124's rule lists, 2026-12-19.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** the test's flying case now reads the floor, so only the in-flight check can refuse it; bug-planted.
+- **Takeaway:** where two checks can refuse the same case, each needs a case that only it refuses. Removing one check at a time (Q-53) finds the gap.
+
 ### M-448, 2026-12-18: Said removing the duration math's halving fallback changes no move's duration
 
 - **What happened:** in the code review of pull request #74's duration math, asked whether the halving fallback could go, the answer said removing it changed no move's duration in 20,000 tries. Those tries had few moves where the drone flies at the target too fast to stop. For those, Newton's method alone stops early and picks a duration up to about 22% too long. Corrected to Joe the same day; the fallback stays, with a test move that needs it.
 - **Caught at:** timing Newton's method alone against halving alone, 2026-12-18.
 - **Kind:** recommendation.
 - **Pattern:** said-without-checking.
-- **Guard:** the move "too fast to stop, so it passes and comes back" in `tests/safety/test_move_envelope.py`, which fails without the fallback.
+- **Guard:** none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20).
 - **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
