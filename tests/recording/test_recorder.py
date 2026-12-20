@@ -177,7 +177,7 @@ def test_each_line_ends_with_a_line_feed_alone_on_every_platform(tmp_path: Path)
 
 
 def test_the_flight_end_reason_is_recorded_only_on_the_tick_it_was_set(tmp_path: Path) -> None:
-    """It's an event (glossary: Event), though the safety layer reports it on every tick after."""
+    """It's an event (glossary: Recording event), though the safety layer reports it on every tick after."""
     path = tmp_path / "run.jsonl"
     recorder = started_recorder(path)
 

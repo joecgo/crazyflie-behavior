@@ -17,7 +17,7 @@ import pytest
 
 import crazyflie_behavior
 from crazyflie_behavior.programs.tuning_values import SharedTuning
-from crazyflie_behavior.tuning import TuningGroup
+from crazyflie_behavior.tuning import TuningGroup, get_override_range_for
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
@@ -50,12 +50,6 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "behaviors/hover_test.py::_CHARGE_NOTE_STARTS": "derived from the Charge melody's notes",
     "safety/requests.py::MIN_TONE_PITCH": "the audible range",
     "safety/requests.py::MAX_TONE_PITCH": "the audible range",
-    "safety/move_envelope.py::_POINT_COUNT": "plumbing: how many points along a move's curve are checked first",
-    "safety/move_envelope.py::_NARROWING_STEPS": "plumbing: how finely the worst point is narrowed to the peak",
-    "safety/move_envelope.py::_ROOT_STEPS": "plumbing: where solving one point's acceleration limit gives up",
-    "safety/move_envelope.py::_RELATIVE_PRECISION": "plumbing: when solving one point's acceleration limit stops",
-    "safety/move_envelope.py::_GOLDEN_RATIO": "a constant of the golden-section search",
-    "safety/move_envelope.py::_SHAPES": "the firmware's curve, at those points",
     "timing/tick_rate.py::TICK_RATE": "every timing in the project rests on it",
     "programs/bench.py::SUMMARY_PERIOD": "plumbing: the bench program's console summary",
     "programs/console_output.py::EXIT_TIME_LIMIT": "plumbing: the console's exit wait",
@@ -152,3 +146,13 @@ def test_every_tuning_group_is_in_a_run() -> None:
 
     assert every_group, "the scan found no tuning group"
     assert every_group - in_a_run == set()
+
+
+def test_a_move_is_never_paced_faster_than_the_velocity_cap() -> None:
+    """The two are in different tuning groups, since the safety layer can't import the Crazyflie adapter's
+    (ADR-0126). The default is always inside the range."""
+    tuning = SharedTuning()
+    pace_range = get_override_range_for(tuning.safety, "move_max_speed")
+
+    assert pace_range is not None
+    assert pace_range.highest <= tuning.drone_profile.velocity_cap

@@ -413,7 +413,7 @@ class ReplacedRequest:
 
 @dataclass(frozen=True, slots=True)
 class SafetyEvents:
-    """The safety layer's events in one tick, for its recording (glossary: Event; ADR-0087, ADR-0088)."""
+    """The safety layer's events in one tick, for its recording (glossary: Recording event; ADR-0087, ADR-0088)."""
 
     pre_check_failures: tuple[str, ...]
     """Why the safety pre-check failed. Empty when it passed or didn't run, as after the flight end."""
