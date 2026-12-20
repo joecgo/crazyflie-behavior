@@ -74,12 +74,12 @@ entries go at the top of their section without an ID.
 |---|---|---|
 | design | 10 | 34 |
 | safety design | 5 | 27 |
-| recommendation | 9 | 15 |
+| recommendation | 10 | 15 |
 | environment | 4 | 11 |
 | communication | 33 | 94 |
 | testing | 5 | 56 |
 | process | 14 | 53 |
-| **Total** | **80** | **290** |
+| **Total** | **81** | **290** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -90,7 +90,7 @@ entries go at the top of their section without an ID.
 | weak-test | 46 |
 | records-ahead-of-code | 39 |
 | vocabulary | 26 |
-| recommendation | 21 |
+| recommendation | 22 |
 | safety-judgment | 21 |
 | message-misstates-outcome | 20 |
 | window-between-steps | 19 |
@@ -115,6 +115,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-447 | 2026-12-20 | An outside review's "take-off and landing out of the adapter" was rejected for a cost only its placement had | recommendation | recommendation | accepted: the escalation ladder's step for a repeat of M-363 that no simple test can catch |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
@@ -490,6 +491,15 @@ times so far).
 ---
 
 ## Mistakes I had to point out
+
+### M-447, 2026-12-20: An outside review's "take-off and landing out of the adapter" was rejected for a cost only its placement had
+
+- **What happened:** assessing an outside review of the architecture (Gemini's, from the tour at `f12d189`), Claude said no to its item 3, lifting take-off and landing out of the Crazyflie adapter: the failsafe's and disconnect's landings run with no behavior, and the bad-flow zone would reach behavior code. That cost belongs only to where the review put the code, in behaviors or in a controller sending through the safety layer. Taking take-off and landing out of the adapter while keeping it below the safety layer avoids it, and Claude didn't consider that, in its first answer or in a second pass on the merits.
+- **Caught at:** Joe asked why not, saying the adapter shouldn't run flight behaviors, the same work session, before any record or code.
+- **Kind:** recommendation.
+- **Pattern:** recommendation.
+- **Guard:** accepted: the escalation ladder's step for a repeat of M-363 that no simple test can catch.
+- **Takeaway:** as M-363, before arguing against an option, ask whether a small change inside it removes the cost; a proposal with two parts gets a verdict on each part.
 
 ### M-445, 2026-12-17: ADR-0121's build came with 44 tests, most of them pass-throughs and internals
 
