@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Amends [ADR-0123](0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md): how the duration is worked out, the acceleration limit and the velocity estimate check go; the rest stands.
 - **Date:** 2026-12-20
-- **Origin:** Mixed. Questioning the curve math, and using the firmware's own speed limit in its place: mine. The simple duration formula: AI recommendation accepted (first suggested by another AI I asked). 0.5 m/s per axis: AI recommendation accepted; capping up and down too, over the AI's advice to leave it alone: mine.
+- **Origin:** Mixed. Questioning the curve math, and using the firmware's own speed limit in its place: mine. The simple duration formula: AI recommendation accepted (first suggested by another AI I asked). 0.5 m/s per axis: AI recommendation accepted; capping up and down too, over the AI's advice to leave it alone: mine. Added in the project review of PR #74 (2026-12-20): what the firmware does differently up and down, and keeping the cap there with the risk below, AI recommendation accepted.
 
 ## Context
 
@@ -12,7 +12,8 @@ acceleration limit. That math has to be re-checked with every firmware
 update. The firmware already limits how fast a `go_to` flies: its position
 controller ignores the curve's own speed and asks for 2 times the position
 error, clamped to `posCtlPid.xVelMax`, `yVelMax` and `zVelMax` times 1.1. All
-are 1.0 m/s by default and can be written at connect.
+are 1.0 m/s by default and can be written at connect. Up and down, it also
+adds 0.5 times the error's integral, and a `zVelMax` under 0.5 counts as 0.5.
 
 ## Options considered
 
@@ -34,8 +35,8 @@ are 1.0 m/s by default and can be written at connect.
 - **Up and down too:** one rule for all three axes. It also applies to the
   high-level moves in a take-off and a landing, whose curves (an average of
   0.3 m/s) peak at about 0.66 m/s, over the cap. They lag a little: in a
-  simple model, landing from 2 m starts its final descent 0.2 s later, inside
-  the landing approach's 1 s backup time. The initial climb and the level
+  simple model, landing from 2 m starts its final descent 0.2 to 0.6 s later,
+  inside the landing approach's 1 s backup time. The initial climb and the level
   final descent are velocity setpoints, which the cap doesn't touch.
 - **The duration:** the longer of the minimum move duration and
   2.5 × distance / `move_max_speed`, which is an average of 0.2 m/s at the
@@ -45,7 +46,7 @@ are 1.0 m/s by default and can be written at connect.
   rule that uses it (backlog #30); `move_max_acceleration`; and
   refusing a move for its velocity estimate, which the duration no longer uses.
 - `move_max_speed`'s highest override drops from 1.0 to 0.5, so no move is
-  paced faster than the cap.
+  paced faster than the cap; a fitness function checks it.
 
 ## Failure modes
 
@@ -69,6 +70,12 @@ are 1.0 m/s by default and can be written at connect.
   - It also slows corrections while hovering and in the position-controlled
     parts of take-off and landing: an error over about 0.28 m is closed no
     faster than 0.55 m/s.
+  - Up and down, the integral builds up while the cap holds the speed down.
+    In the same kind of model, with the speed following 0.2 s behind, a climb
+    to 2 m overshoots 21 cm instead of 14, and a landing from 2 m reaches
+    0.15 m at 0.54 m/s instead of 0.37. From 1 m: 10 cm instead of 9, and
+    0.44 m/s instead of 0.41. At 0.5 m nothing changes
+    (`drafts/velocity-cap/cap_model.py`, not in the repository).
   - Acceleration is held only by the pacing and the 20° tilt limit: a 10 cm
     move in the minimum 0.5 s peaks at about 3 m/s² on its curve. I kept 0.5 s
     over the AI's suggestion of 1 s.
@@ -81,8 +88,9 @@ are 1.0 m/s by default and can be written at connect.
 
 ## Firmware sources (firmware 2026.08, `54f31e2`)
 
-- The cap: `position_controller_pid.c` 193-233, 593-597; `pid.c` 136-140;
-  the defaults: `platform_defaults_cf2.h` 152, 173-175.
+- The cap: `position_controller_pid.c` 193-233 (0.5 at least up and down:
+  200), 593-597; `pid.c` 136-140; the defaults: `platform_defaults_cf2.h`
+  152, 173-175; the gains: 158-171.
 - A `go_to` sets position mode on all three axes:
   `crtp_commander_high_level.c` 345-390. The planner has no speed limit:
   `planner.c` 184-210.

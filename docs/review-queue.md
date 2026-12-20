@@ -36,6 +36,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 - 2026-12-17, pull request #74 (`af840da..37e009e`, docs only: ADR-0122, ADR-0123, the glossary, the backlog, the ADR index, ADR-0005, 0030, 0036 and 0062's status lines). Run inline by its steps, level high, no `/code-review` subagents; eight findings.
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
 - 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
+- 2026-12-20, pull request #74's new commits (`91e5e2d..ae24dc4`): ADR-0126's velocity cap (`drone/crazyflie/link.py`, `adapter.py`, `adapter_tuning.py`), the curve math's removal (`safety/move_envelope.py`, `safety/safety_layer.py`), their tests, ARCHITECTURE.md and the decision docs. Level high, `fresh`; nine findings, none a bug in what the code does. The cap's tests caught all five planted bugs. Not checked: backlog #217's speeds from the seven flights.
 
 ## Findings
 
@@ -70,6 +71,16 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-18, `tools/convert_recordings_v2_to_v3.py:60`: read the file with `read_text`, against CLAUDE.md rule 11. Fixed: bytes, decoded.
 - 2026-12-18, `docs/glossary.md:230` and `:232`: the *Recording event* and *Take-off and landing event* rows still say the events aren't recorded or built yet (backlog #206), now that they are (Q-39). Fixed (Joe, 2026-12-18): both rows drop the words; backlog #206 removed.
 - 2026-12-18, `tests/architecture/`: no fitness test that `take_off_and_landing_events.py` imports nothing from the project, as the log helpers' fitness test does for its module. Fixed (Joe, 2026-12-18): that test is parametrized over both modules; bug-planted. Later widened to all seven modules that `ARCHITECTURE.md` says import nothing, and that row marked **[fitness]** (Joe, 2026-12-18); each new case bug-planted.
+- 2026-12-20, `docs/decisions/0126-the-firmwares-velocity-cap-limits-a-moves-speed-and-the-safety-layer-only-paces-it.md:13`, `docs/verified-facts.md:56` and E66: said the firmware asks for 2 times the position error, clamped to the parameter times 1.1. Up and down it also has an integral gain of 0.5, and its cap never goes under 0.5 m/s (Q-01, Q-02, Q-07). Fixed in the review's records commit: all three say so, and the ADR lists the extra overshoot as an accepted risk. The cap stays on z (Joe, 2026-12-20).
+- 2026-12-20, `src/crazyflie_behavior/safety/safety_layer.py:72`: said `move_max_speed` is never above the velocity cap, but nothing tied the two 0.5s (Q-32, Q-47). Fixed in `d37b2c0`: a fitness function in `tests/architecture/test_tuning_rules.py`, bug-planted.
+- 2026-12-20, `src/crazyflie_behavior/drone/crazyflie/adapter_tuning.py:132`: said the firmware keeps a move's speed under the cap plus 10%; it limits only the speed asked for, on each axis (Q-50). Fixed in `d37b2c0`.
+- 2026-12-20, `ARCHITECTURE.md:132`: the import table still had a row for the deleted `safety/move_envelope.py` (Q-35). Fixed in the review's records commit.
+- 2026-12-20, `tests/architecture/test_tuning_rules.py:53`: six `NOT_TUNING_VALUES` rows for the deleted module's constants (Q-35). Fixed in `d37b2c0`. No test finds such a row.
+- 2026-12-20, `docs/decisions/README.md:140`: ADR-0123's row didn't say 0126 amended it (Q-33, Q-35). Fixed in the review's records commit.
+- 2026-12-20, `docs/verified-facts.md:18` and `:38`: named two functions of `link.py` that `a67e942` renamed (Q-35). Fixed in the review's records commit.
+- 2026-12-20, `src/crazyflie_behavior/drone/crazyflie/link.py:69`: "each parameter written at connect" left out the estimate reset's write, and `adapter.py:126` left out the velocity cap. Fixed in `d37b2c0`.
+- 2026-12-20, `docs/glossary.md`: no row for *Velocity cap* (Q-38). Fixed in `79fc388`. M-448's guard named a deleted test (Q-39). Fixed in the review's records commit.
+- 2026-12-20, older docstrings the fresh read found false: `adapter_tuning.py:101` (every reading at most 20 ms old) and `:113` (image quality for the debug log only), and a glossary pointer to *Event* in `safety_layer.py:416` and `tests/recording/test_recorder.py:180`. Fixed in `d37b2c0`.
 
 ## Explain-backs
 
@@ -94,13 +105,13 @@ under the same number. I can answer by number in any work session.
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
-- E66, ADR-0126's velocity cap, 2026-12-20: during a `go_to`, the firmware works out the speed it asks for like this, on each axis on its own:
+- E66, ADR-0126's velocity cap, 2026-12-20: during a `go_to`, the firmware works out the sideways speed it asks for like this, on x and on y separately (up and down adds an integral):
 
   ```c
   // error = the curve's point now - where the drone is
   speed = constrain(2.0f * error, -0.55f, 0.55f);   // 0.5 m/s, plus the firmware's 10%
   ```
 
-  (1) A bug sends a 2 m move with a duration of 0.1 s. What does the drone do, and how fast does it go? (2) Why can a diagonal move still be faster than 0.55 m/s?
+  (1) A bug sends a 2 m sideways move with a duration of 0.1 s. What does the drone do, and how fast does it go? (2) Why can a diagonal move still be faster than 0.55 m/s?
 
 The next one is E67.
