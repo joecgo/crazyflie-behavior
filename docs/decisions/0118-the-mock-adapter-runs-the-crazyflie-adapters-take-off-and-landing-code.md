@@ -6,7 +6,7 @@
   [ADR-0055](0055-take-off-and-landing-update-each-tick.md) (the mock's
   update runs take-off and landing as well as moving the fake drone) and
   [ADR-0011](0011-mock-models-setpoint-timeout.md) (the motor cut also
-  disarms the fake drone).
+  disarms the fake drone). To be amended by [ADR-0125](0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md), step 3 (2026-12-19): the mock no longer runs take-off and landing.
 - **Date:** 2026-12-14
 - **Origin:** AI recommendation accepted: Joe chose A with the straight line
   (2026-12-14). Taking #159 (closed) up now was Joe's; the choices made while

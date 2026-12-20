@@ -15,6 +15,7 @@ how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
 - 2026-12-20, [ADR-0126](decisions/0126-the-firmwares-velocity-cap-limits-a-moves-speed-and-the-safety-layer-only-paces-it.md): the firmware's velocity cap (0.5 m/s on each axis) limits a move's speed, and a simple formula paces it, in place of ADR-0123's curve math (option B, Joe).
+- 2026-12-19, [ADR-0125](decisions/0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md): behaviors run take-off and landing as pure functions, and the snapshot carries the flight state (option A, Joe, overriding the flight layer the AI recommended); steps 1 and 2 before #30, step 3 after Fetch's first flight; the failsafe landing, then the last-resort landing, at the program's exit; the climb and descent functions may know the bad-flow zone (Joe).
 - 2026-12-19, [ADR-0124](decisions/0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md): the safety layer's rules become rule lists, and one shared check finds a missing, stale or non-finite value, for the Crazyflie adapter too (option A, Joe). A rule list preferred over conditionals, in the coding style and Q-62 (Joe). When `if` and `match` stay: Claude's wording, kept by Joe. Building it before the rest of #30, and backlog #213 and #214: Claude's details.
 - 2026-12-17, [ADR-0123](decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md): move-to mode (was fast mode) gets a speed envelope; the safety layer picks each move's duration and never refuses for speed; a new move replaces a running one (option A, Joe). The name *Move-to mode* and the flight box to the drone's left (+y): Claude's suggestions, kept by Joe. The default values: Claude's, accepted by Joe.
 - 2026-12-17, [ADR-0122](decisions/0122-a-behavior-holds-its-state-as-one-frozen-object-per-state-and-its-tick-returns-a-status-the-tick-step-keeps.md): a behavior's state is one frozen dataclass per state with one `match` (option A, Joe), and `tick` returns a status the tick step keeps; the four smaller defaults accepted with A. Two states for flying to a point and landing, and *Behavior status* (Joe). Keeping the ADR-0062 landing flag: Claude's detail.
@@ -118,4 +119,15 @@ under the same number. I can answer by number in any work session.
 
   (1) A bug sends a 2 m move with a duration of 0.1 s. What does the drone do, and how fast does it go? (2) Why can a diagonal move still be faster than 0.55 m/s?
 
-The next one is E67.
+- E67, ADR-0125's flight state, 2026-12-19: `flight` holds when the flight started, and the estimate reset does nothing while the drone may be flying. A behavior's bug gets both of these approved in one tick:
+
+  ```python
+  flight = advance(flight, readings, sent_commands=())   # at the tick's snapshot: the drone is on the floor
+  ...
+  drone.take_off(0.5)      # sent first
+  drone.reset_estimate()   # sent right after, in the same tick
+  ```
+
+  (1) If `advance()` ran only at the snapshot, would the reset be sent, and why? (2) What would be wrong with sending it then?
+
+The next one is E68.
