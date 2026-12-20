@@ -58,7 +58,6 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
 | `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
-| `safety/move_envelope.py` | How long a move-to mode move takes: the shortest duration whose curve stays inside the speed envelope, worked out point by point along it (ADR-0123). The safety layer uses it once `MoveTo` is built (backlog #30). |
 | `behaviors/` | Decisions: a snapshot in, command requests out. Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/tick_step.py` | The order of one tick. |

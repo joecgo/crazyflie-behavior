@@ -94,16 +94,13 @@ under the same number. I can answer by number in any work session.
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
-- E64, ADR-0123's move duration, 2026-12-18: `pick_move_duration` checks points along the move (s is the fraction of the move done, 0 to 1) and works out, for each point, the shortest duration that keeps that point within the limits:
+- E66, ADR-0126's velocity cap, 2026-12-20: during a `go_to`, the firmware works out the speed it asks for like this, on each axis on its own:
 
-  ```python
-  for s, shape in _SHAPES:                               # 32 points along the move
-      duration = _get_speed_duration(move, shape)        # speed: |d / T + v| at this point
-      if duration > speed_duration:                      # keeps the largest
-          speed_duration, speed_s = duration, s
-      duration = _get_acceleration_duration(move, shape) # acceleration: |a / T^2 + b / T|
+  ```c
+  // error = the curve's point now - where the drone is
+  speed = constrain(2.0f * error, -0.55f, 0.55f);   // 0.5 m/s, plus the firmware's 10%
   ```
 
-  (1) Why does it keep the largest of the points' durations, not the smallest? (2) Why does the speed's duration come straight from a formula, while the acceleration's takes a few Newton steps?
+  (1) A bug sends a 2 m move with a duration of 0.1 s. What does the drone do, and how fast does it go? (2) Why can a diagonal move still be faster than 0.55 m/s?
 
-The next one is E65.
+The next one is E67.
