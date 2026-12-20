@@ -211,6 +211,10 @@ A review walks only the sections for the paths it touches:
   own? Most often: it has its own state that the rest of the file reaches
   through a few calls, or it changes for a different reason. A split adds the
   module's rows to ARCHITECTURE.md. (M-440)
+- **Q-62.** Does a function mix its rules, as a chain of conditionals, with the
+  code that acts on them? Where a rule list would keep the two apart, is it
+  one? "Patterns to avoid" in `docs/coding-style.md` says when conditionals
+  stay. (My rule, 2026-12-19, ADR-0124)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.
