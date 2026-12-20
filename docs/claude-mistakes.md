@@ -115,7 +115,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
-| M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_move_is_never_paced_faster_than_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
+| M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
 | M-451 | 2026-12-20 | ADR-0126 gave x and y's speed rule for up and down too | safety design | said-without-checking | REVIEW.md Q-02, which caught it |
 | M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20) |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
@@ -736,7 +736,7 @@ times so far).
 - **Caught at:** the project review of pull request #74's new commits (Q-47, Q-50), 2026-12-20.
 - **Kind:** communication.
 - **Pattern:** records-ahead-of-code.
-- **Guard:** `test_a_move_is_never_paced_faster_than_the_velocity_cap` for the first, REVIEW.md Q-50 for the second.
+- **Guard:** `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second.
 - **Takeaway:** a docstring that says "never" names something that makes it true, or gets a test.
 
 ### M-451, 2026-12-20: ADR-0126 gave x and y's speed rule for up and down too

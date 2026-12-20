@@ -39,13 +39,13 @@ adds 0.5 times the error's integral, and a `zVelMax` under 0.5 counts as 0.5.
   inside the landing approach's 1 s backup time. The initial climb and the level
   final descent are velocity setpoints, which the cap doesn't touch.
 - **The duration:** the longer of the minimum move duration and
-  2.5 × distance / `move_max_speed`, which is an average of 0.2 m/s at the
+  2.5 × distance / `move_max_average_speed`, which is an average of 0.2 m/s at the
   default 0.5. From rest the curve then peaks at about 0.44 m/s, under the
   cap. A longer duration the behavior asks for is kept, as before.
 - **Gone:** `move_envelope.py`, so the formula is written with the `MoveTo`
   rule that uses it (backlog #30); `move_max_acceleration`; and
   refusing a move for its velocity estimate, which the duration no longer uses.
-- `move_max_speed`'s highest override drops from 1.0 to 0.5, so no move is
+- `move_max_average_speed`'s highest override drops from 1.0 to 0.5, so no move is
   paced faster than the cap; a fitness function checks it.
 
 ## Failure modes
