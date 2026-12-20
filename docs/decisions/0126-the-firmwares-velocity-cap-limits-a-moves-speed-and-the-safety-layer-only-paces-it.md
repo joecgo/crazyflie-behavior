@@ -70,13 +70,14 @@ are 1.0 m/s by default and can be written at connect.
     parts of take-off and landing: an error over about 0.28 m is closed no
     faster than 0.55 m/s.
   - Acceleration is held only by the pacing and the 20° tilt limit: a 10 cm
-    move in the minimum 0.5 s peaks at about 3 m/s² on its curve.
+    move in the minimum 0.5 s peaks at about 3 m/s² on its curve. I kept 0.5 s
+    over the AI's suggestion of 1 s.
 - A move that replaces a running one may first swing the wrong way, possibly
   out of the flight box. ADR-0123's exact duration had this too, and worse:
   0.68 m against 0.34 m in one test move.
 - Built here: the cap, and the curve math's removal. Follow-ups: the formula
   (backlog #30). The cap hasn't been checked in flight yet.
-- Glossary, on my OK: *Speed envelope* and *Move-to mode* reworded.
+- Glossary: *Velocity cap* added; *Speed envelope* and *Move-to mode* reworded.
 
 ## Firmware sources (firmware 2026.08, `54f31e2`)
 
