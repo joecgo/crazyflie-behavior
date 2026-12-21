@@ -4,6 +4,7 @@ pytest's monkeypatch swaps the adapter's cflib classes for the fake's for one te
 """
 
 import copy
+import struct
 import threading
 from collections.abc import Callable
 from unittest.mock import MagicMock, call
@@ -13,6 +14,8 @@ import pytest
 from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie import log_blocks as log_blocks_module
 from crazyflie_behavior.timing.clock import SimClock
+
+VELOCITY_CAP_PARAMETERS = ("posCtlPid.xVelMax", "posCtlPid.yVelMax", "posCtlPid.zVelMax")
 
 FIRST_SAMPLES: dict[str, dict[str, float]] = {
     "state": {
@@ -145,6 +148,9 @@ class FakeCflib:
         """Called by the estimate reset's parameter write, when set: what the drone does then."""
         self.thrust_base_error: BaseException | None = None
         """Raised by the thrust base's parameter write, when set."""
+        self.velocity_cap_error: BaseException | None = None
+        """Raised by each of the velocity cap's parameter writes, when set."""
+        self.velocity_cap_writes: dict[str, object] = {}
         self.reports_written_values = True
         """Whether the drone reports each written value back, as it does when a write arrives."""
         self.parameter_callbacks: dict[str, list[Callable[[str, str], None]]] = {}
@@ -249,6 +255,11 @@ class FakeCflib:
             if self.thrust_base_error is not None:
                 raise self.thrust_base_error
             self.events.append(f"write thrust base {value}")
+        elif name in VELOCITY_CAP_PARAMETERS:
+            if self.velocity_cap_error is not None:
+                raise self.velocity_cap_error
+            self.velocity_cap_writes[name] = value
+            value = struct.unpack("<f", struct.pack("<f", value))[0]  # the drone keeps it in 32 bits
         if self.reports_written_values:
             self.report_parameter(name, str(value))
 

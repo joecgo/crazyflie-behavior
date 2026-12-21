@@ -211,6 +211,11 @@ A review walks only the sections for the paths it touches:
   own? Most often: it has its own state that the rest of the file reaches
   through a few calls, or it changes for a different reason. A split adds the
   module's rows to ARCHITECTURE.md. (M-440)
+- **Q-63.** Does a class gain a plain value (a bool, a number, a time, a status)
+  that a method changes? It belongs in one frozen object the class replaces.
+  Only references to objects that live as long as the class are plain fields,
+  for now. See "Patterns to
+  avoid" in `docs/coding-style.md`. (Joe, 2026-12-20)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.

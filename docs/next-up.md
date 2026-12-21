@@ -34,12 +34,12 @@ Nothing.
    `.venv\Scripts\python tools\convert_recordings_v2_to_v3.py recordings recordings\mock-runs`.
    The Nov 26 recording is format version 1, so it's left as it is and the
    run ends with status 1 for it.
-2. C8, the behavior state machine's building blocks, with #112: a behavior's
-   tick reports an outcome (ADR-0036).
+2. #30, building ADR-0123: move-to mode's speed envelope, which Fetch's
+   flight to a point needs. C8 is built (ADR-0122, 2026-12-17).
 3. #205, the launch button: a person confirms each take-off is clear, before
    Fetch's first flight.
 
-Items 2 and 3 need Joe's design decisions first (`/decide`).
+Item 3 needs Joe's design decisions first (`/decide`).
 
 ## Fetch
 
@@ -48,7 +48,7 @@ Items 2 and 3 need Joe's design decisions first (`/decide`).
   points, the player picks it up, it plays fanfare, the player puts it back
   down at the launch point, and the operator presses the launch button. It
   repeats until the battery runs out.
-- **First:** ADR-0121's build (done 2026-12-18), then C8 with #112 (Joe, 2026-12-16). Replay tests (#204)
+- **First:** ADR-0121's build (done 2026-12-18), then C8 (Joe, 2026-12-16; built 2026-12-17). Replay tests (#204)
   wait until Fetch turns out to need them.
 
 ## Last reviewed

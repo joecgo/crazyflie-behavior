@@ -33,6 +33,7 @@ DECIDE_FROM_SNAPSHOTS_ONLY = [
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""
 PYPROJECT = REPO_ROOT / "pyproject.toml"
+ARCHITECTURE = REPO_ROOT / "ARCHITECTURE.md"
 PYRIGHT_SETTINGS = {
     "include": ["src", "tests", "tools", "analysis"],
     "typeCheckingMode": "strict",
@@ -366,6 +367,22 @@ def imports_any_in_any_form(path: Path, module_names: list[str]) -> bool:
     return any(imports_any_of(name, module_names) for name in modules_named_by_imports(path))
 
 
+@pytest.mark.parametrize(
+    "import_line",
+    ["from crazyflie_behavior import take_off_and_landing_events", "from .. import take_off_and_landing_events"],
+)
+def test_the_any_form_scanner_sees_a_module_imported_from_its_package(
+    import_line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The forms `imports_any` records only as the package, on a made-up behavior file."""
+    monkeypatch.setattr(sys.modules[__name__], "SOURCE_ROOT", tmp_path)
+    behavior = tmp_path / "crazyflie_behavior" / "behaviors" / "made_up_behavior.py"
+    behavior.parent.mkdir(parents=True)
+    behavior.write_text(import_line + "\n", encoding="utf-8")
+
+    assert imports_any_in_any_form(behavior, ["crazyflie_behavior.take_off_and_landing_events"])
+
+
 def test_the_drone_package_never_imports_a_higher_layer() -> None:
     """ADR-0008: imports point one way. `drone/` imports nothing from `safety/`, `behaviors/`, `loop/` or
     `programs/`."""
@@ -427,21 +444,24 @@ def test_the_tick_loop_imports_only_the_clock_from_the_project() -> None:
     assert offenders == []
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        "geometry.py",
-        "log_helpers.py",  # ADR-0100
-        "tuning.py",  # ADR-0115
-        "timing/clock.py",
-        "timing/tick_rate.py",
-        "drone/first_snapshot.py",  # ADR-0105
-        "take_off_and_landing_events.py",  # ADR-0121: the drone, the fault drone and the recording use it
-    ],
-)
-def test_each_module_every_layer_may_use_imports_nothing_from_the_project(module: str) -> None:
-    """Shared values: each layer that needs them may use them, so they use no layer."""
-    imported = imported_modules(PACKAGE_ROOT / module)
+def read_modules_that_import_nothing() -> list[str]:
+    """The modules in ARCHITECTURE.md section 4's "nothing" row, so a module added there is tested too."""
+    lines = ARCHITECTURE.read_text(encoding="utf-8").splitlines()
+    rows = [line for line in lines if line.startswith("|") and line.rstrip("| ").endswith("| nothing **[fitness]**")]
+    if len(rows) != 1:
+        raise AssertionError(f"ARCHITECTURE.md needs one row ending in 'nothing **[fitness]**', found {len(rows)}")
+    modules = re.findall(r"`([\w/]+\.py)`", rows[0])
+    if not modules:
+        raise AssertionError(f"ARCHITECTURE.md's 'nothing' row names no `.py` module: {rows[0]}")
+    return modules
+
+
+@pytest.mark.parametrize("module", read_modules_that_import_nothing())
+def test_each_shared_module_imports_nothing_from_the_project(module: str) -> None:
+    """ARCHITECTURE.md section 4: shared values. Each layer that needs them may use them, so they use no layer."""
+    path = PACKAGE_ROOT / module
+    assert path.is_file(), f"ARCHITECTURE.md names {module}, which isn't in the package"
+    imported = imported_modules(path)
 
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
 

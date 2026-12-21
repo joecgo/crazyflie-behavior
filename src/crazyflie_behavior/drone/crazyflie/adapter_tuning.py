@@ -98,7 +98,7 @@ class LinkTuning(TuningGroup):
 @dataclass(frozen=True, slots=True)
 class LogPeriods(TuningGroup):
     """Telemetry periods (ADR-0023). The state block and the down range stream faster than the 20 Hz tick, so
-    a snapshot's latest value is at most about 20 ms old."""
+    a snapshot's latest value from either is at most about 20 ms old."""
 
     NAME: ClassVar[str] = "log_periods"
 
@@ -110,7 +110,8 @@ class LogPeriods(TuningGroup):
     """The firmware reads the Multi-ranger every 100 ms (ADR-0022); faster only repeats."""
     battery_period_ms: int = 1000
     diagnostic_period_ms: int = 100
-    """Attitude, motor power and flow quality, for the debug log only (ADR-0050)."""
+    """Attitude, motor power and flow quality, for the debug log (ADR-0050). The low-light warning reads the image
+    quality from it too (ADR-0054)."""
     controller_period_ms: int = 100
     """The controller block, for the debug log only (ADR-0063)."""
     take_off_block_period_ms: int = 10
@@ -128,3 +129,7 @@ class DroneProfile(TuningGroup):
     thrust_base: int = 43_000
     """Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's
     motor outputs."""
+    velocity_cap: float = 0.5
+    """Meters per second, written to the drone at connect. In a high-level move, the firmware asks for at most this
+    plus 10% on each axis, so a diagonal move can go faster (ADR-0126). Under 0.5, the vertical axis still gets 0.5.
+    VERIFY in flight."""

@@ -7,6 +7,7 @@ import pytest
 from tests.default_tuning import RESCUE_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import CommandRequest, Land, Verdict
@@ -55,23 +56,22 @@ def test_it_requests_the_landing_once_then_waits_while_the_drone_reports_flying(
     safety_layer = SafetyLayerStandIn()
     rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 
-    assert not rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
-    assert not rescue_landing.tick(snapshot(0.05, FLYING), safety_layer)
-    assert not rescue_landing.tick(snapshot(0.10, FLYING), safety_layer)
+    statuses = [rescue_landing.tick(snapshot(time, FLYING), safety_layer) for time in (0.0, 0.05, 0.10)]
+
+    assert statuses == [BehaviorStatus.RUNNING] * 3
 
     assert safety_layer.requests == [Land()]
 
 
-def test_it_is_done_once_the_drone_no_longer_reports_flying(caplog: pytest.LogCaptureFixture) -> None:
+def test_it_succeeds_once_the_drone_no_longer_reports_flying(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn()
     rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
     rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
     with caplog.at_level(logging.INFO):
-        is_done = rescue_landing.tick(snapshot(0.05, ON_THE_FLOOR), safety_layer)
+        status = rescue_landing.tick(snapshot(0.05, ON_THE_FLOOR), safety_layer)
 
-    assert is_done
-    assert not rescue_landing.has_failed
+    assert status is BehaviorStatus.SUCCEEDED
     assert "Done." in caplog.text
 
 
@@ -80,10 +80,9 @@ def test_a_refused_landing_ends_it_with_an_error_naming_the_reason(caplog: pytes
     rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 
     with caplog.at_level(logging.ERROR):
-        is_done = rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
+        status = rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
-    assert is_done
-    assert rescue_landing.has_failed
+    assert status is BehaviorStatus.FAILED
     assert "Land() was refused: the flight is over" in caplog.text
     assert safety_layer.requests == [Land()]  # it doesn't ask again
 
@@ -99,10 +98,9 @@ def test_a_drone_that_keeps_reporting_flying_ends_it_after_the_time_limit(
     rescue_landing.tick(snapshot(0.0, FLYING), safety_layer)
 
     with caplog.at_level(logging.ERROR):
-        is_done = rescue_landing.tick(snapshot(time, FLYING), safety_layer)
+        status = rescue_landing.tick(snapshot(time, FLYING), safety_layer)
 
-    assert is_done == is_past_the_limit
-    assert rescue_landing.has_failed == is_past_the_limit
+    assert status is (BehaviorStatus.FAILED if is_past_the_limit else BehaviorStatus.RUNNING)
     assert ("still reports flying" in caplog.text) == is_past_the_limit
 
 

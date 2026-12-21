@@ -73,22 +73,22 @@ entries go at the top of their section without an ID.
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
 | design | 10 | 34 |
-| safety design | 5 | 27 |
-| recommendation | 9 | 15 |
+| safety design | 5 | 28 |
+| recommendation | 9 | 16 |
 | environment | 4 | 11 |
-| communication | 33 | 94 |
+| communication | 33 | 95 |
 | testing | 5 | 56 |
 | process | 14 | 53 |
-| **Total** | **80** | **290** |
+| **Total** | **80** | **293** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 92 |
+| said-without-checking | 94 |
 | how-I-work | 55 |
 | weak-test | 46 |
-| records-ahead-of-code | 39 |
+| records-ahead-of-code | 40 |
 | vocabulary | 26 |
 | recommendation | 21 |
 | safety-judgment | 21 |
@@ -115,6 +115,9 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
+| M-451 | 2026-12-20 | ADR-0126 gave x and y's speed rule for up and down too | safety design | said-without-checking | REVIEW.md Q-02, which caught it |
+| M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20) |
 | M-446 | 2026-12-17 | ADR-0121's tests were written before Joe approved the test list | testing | how-I-work | ADR-0108: the test list, then Joe's yes, then the tests |
 | M-445 | 2026-12-17 | ADR-0121's build came with 44 tests, most of them pass-throughs and internals | testing | how-I-work | ADR-0108's test list goes to Joe before any test is written, with the guide's reason beside each test |
 | M-444 | 2026-12-17 | The testing guideline's project review called the unplug probe a bench test, not a field test | communication | said-without-checking | working rule 6: before naming something, check the glossary |
@@ -726,6 +729,33 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-452, 2026-12-20: Two velocity cap docstrings promised more than the code and the firmware do
+
+- **What happened:** `move_max_speed`'s docstring said it's never above the velocity cap, but the two were separate 0.5s with nothing between them. `velocity_cap`'s said the firmware keeps a move's speed under the cap plus 10%, though ADR-0126 says it limits only the speed asked for, on each axis.
+- **Caught at:** the project review of pull request #74's new commits (Q-47, Q-50), 2026-12-20.
+- **Kind:** communication.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second.
+- **Takeaway:** a docstring that says "never" names something that makes it true, or gets a test.
+
+### M-451, 2026-12-20: ADR-0126 gave x and y's speed rule for up and down too
+
+- **What happened:** ADR-0126 said the firmware asks for 2 times the position error on all three axes. Up and down it also adds an integral, and its cap never goes under 0.5 m/s. The facts register row gave the gains for x and y only, and left out the 0.5. Both are in the lines that row cites. So the ADR's accepted risks missed the extra overshoot and the faster arrival from 2 m. The cap hadn't flown.
+- **Caught at:** the project review of pull request #74's new commits (Q-01, Q-02), 2026-12-20.
+- **Kind:** safety design.
+- **Pattern:** said-without-checking.
+- **Guard:** REVIEW.md Q-02, which caught it.
+- **Takeaway:** a claim about every axis is checked for each axis.
+
+### M-448, 2026-12-18: Said removing the duration math's halving fallback changes no move's duration
+
+- **What happened:** in the code review of pull request #74's duration math, asked whether the halving fallback could go, the answer said removing it changed no move's duration in 20,000 tries. Those tries had few moves where the drone flies at the target too fast to stop. For those, Newton's method alone stops early and picks a duration up to about 22% too long. Corrected to Joe the same day; the fallback stays, with a test move that needs it.
+- **Caught at:** timing Newton's method alone against halving alone, 2026-12-18.
+- **Kind:** recommendation.
+- **Pattern:** said-without-checking.
+- **Guard:** none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20).
+- **Takeaway:** not a code-review takeaway, so no step on the escalation ladder.
 
 ### M-446, 2026-12-17: ADR-0121's tests were written before Joe approved the test list
 

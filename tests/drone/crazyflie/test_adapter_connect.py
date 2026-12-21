@@ -29,6 +29,7 @@ from tests.fake_cflib import (
     FIRST_SAMPLES,
     LOST_LINK_ERROR,
     PAST_EVERY_TIME_LIMIT,
+    VELOCITY_CAP_PARAMETERS,
     FakeCflib,
     StreamingSimClock,
     install_fake_cflib,
@@ -1107,7 +1108,7 @@ def test_taking_over_leaves_the_thrust_base_as_it_is(
         taking_over_adapter.connect()
 
     assert thrust_base_writes(fake_cflib) == []
-    assert thrust_base_logs(caplog) == ["Thrust base left as it is: the drone may be flying."]
+    assert thrust_base_logs(caplog) == ["Thrust base and velocity cap left as they are: the drone may be flying."]
 
 
 @pytest.mark.parametrize(
@@ -1221,9 +1222,74 @@ def test_connecting_again_needs_a_new_report_of_the_thrust_base(
 
 def test_the_thrust_base_report_never_raises_on_cflibs_receive_thread(adapter: CrazyflieAdapter) -> None:
     """An exception there would block every later parameter write in cflib."""
-    adapter._link._on_thrust_base_reported("posCtlPid.thrustBase", "not a number")
+    adapter._link._on_profile_parameter_reported("posCtlPid.thrustBase", "not a number")
 
     assert not adapter._link.is_thrust_base_confirmed
+
+
+# --- The velocity cap (ADR-0126) ----------------------------------------------------
+
+UNCONFIRMED_CAP_WARNING = "Taking off without a confirmed velocity cap: moves may be faster than planned."
+
+
+def take_off_cap_logs(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -> list[str]:
+    update_from_a_new_snapshot(adapter)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
+        adapter.take_off(1.0)
+    return [record.getMessage() for record in caplog.records if "velocity cap" in record.getMessage().lower()]
+
+
+def test_connecting_writes_the_velocity_cap_on_all_three_axes(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+    adapter.connect()
+
+    assert fake_cflib.velocity_cap_writes == dict.fromkeys(VELOCITY_CAP_PARAMETERS, 0.5)
+
+
+def test_taking_over_leaves_the_velocity_cap_as_it_is(
+    taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+) -> None:
+    fake_cflib.samples["state"]["supervisor.info"] = FLYING
+
+    taking_over_adapter.connect()
+
+    assert fake_cflib.velocity_cap_writes == {}
+
+
+@pytest.mark.parametrize("velocity_cap", [0.5, 0.4], ids=["exact in 32 bits", "rounded in 32 bits"])
+def test_a_take_off_after_the_drone_confirmed_the_velocity_cap_does_not_warn(
+    fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, velocity_cap: float
+) -> None:
+    profile = replace(DRONE_PROFILE, velocity_cap=velocity_cap)
+    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), drone_profile=profile)
+    adapter.connect()
+
+    assert take_off_cap_logs(adapter, caplog) == []
+
+
+@pytest.mark.parametrize("name", VELOCITY_CAP_PARAMETERS)
+def test_a_take_off_warns_when_one_axis_reports_another_velocity_cap(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, name: str
+) -> None:
+    adapter.connect()
+    fake_cflib.report_parameter(name, "1.0")
+
+    assert take_off_cap_logs(adapter, caplog) == [UNCONFIRMED_CAP_WARNING]
+    assert adapter._take_off_and_landing.is_in_initial_climb  # only a log line: it never refuses
+
+
+def test_a_velocity_cap_the_firmware_cannot_write_is_warned_and_the_drone_still_flies(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_cflib.velocity_cap_error = KeyError("not in param TOC")
+    with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
+        adapter.connect()
+
+    assert [record.getMessage() for record in caplog.records if "Velocity cap" in record.getMessage()] == [
+        f"Velocity cap on {axis} not sent: the firmware can't write it." for axis in "xyz"
+    ]
+    assert take_off_cap_logs(adapter, caplog) == [UNCONFIRMED_CAP_WARNING]
+    assert adapter._take_off_and_landing.is_in_initial_climb
 
 
 # --- The controller block and the take-off block (ADR-0063, ADR-0065) -------------------
