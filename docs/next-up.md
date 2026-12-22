@@ -9,9 +9,10 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-22 (Pacific)
-- **Last commit:** #212's build and this page, on the branch `build-0124-rule-lists`. Its
-  pull request into `main` waits for Joe's review. `main` ends at ADR-0129's
-  records.
+- **Last commit:** ADR-0131's records and this page, on the branch
+  `decide-0131-rule-names`. It sits on #212's build (`build-0124-rule-lists`),
+  whose pull request into `main` waits for Joe's review, so merge it after that
+  one. `main` ends at ADR-0129's records.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -20,6 +21,9 @@ move the item, renumber the list, and update "Last commit" and
 - **ADR-0124 and ADR-0130 built and reviewed** (2026-12-22, #212), not flown:
   the safety rules are lists of small functions in `safety/rules.py`, which only
   decides, and the safety layer acts on their answers. No verdict changed.
+- **ADR-0131** decided (2026-12-22), not built: a recording names each broken
+  safety rule beside its reason, and the failsafe program passes only on the low
+  battery. Built with #30.
 - **ADR-0129** decided (2026-12-22), not built: a tick logger writes a tick's
   messages just before the send, and refusals once per streak. Built with #218.
 - **The version 2 recordings are converted to version 3** (2026-12-21,
@@ -57,27 +61,26 @@ same files. Its flights are in item 1.
 2. #215: build ADR-0125's steps 1 and 2, then `/project-review`. Failsafe low
    and high are flown after it, in item 1's session if #215 comes first
    (ADR-0125). Opus, Extra.
-3. `/decide #214`: should a recording name the broken rule? Before #30 changes
-   the recording format. Opus, high.
+3. #30: the `MoveTo` rule with ADR-0126's formula, and ADR-0131's rule names,
+   with #210's wording and rename riding along. Then `/project-review`, and
+   Failsafe low and high flown. Opus, Extra.
 
 ## Then, in order
 
-4. #30: the `MoveTo` rule with ADR-0126's formula, with #210's wording and
-    rename riding along. Opus, Extra.
-5. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
+4. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
     failsafe test to one frozen object per state), then `/project-review`,
     and Hover, Failsafe low and Failsafe high flown. Before Fetch's first
     flight (Joe, 2026-12-20). Opus, Extra.
-6. #218: build ADR-0128 and ADR-0129, behaviors as pure decide functions and
+5. #218: build ADR-0128 and ADR-0129, behaviors as pure decide functions and
     the tick logger, with #209 and #216, in its own pull request. Read
     `docs/decision-backlog/218.md` first. Then `/project-review`. Before
     Fetch's first flight. Opus, Extra.
-7. `/decide #217`, then build it: the climb's pause at the hand-over, and the
+6. `/decide #217`, then build it: the climb's pause at the hand-over, and the
     landing. Read `docs/decision-backlog/217.md` first. Then
     `/project-review`. Opus, Extra.
-8. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+7. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
-9. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+8. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
