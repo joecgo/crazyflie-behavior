@@ -25,6 +25,10 @@ such as a claim stated too strongly or a missed case, even if I pointed it
 out: there's nothing to escalate to. Log it if it reached code or a committed
 doc.
 
+Also not logged: a mistake no guard could catch, such as misreading a git
+request, even if I pointed it out. Log it anyway if it lost work, or reached
+flight code or a flight.
+
 Two sections, newest first in each:
 - **Mistakes I had to point out.** Entries before 2026-11-16 also say
   whether a later Claude review would probably have caught it anyway.
