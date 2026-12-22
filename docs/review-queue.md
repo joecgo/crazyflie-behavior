@@ -14,6 +14,7 @@ it has one), and the choice in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-22, [ADR-0129](decisions/0129-a-tick-logger-writes-a-ticks-messages-just-before-the-send-and-refusals-once-per-streak.md): a tick logger writes a tick's messages just before the send, and refusals and replaced requests once per streak (option A, Joe; before the send instead of after it, Claude's recommendation, accepted). The same condition means the same request type and rule, and the name (Joe). Pure logic and per-tick conditions go through it; a command is logged directly, right before the call that sends it, so the line survives a hang (Gemini's split, added by Joe). No behavior module has a logger, checked by a fitness function: Claude's detail. Refusals at info level, no debug line for each, a behavior's own messages not limited, and no behavior state in the recording: Claude's defaults, kept by Joe. Building it with #218: Claude's detail.
 - 2026-12-21, [ADR-0128](decisions/0128-a-behavior-is-a-pure-decide-function-the-tick-step-repeats-until-every-request-is-approved.md): a behavior is a pure decide function, and the tick step repeats it from the original state until every request is approved, up to an attempt limit (option A, Joe). Every behavior uses it, the limit's range is 1-100, and the tick step logs (Joe). A behavior as a frozen object that holds its tuning and start state: Claude's detail.
 - 2026-12-20, [ADR-0125](decisions/0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md) amended: step 3 (backlog #216) comes before Fetch's first flight, not after, so Fetch is written once on the climb and descent functions; the hover test and failsafe test's conversion (#209) comes with it (Joe).
 - 2026-12-19, [ADR-0125](decisions/0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md): behaviors run take-off and landing as pure functions, and the snapshot carries the flight state (option A, Joe, overriding the flight layer the AI recommended); steps 1 and 2 before #30, step 3 after Fetch's first flight; the failsafe landing, then the last-resort landing, at the program's exit; the climb and descent functions may know the bad-flow zone (Joe).
@@ -111,4 +112,14 @@ under the same number. I can answer by number in any work session.
 
   (1) If `advance()` ran only at the snapshot, would the reset be sent, and why? (2) What would be wrong with sending it then?
 
-The next one is E68.
+- E68, ADR-0129's tick logger, 2026-12-22: the tick logger works out which refusals to log like this:
+
+  ```python
+  held = frozenset((type(refusal.request), refusal.rule) for refusal in refusals)  # this tick's, every attempt
+  new = held - self._held_last_tick   # the ones to log
+  self._held_last_tick = held
+  ```
+
+  Fetch asks for a move outside the flight box on ticks 1, 2 and 4, but not on tick 3. (a) On which ticks is a line logged? (b) `Streak` needs a call to `end()`. Why doesn't this code need one?
+
+The next one is E69.

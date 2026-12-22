@@ -1,6 +1,6 @@
 # 0111: Once-per-streak log lines use a `Streak` helper in `log_helpers.py`
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [ADR-0129](0129-a-tick-logger-writes-a-ticks-messages-just-before-the-send-and-refusals-once-per-streak.md) (2026-12-22, not built): the command slot no longer keeps its own streak code; the tick logger works out its streaks.
 - **Date:** 2026-12-07
 - **Origin:** Mixed. The `Streak` helper: an AI recommendation (C9 of the
   2026-11-13 codebase review) that Joe kept on 2026-11-21. Putting it in the
