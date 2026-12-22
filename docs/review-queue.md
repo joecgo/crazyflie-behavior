@@ -87,20 +87,6 @@ under the same number. I can answer by number in any work session.
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
 
-- E65, ADR-0124's rule lists, 2026-12-19: the rules for a take-off request become a list, and a request is refused with the first rule it breaks:
-
-  ```python
-  _TAKE_OFF = (
-      _armed,
-      _not_flying,
-      _usable(_BATTERY),   # there, fresh and finite
-      _take_off_battery,   # at or above the take-off limit; a missing voltage breaks it too
-      ...
-  )
-  ```
-
-  Someone swaps `_usable(_BATTERY)` and `_take_off_battery`. (1) Could a take-off be approved that was refused before? (2) What can change?
-
 - E67, ADR-0125's flight state, 2026-12-19: `flight` holds when the flight started, and the estimate reset does nothing while the drone may be flying. A behavior's bug gets both of these approved in one tick:
 
   ```python
@@ -122,4 +108,4 @@ under the same number. I can answer by number in any work session.
 
   Fetch asks for a move outside the flight box on ticks 1, 2 and 4, but not on tick 3. (a) On which ticks is a line logged? (b) `Streak` needs a call to `end()`. Why doesn't this code need one?
 
-The next one is E69.
+The next one is E70.

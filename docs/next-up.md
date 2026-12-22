@@ -8,14 +8,20 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-21 (Pacific)
-- **Last commit:** the work log and this page, on `main`, after the converted
-  recordings and #217's notes. No pull request is open.
+- **Date:** 2026-12-22 (Pacific)
+- **Last commit:** #212's build and this page, on the branch `build-0124-rule-lists`. Its
+  pull request into `main` waits for Joe's review. `main` ends at ADR-0129's
+  records.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **ADR-0124 and ADR-0130 built and reviewed** (2026-12-22, #212), not flown:
+  the safety rules are lists of small functions in `safety/rules.py`, which only
+  decides, and the safety layer acts on their answers. No verdict changed.
+- **ADR-0129** decided (2026-12-22), not built: a tick logger writes a tick's
+  messages just before the send, and refusals once per streak. Built with #218.
 - **The version 2 recordings are converted to version 3** (2026-12-21,
   ADR-0121): all 39, from 2026-12-11 to 2026-12-15, mock runs included. Only
   the first recording, of 2026-11-26, stays at version 1.
@@ -33,43 +39,45 @@ move the item, renumber the list, and update "Last commit" and
   and #216 are built. He wants the landing changed too: quickly through the
   bad-flow zone, with no setpoint mode change on the way in. That reopens
   ADR-0073. The options are in `docs/decision-backlog/217.md`.
-- **ADR-0124 and ADR-0125 decided** (2026-12-19), neither built.
+- **ADR-0125 decided** (2026-12-19), not built.
 
 ## In progress
 
-Nothing: no branch or pull request is under way.
+#212's pull request (`build-0124-rule-lists`) waits for Joe's review, with the packet in
+`drafts/review-packets/2026-12-22.md`. Merge it before #215, which changes the
+same files. Its flights are in item 1.
 
 ## Next three
 
-1. #212: build ADR-0124, the safety layer's rule lists and the shared check,
-   then `/project-review`, and Failsafe low and Failsafe high flown again.
-   Opus, Extra.
-2. The next field-test session (`/field-session`): the velocity cap's first
-   flight. Look at the speed on a take-off to 1 m and its landing. The pause
-   at about 0.28 m will still be there (#217 waits). Opus, high for
+1. The next field-test session (`/field-session`), the first on the new safety
+   rules, so Failsafe low and Failsafe high come first (#212). Then the velocity
+   cap's first flight: look at the speed on a take-off to 1 m and its landing.
+   The pause at about 0.28 m will still be there (#217 waits). Opus, high for
    `/debrief`.
-3. #215: build ADR-0125's steps 1 and 2, then `/project-review`; Failsafe low
-    and high flown in #212's session. Opus, Extra.
+2. #215: build ADR-0125's steps 1 and 2, then `/project-review`. Failsafe low
+   and high are flown after it, in item 1's session if #215 comes first
+   (ADR-0125). Opus, Extra.
+3. `/decide #214`: should a recording name the broken rule? Before #30 changes
+   the recording format. Opus, high.
 
 ## Then, in order
 
-4. `/decide #214`: should a recording name the broken rule? Before #30
-    changes the recording format. Opus, high.
-5. #30: the `MoveTo` rule with ADR-0126's formula, with #210's wording and
+4. #30: the `MoveTo` rule with ADR-0126's formula, with #210's wording and
     rename riding along. Opus, Extra.
-6. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
+5. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
     failsafe test to one frozen object per state), then `/project-review`,
     and Hover, Failsafe low and Failsafe high flown. Before Fetch's first
     flight (Joe, 2026-12-20). Opus, Extra.
-7. #218: build ADR-0128, behaviors as pure decide functions, with #209 and
-    #216, in its own pull request. Read `docs/decision-backlog/218.md` first.
-    Then `/project-review`. Before Fetch's first flight. Opus, Extra.
-8. `/decide #217`, then build it: the climb's pause at the hand-over, and the
+6. #218: build ADR-0128 and ADR-0129, behaviors as pure decide functions and
+    the tick logger, with #209 and #216, in its own pull request. Read
+    `docs/decision-backlog/218.md` first. Then `/project-review`. Before
+    Fetch's first flight. Opus, Extra.
+7. `/decide #217`, then build it: the climb's pause at the hand-over, and the
     landing. Read `docs/decision-backlog/217.md` first. Then
     `/project-review`. Opus, Extra.
-9. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+8. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
-10. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+9. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
