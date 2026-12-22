@@ -1,8 +1,8 @@
 # 0125: Behaviors run take-off and landing as pure functions, and the snapshot carries the flight state
 
-- **Status:** Accepted, built in three steps. Supersedes [ADR-0055](0055-take-off-and-landing-update-each-tick.md) when step 3 is built; until then its per-tick call stays. Step 1 amends [ADR-0039](0039-the-adapter-decides-may-be-flying.md) ("may be flying" becomes a function of the snapshot). Step 2 amends [ADR-0117](0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md) (no mutable touchdown detector). Step 3 amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) and [ADR-0083](0083-every-flight-end-lands-inside-the-tick-loop.md) (what runs after a flight end), [ADR-0084](0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md) (where the landing before the last resort runs) and [ADR-0118](0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md) (the mock no longer runs take-off and landing).
+- **Status:** Accepted, built in three steps. Amended 2026-12-20: step 3 comes before Fetch's first flight. Supersedes [ADR-0055](0055-take-off-and-landing-update-each-tick.md) when step 3 is built; until then its per-tick call stays. Step 1 amends [ADR-0039](0039-the-adapter-decides-may-be-flying.md) ("may be flying" becomes a function of the snapshot). Step 2 amends [ADR-0117](0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md) (no mutable touchdown detector). Step 3 amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) and [ADR-0083](0083-every-flight-end-lands-inside-the-tick-loop.md) (what runs after a flight end), [ADR-0084](0084-a-lost-link-is-an-error-and-the-firmware-land-is-a-last-resort.md) (where the landing before the last resort runs) and [ADR-0118](0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md) (the mock no longer runs take-off and landing).
 - **Date:** 2026-12-19
-- **Origin:** Mixed. Mine: the adapter shouldn't run take-off and landing, behaviors run them instead (from an outside review by Gemini that I agreed with), the safety layer checks a behavior's motor stop, and state is a value, as the snapshot is. From Gemini's review, which I agreed with: the pure climb and descent functions, and only facts in the flight state, with every threshold in a function. AI recommendations accepted: the flight state in the snapshot, its fields, the rule for a stopped setpoint stream, the three steps and their timing, and the landing at the program's exit. The AI first recommended a separate flight layer and argued against behaviors; I overrode that.
+- **Origin:** Mixed. Mine: the adapter shouldn't run take-off and landing, behaviors run them instead (from an outside review by Gemini that I agreed with), the safety layer checks a behavior's motor stop, and state is a value, as the snapshot is. From Gemini's review, which I agreed with: the pure climb and descent functions, and only facts in the flight state, with every threshold in a function. AI recommendations accepted: the flight state in the snapshot, its fields, the rule for a stopped setpoint stream, the three steps and their timing (I moved step 3 before Fetch's first flight, 2026-12-20), and the landing at the program's exit. The AI first recommended a separate flight layer and argued against behaviors; I overrode that.
 
 ## Context
 
@@ -69,7 +69,9 @@ adapter, which nothing else can read.
 3. Behaviors and the failsafe landing run them, and they leave the adapter.
 
 Steps 1 and 2 come after the rule lists (backlog #212) and before the rest of
-#30. Step 3 comes after Fetch's first flight, which doesn't need it.
+#30. Step 3 comes before Fetch's first flight (amended 2026-12-20; it came
+after): Fetch takes off and lands every round, so it's written once, on the
+climb and descent functions, not rewritten when step 3 lands.
 
 ## Failure modes
 
@@ -103,6 +105,10 @@ Steps 1 and 2 come after the rule lists (backlog #212) and before the rest of
 - **Risk I accept knowingly:** a bug in a behavior can now stop the setpoints
   in the bad-flow zone, which the adapter's own update prevents today. One
   safety rule guards it, and steering mode needs that rule anyway.
+- **Risk I accept knowingly (amended 2026-12-20):** step 3, the largest step,
+  comes before Fetch flies. That's one more build, project review and
+  field-test session first, and Fetch's first flight is also the first game
+  flight on the new take-off and landing code.
 - Easier: the landing is tested as values in and out; every command in the
   tick loop is judged, and from step 3 recorded; the mock's copy of the rules
   and the fitness function that compares it go.
@@ -110,11 +116,13 @@ Steps 1 and 2 come after the rule lists (backlog #212) and before the rest of
   tests ADR-0093 cut come back first, written on the code before the change, as
   ADR-0117 did.
 - **Flights:** Failsafe low and Failsafe high after step 2, in the session #212
-  needs anyway. Hover, Failsafe low and Failsafe high after step 3.
+  needs anyway. Hover, Failsafe low and Failsafe high after step 3, before
+  Fetch's first flight.
 - The take-off and landing tuning group leaves the Crazyflie adapter, since the
   safety layer and behaviors can't import it.
 - Each step changes `ARCHITECTURE.md` in its own commit.
 - Follow-ups: steps 1 and 2 (backlog #215); step 3 and its open questions
-  (#216).
+  (#216). Step 3 changes the hover test and failsafe test, so their move to
+  one frozen object per state (#209, ADR-0122) comes with it.
 - Glossary: *Flight state* and *Failsafe landing*, proposed for my OK. *May be
   flying* and the phase rows change with the step that changes them.
