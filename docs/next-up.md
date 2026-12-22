@@ -9,10 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-22 (Pacific)
-- **Last commit:** ADR-0131's records and this page, on the branch
-  `decide-0131-rule-names`. It sits on #212's build (`build-0124-rule-lists`),
-  whose pull request into `main` waits for Joe's review, so merge it after that
-  one. `main` ends at ADR-0129's records.
+- **Last commit:** this page, on `main`. Just before it: ADR-0131's records and
+  #212's build.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -47,9 +45,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-#212's pull request (`build-0124-rule-lists`) waits for Joe's review, with the packet in
-`drafts/review-packets/2026-12-22.md`. Merge it before #215, which changes the
-same files. Its flights are in item 1.
+Joe's review of #212's build: pull request #84, with the packet in
+`drafts/review-packets/2026-12-22.md`. The code is on `main`, so the pull request
+is only for reading. Close it when the review is done, then add the review to
+`REVIEW.md`'s log. The build's flights are in item 1.
 
 ## Next three
 
