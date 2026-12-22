@@ -1,6 +1,6 @@
 # 0069: The low-battery limit needs two readings in a row; the sag value stays 0.42 V
 
-- **Status:** Accepted. Amends [ADR-0051](0051-battery-flight-limit-and-take-off-limit.md) , [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) and [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md): the safety pre-check's low-battery rule, the snapshot carries the previous battery reading, and the forged low battery drone forges both readings.
+- **Status:** Accepted. Amends [ADR-0051](0051-battery-flight-limit-and-take-off-limit.md) , [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) and [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md): the safety pre-check's low-battery rule, the snapshot carries the previous battery reading, and the forged low battery drone forges both readings. Amended by [ADR-0132](0132-behaviors-and-the-safety-rules-decide-from-one-tick-context-the-snapshot-the-flight-state-and-the-limits.md) (2026-12-22, not built): from ADR-0125's step 3 on, the flight state has since when the battery has been low, and the snapshot no previous reading. The rule stays: two low readings in a row.
 - **Date:** 2026-11-13
 - **Origin:** Mixed. Two readings in a row, with the snapshot carrying both: AI recommendation accepted. Keeping the 0.42 V sag value: mine, over the AI's 0.5 V.
 

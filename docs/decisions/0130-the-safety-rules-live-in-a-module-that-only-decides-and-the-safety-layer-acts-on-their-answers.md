@@ -1,6 +1,6 @@
 # 0130: The safety rules live in a module that only decides, and the safety layer acts on their answers
 
-- **Status:** Accepted. Amends [ADR-0124](0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md) (where the rule lists live) and [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) (the safety layer's code is two modules).
+- **Status:** Accepted. Amends [ADR-0124](0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md) (where the rule lists live) and [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) (the safety layer's code is two modules). Amended by [ADR-0132](0132-behaviors-and-the-safety-rules-decide-from-one-tick-context-the-snapshot-the-flight-state-and-the-limits.md) (2026-12-22, not built): the rules take the tick context, `SafetyTuning` moves to `safety/limits.py`, and a behavior may import that module and `safety/tick_context.py` too.
 - **Date:** 2026-12-22
 - **Origin:** Mixed. Keeping policy and execution apart, beyond the rule lists: mine. I asked Gemini for help with the split, and the specific ideas came from it: a module of pure rules, a module that acts on them, and rule tests that need no mocks. Moving the rules to a file of their own was also an AI recommendation, and so was keeping the names `requests.py` and `safety_layer.py`; both accepted.
 

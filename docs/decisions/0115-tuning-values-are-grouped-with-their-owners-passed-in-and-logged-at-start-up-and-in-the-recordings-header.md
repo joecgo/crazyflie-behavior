@@ -1,6 +1,6 @@
 # 0115: Tuning values are grouped with their owners, passed in, and logged at start-up and in the recording's header
 
-- **Status:** Accepted. Amended by [ADR-0116](0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md): phases 2 and 3 are one change, and phase 3's ADR came before I'd approved phase 2. Amended 2026-12-11 (my call, in place rather than a new ADR): no check of a group's values when it's built
+- **Status:** Accepted. Amended by [ADR-0116](0116-a-tuning-value-is-overridden-per-run-with-set-only-within-its-override-range.md): phases 2 and 3 are one change, and phase 3's ADR came before I'd approved phase 2. Amended 2026-12-11 (my call, in place rather than a new ADR): no check of a group's values when it's built. Amended by [ADR-0132](0132-behaviors-and-the-safety-rules-decide-from-one-tick-context-the-snapshot-the-flight-state-and-the-limits.md) (2026-12-22, not built): the safety limits and the reading limits reach the safety rules and the behaviors in the tick context, not through a constructor.
 - **Date:** 2026-12-09
 - **Origin:** AI recommendation accepted, for all four parts (C7 of the
   2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
