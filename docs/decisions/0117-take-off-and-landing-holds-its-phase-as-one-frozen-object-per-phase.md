@@ -1,6 +1,6 @@
 # 0117: Take-off and landing holds its phase as one frozen object per phase
 
-- **Status:** Accepted
+- **Status:** Accepted. To be amended by [ADR-0125](0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md), step 2 (2026-12-19): no mutable touchdown detector.
 - **Date:** 2026-12-11
 - **Origin:** Mixed: one state object per phase was Claude's recommendation
   (the 2026-11-13 code recommendations), and so were one field, the touchdown
