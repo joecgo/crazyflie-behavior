@@ -9,8 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-22 (Pacific)
-- **Last commit:** this page, on `main`. Just before it: ADR-0131's records and
-  #212's build.
+- **Last commit:** a rule in `CLAUDE.md` on which mistakes aren't logged, and
+  this page, on `main`. Just before it: ADR-0131's records and #212's build.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 

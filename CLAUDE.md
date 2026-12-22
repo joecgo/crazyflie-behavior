@@ -154,8 +154,11 @@ ignores one:
   flight. Also not logged: a slip in how Claude explains something in
   conversation (a claim stated too strongly, a missed case), even if the user
   pointed it out, unless it reached code or a committed doc: correct it and
-  move on. Before adding an entry, search the log's index for the same mistake.
-  When the user says they won't fix a mistake, mark its guard "accepted".
+  move on. Also not logged: a mistake no guard could catch, such as misreading
+  a git request, even if the user pointed it out, unless it lost work, or
+  reached flight code or a flight. Before adding an entry, search the log's
+  index for the same mistake. When the user says they won't fix a mistake, mark
+  its guard "accepted".
 
 ## Working rules from the mistakes log
 
