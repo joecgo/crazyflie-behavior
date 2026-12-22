@@ -215,6 +215,9 @@ What didn't work:
   `tools/tour_link_loss.py` (chapter 1's lost-link cases). List the
   files changed since the old pin (`git diff --name-only`) and check every line link into one of them: the
   link test passes on a link whose lines have only shifted.
+  If `FORMAT_VERSION` changed since the old pin, update the Flight Viewer too:
+  its `parse()` refuses any other version, and the page then shows an error
+  instead of flights.
 - A number is shown in its shortest form, with a non-breaking space before
   its unit: "1 s", not "1.0 s". The script does this.
 - A number's pop-up shows its name and value as `--set` names it (`reading_limits.stale_after = 0.25`), its docstring with ADR numbers as
