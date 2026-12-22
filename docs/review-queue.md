@@ -39,6 +39,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
 - 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
 - 2026-12-20, pull request #74's new commits (`91e5e2d..ae24dc4`): ADR-0126's velocity cap (`drone/crazyflie/link.py`, `adapter.py`, `adapter_tuning.py`), the curve math's removal (`safety/move_envelope.py`, `safety/safety_layer.py`), their tests, ARCHITECTURE.md and the decision docs. Level high, `fresh`; nine findings, none a bug in what the code does. The cap's tests caught all five planted bugs. Not checked: backlog #217's speeds from the seven flights.
+- 2026-12-21, pull request #74's commits after its last project review (`f9a89a2..8ae4587`, merged in `d887029`): the `move_max_average_speed` rename, the failed-rescue test, ADR-0127 and its records. Level high, no `fresh`, `/code-review` inline with no subagents; run after the merge.
 
 ## Findings
 
@@ -83,6 +84,9 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-20, `src/crazyflie_behavior/drone/crazyflie/link.py:69`: "each parameter written at connect" left out the estimate reset's write, and `adapter.py:126` left out the velocity cap. Fixed in `d37b2c0`.
 - 2026-12-20, `docs/glossary.md`: no row for *Velocity cap* (Q-38). Fixed in `79fc388`. M-448's guard named a deleted test (Q-39). Fixed in the review's records commit.
 - 2026-12-20, older docstrings the fresh read found false: `adapter_tuning.py:101` (every reading at most 20 ms old) and `:113` (image quality for the debug log only), and a glossary pointer to *Event* in `safety_layer.py:416` and `tests/recording/test_recorder.py:180`. Fixed in `d37b2c0`.
+- 2026-12-21, `docs/decisions/README.md:142`: ADR-0127's tick-step phases are marked unbuilt, but no backlog row carries them; #216's row doesn't mention them. Open.
+- 2026-12-21, `docs/review-queue.md`: the 2026-12-20 line records the rule as "one frozen object, or a property"; ADR-0127, the coding style and Q-63 allow only the frozen object. Open.
+- 2026-12-21, `tests/programs/test_rescue_landing.py:114`: nothing records the new failed-rescue test as bug-planted (Q-53). Open.
 
 ## Explain-backs
 
