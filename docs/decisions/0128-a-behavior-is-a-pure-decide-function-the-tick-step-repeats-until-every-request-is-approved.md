@@ -89,7 +89,8 @@ tick.
 - Changes `ARCHITECTURE.md`'s row for `Behavior.tick` and the recording format,
   in the build's own change.
 - Follow-up: build this (backlog #218, with code sketches and examples in its
-  [notes](../decision-backlog/218.md)). Related: whether a recording names the broken rule (backlog #214), and how
-  Fetch's states are written (backlog #213).
+  [notes](../decision-backlog/218.md)). Related: whether a recording names the broken rule (backlog #214, closed by
+  ADR-0131, whose enum names a refusal's rule), and how Fetch's states are written
+  (backlog #213).
 - Glossary: *Decision*, *Refusal*, *Attempt* and *Attempt limit* added, on my
   OK.

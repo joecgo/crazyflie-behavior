@@ -1,6 +1,6 @@
 # 0089: A golden file of the current format version makes a format change fail the tests until the version goes up
 
-- **Status:** Accepted.
+- **Status:** Accepted. Amended by [ADR-0131](0131-a-recording-names-each-broken-safety-rule-beside-its-reason-and-a-new-rule-needs-no-new-format-version.md) (2026-12-22, not built): the golden file holds an example of a safety rule's name, not every one, so a new rule needs no new version.
 - **Date:** 2026-11-23
 - **Origin:** Mixed: the gap was mine (reading pull request #30: nothing
   reminded us to bump `FORMAT_VERSION`); the golden file and the review
