@@ -1,6 +1,6 @@
 # 0088: The recorder sits in the tick step, takes the tick's timing from a callable the tick loop calls, and never stops a flight
 
-- **Status:** Accepted. Amended by [ADR-0115](0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md): the header also keeps every tuning value, and the reader refuses older format versions too. Amended by [ADR-0128](0128-a-behavior-is-a-pure-decide-function-the-tick-step-repeats-until-every-request-is-approved.md) (2026-12-21, not built): no `ask` to wrap; the tick step hands over every attempt
+- **Status:** Accepted. Amended by [ADR-0115](0115-tuning-values-are-grouped-with-their-owners-passed-in-and-logged-at-start-up-and-in-the-recordings-header.md): the header also keeps every tuning value, and the reader refuses older format versions too. Amended by [ADR-0128](0128-a-behavior-is-a-pure-decide-function-the-tick-step-repeats-until-every-request-is-approved.md) (2026-12-21, not built): no `ask` to wrap; the tick step hands over every attempt. Amended by [ADR-0133](0133-a-decision-has-one-field-per-command-slot-so-no-request-replaces-another.md) (2026-12-22, not built): no replaced requests to record.
 - **Date:** 2026-11-22
 - **Origin:** AI recommendation accepted, for all four parts (C5 part 2 of
   the 2026-11-13 codebase review, `drafts/2026-11-13-code-recommendations.md`,
