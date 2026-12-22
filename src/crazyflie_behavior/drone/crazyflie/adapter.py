@@ -123,7 +123,7 @@ class CrazyflieAdapter(DroneInterface):
             link_tuning=self._link_tuning,
             drone_profile=self._drone_profile,
         )
-        """The radio link (ADR-0093), with no lost link and no thrust base confirmed yet (ADR-0061)."""
+        """The radio link (ADR-0093), with no lost link, and no thrust base or velocity cap confirmed yet."""
         self._ignored_hover_streak = Streak()
         """Hovers ignored while `may_be_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
@@ -160,7 +160,7 @@ class CrazyflieAdapter(DroneInterface):
                 self._raise_if_flying(drone_status)
                 self._is_drone_state_unknown = False  # on the floor: a normal link close is safe from here
                 self._reset_the_estimate_and_the_telemetry_buffer()
-            self._link.write_thrust_base()
+            self._link.write_drone_profile()
             self._log_blocks.start_remaining_blocks(has_multiranger=self._link.is_deck_attached("deck.bcMultiranger"))
             self._wait_for_first_telemetry()
             self._log_whether_the_drone_arms_itself()
@@ -439,10 +439,16 @@ class CrazyflieAdapter(DroneInterface):
         if not self._link.is_thrust_base_confirmed:
             logger.warning("Taking off without a confirmed thrust base: the climb may be slow.")
 
+    def _log_velocity_cap_warning(self) -> None:
+        """At take-off, warn of faster moves unless the drone confirmed the velocity cap (ADR-0126). Never refuses."""
+        if not self._link.is_velocity_cap_confirmed:
+            logger.warning("Taking off without a confirmed velocity cap: moves may be faster than planned.")
+
     def _log_take_off_warnings(self, snapshot: Snapshot) -> None:
-        """Just before an initial climb: the low-light and thrust base warnings."""
+        """Just before an initial climb: the low-light, thrust base and velocity cap warnings."""
         self._log_low_light_warning(snapshot)
         self._log_thrust_base_warning()
+        self._log_velocity_cap_warning()
 
     def _shut_down_link(self) -> None:
         self._log_blocks.stop_log_blocks()

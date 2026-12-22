@@ -1,6 +1,6 @@
 """The hover test (ADR-0030): the behavior for the Hover field test.
 
-Arm, take off (to its tuning's `take_off_height`, ADR-0071), hover, land, then report done. Each step
+Arm, take off (to its tuning's `take_off_height`, ADR-0071), hover, land, then succeed. Each step
 waits until the snapshot shows it happened, because commands take effect after
 they're sent (latency), and the waits for arming and taking off have time limits.
 
@@ -16,9 +16,9 @@ tests the basic sequence and an unexpected state is the finding. So do its
 time limits: arming too slowly ends it at once, and a take-off that doesn't
 reach the height asks to land, then goes on from the landing as after a hover.
 After any other failure, the safety layer's flight end lands the drone. Every
-failure is logged as an error with its reason. `has_failed` is true for these,
-and for a run that ended before its own landing was over, as when the safety
-layer or a stop request cut the hover short (ADR-0062).
+failure is logged as an error with its reason, and the test ends failed once
+it's done. A test the flight end interrupted failed too, at any step: the safety
+layer or a stop request cut it short (ADR-0062, ADR-0122).
 """
 
 import logging
@@ -30,7 +30,7 @@ from enum import Enum
 from itertools import accumulate
 from typing import ClassVar, NamedTuple
 
-from crazyflie_behavior.behaviors.behavior import Behavior
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
@@ -134,7 +134,7 @@ _IN_FLIGHT_STEPS = {_Step.TAKING_OFF, _Step.HOVERING, _Step.LANDING}
 
 
 class HoverTest(Behavior):
-    """Arm, take off, hover, land, then report done. Optionally with chirps."""
+    """Arm, take off, hover, land, then succeed. Optionally with chirps."""
 
     def __init__(self, tuning: HoverTestTuning, *, should_chirp: bool = False) -> None:
         """`tuning`: the run's, its take-off height and hover duration among them. `should_chirp`: chirp on the floor,
@@ -152,19 +152,8 @@ class HoverTest(Behavior):
         """The index of the latest note approved."""
         self._has_failed = False
         """By its own rules: a refused request or a time limit."""
-        self._has_own_landing_ended = False
-        """Whether the hover test's own landing is over: during it, a snapshot's `may_be_flying` turned false.
-        The drone status says not flying only later, long enough for a failed safety pre-check to end the run
-        first, which would leave `has_failed` true after a good landing (ADR-0062)."""
 
-    @property
-    def has_failed(self) -> bool:
-        """Whether the test failed: by its own rules, or because its own landing isn't over, as when the safety layer
-        or a stop request cut the hover short (ADR-0062). Read it once the run has ended: until the landing is over
-        it's true."""
-        return self._has_failed or not self._has_own_landing_ended
-
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> bool:
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         status = snapshot.drone_status
         position = snapshot.position_estimate
         if status is None or position is None:
@@ -206,8 +195,6 @@ class HoverTest(Behavior):
                     logger.info("Hover test: hovered %g s. Landing.", self._hover_duration)
                     self._land(ask_safety_layer, now)
             case _Step.LANDING:
-                if not snapshot.may_be_flying:
-                    self._has_own_landing_ended = True
                 if not status.value.is_flying:
                     if self._should_chirp:
                         logger.info("Hover test: landed. Chirping in %g s", self._tuning.landed_chirp_delay)
@@ -236,7 +223,9 @@ class HoverTest(Behavior):
                 pass
         if self._should_chirp and self._step in _IN_FLIGHT_STEPS and now >= self._next_chirp_at:
             self._chirp_in_flight(ask_safety_layer, now)
-        return self._step is _Step.DONE
+        if self._step is not _Step.DONE:
+            return BehaviorStatus.RUNNING
+        return BehaviorStatus.FAILED if self._has_failed else BehaviorStatus.SUCCEEDED
 
     def _arm(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
         if self._ask_or_fail(ask_safety_layer, Arm(), now):
