@@ -9,9 +9,9 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-22 (Pacific)
-- **Last commit:** a rule on which mistakes aren't logged (`CLAUDE.md` and the
-  mistakes log), and this page, on `main`. Just before it: ADR-0131's records
-  and #212's build.
+- **Last commit:** ADR-0132 and ADR-0133 with their records, and this page, on
+  `main`. Decisions only, no code. Just before them: a rule on which mistakes
+  aren't logged.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -20,6 +20,11 @@ move the item, renumber the list, and update "Last commit" and
 - **ADR-0124 and ADR-0130 built and reviewed** (2026-12-22, #212), not flown:
   the safety rules are lists of small functions in `safety/rules.py`, which only
   decides, and the safety layer acts on their answers. No verdict changed.
+- **ADR-0132 and ADR-0133** decided (2026-12-22), not built. Behaviors and the
+  safety rules decide from one tick context: the snapshot, the flight state
+  beside it, and the limits. A decision has one field per command slot, so
+  replaced requests go. They settle what #218 left open, and change what #215 and
+  #216 build.
 - **ADR-0131** decided (2026-12-22), not built: a recording names each broken
   safety rule beside its reason, and the failsafe program passes only on the low
   battery. Built with #30.
@@ -58,21 +63,24 @@ is only for reading. Close it when the review is done, then add the review to
    cap's first flight: look at the speed on a take-off to 1 m and its landing.
    The pause at about 0.28 m will still be there (#217 waits). Opus, high for
    `/debrief`.
-2. #215: build ADR-0125's steps 1 and 2, then `/project-review`. Failsafe low
-   and high are flown after it, in item 1's session if #215 comes first
-   (ADR-0125). Opus, Extra.
+2. #215: build ADR-0125's steps 1 and 2 as ADR-0132 changed them: the flight
+   state goes beside the snapshot, in a tick context that every safety rule
+   takes. Then `/project-review`. Failsafe low and high are flown after it, in
+   item 1's session if #215 comes first (ADR-0125). Opus, Extra.
 3. #30: the `MoveTo` rule with ADR-0126's formula, and ADR-0131's rule names,
    with #210's wording and rename riding along. Then `/project-review`, and
    Failsafe low and high flown. Opus, Extra.
 
 ## Then, in order
 
-4. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
-    failsafe test to one frozen object per state), then `/project-review`,
-    and Hover, Failsafe low and Failsafe high flown. Before Fetch's first
-    flight (Joe, 2026-12-20). Opus, Extra.
-5. #218: build ADR-0128 and ADR-0129, behaviors as pure decide functions and
-    the tick logger, with #209 and #216, in its own pull request. Read
+4. #216: build ADR-0125's step 3 with ADR-0132's part (the tick step holds the
+    flight state, and "battery low since" replaces the previous reading), with
+    #209 riding along (the hover test and failsafe test to one frozen object per
+    state), then `/project-review`, and Hover, Failsafe low and Failsafe high
+    flown. Before Fetch's first flight (Joe, 2026-12-20). Opus, Extra.
+5. #218: build ADR-0128, ADR-0129 and ADR-0133, behaviors as pure decide
+    functions and the tick logger, with #209 and #216, in its own pull request.
+    Its open questions are settled. Read
     `docs/decision-backlog/218.md` first. Then `/project-review`. Before
     Fetch's first flight. Opus, Extra.
 6. `/decide #217`, then build it: the climb's pause at the hand-over, and the
