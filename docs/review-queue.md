@@ -17,6 +17,7 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-21, [ADR-0127](decisions/0127-a-class-keeps-its-changing-state-in-one-frozen-object-the-tick-step-included.md): a class keeps its changing state in one frozen object (Joe). The tick step's own state becomes one frozen object per phase, built with ADR-0125's step 3 (Joe). *Interrupted* stays a behavior status, with a clearer definition (Joe).
 - 2026-12-20, `docs/coding-style.md` and `REVIEW.md` Q-63: no loose plain values as a class's state; one frozen object, or a property (Joe). Only for new and rewritten code: Claude's detail.
 - 2026-12-20, [ADR-0126](decisions/0126-the-firmwares-velocity-cap-limits-a-moves-speed-and-the-safety-layer-only-paces-it.md): the firmware's velocity cap (0.5 m/s on each axis) limits a move's speed, and a simple formula paces it, in place of ADR-0123's curve math (option B, Joe).
+- 2026-12-19, [ADR-0124](decisions/0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md): the safety layer's rules become rule lists, and one shared check finds a missing, stale or non-finite value, for the Crazyflie adapter too (option A, Joe). A rule list preferred over conditionals, in the coding style and Q-62 (Joe). When `if` and `match` stay: Claude's wording, kept by Joe. Building it before the rest of #30, and backlog #213 and #214: Claude's details.
 - 2026-12-17, [ADR-0123](decisions/0123-move-to-mode-gets-a-speed-envelope-the-safety-layer-picks-each-moves-duration-inside-it.md): move-to mode (was fast mode) gets a speed envelope; the safety layer picks each move's duration and never refuses for speed; a new move replaces a running one (option A, Joe). The name *Move-to mode* and the flight box to the drone's left (+y): Claude's suggestions, kept by Joe. The default values: Claude's, accepted by Joe.
 - 2026-12-17, [ADR-0122](decisions/0122-a-behavior-holds-its-state-as-one-frozen-object-per-state-and-its-tick-returns-a-status-the-tick-step-keeps.md): a behavior's state is one frozen dataclass per state with one `match` (option A, Joe), and `tick` returns a status the tick step keeps; the four smaller defaults accepted with A. Two states for flying to a point and landing, and *Behavior status* (Joe). Keeping the ADR-0062 landing flag: Claude's detail.
 - 2026-12-16, [ADR-0120](decisions/0120-the-field-test-apps-stop-and-kill-and-the-emergency-stop-script-are-the-operator-controls.md): the field test app's STOP and KILL and the emergency stop script are the operator controls; no hover, hotkeys, PS5 controller or kill latch (Joe). Partly superseding ADR-0013 and ADR-0027, not fully: Claude's detail.
@@ -110,6 +111,20 @@ under the same number. I can answer by number in any work session.
   ```
 
   If `drain_events()` ran before `send()`, which event would be recorded on the wrong tick, and which tick would it land on?
+
+- E65, ADR-0124's rule lists, 2026-12-19: the rules for a take-off request become a list, and a request is refused with the first rule it breaks:
+
+  ```python
+  _TAKE_OFF = (
+      _armed,
+      _not_flying,
+      _usable(_BATTERY),   # there, fresh and finite
+      _take_off_battery,   # at or above the take-off limit; a missing voltage breaks it too
+      ...
+  )
+  ```
+
+  Someone swaps `_usable(_BATTERY)` and `_take_off_battery`. (1) Could a take-off be approved that was refused before? (2) What can change?
 
 - E66, ADR-0126's velocity cap, 2026-12-20: during a `go_to`, the firmware works out the sideways speed it asks for like this, on x and on y separately (up and down adds an integral):
 

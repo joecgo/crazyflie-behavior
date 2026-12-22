@@ -313,3 +313,15 @@ it was found.
   same advice for declarations (ES.10, one declaration per statement).
   Found in the take-off and landing adapter's `drain_events()` (Joe,
   2026-12-18).
+- **Rules mixed into the code that uses them.** A function that holds its
+  rules as a chain of `if`s, and also acts on the answer, changes with
+  every new rule, and no rule can be read or tested on its own. Prefer a
+  rule list (see the glossary): each rule is a small function that takes
+  the same input and returns why the rule is broken, or None, and the code
+  that uses the list only loops over it. Keep `if` or `match` where a list
+  wouldn't pull the two apart: the order of the checks matters, a check
+  needs the answer of the one before, what a check means depends on the
+  state (a behavior's `tick`), or there are only one or two checks. Found
+  in the safety pre-check and `judge`
+  ([ADR-0124](decisions/0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md),
+  Joe, 2026-12-19).
