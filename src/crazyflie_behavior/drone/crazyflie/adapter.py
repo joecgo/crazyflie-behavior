@@ -418,37 +418,44 @@ class CrazyflieAdapter(DroneInterface):
         if self._commands.silence_at_disconnect():
             self._clock.sleep_until(self._clock.now() + self._link_tuning.wait_after_silence)
 
-    def _log_low_light_warning(self, snapshot: Snapshot) -> None:
-        """At take-off, warn of sideways drift when the Flow deck sees little (ADR-0054). Never refuses.
+    def _log_take_off_warnings(self, snapshot: Snapshot) -> None:
+        """Just before an initial climb: the low-light, thrust base and velocity cap warnings. None of them refuses
+        the take-off."""
+        warnings = (
+            self._get_low_light_warning(snapshot),
+            self._get_thrust_base_warning(),
+            self._get_velocity_cap_warning(),
+        )
+        for warning in warnings:
+            if warning is not None:
+                logger.warning("%s", warning)
+
+    def _get_low_light_warning(self, snapshot: Snapshot) -> str | None:
+        """The take-off may drift sideways when the Flow deck sees little (ADR-0054).
 
         Image quality isn't in the snapshot (ADR-0050): its age is taken at the snapshot's time (ADR-0104)."""
         quality = self._log_blocks.latest_image_quality
         low_light_image_quality = self._take_off_and_landing_tuning.low_light_image_quality
         if quality is None or quality.is_stale(snapshot.time, self._reading_limits.stale_after):
-            logger.warning("Taking off with the Flow deck's image quality unknown: it may be low light.")
-        elif quality.value < low_light_image_quality:
-            logger.warning(
-                "Low light: the Flow deck's image quality is %d (under %d). "
-                "The take-off may drift sideways until flow arrives.",
-                quality.value,
-                low_light_image_quality,
+            return "Taking off with the Flow deck's image quality unknown: it may be low light."
+        if quality.value < low_light_image_quality:
+            return (
+                f"Low light: the Flow deck's image quality is {quality.value} (under {low_light_image_quality}). "
+                "The take-off may drift sideways until flow arrives."
             )
+        return None
 
-    def _log_thrust_base_warning(self) -> None:
-        """At take-off, warn of a slow climb unless the drone confirmed the thrust base (ADR-0061). Never refuses."""
-        if not self._link.is_thrust_base_confirmed:
-            logger.warning("Taking off without a confirmed thrust base: the climb may be slow.")
+    def _get_thrust_base_warning(self) -> str | None:
+        """The climb may be slow unless the drone confirmed the thrust base (ADR-0061)."""
+        if self._link.is_thrust_base_confirmed:
+            return None
+        return "Taking off without a confirmed thrust base: the climb may be slow."
 
-    def _log_velocity_cap_warning(self) -> None:
-        """At take-off, warn of faster moves unless the drone confirmed the velocity cap (ADR-0126). Never refuses."""
-        if not self._link.is_velocity_cap_confirmed:
-            logger.warning("Taking off without a confirmed velocity cap: moves may be faster than planned.")
-
-    def _log_take_off_warnings(self, snapshot: Snapshot) -> None:
-        """Just before an initial climb: the low-light, thrust base and velocity cap warnings."""
-        self._log_low_light_warning(snapshot)
-        self._log_thrust_base_warning()
-        self._log_velocity_cap_warning()
+    def _get_velocity_cap_warning(self) -> str | None:
+        """Moves may be faster than planned unless the drone confirmed the velocity cap (ADR-0126)."""
+        if self._link.is_velocity_cap_confirmed:
+            return None
+        return "Taking off without a confirmed velocity cap: moves may be faster than planned."
 
     def _shut_down_link(self) -> None:
         self._log_blocks.stop_log_blocks()

@@ -8,11 +8,9 @@ the drone must be on the floor. This module doesn't import cflib, so it's
 type-checked strictly and unit-tested without a drone.
 """
 
-import math
-
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.interface import ReadingLimits
-from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped
+from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped, is_usable
 
 
 def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
@@ -23,11 +21,9 @@ def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -
     """
     down = snapshot.range_readings.down
     if (
-        down is None
-        or down.is_stale(snapshot.time, reading_limits.stale_after)
+        not is_usable(down, snapshot.time, reading_limits.stale_after)
         or down.value.status is not RangeStatus.DISTANCE
         or down.value.distance is None
-        or not math.isfinite(down.value.distance)
     ):
         return None
     return Stamped(down.value.distance, down.arrival_time, down.drone_time)
@@ -65,7 +61,7 @@ class TouchdownDetector:
     def observe(self, snapshot: Snapshot) -> None:
         reading = get_fresh_down_distance(snapshot, self._reading_limits)
         if reading is None:
-            self._low_since = None  # a missing, stale, invalid or non-finite reading breaks the hold
+            self._low_since = None  # without a fresh, finite distance, the hold starts over
         else:
             if not self._recent_down_readings or self._recent_down_readings[-1].arrival_time != reading.arrival_time:
                 self._recent_down_readings.append(reading)

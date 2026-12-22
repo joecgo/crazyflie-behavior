@@ -1,6 +1,6 @@
 # 0124: The safety layer's rules become rule lists, and one shared check finds a missing, stale or non-finite value
 
-- **Status:** Accepted. Amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) (how the safety pre-check's and the request judging's rules are written; they stay plain functions).
+- **Status:** Accepted. Amends [ADR-0030](0030-minimal-safety-layer-for-first-flight.md) (how the safety pre-check's and the request judging's rules are written; they stay plain functions). Amended by [ADR-0130](0130-the-safety-rules-live-in-a-module-that-only-decides-and-the-safety-layer-acts-on-their-answers.md) (2026-12-22): the rules live in `safety/rules.py`, which only decides.
 - **Date:** 2026-12-19
 - **Origin:** Mixed. Rules in place of conditionals, after Rich Hickey's talk *Simple Made Easy*, and preferring them in the coding style and the review checklist: mine. Starting with the safety layer, a plain list instead of a rule engine, the shared check, and leaving behaviors on `match` for now: AI recommendations accepted. That a rule can carry its own outcome, not only pass or fail, came from Gemini.
 

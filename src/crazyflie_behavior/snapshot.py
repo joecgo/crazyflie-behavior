@@ -8,8 +8,10 @@ The snapshot is a frozen dataclass, so nothing can modify it after it's taken
 (ADR-0018).
 """
 
+import math
 from dataclasses import dataclass
 from enum import Enum
+from typing import TypeGuard
 
 from crazyflie_behavior.geometry import Vector3
 
@@ -38,9 +40,35 @@ class Stamped[T]:
 
     def is_stale(self, time: float, stale_after: float) -> bool:
         """Whether this value is older than `stale_after` seconds at `time`: still fresh at exactly its age limit
-        (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. Whether the value is missing or finite is
-        the caller's check."""
+        (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. `is_usable` also finds a missing or
+        non-finite value."""
         return not self.compute_age(time) <= stale_after
+
+
+type TelemetryValue = float | Vector3 | RangeReading | DroneStatus
+"""What a stamped value in a snapshot can hold."""
+
+
+def is_usable[T: TelemetryValue](stamped: Stamped[T] | None, time: float, stale_after: float) -> TypeGuard[Stamped[T]]:
+    """Whether a decision can rest on this value: it isn't missing, stale at `time` or non-finite (ADR-0110, ADR-0124).
+
+    An out-of-range or invalid range reading is usable too: it arrived and is fresh, so check its status before using
+    its distance. The `TypeGuard` tells pyright that a usable value isn't None.
+    """
+    return stamped is not None and not stamped.is_stale(time, stale_after) and _is_finite(stamped.value)
+
+
+def _is_finite(value: TelemetryValue) -> bool:
+    """Whether no number in `value` is NaN or infinite. Pyright reports a type without a case."""
+    match value:
+        case float() | int():
+            return math.isfinite(value)
+        case Vector3():
+            return value.is_finite()
+        case RangeReading(distance=distance):
+            return distance is None or math.isfinite(distance)
+        case DroneStatus():
+            return True  # flags, never a number
 
 
 class RangeStatus(Enum):
@@ -131,8 +159,9 @@ class Snapshot:
     """When the snapshot was taken, in seconds, read after its values are copied (ADR-0046).
     Behaviors read time here, never from a clock (ADR-0009)."""
     dt: float
-    """Seconds since the previous tick, start to start: 0.0 on the first. `disconnect()`'s waits measure it the same
-    way, their first pass from the latest update's snapshot; `connect()`'s snapshot has 0.0 (ADR-0105)."""
+    """Seconds since the previous tick, start to start: 0.0 on the first, and in `connect()`. In `disconnect()`'s
+    waits, since the wait's previous pass, or on its first since the snapshot take-off and landing got last
+    (ADR-0105)."""
     position_estimate: Stamped[Vector3] | None
     """The drone's estimated position: world frame, meters. It drifts. Its height comes
     mostly from the down range sensor, so it isn't an independent check on that reading."""

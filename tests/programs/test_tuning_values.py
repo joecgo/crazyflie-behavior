@@ -7,7 +7,7 @@ import pytest
 from tests.default_tuning import HOVER_TEST_TUNING
 
 from crazyflie_behavior.programs.tuning_values import SharedTuning, TuningOverride, build_flight_tuning
-from crazyflie_behavior.safety.safety_layer import SafetyTuning
+from crazyflie_behavior.safety.rules import SafetyTuning
 from crazyflie_behavior.tuning import make_overridable_field
 
 

@@ -1,11 +1,11 @@
-"""Crossing the bad-flow zone level (ADR-0048, ADR-0056, ADR-0077): the flow check. Its numbers are in
-`TakeOffAndLandingTuning`.
+"""The flow check at the end of the initial climb, the level crossing of the bad-flow zone (ADR-0048, ADR-0056,
+ADR-0077).
 
 This module doesn't import cflib, so it's type-checked strictly and unit-tested without a drone.
 """
 
 from crazyflie_behavior.drone.interface import ReadingLimits
-from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.snapshot import Snapshot, is_usable
 
 
 def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
@@ -15,9 +15,7 @@ def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
     Missing, stale, negative or not finite is no flow.
     """
     uncertainty = snapshot.velocity_uncertainty
-    # False for NaN and for either infinity, so only a finite value can pass.
     return (
-        uncertainty is not None
-        and not uncertainty.is_stale(snapshot.time, reading_limits.stale_after)
+        is_usable(uncertainty, snapshot.time, reading_limits.stale_after)
         and 0.0 <= uncertainty.value < reading_limits.flow_velocity_uncertainty
     )

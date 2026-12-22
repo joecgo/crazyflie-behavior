@@ -17,7 +17,8 @@ from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_step import TickTuning
 from crazyflie_behavior.programs.faults.forged_low_battery import ForgedLowBatteryTuning
-from crazyflie_behavior.safety.safety_layer import SafetyLayer, SafetyTuning
+from crazyflie_behavior.safety.rules import SafetyTuning
+from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock
 
 READING_LIMITS = ReadingLimits()

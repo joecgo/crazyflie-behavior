@@ -130,7 +130,8 @@ A review walks only the sections for the paths it touches:
 
 - **Q-32.** "Only", "never", "always": what exactly does it apply to? If it's a rule
   about the code, is there a fitness function, and does it read at least one
-  real file? Is each form its scanner handles exercised by a test? (M-007, M-022, M-072)
+  real file? Is each form its scanner handles exercised by a test, and each list
+  it keeps by hand checked against what it lists? (M-007, M-022, M-072, M-453)
 - **Q-33.** A decision that makes an exception to an older ADR: is the older ADR's
   status line marked? Does it take up an option an older ADR rejected, or
   go against an open backlog item on the same subject? (M-011, M-104, M-130)

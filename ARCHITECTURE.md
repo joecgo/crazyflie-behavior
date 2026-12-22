@@ -44,7 +44,7 @@ request through the safety layer to the drone. Nothing skips a step.
 
 | Module, under `src/crazyflie_behavior/` | Owns |
 |---|---|
-| `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`. All frozen (ADR-0018). |
+| `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`, all frozen (ADR-0018). Also `is_usable`, the one check for a missing, stale or non-finite value (ADR-0124). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
 | `tuning.py` | `TuningGroup`, the base of every tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116). Each group is a frozen dataclass beside the code that uses it, built once at start-up and passed in. |
@@ -57,7 +57,8 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/fake_drone.py` | The mock adapter's fake drone, with the send methods `FlightCommands` lists: no physics, it follows each setpoint at once and flies each high-level move in a straight line, and models the firmware's setpoint timeout (ADR-0011, ADR-0118). |
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
 | `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
-| `safety/safety_layer.py` | The safety pre-check, the judging of command requests, the command slots, and the sending of commands (ADR-0025, ADR-0030). |
+| `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists, and `SafetyTuning`. It only decides: it sends, logs and keeps nothing (ADR-0124, ADR-0130). |
+| `safety/safety_layer.py` | Acts on the rules' answers: the command slots, the flight end and the sending of commands (ADR-0025, ADR-0030). |
 | `behaviors/` | Decisions: a snapshot in, command requests out. Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/tick_step.py` | The order of one tick. |
@@ -128,7 +129,8 @@ layer, then the drone, then the shared values.
 | `drone/crazyflie/` | the four rows above, its own modules, and cflib |
 | `drone/fake_drone.py` | `geometry` **[fitness]** |
 | `drone/mock_adapter.py` | the same four rows, `drone.fake_drone`, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118), and `adapter_tuning.py` for the numbers it mimics. **[fitness]** |
-| `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
+| `safety/rules.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
+| `safety/safety_layer.py` | `safety.requests`, `safety.rules`, `snapshot`, `drone.interface` |
 | `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors; never `take_off_and_landing_events` (ADR-0121) **[fitness]** |
 | `recording/` | `snapshot`, `geometry`, `safety`, `take_off_and_landing_events` (ADR-0121) |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
@@ -145,10 +147,10 @@ Forbidden:
 3. In a behavior: the drone package (ADR-0002); anything in `safety/` but
    `requests.py`; a clock, meaning `time`, `datetime` or `timing/`
    (ADR-0009). **[fitness]**, all three.
-4. A drone command called from outside `safety/` and `drone/` (ADR-0008,
-   ADR-0030). **[fitness]** Two exceptions: fault drones in `programs/faults/`
-   pass commands on unchanged (ADR-0041, ADR-0112), and the kill switch (ADR-0013,
-   accepted, not built).
+4. A drone command called from outside `safety/safety_layer.py` and `drone/`
+   (ADR-0008, ADR-0030, ADR-0130). **[fitness]** Two exceptions: fault drones
+   in `programs/faults/` pass commands on unchanged (ADR-0041, ADR-0112), and
+   the kill switch (ADR-0013, accepted, not built).
 5. In `loop/tick_loop.py`: any project code but the clock (ADR-0026).
    **[fitness]**
 6. `programs/faults/` imported by anything but its own modules and the listed
@@ -204,7 +206,7 @@ Forbidden:
   (ADR-0104). **[fitness]** A value is stale when its age is over the
   reader's limit, counted from its arrival.
 - **Logging:** log-file writes run on the caller's thread (ADR-0028). Console
-  output moves to a background thread (ADR-0035, accepted, not built).
+  output runs on a background thread (ADR-0035).
 - **Recording:** one write and a flush per tick, on the tick's thread, after
   the tick's work time is measured (ADR-0088).
 

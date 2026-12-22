@@ -1292,6 +1292,30 @@ def test_a_velocity_cap_the_firmware_cannot_write_is_warned_and_the_drone_still_
     assert adapter._take_off_and_landing.is_in_initial_climb
 
 
+@pytest.mark.parametrize("is_all_well", [True, False], ids=["no warning applies", "all three apply"])
+def test_a_take_off_logs_every_warning_that_applies_and_no_others(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, is_all_well: bool
+) -> None:
+    limit = TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality
+    image_quality = limit if is_all_well else limit - 1
+    fake_cflib.reports_written_values = is_all_well  # the thrust base and the velocity cap
+    adapter.connect()
+    fake_cflib.send("diagnostic", {**fake_cflib.samples["diagnostic"], "motion.squal": float(image_quality)})
+    update_from_a_new_snapshot(adapter)
+    caplog.clear()
+
+    with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
+        adapter.take_off(1.0)
+
+    all_three = [
+        f"Low light: the Flow deck's image quality is {image_quality} (under {limit}). "
+        "The take-off may drift sideways until flow arrives.",
+        UNCONFIRMED_TAKE_OFF_WARNING,
+        UNCONFIRMED_CAP_WARNING,
+    ]
+    assert [record.getMessage() for record in caplog.records] == ([] if is_all_well else all_three)
+
+
 # --- The controller block and the take-off block (ADR-0063, ADR-0065) -------------------
 
 TICK = 0.05

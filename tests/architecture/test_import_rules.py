@@ -76,12 +76,22 @@ DRONE_COMMANDS = {
     "hover",
     "set_velocity",
     "move_to",
+    "reset_estimate",
     "chirp",
     "play_tone",
     "silence",
 }
-"""The drone interface's commands that only the safety layer sends (ADR-0008, ADR-0053). Not
+"""The drone interface's commands that only the safety layer sends (ADR-0008, ADR-0053, ADR-0054). Not
 `emergency_stop`: the kill switch bypasses the safety layer (ADR-0013)."""
+OTHER_DRONE_METHODS = {
+    "connect",
+    "disconnect",
+    "emergency_stop",
+    "take_snapshot",
+    "update_take_off_and_landing",
+    "drain_events",
+}
+"""The drone interface's other methods, which code outside the safety layer may call."""
 
 
 def python_files(root: Path) -> list[Path]:
@@ -398,8 +408,28 @@ def test_the_safety_package_never_imports_a_higher_layer() -> None:
     assert relative_paths(offenders) == []
 
 
+SAFETY_RULES_IMPORTS = {
+    "collections.abc",
+    "dataclasses",
+    "math",
+    "typing",
+    "crazyflie_behavior.drone.interface",
+    "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.snapshot",
+    "crazyflie_behavior.tuning",
+}
+"""All that `safety/rules.py` imports: nothing that logs, reads a clock or waits (ADR-0130). The test of who sends
+commands checks that it sends none."""
+
+
+def test_the_safety_rules_import_only_what_deciding_needs() -> None:
+    """ADR-0130: `rules.py` only decides. A new import changes the list, so it shows in review."""
+    assert imported_modules(SAFETY_ROOT / "rules.py") == SAFETY_RULES_IMPORTS
+
+
 def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
-    """ADR-0008, ADR-0030: everything else asks. The drone package implements the commands.
+    """ADR-0008, ADR-0030: everything else asks, the safety rules included (ADR-0130). The drone package
+    implements the commands.
 
     One exemption: fault drones, in `programs/faults/`, are drones that pass
     every command on unchanged (ADR-0041, ADR-0112), so they call them without
@@ -411,11 +441,22 @@ def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
         for path in python_files(PACKAGE_ROOT)
         if drone_commands_called(path)
         and not (
-            path.is_relative_to(SAFETY_ROOT) or path.is_relative_to(DRONE_ROOT) or path.is_relative_to(FAULTS_ROOT)
+            path == SAFETY_ROOT / "safety_layer.py"
+            or path.is_relative_to(DRONE_ROOT)
+            or path.is_relative_to(FAULTS_ROOT)
         )
     ]
 
     assert relative_paths(offenders) == []
+
+
+def test_every_drone_interface_method_is_listed_as_a_command_or_not_one() -> None:
+    """A new command missing from `DRONE_COMMANDS` could be sent from anywhere, and the test above would pass."""
+    tree = ast.parse((DRONE_ROOT / "interface.py").read_text(encoding="utf-8"))
+    interface = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "DroneInterface")
+    methods = {node.name for node in interface.body if isinstance(node, ast.FunctionDef)}
+
+    assert {name for name in methods if not name.startswith("_")} == DRONE_COMMANDS | OTHER_DRONE_METHODS
 
 
 def test_behaviors_never_read_a_clock() -> None:

@@ -23,6 +23,7 @@ PINNED_LINK = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<commit
 
 ADAPTER_FOLDER = "src/crazyflie_behavior/drone/crazyflie/"
 SAFETY_LAYER = "src/crazyflie_behavior/safety/safety_layer.py"
+SAFETY_RULES = "src/crazyflie_behavior/safety/rules.py"
 GLOSSARY = "docs/glossary.md"
 
 
@@ -87,6 +88,13 @@ CONSTANTS = (
     ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_LAYER, "m"),
     ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_LAYER, "m/s"),
     ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_LAYER, "m/s"),
+    # Where the safety tuning group is since ADR-0130.
+    ConstantSpec("safety.battery_stale_after", SAFETY_RULES, "s"),
+    ConstantSpec("safety.low_battery_voltage", SAFETY_RULES, "V"),
+    ConstantSpec("safety.battery_sag_voltage", SAFETY_RULES, "V"),
+    ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_RULES, "m"),
+    ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_RULES, "m/s"),
+    ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_RULES, "m/s"),
     ConstantSpec("tick.flight_end_time_limit", TICK_STEP, "s"),
     ConstantSpec("tick.hang_timeout", TICK_STEP, "s"),
     ConstantSpec("LOG_TIMESTAMP_RANGE_MS", ADAPTER_FOLDER + "conversions.py", "ms"),

@@ -15,7 +15,7 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
 from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.loop.tick_step import TickTuning
 from crazyflie_behavior.recording.encoding import TuningGroupRecord
-from crazyflie_behavior.safety.safety_layer import SafetyTuning
+from crazyflie_behavior.safety.rules import SafetyTuning
 from crazyflie_behavior.tuning import TuningGroup, get_override_range_for, get_tuning_values_for
 
 

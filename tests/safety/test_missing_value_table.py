@@ -19,7 +19,7 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import TakeOff
-from crazyflie_behavior.safety.safety_layer import get_safety_pre_check_failures
+from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import SimClock
 

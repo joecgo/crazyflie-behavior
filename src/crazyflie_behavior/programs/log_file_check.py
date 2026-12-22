@@ -25,7 +25,7 @@ import argparse
 import math
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -114,35 +114,87 @@ def read_landing(lines: Sequence[str]) -> str:
     return "no landing in the log"
 
 
+@dataclass(frozen=True, slots=True)
+class _FlightLog:
+    """What the check reads in one flight's log file."""
+
+    is_hover: bool
+    hover_balance: HoverBalance | None
+    """None with no hover or no readings."""
+    landing: str
+    """How the flight ended, from `read_landing`."""
+
+
+def _read_flight_log(log_path: Path) -> _FlightLog:
+    lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    is_hover = log_path.stem.endswith("_hover")
+    return _FlightLog(is_hover, read_hover_balance(lines) if is_hover else None, read_landing(lines))
+
+
+# --- Rule lists (ADR-0124) ------------------------------------------------
+# A rule returns why the log breaks it, or None. The list it's in says what a broken rule means: wait, or a warning.
+
+
+def _require_hover_readings(log: _FlightLog) -> str | None:
+    return "can't check the hover" if log.hover_balance is None else None
+
+
+def _require_low_hover_thrust(log: _FlightLog) -> str | None:
+    is_too_high = log.hover_balance is not None and log.hover_balance.hover_thrust > HOVER_THRUST_LIMIT
+    return "hover thrust too high" if is_too_high else None
+
+
+def _require_m1_and_m3_in_limit(log: _FlightLog) -> str | None:
+    is_too_far = log.hover_balance is not None and abs(log.hover_balance.m1_over_m3_percent) > M1_M3_LIMIT_PERCENT
+    return "M1 and M3 too far apart, fix the motors before flying" if is_too_far else None
+
+
+def _require_m1_and_m3_close(log: _FlightLog) -> str | None:
+    if log.hover_balance is not None and abs(log.hover_balance.m1_over_m3_percent) > M1_M3_WARNING_PERCENT:
+        return f"M1 and M3 {abs(log.hover_balance.m1_over_m3_percent):.1f}% apart"
+    return None
+
+
+def _require_touchdown_confirmed(log: _FlightLog) -> str | None:
+    return None if log.landing == "touchdown confirmed" else log.landing
+
+
+type _Rule = Callable[[_FlightLog], str | None]
+
+_HOVER_RULES: tuple[_Rule, ...] = (_require_hover_readings, _require_low_hover_thrust, _require_m1_and_m3_in_limit)
+"""A hover's log is decided by these alone: its landing is shown but doesn't decide."""
+_HOVER_WARNING_RULES: tuple[_Rule, ...] = (_require_m1_and_m3_close,)
+"""Broken, one of these only adds a warning to "go on"."""
+_OTHER_FLIGHT_RULES: tuple[_Rule, ...] = (_require_touchdown_confirmed,)
+"""Every other flight's log is decided by these."""
+
+
+def _get_broken_rule_reasons(rules: tuple[_Rule, ...], log: _FlightLog) -> list[str]:
+    reasons = [rule(log) for rule in rules]
+    return [reason for reason in reasons if reason is not None]
+
+
+def _format_flight_log(log: _FlightLog) -> str:
+    """What the log says, whatever the check decides: a hover's thrust and balance, and any flight's landing."""
+    if not log.is_hover:
+        return log.landing
+    if log.hover_balance is None:
+        return f"no hover readings; {log.landing}"
+    return (
+        f"hover thrust {log.hover_balance.hover_thrust:,.0f} (limit {HOVER_THRUST_LIMIT:,}); "
+        f"M1 vs M3 {log.hover_balance.m1_over_m3_percent:+.1f}% "
+        f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%); {log.landing}"
+    )
+
+
 def check_log_file(log_path: Path) -> tuple[str, int]:
     """The one line to print, and the exit code: 0 go on, 1 wait."""
-    lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    landing = read_landing(lines)
-    reasons: list[str] = []
-    warning = ""
-    parts: list[str] = []
-    if log_path.stem.endswith("_hover"):
-        balance = read_hover_balance(lines)
-        if balance is None:
-            parts.append("no hover readings")
-            reasons.append("can't check the hover")
-        else:
-            parts.append(f"hover thrust {balance.hover_thrust:,.0f} (limit {HOVER_THRUST_LIMIT:,})")
-            parts.append(
-                f"M1 vs M3 {balance.m1_over_m3_percent:+.1f}% "
-                f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%)"
-            )
-            if balance.hover_thrust > HOVER_THRUST_LIMIT:
-                reasons.append("hover thrust too high")
-            if abs(balance.m1_over_m3_percent) > M1_M3_LIMIT_PERCENT:
-                reasons.append("M1 and M3 too far apart, fix the motors before flying")
-            elif abs(balance.m1_over_m3_percent) > M1_M3_WARNING_PERCENT:
-                warning = f", warning: M1 and M3 {abs(balance.m1_over_m3_percent):.1f}% apart"
-    elif landing != "touchdown confirmed":
-        reasons.append(landing)
-    parts.append(landing)
-    verdict = f"wait: {', '.join(reasons)}" if reasons else f"go on{warning}"
-    return f"{log_path.name}: {'; '.join(parts)}. {verdict}", 1 if reasons else 0
+    log = _read_flight_log(log_path)
+    reasons = _get_broken_rule_reasons(_HOVER_RULES if log.is_hover else _OTHER_FLIGHT_RULES, log)
+    if reasons:
+        return f"{log_path.name}: {_format_flight_log(log)}. wait: {', '.join(reasons)}", 1
+    warnings = [f", warning: {warning}" for warning in _get_broken_rule_reasons(_HOVER_WARNING_RULES, log)]
+    return f"{log_path.name}: {_format_flight_log(log)}. go on{''.join(warnings)}", 0
 
 
 def main(argv: Sequence[str] | None = None, log_directory: Path = LOG_DIRECTORY) -> int:

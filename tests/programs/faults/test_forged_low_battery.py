@@ -9,7 +9,7 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING, FORGED_LOW_BATTERY_TUNING
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs.faults.forged_low_battery import FaultTrigger, ForgedLowBatteryDrone
-from crazyflie_behavior.safety.safety_layer import get_safety_pre_check_failures
+from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
 from crazyflie_behavior.snapshot import (
     DroneStatus,
     RangeReading,

@@ -82,9 +82,9 @@ entries go at the top of their section without an ID.
 | recommendation | 9 | 16 |
 | environment | 4 | 11 |
 | communication | 33 | 95 |
-| testing | 5 | 57 |
+| testing | 5 | 58 |
 | process | 14 | 53 |
-| **Total** | **80** | **295** |
+| **Total** | **80** | **296** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -92,7 +92,7 @@ entries go at the top of their section without an ID.
 |---|---|
 | said-without-checking | 94 |
 | how-I-work | 55 |
-| weak-test | 47 |
+| weak-test | 48 |
 | records-ahead-of-code | 40 |
 | vocabulary | 26 |
 | safety-judgment | 22 |
@@ -120,6 +120,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-453 | 2026-12-22 | The test of who sends drone commands never counted an estimate reset | testing | weak-test | `test_every_drone_interface_method_is_listed_as_a_command_or_not_one`, proven by planting a new command |
 | M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
 | M-451 | 2026-12-20 | ADR-0126 gave x and y's speed rule for up and down too | safety design | said-without-checking | REVIEW.md Q-02, which caught it |
 | M-450 | 2026-12-20 | The move duration math missed that a replaced move first swings the wrong way | design | safety-judgment | the picker is removed |
@@ -736,6 +737,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-453, 2026-12-22: The test of who sends drone commands never counted an estimate reset
+
+- **What happened:** `test_only_the_safety_layer_sends_commands_to_the_drone` looks for the names in `DRONE_COMMANDS`, a list kept by hand. ADR-0054's build (2026-11-09) added `reset_estimate` to the drone interface but not to the list, so any file could have sent a reset with every test green. None did.
+- **Caught at:** the project review of ADR-0124's and ADR-0130's build, when a listing of what `safety_layer.py` sends left the reset out, 2026-12-22.
+- **Kind:** testing.
+- **Pattern:** weak-test.
+- **Guard:** `test_every_drone_interface_method_is_listed_as_a_command_or_not_one`, proven by planting a new command.
+- **Takeaway:** applies to reviews. A list a test keeps by hand is checked against what it lists.
 
 ### M-452, 2026-12-20: Two velocity cap docstrings promised more than the code and the firmware do
 

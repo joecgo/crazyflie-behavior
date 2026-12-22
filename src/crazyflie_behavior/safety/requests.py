@@ -7,8 +7,8 @@ Behaviors import this module, never the safety layer itself.
 The safety layer approves only arm, take off, hover and land (ADR-0030), and
 the buzzer requests: chirp, tone and silence (ADR-0053), and the estimate
 reset, on the floor (ADR-0054).
-TODO: it refuses velocity and fast-mode requests until the speed envelope
-exists (backlog #30).
+TODO: it refuses `SetVelocity` until steering mode has a speed envelope
+(backlog #211), and `MoveTo` until move-to mode has one (backlog #30).
 """
 
 import math
@@ -51,7 +51,7 @@ class Land:
 
 @dataclass(frozen=True, slots=True)
 class SetVelocity:
-    """Steering mode (ADR-0005). TODO: always refused until the speed envelope exists."""
+    """Steering mode (ADR-0005). TODO: always refused until it has a speed envelope (backlog #211)."""
 
     velocity: Vector3
     """World frame, meters per second."""
@@ -59,7 +59,7 @@ class SetVelocity:
 
 @dataclass(frozen=True, slots=True)
 class MoveTo:
-    """Fast mode (ADR-0005). TODO: always refused until the speed envelope exists."""
+    """Move-to mode (ADR-0005, ADR-0123). TODO: always refused until it has a speed envelope (backlog #30)."""
 
     position: Vector3
     """World frame, meters."""
