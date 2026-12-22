@@ -174,8 +174,10 @@ class Recorder:
         A tick with no snapshot handed over, as when taking the snapshot raised, gets a line with the timing only.
         After `finish()` or an error it writes nothing, but still counts the tick and drops what it held.
         """
-        record, self._tick_step_record = self._tick_step_record, None
-        requests, self._requests = tuple(self._requests), []
+        record = self._tick_step_record
+        self._tick_step_record = None
+        requests = tuple(self._requests)
+        self._requests = []
         tick_number = self._tick_number
         self._tick_number += 1
         if self._file is None:
@@ -211,7 +213,8 @@ class Recorder:
         try:
             recorded_error = None if error is None else RecordedError(type(error).__name__, str(error))
             self._write(encode_last_line(LastLine(recorded_error)))
-            file, self._file = self._file, None
+            file = self._file
+            self._file = None
             file.close()
         except Exception:
             logger.exception("Couldn't finish the recording")
@@ -228,7 +231,8 @@ class Recorder:
 
     def _stop(self) -> None:
         """Stop recording after an error, closing what's left of the file."""
-        file, self._file = self._file, None
+        file = self._file
+        self._file = None
         if file is None:
             return
         try:

@@ -85,9 +85,11 @@ def number_constants(root: Path = PACKAGE_ROOT) -> list[str]:
         relative = path.relative_to(root).as_posix()
         for node in ast.parse(path.read_bytes()).body:
             if isinstance(node, ast.Assign):
-                targets, value = node.targets, node.value
+                targets = node.targets
+                value = node.value
             elif isinstance(node, ast.AnnAssign) and node.value is not None:
-                targets, value = [node.target], node.value
+                targets = [node.target]
+                value = node.value
             else:
                 continue
             for target in targets:

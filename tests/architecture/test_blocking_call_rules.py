@@ -111,7 +111,8 @@ class _Scanner:
                 self._scan_children(node)
                 self._function = None
             case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.Lambda():
-                was_deferred, self._is_deferred = self._is_deferred, True
+                was_deferred = self._is_deferred
+                self._is_deferred = True
                 self._scan_children(node)
                 self._is_deferred = was_deferred
             case ast.Call():

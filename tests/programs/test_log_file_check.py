@@ -15,7 +15,10 @@ from crazyflie_behavior.programs.log_file_check import (
 
 # The firmware's battery compensation (firmware 2026.08, motors.c 180-219, platform_defaults_cf2.h 69-74),
 # written out here as the firmware does it, so the check's inverse is tested against the firmware's own steps.
-C0, C1, C2, C3 = -0.02476537915958403, 0.06523793527519485, -0.026792504967750107, 0.006776789303971145
+C0 = -0.02476537915958403
+C1 = 0.06523793527519485
+C2 = -0.026792504967750107
+C3 = 0.006776789303971145
 THRUST_MAX_N = 0.12
 BATTERY_VOLTAGE = 3.55
 LINE_START = "2026-12-15 10:02:11,123 {level} [MainThread] crazyflie_behavior.{name}: "

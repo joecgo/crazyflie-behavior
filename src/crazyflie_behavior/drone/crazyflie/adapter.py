@@ -237,7 +237,8 @@ class CrazyflieAdapter(DroneInterface):
             self._take_off_and_landing.land()
         while self._take_off_and_landing.is_landing:
             self._clock.sleep_until(start + LANDING_AT_DISCONNECT_PASS_PERIOD)
-            previous_start, start = start, self._clock.now()
+            previous_start = start
+            start = self._clock.now()
             self._take_off_and_landing.update(self.take_snapshot(start - previous_start))
         # No tick step reads the landing at disconnect's events, so they're dropped (ADR-0121).
         self._take_off_and_landing.drain_events()
