@@ -5,47 +5,76 @@ The project's state on one page, read first by a fresh work session.
 
 **Keep it current.** When an item here finishes (a decision made, a pull
 request merged, a step built), update this page in the same step: remove or
-move the item, renumber "Next three", and update "Last commit" and
+move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-20 (Pacific)
-- **Last commit:** this page's own, on `decide-0124-rule-lists` (stacked on
-  pull request #74's branch, pushed, no pull request yet). Nothing uncommitted.
+- **Date:** 2026-12-21 (Pacific)
+- **Last commit:** on `main`, `68482ac` (pull request #82's commits, pushed).
+  On `decide-0124-rule-lists`: ADR-0125, ADR-0128 and their records.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **ADR-0126** (2026-12-20, pull request #74): the firmware's velocity cap,
+- **Pull request #82** reviewed by Joe and closed (2026-12-21). ADR-0124's
+  decision and the reworded Q-62 are on `main` (`68482ac`).
+- **Pull request #81** merged into `main` (`426ff0e`, 2026-12-21, approved by
+  Joe): one assignment per line in 16 places.
+- **ADR-0126** (2026-12-20, on `main`): the firmware's velocity cap,
   0.5 m/s on each axis, is written at connect and limits a move's speed.
   ADR-0123's curve math, its tests and the acceleration limit are removed.
   Not flown yet.
 - **The stall at the hand-over explained**, from seven recorded flights of
-  2026-12-15. Joe chose the fix: backlog #217.
+  2026-12-15. Joe chose the fix: backlog #217, expanded in `6825f51`.
 - **ADR-0124 and ADR-0125 decided** (2026-12-19), neither built.
 
 ## In progress
 
-- **Pull request #74** (a draft): the velocity cap's four commits,
-  `91e5e2d..ae24dc4`, have had no project review. Packet:
-  `drafts/review-packets/2026-12-18-pr-74.md`.
+- **ADR-0128 decided** (2026-12-21), not built, on
+  `decide-0124-rule-lists`: a behavior is a pure decide function. Read
+  `docs/decision-backlog/218.md` before building it. Backlog
+  #218: its own pull request, after #212 is built.
+- **`decide-0124-rule-lists`**: ADR-0125, ADR-0128 and backlog #217, none
+  reviewed.
 
 ## Next three
 
-1. `/project-review` of `91e5e2d..ae24dc4` on pull request #74: it changes
-   the Crazyflie adapter and went up before its review. Opus, Extra.
-2. #217: the climb above 0.15 m with velocity setpoints, starting with
-   `/decide #217` for its ADR. Before the next field-test session. Opus,
-   Extra. ADR-0125 rewrites the same climb, so settle which comes first.
-3. #212, building ADR-0124: the safety layer's rule lists and the shared
-   check. Opus, Extra.
+1. Joe's review of the pull request for ADR-0125 and ADR-0128, from
+   `decide-0124-rule-lists` into `main`. Decisions only, no code. Once it's
+   merged, delete the branch. Opus, high.
+2. `/decide #217`: the climb above 0.15 m with velocity setpoints, its ADR
+   amending ADR-0048. Settle first whether it comes before or after #215,
+   which rewrites the same climb. Opus, Extra.
+3. Build #217, then `/project-review` (it changes the Crazyflie adapter) and
+   Joe's code review before the field-test session. Opus, Extra.
 
-Then #215 (ADR-0125's steps 1 and 2), #30 (the `MoveTo` rule, with ADR-0126's formula), and #205, the launch
-button, which needs Joe's design decisions first (`/decide`).
+## Then, in order
 
-The next field-test session flies the velocity cap for the first time: look
-at the speed on a take-off to 1 m and its landing, and fly it apart from #217
-if possible. Joe's converter run on the recordings (ADR-0121) also waits:
-those of 2026-12-15 are still format version 2.
+4. Joe's converter run on the recordings of 2026-12-15, still format version
+   2 (ADR-0121).
+5. The next field-test session (`/field-session`): the velocity cap's first
+   flight. Look at the speed on a take-off to 1 m and its landing, flown
+   apart from #217 if possible. Opus, high for `/debrief`.
+6. #212: build ADR-0124, the safety layer's rule lists and the shared check,
+   then `/project-review`, and Failsafe low and Failsafe high flown again.
+   Opus, Extra.
+7. #215: build ADR-0125's steps 1 and 2 (earlier if step 2 puts it before
+    #217), then `/project-review`; Failsafe low and high flown in #212's
+    session. Opus, Extra.
+8. `/decide #214`: should a recording name the broken rule? Before #30
+    changes the recording format. Opus, high.
+9. #30: the `MoveTo` rule with ADR-0126's formula, with #210's wording and
+    rename riding along. Opus, Extra.
+10. #216: build ADR-0125's step 3, with #209 riding along (the hover test and
+    failsafe test to one frozen object per state), then `/project-review`,
+    and Hover, Failsafe low and Failsafe high flown. Before Fetch's first
+    flight (Joe, 2026-12-20). Opus, Extra.
+11. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+    before its first state is written. Opus, high.
+12. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+    high.
+
+Later, when their time comes: #204 (replay tests, if Fetch needs them) and
+#211 (steering mode, before it's built).
 
 ## Fetch
 
