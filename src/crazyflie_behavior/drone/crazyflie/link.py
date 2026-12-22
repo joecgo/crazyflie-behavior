@@ -66,7 +66,7 @@ class CrazyflieLink:
             _THRUST_BASE_PARAMETER: ("Thrust base", drone_profile.thrust_base),
             **{name: (label, drone_profile.velocity_cap) for name, label in _VELOCITY_CAP_PARAMETERS.items()},
         }
-        """Each parameter written at connect: its name in the log and its value (ADR-0061, ADR-0126)."""
+        """Each drone profile parameter written at connect: its name in the log and its value (ADR-0061, ADR-0126)."""
         self._is_profile_parameter_confirmed = dict.fromkeys(self._profile_parameters, False)
         """Whether the drone's latest report of each was the value written. Written on cflib's background thread."""
         self._lost_link_message: str | None = None

@@ -68,9 +68,10 @@ class SafetyTuning(TuningGroup):
     max_velocity_uncertainty_limit: float = 0.1
     """Meters per second: that cap."""
     # Move-to mode's pace and flight box (ADR-0123, ADR-0126). Not used yet: `MoveTo` is still refused (#30).
-    move_max_speed: float = make_overridable_field(0.5, lowest=0.1, highest=0.5, unit="m/s")
-    """Meters per second: sets a move's duration. The firmware's velocity cap is what limits its speed, so this is
-    never above it (ADR-0126)."""
+    move_max_average_speed: float = make_overridable_field(0.5, lowest=0.1, highest=0.5, unit="m/s")
+    """Meters per second: a move's distance divided by its duration never exceeds this, so a long move can't be
+    planned over a short time. It says nothing about the speed at any moment inside the move; the firmware's
+    velocity cap limits that, on each axis, and this is never above it (ADR-0126)."""
     flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
     """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054). Each
     x and y range keeps the launch point inside the box; the height range starts above the floor it launches from."""
@@ -413,7 +414,7 @@ class ReplacedRequest:
 
 @dataclass(frozen=True, slots=True)
 class SafetyEvents:
-    """The safety layer's events in one tick, for its recording (glossary: Event; ADR-0087, ADR-0088)."""
+    """The safety layer's events in one tick, for its recording (glossary: Recording event; ADR-0087, ADR-0088)."""
 
     pre_check_failures: tuple[str, ...]
     """Why the safety pre-check failed. Empty when it passed or didn't run, as after the flight end."""

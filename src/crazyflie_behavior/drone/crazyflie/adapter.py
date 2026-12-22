@@ -123,7 +123,7 @@ class CrazyflieAdapter(DroneInterface):
             link_tuning=self._link_tuning,
             drone_profile=self._drone_profile,
         )
-        """The radio link (ADR-0093), with no lost link and no thrust base confirmed yet (ADR-0061)."""
+        """The radio link (ADR-0093), with no lost link, and no thrust base or velocity cap confirmed yet."""
         self._ignored_hover_streak = Streak()
         """Hovers ignored while `may_be_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()

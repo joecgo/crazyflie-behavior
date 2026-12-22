@@ -16,7 +16,8 @@ types are checked by **pyright** in strict mode. Both run in continuous integrat
   - `NamedTuple` for small immutable values (`FoundDrone(uri, description)`)
   - `dataclass` for richer data (state snapshots, configs), always
     `frozen=True, slots=True` ([ADR-0018](decisions/0018-frozen-dataclasses-with-slots.md)).
-    State that changes over time lives in ordinary classes.
+    State that changes over time lives in an ordinary class, which holds it
+    as one frozen object and replaces it ("Patterns to avoid", below).
 - **Modern syntax** (Python 3.12): `list[str]`, `int | None`, not `List[str]`
   or `Optional[int]`.
 
@@ -288,6 +289,20 @@ it was found.
   valid input, handle it before the division and say what it means. Found in
   the fake drone's high-level move, which divided by its duration unchecked
   (Joe, 2026-12-15).
+- **Loose plain values as a class's state.** A status, a flag and a start
+  time kept in fields of their own, each changed on its own line, can
+  disagree, and nothing says which combinations make sense. Keep state in one
+  frozen dataclass, in one field, and replace the whole object when something
+  changes, as take-off and landing does with `_phase`
+  ([ADR-0117](decisions/0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md)).
+  The exception, for now, is a reference to an object that lives as long as
+  the class does, passed in and never reassigned: `self._drone`,
+  `self._safety_layer`, `self._behavior`, `self._recorder`, a tuning group.
+  This is for new classes and for state a
+  change adds or rewrites; older classes move when their code is next
+  rewritten. Found in the tick step's `_behavior_status`,
+  `_has_behavior_ticked` and `_flight_ended_at` (Joe, 2026-12-20,
+  [ADR-0127](decisions/0127-a-class-keeps-its-changing-state-in-one-frozen-object-the-tick-step-included.md)).
 - **Two assignments on one line through a tuple.** `events, self._events =
   tuple(self._events), []` does two separate things in one statement, and
   the reader has to pair each name with its value by position. Write one

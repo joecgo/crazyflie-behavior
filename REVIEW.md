@@ -215,6 +215,11 @@ A review walks only the sections for the paths it touches:
   code that acts on them? Where a rule list would keep the two apart, is it
   one? "Patterns to avoid" in `docs/coding-style.md` says when conditionals
   stay. (My rule, 2026-12-19, ADR-0124)
+- **Q-63.** Does a class gain a plain value (a bool, a number, a time, a status)
+  that a method changes? It belongs in one frozen object the class replaces.
+  Only references to objects that live as long as the class are plain fields,
+  for now. See "Patterns to
+  avoid" in `docs/coding-style.md`. (Joe, 2026-12-20)
 
 Takeaways about recommendations and explanations stay in the mistakes log
 only: they're for me, when I weigh Claude's options.
@@ -318,4 +323,5 @@ packet's file name:
 | 2026-12-13 | `9e69bec` to `70aa283` | [#48](https://github.com/joecgo/crazyflie-behavior/pull/48), closed unmerged | The function names after the UE coding standard. No comments from Joe on the pull request. The fixes and `format_yes_or_no` came after this range |
 | 2026-12-13 | `70aa283` to `a691090` | [#49](https://github.com/joecgo/crazyflie-behavior/pull/49), closed unmerged | The fixes for #48's open findings and the `format_` verb. Closed by Joe's call (2026-12-14) as docstrings and renames only; no comments from Joe. The project review's findings stay open in the pull request's comments |
 | 2026-12-14 | `a691090` to `0657caf` | [#54](https://github.com/joecgo/crazyflie-behavior/pull/54) and [#55](https://github.com/joecgo/crazyflie-behavior/pull/55), closed unmerged | The fixes for pull request #49's 31 findings and for the 25 its fix pass's project review found: docstrings, names and glossary words, and the mock's level-out keeping the vertical speed, with a floor that stops a descent. Pull request #55 adds the mock's 1 cm floor height and the fresh read's docstrings, with one packet for both. Joe approved both (2026-12-14). No comments from Joe. The old words left in `ARCHITECTURE.md` are backlog row 201 |
+| 2026-12-18 to 2026-12-21 | `b945f00` to `8ae4587` | [#74](https://github.com/joecgo/crazyflie-behavior/pull/74), merged (`d887029`) | ADR-0122 (behavior states with a status) and ADR-0123's move-to speed envelope, its math then replaced by ADR-0126 (the firmware's velocity cap). Also the rename to `move_max_average_speed`, ADR-0127 (a class keeps its changing state in one frozen object) with Q-63, and the test that a failed rescue landing exits 1. Joe approved and merged it (2026-12-21) before the project review of `f9a89a2..8ae4587` ran |
 | Next | | none yet | Everything after `0657caf`. Joe finished the line-by-line read of the code during the pull request reviews (2026-12-07). `reviewed` is on GitHub at `0846826`, and the `review-base/*` branches stay so the diffs stay viewable |

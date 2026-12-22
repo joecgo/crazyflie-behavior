@@ -78,22 +78,22 @@ entries go at the top of their section without an ID.
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
 | design | 10 | 35 |
-| safety design | 5 | 27 |
+| safety design | 5 | 28 |
 | recommendation | 9 | 16 |
 | environment | 4 | 11 |
-| communication | 33 | 94 |
+| communication | 33 | 95 |
 | testing | 5 | 57 |
 | process | 14 | 53 |
-| **Total** | **80** | **293** |
+| **Total** | **80** | **295** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
 | Pattern | Entries |
 |---|---|
-| said-without-checking | 93 |
+| said-without-checking | 94 |
 | how-I-work | 55 |
 | weak-test | 47 |
-| records-ahead-of-code | 39 |
+| records-ahead-of-code | 40 |
 | vocabulary | 26 |
 | safety-judgment | 22 |
 | recommendation | 21 |
@@ -120,6 +120,8 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
+| M-451 | 2026-12-20 | ADR-0126 gave x and y's speed rule for up and down too | safety design | said-without-checking | REVIEW.md Q-02, which caught it |
 | M-450 | 2026-12-20 | The move duration math missed that a replaced move first swings the wrong way | design | safety-judgment | the picker is removed |
 | M-449 | 2026-12-19 | The estimate reset's in-flight check could go without a test failing | testing | weak-test | the test's flying case now reads the floor, so only the in-flight check can refuse it; bug-planted |
 | M-448 | 2026-12-18 | Said removing the duration math's halving fallback changes no move's duration | recommendation | said-without-checking | none needed any more: the duration math, its fallback and its test were removed (ADR-0126, 2026-12-20) |
@@ -734,6 +736,24 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-452, 2026-12-20: Two velocity cap docstrings promised more than the code and the firmware do
+
+- **What happened:** `move_max_speed`'s docstring said it's never above the velocity cap, but the two were separate 0.5s with nothing between them. `velocity_cap`'s said the firmware keeps a move's speed under the cap plus 10%, though ADR-0126 says it limits only the speed asked for, on each axis.
+- **Caught at:** the project review of pull request #74's new commits (Q-47, Q-50), 2026-12-20.
+- **Kind:** communication.
+- **Pattern:** records-ahead-of-code.
+- **Guard:** `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second.
+- **Takeaway:** a docstring that says "never" names something that makes it true, or gets a test.
+
+### M-451, 2026-12-20: ADR-0126 gave x and y's speed rule for up and down too
+
+- **What happened:** ADR-0126 said the firmware asks for 2 times the position error on all three axes. Up and down it also adds an integral, and its cap never goes under 0.5 m/s. The facts register row gave the gains for x and y only, and left out the 0.5. Both are in the lines that row cites. So the ADR's accepted risks missed the extra overshoot and the faster arrival from 2 m. The cap hadn't flown.
+- **Caught at:** the project review of pull request #74's new commits (Q-01, Q-02), 2026-12-20.
+- **Kind:** safety design.
+- **Pattern:** said-without-checking.
+- **Guard:** REVIEW.md Q-02, which caught it.
+- **Takeaway:** a claim about every axis is checked for each axis.
 
 ### M-450, 2026-12-20: The move duration math missed that a replaced move first swings the wrong way
 

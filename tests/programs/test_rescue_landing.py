@@ -101,6 +101,37 @@ def test_a_rescue_that_fails_exits_with_1_though_the_program_itself_ran_fine(
     assert "Rescue landing failed: the drone still reports flying" in the_log_file_text(tmp_path / "logs")
 
 
+class IgnoresFirstLandMockAdapter(MockAdapterWithDefaults):
+    """A mock drone that ignores the rescue's land request and obeys the flight end's."""
+
+    def land(self) -> None:
+        if "land (ignored)" in self.command_log:
+            super().land()
+        else:
+            self.command_log.append("land (ignored)")
+
+
+def test_a_failed_rescue_exits_with_1_though_the_flight_end_then_lands_the_drone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    """The run ends without an error, so only the rescue's failed status gives the 1 (ADR-0122)."""
+    monkeypatch.chdir(tmp_path)
+
+    def make_drone(
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+    ) -> DroneInterface:
+        return IgnoresFirstLandMockAdapter(clock, take_over_flight=take_over_flight)
+
+    monkeypatch.setattr(rescue_landing_program, "make_drone", make_drone)
+
+    exit_code = main([], clock=sim_clock)
+
+    assert exit_code == 1
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert "Rescue landing failed: the drone still reports flying" in log_text
+    assert "after the flight end" not in log_text  # the tick step's time limit didn't raise
+
+
 class StopRequestWhileLandingMockAdapter(MockAdapterWithDefaults):
     """A mock drone that sends the interrupt signal once, on its third tick: the rescue's landing has started."""
 

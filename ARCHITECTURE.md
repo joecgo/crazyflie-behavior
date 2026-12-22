@@ -129,7 +129,6 @@ layer, then the drone, then the shared values.
 | `drone/fake_drone.py` | `geometry` **[fitness]** |
 | `drone/mock_adapter.py` | the same four rows, `drone.fake_drone`, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118), and `adapter_tuning.py` for the numbers it mimics. **[fitness]** |
 | `safety/safety_layer.py` | `safety.requests`, `snapshot`, `drone.interface`, `tuning` |
-| `safety/move_envelope.py` | `geometry` |
 | `behaviors/` | `safety.requests`, `snapshot`, `geometry`, `tuning`, other behaviors; never `take_off_and_landing_events` (ADR-0121) **[fitness]** |
 | `recording/` | `snapshot`, `geometry`, `safety`, `take_off_and_landing_events` (ADR-0121) |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
