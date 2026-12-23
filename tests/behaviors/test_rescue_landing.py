@@ -75,7 +75,7 @@ def test_it_succeeds_once_the_drone_no_longer_reports_flying(caplog: pytest.LogC
     assert "Done." in caplog.text
 
 
-def test_a_refused_landing_ends_it_with_an_error_naming_the_reason(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_refused_landing_ends_it_with_an_error_naming_the_message(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="the flight is over")
     rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 

@@ -169,9 +169,9 @@ _OTHER_FLIGHT_RULES: tuple[_Rule, ...] = (_require_touchdown_confirmed,)
 """Every other flight's log is decided by these."""
 
 
-def _get_broken_rule_reasons(rules: tuple[_Rule, ...], log: _FlightLog) -> list[str]:
-    reasons = [rule(log) for rule in rules]
-    return [reason for reason in reasons if reason is not None]
+def _get_broken_rule_messages(rules: tuple[_Rule, ...], log: _FlightLog) -> list[str]:
+    messages = [rule(log) for rule in rules]
+    return [message for message in messages if message is not None]
 
 
 def _format_flight_log(log: _FlightLog) -> str:
@@ -190,10 +190,10 @@ def _format_flight_log(log: _FlightLog) -> str:
 def check_log_file(log_path: Path) -> tuple[str, int]:
     """The one line to print, and the exit code: 0 go on, 1 wait."""
     log = _read_flight_log(log_path)
-    reasons = _get_broken_rule_reasons(_HOVER_RULES if log.is_hover else _OTHER_FLIGHT_RULES, log)
-    if reasons:
-        return f"{log_path.name}: {_format_flight_log(log)}. wait: {', '.join(reasons)}", 1
-    warnings = [f", warning: {warning}" for warning in _get_broken_rule_reasons(_HOVER_WARNING_RULES, log)]
+    messages = _get_broken_rule_messages(_HOVER_RULES if log.is_hover else _OTHER_FLIGHT_RULES, log)
+    if messages:
+        return f"{log_path.name}: {_format_flight_log(log)}. wait: {', '.join(messages)}", 1
+    warnings = [f", warning: {warning}" for warning in _get_broken_rule_messages(_HOVER_WARNING_RULES, log)]
     return f"{log_path.name}: {_format_flight_log(log)}. go on{''.join(warnings)}", 0
 
 

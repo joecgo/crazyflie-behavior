@@ -144,6 +144,12 @@ def command_request_types(alias: object = CommandRequest) -> set[type]:
     return classes
 
 
+# TODO: remove with the format version that records a verdict's message as `message` (#30, ADR-0131).
+VERDICT_KEYS_UNTIL_30 = {"reason": "message"}
+"""The one key that isn't its field's name: a verdict's message is recorded as `reason` until backlog #30's format
+version renames it (ADR-0131)."""
+
+
 def keys_that_arent_field_names(record: object, encoded: object, where: str) -> list[str]:
     """Where a record's JSON keys, but `kind` and `type`, aren't its field names, through every record inside it.
 
@@ -152,6 +158,8 @@ def keys_that_arent_field_names(record: object, encoded: object, where: str) -> 
         assert isinstance(encoded, dict), where
         encoded_fields = typing.cast(dict[str, object], encoded)
         names = {field.name for field in dataclasses.fields(record)} - {"kind", "type"}
+        if isinstance(record, Verdict):
+            encoded_fields = {VERDICT_KEYS_UNTIL_30.get(key, key): value for key, value in encoded_fields.items()}
         keys = set(encoded_fields) - {"kind", "type"}
         problems = [] if keys == names else [f"{where}: keys {sorted(keys)}, fields {sorted(names)}"]
         for name in sorted(names & keys):

@@ -157,11 +157,11 @@ class FailsafeTest(Behavior):
         """Make a command request; returns whether it was approved. A refused one ends the test."""
         verdict = ask_safety_layer(command_request)
         if not verdict.is_approved:
-            self._fail(f"{command_request} was refused: {verdict.reason}", now)
+            self._fail(f"{command_request} was refused: {verdict.message}", now)
         return verdict.is_approved
 
-    def _fail(self, reason: str, now: float) -> None:
-        logger.error("Failsafe test failed: %s", reason)
+    def _fail(self, message: str, now: float) -> None:
+        logger.error("Failsafe test failed: %s", message)
         self._start_step(_Step.DONE, now)
 
     def _start_step(self, step: _Step, now: float) -> None:

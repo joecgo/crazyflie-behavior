@@ -115,19 +115,19 @@ class Verdict:
     """
 
     is_approved: bool
-    reason: str
-    """Why the request was refused. Empty when approved."""
+    message: str
+    """Why the request was refused, for a person to read. Empty when approved."""
 
     def __post_init__(self) -> None:
-        if not self.is_approved and not self.reason:
-            raise ValueError("A refused verdict needs a reason")
-        if self.is_approved and self.reason:
-            raise ValueError(f"An approved verdict has no reason: {self.reason}")
+        if not self.is_approved and not self.message:
+            raise ValueError("A refused verdict needs a message")
+        if self.is_approved and self.message:
+            raise ValueError(f"An approved verdict has no message: {self.message}")
 
     @classmethod
     def approved(cls) -> "Verdict":
-        return cls(is_approved=True, reason="")
+        return cls(is_approved=True, message="")
 
     @classmethod
-    def refused(cls, reason: str) -> "Verdict":
-        return cls(is_approved=False, reason=reason)
+    def refused(cls, message: str) -> "Verdict":
+        return cls(is_approved=False, message=message)

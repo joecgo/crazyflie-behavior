@@ -24,18 +24,18 @@ def test_a_tone_pitch_people_cant_hear_is_a_bug(pitch: float) -> None:
         Tone(pitch)
 
 
-def test_an_approved_verdict_has_no_reason() -> None:
-    assert Verdict.approved() == Verdict(is_approved=True, reason="")
+def test_an_approved_verdict_has_no_message() -> None:
+    assert Verdict.approved() == Verdict(is_approved=True, message="")
 
 
 def test_a_refused_verdict_says_why() -> None:
     verdict = Verdict.refused("the drone isn't armed")
 
     assert not verdict.is_approved
-    assert verdict.reason == "the drone isn't armed"
+    assert verdict.message == "the drone isn't armed"
 
 
-@pytest.mark.parametrize(("is_approved", "reason"), [(False, ""), (True, "the drone isn't armed")])
-def test_a_refusal_without_a_reason_or_an_approval_with_one_is_a_bug(is_approved: bool, reason: str) -> None:
-    with pytest.raises(ValueError, match="reason"):
-        Verdict(is_approved=is_approved, reason=reason)
+@pytest.mark.parametrize(("is_approved", "message"), [(False, ""), (True, "the drone isn't armed")])
+def test_a_refusal_without_a_message_or_an_approval_with_one_is_a_bug(is_approved: bool, message: str) -> None:
+    with pytest.raises(ValueError, match="message"):
+        Verdict(is_approved=is_approved, message=message)

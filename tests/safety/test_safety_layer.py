@@ -258,7 +258,7 @@ def test_after_the_failsafe_buzzer_requests_are_refused_too() -> None:
     verdict = safety_layer.request(Chirp())
     safety_layer.send()
 
-    assert verdict.reason == "the flight is over: the safety pre-check failed"
+    assert verdict.message == "the flight is over: the safety pre-check failed"
     assert drone.commands == ["land"]
 
 
@@ -330,7 +330,7 @@ def test_after_the_failsafe_the_flight_never_resumes() -> None:
     safety_layer.send()
 
     assert not behaviors_may_run
-    assert verdict.reason == "the flight is over: the safety pre-check failed"
+    assert verdict.message == "the flight is over: the safety pre-check failed"
     assert drone.command_log == ["land"]  # the failsafe's landing, sent once
 
 
@@ -355,7 +355,7 @@ def test_a_flight_end_lands_once_skips_behaviors_and_refuses_every_later_request
     safety_layer.send()
 
     assert not behaviors_may_run
-    assert verdict.reason == f"the flight is over: {flight_end_reason.value}"
+    assert verdict.message == f"the flight is over: {flight_end_reason.value}"
     assert drone.command_log == ["land"]
     assert safety_layer.flight_end_reason is flight_end_reason
 
@@ -466,8 +466,8 @@ def test_a_tick_with_a_passing_pre_check_and_one_request_per_slot_has_no_events(
     assert safety_layer.events_this_tick == NO_EVENTS
 
 
-def test_a_failed_pre_checks_reasons_are_events_on_its_tick_only() -> None:
-    """After the flight end the pre-check doesn't run, so it has no reasons either."""
+def test_a_failed_pre_checks_messages_are_events_on_its_tick_only() -> None:
+    """After the flight end the pre-check doesn't run, so it has no messages either."""
     safety_layer = safety_layer_with_defaults(CallNotingDrone())
 
     safety_layer.pre_check(snapshot(FLYING, position_age=1.0, battery_voltage=3.1))

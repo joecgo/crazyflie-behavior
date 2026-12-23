@@ -541,8 +541,10 @@ def test_the_log_says_when_the_stop_request_was_passed_on_and_why_the_loop_stopp
     stopping_tick_step.loop = stopping_loop
     stopping_loop.run()
 
-    reasons = [m for m in messages(caplog, logging.INFO) if "tick loop stopping" in m or m.startswith("Stop request")]
-    assert reasons == [
+    stop_messages = [
+        m for m in messages(caplog, logging.INFO) if "tick loop stopping" in m or m.startswith("Stop request")
+    ]
+    assert stop_messages == [
         "Tick step done: tick loop stopping (ticks run: 1)",
         "Stop request: passed to the tick step (ticks run: 2)",
         "Tick step done: tick loop stopping (ticks run: 3)",

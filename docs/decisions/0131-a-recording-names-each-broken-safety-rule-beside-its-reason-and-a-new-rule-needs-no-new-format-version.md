@@ -1,6 +1,6 @@
 # 0131: A recording names each broken safety rule beside its reason, and a new rule needs no new format version
 
-- **Status:** Accepted, not built. Amends [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md) (how the failsafe program judges its pass), [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (what a recording keeps of a failed safety pre-check), [ADR-0089](0089-a-golden-file-of-the-current-format-version-makes-a-format-change-fail-the-tests-until-the-version-goes-up.md) (the golden file doesn't hold every safety rule) and [ADR-0124](0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md) (a rule gives its name with the reason).
+- **Status:** Accepted, not built. Amended 2026-12-23: the sentence is a *message*, recorded under `message`, by the coding style's reason-or-message rule. Amends [ADR-0041](0041-failsafe-tests-inject-a-fault-into-the-pre-check.md) (how the failsafe program judges its pass), [ADR-0087](0087-a-recordings-first-version-strings-for-non-finite-floats-no-adapter-events-and-a-last-line.md) (what a recording keeps of a failed safety pre-check), [ADR-0089](0089-a-golden-file-of-the-current-format-version-makes-a-format-change-fail-the-tests-until-the-version-goes-up.md) (the golden file doesn't hold every safety rule) and [ADR-0124](0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md) (a rule gives its name with the reason).
 - **Date:** 2026-12-22
 - **Origin:** AI recommendation accepted, for every part (backlog #214, closed, through `/decide`). That a refusal should say more than a sentence was mine (ADR-0128).
 
@@ -33,7 +33,7 @@ ADR-0128 already gives a refusal its rule in code.
 be reworded without breaking anything that reads recordings.
 
 - **In the recording,** each pre-check failure is
-  `{"rule": "low_battery", "reason": "battery at 3.00 V (land below 3.20 V)"}`,
+  `{"rule": "low_battery", "message": "battery at 3.00 V (land below 3.20 V)"}`,
   and a refused verdict gains the same `rule`. A refusal still gives only the
   first broken rule.
 - **A name says what's wrong,** such as `not_armed`, not what's required: a
@@ -42,7 +42,7 @@ be reworded without breaking anything that reads recordings.
   a behavior may import, so ADR-0128's refusals use it too. It also names the
   refusals from outside the rule lists, such as "the flight is over". Working
   name: `SafetyRule`.
-- **A rule's function returns its name with the reason,** so the two always
+- **A rule's function returns its name with the message,** so the two always
   agree. Six of them hand a missing value to the rule that requires it. In a
   run, the pre-check or an earlier rule catches that first. But with the names
   kept in the lists, a replay that runs `judge` by itself would get `not_armed`

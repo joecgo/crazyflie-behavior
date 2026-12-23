@@ -12,7 +12,7 @@ from crazyflie_behavior.tuning import make_overridable_field
 
 
 @pytest.mark.parametrize(
-    ("arguments", "reason"),
+    ("arguments", "message"),
     [
         (["hover_test.take_off_height"], "expected GROUP.NAME=VALUE"),
         (["take_off_height=0.8"], "expected GROUP.NAME=VALUE"),
@@ -27,8 +27,8 @@ from crazyflie_behavior.tuning import make_overridable_field
     ],
     ids=["no value", "no group", "unknown group", "unknown value", "no override range", "not a number", "set twice"],
 )
-def test_a_set_argument_is_refused_with_its_reason(arguments: list[str], reason: str) -> None:
-    with pytest.raises(ValueError, match=re.escape(reason)):
+def test_a_set_argument_is_refused_with_its_message(arguments: list[str], message: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(message)):
         build_flight_tuning(SharedTuning(), (HOVER_TEST_TUNING,), arguments)
 
 

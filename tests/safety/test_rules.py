@@ -203,13 +203,13 @@ def test_every_failure_is_reported_not_just_the_first() -> None:
 
 def test_arming_is_approved_on_the_floor_only() -> None:
     assert judge(Arm(), snapshot(ON_THE_FLOOR), SAFETY_TUNING, READING_LIMITS).is_approved
-    assert judge(Arm(), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).reason == "the drone is already flying"
+    assert judge(Arm(), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).message == "the drone is already flying"
 
 
 def test_taking_off_needs_an_armed_drone_on_the_floor() -> None:
     assert judge(TakeOff(0.5), snapshot(ARMED), SAFETY_TUNING, READING_LIMITS).is_approved
-    assert judge(TakeOff(0.5), snapshot(ON_THE_FLOOR), SAFETY_TUNING, READING_LIMITS).reason == "the drone isn't armed"
-    assert judge(TakeOff(0.5), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).reason == "the drone is already flying"
+    assert judge(TakeOff(0.5), snapshot(ON_THE_FLOOR), SAFETY_TUNING, READING_LIMITS).message == "the drone isn't armed"
+    assert judge(TakeOff(0.5), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).message == "the drone is already flying"
 
 
 def test_a_take_off_is_approved_at_the_take_off_voltage_and_refused_below_it() -> None:
@@ -224,7 +224,7 @@ def test_a_take_off_is_approved_at_the_take_off_voltage_and_refused_below_it() -
         snapshot(ARMED, battery_voltage=SAFETY_TUNING.take_off_battery_voltage - 0.01),
         SAFETY_TUNING,
         READING_LIMITS,
-    ).reason == ("battery at 3.61 V (take off from 3.62 V)")
+    ).message == ("battery at 3.61 V (take off from 3.62 V)")
 
 
 def test_a_take_off_is_judged_on_the_latest_battery_reading_alone() -> None:
@@ -238,7 +238,7 @@ def test_a_take_off_is_judged_on_the_latest_battery_reading_alone() -> None:
 
     assert judge(TakeOff(0.5), after_a_low_one, SAFETY_TUNING, READING_LIMITS).is_approved
     assert (
-        judge(TakeOff(0.5), after_a_high_one, SAFETY_TUNING, READING_LIMITS).reason
+        judge(TakeOff(0.5), after_a_high_one, SAFETY_TUNING, READING_LIMITS).message
         == "battery at 3.61 V (take off from 3.62 V)"
     )
 
@@ -246,12 +246,12 @@ def test_a_take_off_is_judged_on_the_latest_battery_reading_alone() -> None:
 def test_a_take_off_is_refused_without_a_battery_voltage() -> None:
     no_battery = replace(snapshot(ARMED), battery_voltage=None)
 
-    assert judge(TakeOff(0.5), no_battery, SAFETY_TUNING, READING_LIMITS).reason == "no battery voltage yet"
+    assert judge(TakeOff(0.5), no_battery, SAFETY_TUNING, READING_LIMITS).message == "no battery voltage yet"
 
 
 @pytest.mark.parametrize("voltage", [math.nan, math.inf])
 def test_a_take_off_is_refused_on_a_battery_voltage_that_isnt_finite(voltage: float) -> None:
-    assert judge(TakeOff(0.5), snapshot(ARMED, battery_voltage=voltage), SAFETY_TUNING, READING_LIMITS).reason == (
+    assert judge(TakeOff(0.5), snapshot(ARMED, battery_voltage=voltage), SAFETY_TUNING, READING_LIMITS).message == (
         f"battery voltage isn't finite: {voltage} V"
     )
 
@@ -279,16 +279,16 @@ def test_hovering_and_landing_are_approved_whatever_the_drone_status_says(
 
 
 @pytest.mark.parametrize(
-    ("command_request", "reason"),
+    ("command_request", "message"),
     [
         (SetVelocity(Vector3(0.1, 0.0, 0.0)), "steering mode waits for its speed envelope (backlog #211)"),
         (MoveTo(Vector3(1.0, 0.0, 0.5), 2.0), "move-to mode waits for its speed envelope (backlog #30)"),
     ],
 )
 def test_velocity_and_move_to_requests_are_refused_until_their_speed_envelopes_exist(
-    command_request: CommandRequest, reason: str
+    command_request: CommandRequest, message: str
 ) -> None:
-    assert judge(command_request, snapshot(FLYING), SAFETY_TUNING, READING_LIMITS) == Verdict.refused(reason)
+    assert judge(command_request, snapshot(FLYING), SAFETY_TUNING, READING_LIMITS) == Verdict.refused(message)
 
 
 @pytest.mark.parametrize(
@@ -488,7 +488,7 @@ def test_a_take_off_is_refused_unless_the_down_range_reads_the_floor() -> None:
     for refused in (above_the_floor, no_distance, not_finite, missing):
         verdict = judge(TakeOff(1.0), refused, SAFETY_TUNING, READING_LIMITS)
         assert not verdict.is_approved
-        assert "doesn't read the floor" in verdict.reason
+        assert "doesn't read the floor" in verdict.message
 
 
 def test_with_flow_a_take_off_is_refused_when_the_estimate_moves() -> None:
@@ -502,7 +502,7 @@ def test_with_flow_a_take_off_is_refused_when_the_estimate_moves() -> None:
     ).is_approved
     verdict = judge(TakeOff(1.0), with_estimate(snapshot(ARMED), velocity=moving), SAFETY_TUNING, READING_LIMITS)
     assert not verdict.is_approved
-    assert "moving" in verdict.reason
+    assert "moving" in verdict.message
 
 
 def test_with_flow_a_take_off_is_refused_away_from_the_reset_point() -> None:
@@ -515,7 +515,7 @@ def test_with_flow_a_take_off_is_refused_away_from_the_reset_point() -> None:
     for past_it in (Vector3(limit + 0.01, 0.0, 0.0), Vector3(0.0, limit + 0.01, 0.0)):
         verdict = judge(TakeOff(1.0), with_estimate(snapshot(ARMED), position=past_it), SAFETY_TUNING, READING_LIMITS)
         assert not verdict.is_approved
-        assert "reset point" in verdict.reason
+        assert "reset point" in verdict.message
 
 
 def test_without_flow_a_take_off_goes_ahead_whatever_the_estimate() -> None:

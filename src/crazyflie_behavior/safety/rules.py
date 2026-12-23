@@ -101,13 +101,13 @@ class _Limits(NamedTuple):
 type _Rule = Callable[[Snapshot, _Limits], str | None]
 
 
-def _get_unusable_reason(
+def _get_unusable_message(
     name: str, stamped: Stamped[TelemetryValue] | None, snapshot: Snapshot, stale_after: float, *, unit: str = ""
 ) -> str | None:
     """Why no rule can decide on this value: it's missing, stale or not finite (ADR-0110). None if it's usable."""
     if is_usable(stamped, snapshot.time, stale_after):
         return None
-    # `is_usable` has decided: every path from here returns a reason. A drone status is always finite, so it never
+    # `is_usable` has decided: every path from here returns a message. A drone status is always finite, so it never
     # gets to the `match`; pyright wants its case.
     if stamped is None:
         return f"no {name} yet"
@@ -123,7 +123,7 @@ def _get_unusable_reason(
 
 
 def _require_position_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
-    return _get_unusable_reason(
+    return _get_unusable_message(
         "position estimate", snapshot.position_estimate, snapshot, limits.reading.stale_after, unit="m"
     )
 
@@ -131,30 +131,30 @@ def _require_position_estimate(snapshot: Snapshot, limits: _Limits) -> str | Non
 def _require_velocity_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
     """For a take-off only: the safety pre-check doesn't check the velocity estimate, which can go stale while the
     position estimate stays fresh (ADR-0101)."""
-    return _get_unusable_reason(
+    return _get_unusable_message(
         "velocity estimate", snapshot.velocity_estimate, snapshot, limits.reading.stale_after, unit="m/s"
     )
 
 
 def _require_velocity_uncertainty(snapshot: Snapshot, limits: _Limits) -> str | None:
     """Not finite counts as missing (ADR-0110). A take-off would otherwise read +inf as no flow, and -inf as flow."""
-    return _get_unusable_reason(
+    return _get_unusable_message(
         "velocity uncertainty", snapshot.velocity_uncertainty, snapshot, limits.reading.stale_after, unit="m/s"
     )
 
 
 def _require_down_range(snapshot: Snapshot, limits: _Limits) -> str | None:
-    return _get_unusable_reason(
+    return _get_unusable_message(
         "down range", snapshot.range_readings.down, snapshot, limits.reading.stale_after, unit="m"
     )
 
 
 def _require_drone_status(snapshot: Snapshot, limits: _Limits) -> str | None:
-    return _get_unusable_reason("drone status", snapshot.drone_status, snapshot, limits.reading.stale_after)
+    return _get_unusable_message("drone status", snapshot.drone_status, snapshot, limits.reading.stale_after)
 
 
 def _require_battery_voltage(snapshot: Snapshot, limits: _Limits) -> str | None:
-    return _get_unusable_reason(
+    return _get_unusable_message(
         "battery voltage", snapshot.battery_voltage, snapshot, limits.safety.battery_stale_after, unit="V"
     )
 
@@ -323,7 +323,7 @@ _IN_FLIGHT_PRE_CHECK_RULES: tuple[_Rule, ...] = (
 )
 """Added in flight, outside the initial climb."""
 
-# A request is refused with the first rule the snapshot breaks, so the order here decides the reason, never whether
+# A request is refused with the first rule the snapshot breaks, so the order here decides the message, never whether
 # it's refused.
 
 _ARM_RULES: tuple[_Rule, ...] = (_require_not_flying,)
@@ -346,10 +346,10 @@ _RESET_ESTIMATE_RULES: tuple[_Rule, ...] = (
 )
 
 
-def _get_broken_rule_reasons(rules: tuple[_Rule, ...], snapshot: Snapshot, limits: _Limits) -> list[str]:
+def _get_broken_rule_messages(rules: tuple[_Rule, ...], snapshot: Snapshot, limits: _Limits) -> list[str]:
     """Why each broken rule is broken, in the list's order."""
-    reasons = [rule(snapshot, limits) for rule in rules]
-    return [reason for reason in reasons if reason is not None]
+    messages = [rule(snapshot, limits) for rule in rules]
+    return [message for message in messages if message is not None]
 
 
 def get_safety_pre_check_failures(snapshot: Snapshot, safety: SafetyTuning, reading_limits: ReadingLimits) -> list[str]:
@@ -363,7 +363,7 @@ def get_safety_pre_check_failures(snapshot: Snapshot, safety: SafetyTuning, read
     # The initial climb checks the flow itself, at its end (ADR-0054, ADR-0060, ADR-0077).
     if snapshot.may_be_flying and not snapshot.is_in_initial_climb:
         rules = _PRE_CHECK_RULES + _IN_FLIGHT_PRE_CHECK_RULES
-    return _get_broken_rule_reasons(rules, snapshot, _Limits(safety, reading_limits))
+    return _get_broken_rule_messages(rules, snapshot, _Limits(safety, reading_limits))
 
 
 def judge(
@@ -397,5 +397,5 @@ def judge(
             rules = _TAKE_OFF_RULES
         case ResetEstimate():
             rules = _RESET_ESTIMATE_RULES
-    reasons = _get_broken_rule_reasons(rules, snapshot, _Limits(safety, reading_limits))
-    return Verdict.refused(reasons[0]) if reasons else Verdict.approved()
+    messages = _get_broken_rule_messages(rules, snapshot, _Limits(safety, reading_limits))
+    return Verdict.refused(messages[0]) if messages else Verdict.approved()
