@@ -163,7 +163,7 @@ def test_once_failed_it_stays_failed_and_asks_for_nothing() -> None:
 # --- Failures (ADR-0033: it stops at its first refused request) -------------------------
 
 
-def test_a_refused_request_ends_the_test_with_an_error_naming_the_reason(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_refused_request_ends_the_test_with_an_error_naming_the_message(caplog: pytest.LogCaptureFixture) -> None:
     safety_layer = SafetyLayerStandIn(refuse_with="the drone is already flying")
 
     with caplog.at_level(logging.ERROR):

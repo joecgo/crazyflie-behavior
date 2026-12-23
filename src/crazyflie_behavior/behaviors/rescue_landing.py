@@ -48,7 +48,7 @@ class RescueLanding(Behavior):
         if self._landing_requested_at is None:
             verdict = ask_safety_layer(Land())
             if not verdict.is_approved:
-                logger.error("Rescue landing failed: Land() was refused: %s", verdict.reason)
+                logger.error("Rescue landing failed: Land() was refused: %s", verdict.message)
                 return BehaviorStatus.FAILED
             logger.info("Rescue landing: landing")
             self._landing_requested_at = now

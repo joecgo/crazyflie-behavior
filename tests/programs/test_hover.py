@@ -288,18 +288,18 @@ def test_an_error_after_a_full_hover_still_exits_with_1(
 
 
 @pytest.mark.parametrize(
-    ("hover_duration", "reason"),
+    ("hover_duration", "message"),
     [("-1", "must be 0 s or more: -1"), ("nan", "must be finite: nan"), ("inf", "must be finite: inf")],
     ids=["negative", "nan", "endless"],
 )
 def test_a_hover_duration_that_is_negative_or_endless_is_refused(
-    hover_duration: str, reason: str, capsys: pytest.CaptureFixture[str]
+    hover_duration: str, message: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with pytest.raises(SystemExit) as stopped:
         main(["--set", f"hover_test.hover_duration={hover_duration}"])
 
     assert stopped.value.code == 2  # argparse's exit code for a usage error
-    assert f"--set: hover_test.hover_duration {reason}" in capsys.readouterr().err
+    assert f"--set: hover_test.hover_duration {message}" in capsys.readouterr().err
 
 
 def test_the_hover_program_runs_as_a_program(tmp_path: Path) -> None:
@@ -358,12 +358,12 @@ def test_a_set_take_off_height_reaches_the_hover_test_and_the_log(
 
 
 @pytest.mark.parametrize(
-    ("take_off_height", "reason"),
+    ("take_off_height", "message"),
     [("0.3", "must be 0.4-1 m: 0.3"), ("1.1", "must be 0.4-1 m: 1.1"), ("nan", "must be finite: nan")],
     ids=["too low", "too high", "nan"],
 )
 def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
-    take_off_height: str, reason: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    take_off_height: str, message: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     drones_made: list[bool] = []
 
@@ -379,7 +379,7 @@ def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
         main(["--crazyflie", "--set", f"hover_test.take_off_height={take_off_height}"])
 
     assert stopped.value.code == 2
-    assert f"--set: hover_test.take_off_height {reason}" in capsys.readouterr().err
+    assert f"--set: hover_test.take_off_height {message}" in capsys.readouterr().err
     assert drones_made == []
 
 

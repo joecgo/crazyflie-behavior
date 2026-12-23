@@ -426,9 +426,10 @@ def decode_request(value: object) -> CommandRequest:
 
 def _encode_request_and_verdict(answered: RequestAndVerdict) -> Json:
     verdict = answered.verdict
+    # TODO: the file says "reason" until the next format version renames it to "message" (#30, ADR-0131).
     return {
         "request": encode_request(answered.request),
-        "verdict": {"is_approved": verdict.is_approved, "reason": verdict.reason},
+        "verdict": {"is_approved": verdict.is_approved, "reason": verdict.message},
     }
 
 

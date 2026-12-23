@@ -457,12 +457,12 @@ def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog
     )  # landed, and the chirp after landing not yet due
     flight.run(until=after_landing)
 
-    flight.safety_layer = SafetyLayerStandIn(refuse_with="made-up reason")
+    flight.safety_layer = SafetyLayerStandIn(refuse_with="made-up message")
     flight.run(start=after_landing + TICK, until=60.0)
 
     assert flight.done_at is not None
     assert flight.behavior_status is BehaviorStatus.FAILED
-    assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up reason"]
+    assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up message"]
 
 
 def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
@@ -501,12 +501,12 @@ def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_inst
 
 
 def test_a_refused_chirp_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
-    safety_layer = SafetyLayerStandIn(refuse_with="made-up reason")
+    safety_layer = SafetyLayerStandIn(refuse_with="made-up message")
 
     status = HoverTest(HOVER_TEST_TUNING, should_chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
     assert status is BehaviorStatus.FAILED
-    assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up reason"]
+    assert errors_in(caplog) == ["Hover test failed: Chirp() was refused: made-up message"]
 
 
 def test_without_chirps_it_never_asks_for_the_buzzer() -> None:

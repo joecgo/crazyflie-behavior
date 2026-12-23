@@ -378,12 +378,12 @@ class HoverTest(Behavior):
         """Make a command request; returns whether it was approved. A refused one ends the hover test."""
         verdict = ask_safety_layer(command_request)
         if not verdict.is_approved:
-            self._fail(f"{command_request} was refused: {verdict.reason}")
+            self._fail(f"{command_request} was refused: {verdict.message}")
         return verdict.is_approved
 
-    def _fail(self, reason: str) -> None:
-        self._log_failure(reason)
+    def _fail(self, message: str) -> None:
+        self._log_failure(message)
         self._state = _Done(has_failed=True)
 
-    def _log_failure(self, reason: str) -> None:
-        logger.error("Hover test failed: %s", reason)
+    def _log_failure(self, message: str) -> None:
+        logger.error("Hover test failed: %s", message)

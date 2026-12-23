@@ -134,7 +134,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
     assert not recorder.is_recording
 
 
-def test_a_refused_request_is_recorded_with_its_reason(tmp_path: Path) -> None:
+def test_a_refused_request_is_recorded_with_its_message(tmp_path: Path) -> None:
     path = tmp_path / "run.jsonl"
     recorder = started_recorder(path)
 

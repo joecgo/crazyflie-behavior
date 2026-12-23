@@ -63,6 +63,17 @@ durations, and commands that have no snapshot.
   `available_drones`, not `found` or `result`; `position_estimate`, not
   `latest`. Local variables too: a short function is still read by someone
   who doesn't know what was fetched two lines up.
+- **Reason, rule, or message.** A *reason* or *rule* is a
+  machine-comparable value, such as an enum, code or ID, that says why
+  something happened or which constraint fired: `FlightEndReason.STOP_REQUEST`,
+  or `SafetyRule.LOW_BATTERY` (not built yet, backlog #30). A *message* is
+  text that tells a person what happened, such as a refused verdict's
+  "the drone isn't armed". A value or function that holds or returns text
+  is named for a message (or *detail* for developer-only context), and code
+  doesn't branch on a message's text. A log or JSON key at a boundary
+  follows this rule too: name the key `message`, or record the code under
+  `reason` beside the `message`. One exception until backlog #30's format
+  version: a recorded verdict's message is still under `reason`.
 - **A function does one thing, and its name says what.** A function that
   does two things is split, each part named for its own. A query such as
   `take_snapshot` or `is_flying` returns an answer and changes nothing. A

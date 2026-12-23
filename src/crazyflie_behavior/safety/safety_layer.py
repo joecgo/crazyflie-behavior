@@ -133,7 +133,6 @@ class SafetyLayer:
         self._buzzer_slot = _CommandSlot[BuzzerRequest]("buzzer")
         self._is_estimate_reset_requested = False
         """An approved estimate reset waits for the end of the tick. It has no slot (ADR-0054)."""
-        self._pre_check_has_failed = False
         self._flight_end_reason: FlightEndReason | None = None
         self._pre_check_failures: tuple[str, ...] = ()
         self._replaced_requests: list[ReplacedRequest] = []
@@ -146,7 +145,7 @@ class SafetyLayer:
     @property
     def pre_check_has_failed(self) -> bool:
         """Whether the safety pre-check has failed. Only the pre-check sets it, so a stop request never counts."""
-        return self._pre_check_has_failed
+        return self._flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
     @property
     def flight_end_reason(self) -> FlightEndReason | None:
@@ -159,7 +158,7 @@ class SafetyLayer:
         The first flight end stays for the rest of the run (ADR-0083).
         """
         if flight_end_reason is FlightEndReason.PRE_CHECK_FAILED:
-            # So a failed pre-check is never recorded without `pre_check_has_failed`.
+            # So a stop request or a behavior can never make `pre_check_has_failed` true.
             raise ValueError("Only the safety pre-check sets the flight end for a failed pre-check")
         if self._flight_end_reason is not None:
             return
@@ -187,7 +186,6 @@ class SafetyLayer:
         if not failures:
             return True
         self._pre_check_failures = tuple(failures)
-        self._pre_check_has_failed = True
         self._set_flight_end(FlightEndReason.PRE_CHECK_FAILED)
         logger.warning("Safety pre-check failed: %s. Landing.", "; ".join(failures))
         return False
@@ -206,7 +204,7 @@ class SafetyLayer:
         else:
             verdict = judge(command_request, self._snapshot, self._safety, self._reading_limits)
         if not verdict.is_approved:
-            logger.debug("Refused %s: %s", command_request, verdict.reason)
+            logger.debug("Refused %s: %s", command_request, verdict.message)
         elif isinstance(command_request, ResetEstimate):
             self._is_estimate_reset_requested = True
         elif isinstance(command_request, Chirp | Tone | Silence):

@@ -8,15 +8,19 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-22 (Pacific)
-- **Last commit:** ADR-0132 and ADR-0133 with their records, and this page, on
-  `main`. Decisions only, no code. Just before them: a rule on which mistakes
-  aren't logged.
+- **Date:** 2026-12-23 (Pacific)
+- **Last commit:** the work log and this page, on `main`. Just before: `a6750c8`,
+  a verdict's text is its message, not its reason.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **"Reason, rule, or message"** (2026-12-23, `a6750c8`), from reviewing pull
+  request #84: a new coding-style rule, and `Verdict.reason` is now
+  `Verdict.message`. The recording keeps the key `reason` until #30's format
+  version renames it (ADR-0131 amended; TODOs in `encoding.py` and
+  `test_encoding.py`).
 - **ADR-0124 and ADR-0130 built and reviewed** (2026-12-22, #212), not flown:
   the safety rules are lists of small functions in `safety/rules.py`, which only
   decides, and the safety layer acts on their answers. No verdict changed.
@@ -54,7 +58,8 @@ move the item, renumber the list, and update "Last commit" and
 Joe's review of #212's build: pull request #84, with the packet in
 `drafts/review-packets/2026-12-22.md`. The code is on `main`, so the pull request
 is only for reading. Close it when the review is done, then add the review to
-`REVIEW.md`'s log. The build's flights are in item 1.
+`REVIEW.md`'s log. The changes from reviewing it (`a6750c8` on) then go in a
+pull request of their own for Joe to read. The build's flights are in item 1.
 
 ## Next three
 
@@ -70,6 +75,15 @@ is only for reading. Close it when the review is done, then add the review to
 3. #30: the `MoveTo` rule with ADR-0126's formula, and ADR-0131's rule names,
    with #210's wording and rename riding along. Then `/project-review`, and
    Failsafe low and high flown. Opus, Extra.
+
+**Once PR 85 (#209) merges:** finding 1 of PR 84's simplicity review
+(`drafts/2026-12-23-pr84-simplicity-review.md`, not in the repository).
+`hover_test.py` owns the "hovered" and "touchdown confirmed" texts as
+constants that `log_file_check.py` imports, and the landing is a `Landing`
+enum, not a sentence. Joe decided (2026-12-23) that `read_hover_balance`
+returns None when the log never shows the hover ending, with a test: a hover
+log cut short by a stop request says "wait: can't check the hover". Finding 8
+is done (uncommitted). Small: Sonnet, medium.
 
 ## Then, in order
 
