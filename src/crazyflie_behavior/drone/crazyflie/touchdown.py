@@ -10,7 +10,7 @@ type-checked strictly and unit-tested without a drone.
 
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.interface import ReadingLimits
-from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped, is_usable
+from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped, is_value_usable
 
 
 def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
@@ -21,7 +21,7 @@ def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -
     """
     down = snapshot.range_readings.down
     if (
-        not is_usable(down, snapshot.time, reading_limits.stale_after)
+        not is_value_usable(down, snapshot.time, reading_limits.stale_after)
         or down.value.status is not RangeStatus.DISTANCE
         or down.value.distance is None
     ):

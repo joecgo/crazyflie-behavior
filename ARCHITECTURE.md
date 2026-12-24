@@ -44,7 +44,7 @@ request through the safety layer to the drone. Nothing skips a step.
 
 | Module, under `src/crazyflie_behavior/` | Owns |
 |---|---|
-| `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`, all frozen (ADR-0018). Also `is_usable`, the one check for a missing, stale or non-finite value (ADR-0124). |
+| `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`, all frozen (ADR-0018). Also `is_value_usable`, the one check for a missing, stale or non-finite value (ADR-0124). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
 | `tuning.py` | `TuningGroup`, the base of every tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116). Each group is a frozen dataclass beside the code that uses it, built once at start-up and passed in. |

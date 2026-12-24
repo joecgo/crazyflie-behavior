@@ -13,11 +13,11 @@ from crazyflie_behavior.snapshot import (
     Snapshot,
     Stamped,
     TelemetryValue,
-    is_usable,
+    is_value_usable,
 )
 
 AGE_LIMIT = 0.25
-"""Seconds: the age limit `is_usable` is tested with."""
+"""Seconds: the age limit `is_value_usable` is tested with."""
 
 
 def test_a_stamped_value_knows_its_age() -> None:
@@ -71,7 +71,7 @@ def test_a_value_is_usable_unless_it_is_missing_stale_or_not_finite(
     # Each value arrived at 0.0, so its age is exactly `time`.
     stamped = None if value is None else Stamped(value, arrival_time=0.0, drone_time=None)
 
-    assert is_usable(stamped, time, AGE_LIMIT) is (is_finite and not is_too_old)
+    assert is_value_usable(stamped, time, AGE_LIMIT) is (is_finite and not is_too_old)
 
 
 def test_a_range_reading_has_one_of_three_statuses() -> None:

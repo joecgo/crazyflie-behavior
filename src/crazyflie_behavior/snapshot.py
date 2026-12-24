@@ -40,7 +40,7 @@ class Stamped[T]:
 
     def is_stale(self, time: float, stale_after: float) -> bool:
         """Whether this value is older than `stale_after` seconds at `time`: still fresh at exactly its age limit
-        (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. `is_usable` also finds a missing or
+        (ADR-0081, ADR-0104). A NaN age counts as stale: when unsure, stale. `is_value_usable` also finds a missing or
         non-finite value."""
         return not self.compute_age(time) <= stale_after
 
@@ -49,7 +49,9 @@ type TelemetryValue = float | Vector3 | RangeReading | DroneStatus
 """What a stamped value in a snapshot can hold."""
 
 
-def is_usable[T: TelemetryValue](stamped: Stamped[T] | None, time: float, stale_after: float) -> TypeGuard[Stamped[T]]:
+def is_value_usable[T: TelemetryValue](
+    stamped: Stamped[T] | None, time: float, stale_after: float
+) -> TypeGuard[Stamped[T]]:
     """Whether a decision can rest on this value: it isn't missing, stale at `time` or non-finite (ADR-0110, ADR-0124).
 
     An out-of-range or invalid range reading is usable too: it arrived and is fresh, so check its status before using

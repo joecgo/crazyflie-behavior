@@ -5,7 +5,7 @@ This module doesn't import cflib, so it's type-checked strictly and unit-tested 
 """
 
 from crazyflie_behavior.drone.interface import ReadingLimits
-from crazyflie_behavior.snapshot import Snapshot, is_usable
+from crazyflie_behavior.snapshot import Snapshot, is_value_usable
 
 
 def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
@@ -16,6 +16,6 @@ def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
     """
     uncertainty = snapshot.velocity_uncertainty
     return (
-        is_usable(uncertainty, snapshot.time, reading_limits.stale_after)
+        is_value_usable(uncertainty, snapshot.time, reading_limits.stale_after)
         and 0.0 <= uncertainty.value < reading_limits.flow_velocity_uncertainty
     )

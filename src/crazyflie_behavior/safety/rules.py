@@ -32,7 +32,7 @@ from crazyflie_behavior.snapshot import (
     Snapshot,
     Stamped,
     TelemetryValue,
-    is_usable,
+    is_value_usable,
 )
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
@@ -105,10 +105,10 @@ def _get_unusable_message(
     name: str, stamped: Stamped[TelemetryValue] | None, snapshot: Snapshot, stale_after: float, *, unit: str = ""
 ) -> str | None:
     """Why no rule can decide on this value: it's missing, stale or not finite (ADR-0110). None if it's usable."""
-    if is_usable(stamped, snapshot.time, stale_after):
+    if is_value_usable(stamped, snapshot.time, stale_after):
         return None
-    # `is_usable` has decided: every path from here returns a message. A drone status is always finite, so it never
-    # gets to the `match`; pyright wants its case.
+    # `is_value_usable` has decided: every path from here returns a message. A drone status is always finite, so it
+    # never gets to the `match`; pyright wants its case.
     if stamped is None:
         return f"no {name} yet"
     if stamped.is_stale(snapshot.time, stale_after):
@@ -164,7 +164,7 @@ def _require_no_low_battery(snapshot: Snapshot, limits: _Limits) -> str | None:
     battery = snapshot.battery_voltage
     limit = limits.safety.low_battery_voltage
     if (
-        is_usable(battery, snapshot.time, limits.safety.battery_stale_after)
+        is_value_usable(battery, snapshot.time, limits.safety.battery_stale_after)
         and battery.value < limit
         and _was_previous_battery_reading_low(snapshot.previous_battery_voltage, limits.safety)
     ):
@@ -191,7 +191,7 @@ def _require_no_tumble(snapshot: Snapshot, limits: _Limits) -> str | None:
 def _require_flow_in_flight(snapshot: Snapshot, limits: _Limits) -> str | None:
     """The velocity uncertainty must be under its limit at this height (ADR-0064)."""
     uncertainty = snapshot.velocity_uncertainty
-    if not is_usable(uncertainty, snapshot.time, limits.reading.stale_after):
+    if not is_value_usable(uncertainty, snapshot.time, limits.reading.stale_after):
         return None
     height = _get_known_height(snapshot, limits)
     limit = compute_in_flight_velocity_uncertainty_limit(height, limits.safety, limits.reading)
@@ -219,7 +219,7 @@ def compute_in_flight_velocity_uncertainty_limit(
 def _get_known_height(snapshot: Snapshot, limits: _Limits) -> float | None:
     """Meters: the position estimate's height, or None if the estimate isn't usable."""
     position = snapshot.position_estimate
-    return position.value.z if is_usable(position, snapshot.time, limits.reading.stale_after) else None
+    return position.value.z if is_value_usable(position, snapshot.time, limits.reading.stale_after) else None
 
 
 def _require_not_flying(snapshot: Snapshot, limits: _Limits) -> str | None:
