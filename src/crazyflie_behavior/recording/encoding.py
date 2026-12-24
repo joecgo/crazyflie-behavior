@@ -46,8 +46,8 @@ _FLIGHT_END_REASONS = {
     FlightEndReason.STOP_REQUEST: "stop_request",
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: "behavior_done_in_flight",
 }
-"""Each flight end reason's name in a recording: part of the format. The enum member's own value is a sentence for the
-log, free to change."""
+"""Each flight end reason's name in a recording. These names are part of the format, so changing one needs a new format
+version. The enum member's own string is only a sentence for the log, so its wording can change at any time."""
 
 _TAKE_OFF_AND_LANDING_EVENT_KINDS = {
     TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED: "initial_climb_started",
