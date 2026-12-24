@@ -9,8 +9,8 @@ One writer at a time (`CLAUDE.md`, "One writer").
 
 ## Decisions
 
-One line each: date, ADR link, `file:line` where it shows in the code (when
-it has one), and the choice in a few words. A choice made while building says
+One line each: date, backlog number, `file:line` where it shows in the code
+(when it has one), and the choice and why in a few words. A choice made while building says
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 

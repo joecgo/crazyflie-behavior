@@ -57,12 +57,16 @@ durations, and commands that have no snapshot.
 
 ## Names
 
-- Use **glossary terms** exactly (`docs/glossary.md`). A concept without a
-  glossary term gets one proposed before it's named in code.
+- Use **glossary terms** exactly (`docs/glossary.md`), and never a term's
+  word for something else. A concept without a glossary term gets one
+  proposed before it's named in code. So does each new class, module or other
+  object the docs talk about by name (the fake drone): it needs a row of its
+  own.
 - **Name things after what they hold**, not how or when they were obtained:
   `available_drones`, not `found` or `result`; `position_estimate`, not
-  `latest`. Local variables too: a short function is still read by someone
-  who doesn't know what was fetched two lines up.
+  `latest`. Nor after its type or storage (`bitfield`, `data`). Local variables
+  too: a short function is still read by someone who doesn't know what was
+  fetched two lines up.
 - **Reason, rule, or message.** A *reason* or *rule* is a
   machine-comparable value, such as an enum, code or ID, that says why
   something happened or which constraint fired: `FlightEndReason.STOP_REQUEST`,
@@ -197,39 +201,42 @@ each.
   it: the tick period, not a tick's length. A word the code defines for itself
   keeps its meaning: a step in `time_limit.py` is a piece of work that can be
   abandoned, not just a call.
-- **A comment describes the code it's on.** A fact another module, an ADR or
-  the glossary owns gets a pointer there, not a copy that can go stale.
+- **A comment describes the code it's on.** A fact another module or the
+  glossary owns gets a pointer there, not a copy that can go stale.
 - **Name both places in a contrast.** A comment that contrasts with another
   place names both ("on the queue's handler, not the console's"), not "here".
   Words such as "here", "this" and "above" are fine only when the code they
   sit on makes the meaning clear.
-- **Sources go in the ADR, not the code.** Check a claim about the firmware or
-  a library before writing it. If a decision rests on it, the ADR names the
-  file it was checked in; the docstring stays short.
-- Reference ADRs where code exists *because of* a decision (`# See ADR-0003.`).
+- **Sources go in the facts register**
+  ([`verified-facts.md`](verified-facts.md)), not the code. Check a claim about
+  the firmware or a library before writing it; the docstring stays short.
 - **Log and console messages are short:** one plain sentence saying what
   happened, plus what the operator should do, if anything. No reasons in
-  parentheses and no lists of cases: the why goes in a comment beside the
-  call, or in the ADR. Write for the operator glancing at the console
-  mid-flight. The exception is an emergency tool's instructions to the
-  operator (`tools/emergency_stop.py`): there, what to do next is worth the
-  extra sentences.
+  parentheses and no lists of cases: the why goes in a comment beside the call.
+  Write for the operator glancing at the console mid-flight, and always say the
+  outcome (failed, not confirmed, refused). The exception is an emergency
+  tool's instructions to the operator (`tools/emergency_stop.py`): there, what
+  to do next is worth the extra sentences. Each outcome a test log needs
+  (touchdown confirmed, motors stopped) logs its own line, success included.
 - **Write what stays true.** Docstrings, comments and messages describe what
   the code does, not where the project is: no milestone names (First flight)
   unless the code exists only for that milestone, such as its field-test
   programs. Name a constant instead of quoting its value ("one tick period",
   not "0.05 s at 20 Hz"). Wording that will go out of date ("not built yet",
   "until the speed envelope exists") starts with `TODO:`, so one search finds
-  every spot to come back to.
+  every spot to come back to. An assumption to check in a field test is marked
+  VERIFY.
 - **One source for every value.** A value that follows from another (a period
   from a rate, a limit from a size) is computed from it or passed in, never
-  copied, even with a test keeping the copy equal. If the import would cross
-  a module boundary, raise it as a design decision instead of copying. The
-  exception is a script whose independence is the point: `tools/emergency_stop.py`
-  imports no project code, so a bug elsewhere can't stop it, and copies the
-  adapter's default URI with a test keeping the two equal. Files that can't
-  import a value, such as PyCharm's run configurations, are kept equal by a
-  test too.
+  copied, even with a test keeping the copy equal. If the import would cross a
+  module boundary, raise it as a design decision instead of copying. The
+  exception is a script whose independence is the point:
+  `tools/emergency_stop.py` imports no project code, so a bug elsewhere can't
+  stop it, and copies the adapter's default URI with a test keeping the two
+  equal. Files that can't import a value, such as PyCharm's run configurations,
+  are kept equal by a test too.
+- **One definition for every limit,** compared the same way everywhere. A
+  message about it says which side the value must be on.
 - **Avoid redundant constant aliases.** Do not assign an existing constant or
   Enum member (such as `logging.INFO` or `HTTPStatus.OK`) to a new
   module-level constant if it is only used once. Pass the original symbol
@@ -239,43 +246,7 @@ each.
 
 ## Tests
 
-[Choosing what to test](choosing-what-to-test.md) gives the why behind these
-rules: what makes a test worth having, and questions for judging a test list.
-It's advice, not a rule.
-
-- **Joe approves a test list first.** Before writing tests, list each test's
-  name, the bug it would catch, and why that's likely to break as the project
-  grows; Joe cuts any they don't want. New code counts as likely to break, and
-  so does a bug that already happened (a field finding or a logged mistake).
-  Safety code's tests (see the glossary) aren't cut on that ground: a failsafe
-  that rarely changes still needs its test
-  ([ADR-0108](decisions/0108-new-tests-come-from-an-approved-list-and-must-catch-their-planted-bug-alone-in-their-test-folder.md)).
-- **Prove every new test by bug planting** (see the glossary): plant the bug
-  the list names for it, and check that the test fails, fails on its own (an
-  escaped KeyboardInterrupt or crash stops the whole run) and doesn't hang.
-  In safety code, also break the rest of the behavior the test guards, one
-  small change at a time. Then restore the code. A test that no planted bug
-  can fail is a gap.
-- **A new test must catch a planted bug no other test in its folder
-  catches**: run the folder under `tests/` that mirrors the source's
-  (`tests/drone/crazyflie/` for the Crazyflie adapter) against each plant. If
-  each plant also fails another test there, make the new test a
-  parametrized case of an existing one or drop it (ADR-0108).
-- **Boundary checks are for safety code only.** For a limit there, plant the
-  other comparison and, for a time limit, the limit plus 0.8 of a tick period
-  (`0.8 / TICK_RATE`, 0.04 s at 20 Hz). A test one whole tick past the limit
-  lets that pass. Outside safety code, no exact-edge tests and no limit plants
-  ([ADR-0109](decisions/0109-boundary-checks-are-for-safety-code-only-and-no-bug-planting-tool-is-built.md)).
-- **A safety-code test at a limit takes its cases from `tests/limit_test_helpers.py`:**
-  `limit_cases_in_seconds` for a time limit, whose step stays under that plant;
-  `limit_cases` with the test's own `step` for any other limit. Each gives
-  just under, at and just over the limit, with whether the limit is crossed
-  there
-  ([ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md)).
-- **Compare computed floats with `pytest.approx`**, never `==`: most decimals
-  (0.1, 0.3) aren't exact in binary, so `0.1 + 0.2 == 0.3` is false. `==` is
-  fine for a value passed through unchanged, or for exact values (whole
-  numbers, halves, quarters).
+[Choosing what to test](choosing-what-to-test.md) has the rules.
 
 ## Patterns to avoid
 

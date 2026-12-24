@@ -22,12 +22,9 @@ a decision.
 
 ## Steps
 
-1. **Record what only this conversation knows.** Mistakes caught and not
-   yet logged go in the log now, as `/wrap-up`'s step 2 says, since the next
-   work session can't see them. Commit nothing: the order names the
-   uncommitted files, and the next work session carries on from the working
-   tree. If the user wants the finished parts committed first, that's
-   `/wrap-up`'s step 4.
+1. **Commit nothing.** The order names the uncommitted files, and the next work
+   session carries on from the working tree. If the user wants the finished
+   parts committed first, that's `/wrap-up`'s step 3.
 2. **Name the item and the title.** The item is a short kebab-case name for
    the work, such as `c1-console-thread`; the file is
    `drafts/<item>-handoff.md`. If it exists, read it first: the new order
@@ -43,12 +40,11 @@ a decision.
    for a short one, such as `W13`.
 3. **Write the work order** in the shape below, for a reader who has none of
    this conversation: paths rather than "the file above", and the glossary's
-   terms. Carry every decision the next work session needs: with its ADR,
-   or, if made in this work session and not recorded yet, the user's choice
-   and the date. Give exact text for anything approved (a glossary row, an
-   ADR line, a before and after), so it never has to ask again. Keep every
-   line, writing "none" where one doesn't apply, so the reader knows it
-   wasn't forgotten. A step marked done needs its code and its test (working
+   terms. Carry every decision the next work session needs: its notes file, or,
+   if it has none, the user's choice and the date. Give exact text for anything
+   approved (a glossary row, a before and after), so it never has to ask again.
+   Keep every line, writing "none" where one doesn't apply, so the reader knows
+   it wasn't forgotten. A step marked done needs its code and its test (working
    rule 3). Name a script in an order only after running it from where it's
    saved (M-245). The model and effort come from the guide in
    `CLAUDE.local.md`, for the hardest step left.
@@ -71,7 +67,7 @@ a decision.
    If step 4 left the brief alone, the line is
    `Read drafts/<item>-handoff.md and follow it.` instead. Then ask whether to
    clear this conversation, and clear only after the user says yes, as
-   `/wrap-up`'s step 6 says.
+   `/wrap-up`'s step 5 says.
 
 ## The work order's shape
 
@@ -84,17 +80,18 @@ a decision.
   (`mcp__ccd_session_mgmt__set_session_title`, session `self`).
 - **Goal:** one sentence.
 - **Model and effort:** from the guide in CLAUDE.local.md.
-- **Read first:** the files and ADRs, by path. Nothing else.
-- **Decided already:** each decision with its ADR. Don't reopen these.
+- **Read first:** the files, by path. Nothing else.
+- **Decided already:** each decision, with its notes file if it has one. Don't
+  reopen these.
 - **Not yours to decide:** the open points. Stop and ask Joe at each.
 - **Out of scope:** what not to touch, even if it looks wrong. Add those to
   the backlog.
 - **Steps:** in commit order. Which commits are move only.
 - **Tests:** what to write, and the bugs to plant.
 - **Stop and ask if:** the code doesn't match this order; a test you didn't
-  change fails; an ADR and this order disagree.
-- **Done when:** the checks pass, the review ran at <level>, and the ADR,
-  glossary, backlog and mistakes log are up to date.
+  change fails; `ARCHITECTURE.md` and this order disagree.
+- **Done when:** the checks pass, the review ran at <level>, and the
+  glossary and backlog are up to date.
 - **Report back:** what was built, what was left out and why, choices made
   for Joe to confirm, and usage before and after.
 - **Progress:** what's done so far, and where (its commit, or uncommitted).
