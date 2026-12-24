@@ -9,6 +9,16 @@ from pathlib import Path
 
 import pytest
 
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    HighLevelDescent,
+    HighLevelMove,
+    LevelSetpoint,
+    MovementCommand,
+    RelativeHighLevelMove,
+    SentMovement,
+    VelocitySetpoint,
+)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.recording.encoding import (
     FORMAT_VERSION,
@@ -104,8 +114,21 @@ def full_snapshot() -> Snapshot:
             arrival_time=12.45,
             drone_time=4.2,
         ),
-        is_in_initial_climb=False,
-        may_be_flying=True,
+    )
+
+
+def full_flight_state() -> FlightState:
+    """A flight state with every field set."""
+    return FlightState(
+        flight_started_at=8.25,
+        was_taken_over=True,
+        motor_stop_sent_at=3.5,
+        latest_movement=SentMovement(
+            LevelSetpoint(-0.25), first_sent_at=11.0, last_sent_at=12.45, highest_down_distance=0.625
+        ),
+        down_range_low_since=12.4,
+        highest_down_distance=0.75,
+        last_down_distance_at=12.49,
     )
 
 
@@ -114,6 +137,7 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
     return RecordedTick(
         tick_number=7,
         snapshot=full_snapshot(),
+        flight_state=full_flight_state(),
         requests=(
             RequestAndVerdict(Hover(), Verdict.approved()),
             RequestAndVerdict(SetVelocity(Vector3(0.5, 0.0, 0.0)), Verdict.refused("no speed envelope yet")),
@@ -130,17 +154,17 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
     )
 
 
-def command_request_types(alias: object = CommandRequest) -> set[type]:
+def classes_in(alias: object) -> set[type]:
     """Every class in a type alias's union, through the aliases inside it."""
     if isinstance(alias, typing.TypeAliasType):
-        return command_request_types(alias.__value__)
+        return classes_in(alias.__value__)
     arguments = typing.get_args(alias)
     if not arguments:
         assert isinstance(alias, type)
         return {alias}
     classes: set[type] = set()
     for argument in arguments:
-        classes |= command_request_types(argument)
+        classes |= classes_in(argument)
     return classes
 
 
@@ -232,7 +256,7 @@ def test_a_missing_value_comes_back_missing() -> None:
 
 def test_every_command_request_type_has_an_example_here() -> None:
     """A new request type fails here until it has an example, so the next test covers its encoding."""
-    assert {type(command_request) for command_request in COMMAND_REQUESTS} == command_request_types()
+    assert {type(command_request) for command_request in COMMAND_REQUESTS} == classes_in(CommandRequest)
 
 
 @pytest.mark.parametrize(
@@ -281,6 +305,7 @@ def test_each_lines_json_keys_are_its_records_field_names() -> None:
         (full_tick(), encode_tick(full_tick())),
         (last_line, encode_last_line(last_line)),
         *[(command_request, encode_request(command_request)) for command_request in COMMAND_REQUESTS],
+        *[(tick, encode_tick(tick)) for tick in GOLDEN_TICKS],  # one of every movement command type
     ]
 
     problems = [problem for record, encoded in lines for problem in keys_that_arent_field_names(record, encoded, "")]
@@ -428,8 +453,6 @@ GOLDEN_SNAPSHOT = Snapshot(
         arrival_time=31.2,
         drone_time=18.4,
     ),
-    is_in_initial_climb=False,
-    may_be_flying=True,
 )
 """Every field set, each range status and both kinds of drone time."""
 
@@ -443,15 +466,36 @@ GOLDEN_SNAPSHOT_MISSING_OR_NON_FINITE = Snapshot(
     battery_voltage=None,
     previous_battery_voltage=None,
     drone_status=None,
-    is_in_initial_climb=True,
-    may_be_flying=False,
 )
 """Missing values, and each float that isn't finite."""
+
+GOLDEN_FLIGHT_STATE = FlightState(
+    flight_started_at=24.5,
+    was_taken_over=True,
+    motor_stop_sent_at=12.75,
+    latest_movement=SentMovement(
+        HighLevelMove(Vector3(0.25, -0.125, 0.5), duration=2.5),
+        first_sent_at=29.0,
+        last_sent_at=31.2,
+        highest_down_distance=0.625,
+    ),
+    down_range_low_since=31.0,
+    highest_down_distance=0.75,
+    last_down_distance_at=31.24,
+)
+"""Every field set."""
+
+
+def golden_flight_state_after(command: MovementCommand) -> FlightState:
+    """In a flight whose down range was never usable, after one movement command."""
+    return FlightState(flight_started_at=24.5, latest_movement=SentMovement(command, 30.5, 31.0, None))
+
 
 GOLDEN_TICKS = (
     RecordedTick(
         tick_number=0,
         snapshot=None,
+        flight_state=None,
         requests=(),
         pre_check_failures=(),
         replaced_requests=(),
@@ -463,6 +507,7 @@ GOLDEN_TICKS = (
     RecordedTick(
         tick_number=1,
         snapshot=GOLDEN_SNAPSHOT,
+        flight_state=GOLDEN_FLIGHT_STATE,
         requests=(
             RequestAndVerdict(Arm(), Verdict.approved()),
             RequestAndVerdict(TakeOff(0.5), Verdict.approved()),
@@ -504,6 +549,7 @@ GOLDEN_TICKS = (
     RecordedTick(
         tick_number=2,
         snapshot=GOLDEN_SNAPSHOT_MISSING_OR_NON_FINITE,
+        flight_state=golden_flight_state_after(LevelSetpoint(-0.25)),
         requests=(),
         pre_check_failures=("no drone status", "the position estimate isn't finite"),
         replaced_requests=(ReplacedRequest("movement", Hover(), Land()),),
@@ -520,10 +566,43 @@ GOLDEN_TICKS = (
         lateness=0.0125,
         work_time=0.0019,
     ),
-    RecordedTick(3, GOLDEN_SNAPSHOT, (), (), (), (), FlightEndReason.STOP_REQUEST, lateness=0.0, work_time=0.0022),
     RecordedTick(
-        4, GOLDEN_SNAPSHOT, (), (), (), (), FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, lateness=0.0, work_time=0.0024
+        3,
+        GOLDEN_SNAPSHOT,
+        golden_flight_state_after(VelocitySetpoint(Vector3(0.25, 0.0, -0.125), yaw_rate_rad_per_s=0.5)),
+        (),
+        (),
+        (),
+        (),
+        FlightEndReason.STOP_REQUEST,
+        lateness=0.0,
+        work_time=0.0022,
     ),
+    RecordedTick(
+        4,
+        GOLDEN_SNAPSHOT,
+        golden_flight_state_after(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.5), duration=1.5)),
+        (),
+        (),
+        (),
+        (),
+        FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT,
+        lateness=0.0,
+        work_time=0.0024,
+    ),
+    RecordedTick(
+        5,
+        GOLDEN_SNAPSHOT,
+        golden_flight_state_after(HighLevelDescent(distance=1.25, duration=5.0)),
+        (),
+        (),
+        (),
+        (),
+        None,
+        lateness=0.0,
+        work_time=0.0023,
+    ),
+    RecordedTick(6, GOLDEN_SNAPSHOT, FlightState(), (), (), (), (), None, lateness=0.0, work_time=0.0021),
 )
 """Every kind of tick line. Not a real run: a run records one flight end reason, and this holds each one."""
 
@@ -587,16 +666,18 @@ def test_todays_code_writes_the_golden_files_data_byte_for_byte() -> None:
 
 
 def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path) -> None:
-    """All but ticks 3 and 4, since a run records only its first flight end reason."""
+    """Only ticks 0 to 2, since a run records only its first flight end reason."""
     path = tmp_path / "run.jsonl"
     recorder = Recorder(GOLDEN_HEADER.adapter, GOLDEN_HEADER.arguments)
     recorder.start(path, GOLDEN_HEADER.program, GOLDEN_HEADER.code_version, GOLDEN_HEADER.tuning)
     for tick in GOLDEN_TICKS[:3]:
         for answered in tick.requests:
             recorder.record_request(answered.request, answered.verdict)
-        if tick.snapshot is not None:
+        if tick.snapshot is not None and tick.flight_state is not None:
             events = SafetyEvents(tick.pre_check_failures, tick.replaced_requests)
-            recorder.record_tick(tick.snapshot, events, tick.take_off_and_landing_events, tick.flight_end_reason)
+            recorder.record_tick(
+                tick.snapshot, tick.flight_state, events, tick.take_off_and_landing_events, tick.flight_end_reason
+            )
         recorder.write_tick(tick.lateness, tick.work_time)
     recorder.finish(ConnectionError("the link is lost"))
 
@@ -604,8 +685,9 @@ def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path
     assert path.read_bytes().decode("utf-8").split("\n") == lines[:4] + lines[-2:]
 
 
-def test_the_golden_files_data_has_each_command_request_type_flight_end_reason_range_status_and_event_kind() -> None:
-    """So a new one can't be left out of the golden file."""
+def test_the_golden_files_data_has_one_of_every_kind_a_recording_can_hold() -> None:
+    """Each command request and movement command type, flight end reason, range status and event kind, so a new one
+    can't be left out of the golden file."""
     range_readings = [tick.snapshot.range_readings for tick in GOLDEN_TICKS if tick.snapshot is not None]
     range_statuses = {
         reading.value.status
@@ -614,7 +696,12 @@ def test_the_golden_files_data_has_each_command_request_type_flight_end_reason_r
         if reading is not None
     }
 
-    assert {type(answered.request) for tick in GOLDEN_TICKS for answered in tick.requests} == command_request_types()
+    assert {type(answered.request) for tick in GOLDEN_TICKS for answered in tick.requests} == classes_in(CommandRequest)
+    assert {
+        type(tick.flight_state.latest_movement.command)
+        for tick in GOLDEN_TICKS
+        if tick.flight_state is not None and tick.flight_state.latest_movement is not None
+    } == classes_in(MovementCommand)
     assert {tick.flight_end_reason for tick in GOLDEN_TICKS} == {*FlightEndReason, None}
     assert range_statuses == set(RangeStatus)
     assert {event.kind for tick in GOLDEN_TICKS for event in tick.take_off_and_landing_events} == set(

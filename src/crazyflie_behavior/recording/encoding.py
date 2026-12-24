@@ -14,6 +14,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    HighLevelDescent,
+    HighLevelMove,
+    LevelSetpoint,
+    MovementCommand,
+    RelativeHighLevelMove,
+    SentMovement,
+    VelocitySetpoint,
+)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
     Arm,
@@ -33,7 +43,7 @@ from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequ
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -117,12 +127,15 @@ class RequestAndVerdict:
 
 @dataclass(frozen=True, slots=True)
 class RecordedTick:
-    """One tick's line: the snapshot, the command requests and their verdicts, the events and the timing."""
+    """One tick's line: the snapshot, the flight state, the command requests and their verdicts, the events and the
+    timing."""
 
     tick_number: int
     """Counted from 0, as in the text log's tick lines."""
     snapshot: Snapshot | None
     """None when the tick step raised before it had a snapshot."""
+    flight_state: FlightState | None
+    """As it was at the start of the tick, without this snapshot's down range. None when there's no snapshot."""
     requests: tuple[RequestAndVerdict, ...]
     pre_check_failures: tuple[str, ...]
     """Why the safety pre-check failed, on the tick it failed."""
@@ -329,8 +342,6 @@ def encode_snapshot(snapshot: Snapshot) -> dict[str, Json]:
         "battery_voltage": _encode_stamped(snapshot.battery_voltage, encode_float),
         "previous_battery_voltage": _encode_stamped(snapshot.previous_battery_voltage, encode_float),
         "drone_status": _encode_stamped(snapshot.drone_status, _encode_drone_status),
-        "is_in_initial_climb": snapshot.is_in_initial_climb,
-        "may_be_flying": snapshot.may_be_flying,
     }
 
 
@@ -346,8 +357,6 @@ def decode_snapshot(value: object) -> Snapshot:
         "battery_voltage",
         "previous_battery_voltage",
         "drone_status",
-        "is_in_initial_climb",
-        "may_be_flying",
     )
     return Snapshot(
         time=decode_float(fields["time"]),
@@ -359,9 +368,112 @@ def decode_snapshot(value: object) -> Snapshot:
         battery_voltage=_decode_stamped(fields["battery_voltage"], decode_float),
         previous_battery_voltage=_decode_stamped(fields["previous_battery_voltage"], decode_float),
         drone_status=_decode_stamped(fields["drone_status"], _decode_drone_status),
-        is_in_initial_climb=_decode_bool(fields["is_in_initial_climb"]),
-        may_be_flying=_decode_bool(fields["may_be_flying"]),
     )
+
+
+# --- The flight state --------------------------------------------------------------------
+
+
+def encode_flight_state(flight_state: FlightState) -> dict[str, Json]:
+    movement = flight_state.latest_movement
+    return {
+        "flight_started_at": _encode_optional_float(flight_state.flight_started_at),
+        "was_taken_over": flight_state.was_taken_over,
+        "motor_stop_sent_at": _encode_optional_float(flight_state.motor_stop_sent_at),
+        "latest_movement": None if movement is None else _encode_sent_movement(movement),
+        "down_range_low_since": _encode_optional_float(flight_state.down_range_low_since),
+        "highest_down_distance": _encode_optional_float(flight_state.highest_down_distance),
+        "last_down_distance_at": _encode_optional_float(flight_state.last_down_distance_at),
+    }
+
+
+def decode_flight_state(value: object) -> FlightState:
+    fields = _get_fields(
+        value,
+        "flight_started_at",
+        "was_taken_over",
+        "motor_stop_sent_at",
+        "latest_movement",
+        "down_range_low_since",
+        "highest_down_distance",
+        "last_down_distance_at",
+    )
+    movement = fields["latest_movement"]
+    return FlightState(
+        flight_started_at=_decode_optional_float(fields["flight_started_at"]),
+        was_taken_over=_decode_bool(fields["was_taken_over"]),
+        motor_stop_sent_at=_decode_optional_float(fields["motor_stop_sent_at"]),
+        latest_movement=None if movement is None else _decode_sent_movement(movement),
+        down_range_low_since=_decode_optional_float(fields["down_range_low_since"]),
+        highest_down_distance=_decode_optional_float(fields["highest_down_distance"]),
+        last_down_distance_at=_decode_optional_float(fields["last_down_distance_at"]),
+    )
+
+
+def _encode_sent_movement(movement: SentMovement) -> Json:
+    return {
+        "command": _encode_movement_command(movement.command),
+        "first_sent_at": encode_float(movement.first_sent_at),
+        "last_sent_at": encode_float(movement.last_sent_at),
+        "highest_down_distance": _encode_optional_float(movement.highest_down_distance),
+    }
+
+
+def _decode_sent_movement(value: object) -> SentMovement:
+    fields = _get_fields(value, "command", "first_sent_at", "last_sent_at", "highest_down_distance")
+    return SentMovement(
+        command=_decode_movement_command(fields["command"]),
+        first_sent_at=decode_float(fields["first_sent_at"]),
+        last_sent_at=decode_float(fields["last_sent_at"]),
+        highest_down_distance=_decode_optional_float(fields["highest_down_distance"]),
+    )
+
+
+def _encode_movement_command(command: MovementCommand) -> Json:
+    """A movement command, with its type's name in `type`."""
+    match command:
+        case LevelSetpoint(vertical_speed=vertical_speed):
+            return {"type": "level_setpoint", "vertical_speed": encode_float(vertical_speed)}
+        case VelocitySetpoint(velocity=velocity, yaw_rate_rad_per_s=yaw_rate_rad_per_s):
+            return {
+                "type": "velocity_setpoint",
+                "velocity": encode_vector3(velocity),
+                "yaw_rate_rad_per_s": encode_float(yaw_rate_rad_per_s),
+            }
+        case HighLevelMove(position=position, duration=duration):
+            return {"type": "high_level_move", "position": encode_vector3(position), "duration": encode_float(duration)}
+        case RelativeHighLevelMove(offset=offset, duration=duration):
+            return {
+                "type": "relative_high_level_move",
+                "offset": encode_vector3(offset),
+                "duration": encode_float(duration),
+            }
+        case HighLevelDescent(distance=distance, duration=duration):
+            return {
+                "type": "high_level_descent",
+                "distance": encode_float(distance),
+                "duration": encode_float(duration),
+            }
+
+
+def _decode_movement_command(value: object) -> MovementCommand:
+    match _get_object(value).get("type"):
+        case "level_setpoint":
+            return LevelSetpoint(decode_float(_get_fields(value, "type", "vertical_speed")["vertical_speed"]))
+        case "velocity_setpoint":
+            fields = _get_fields(value, "type", "velocity", "yaw_rate_rad_per_s")
+            return VelocitySetpoint(decode_vector3(fields["velocity"]), decode_float(fields["yaw_rate_rad_per_s"]))
+        case "high_level_move":
+            fields = _get_fields(value, "type", "position", "duration")
+            return HighLevelMove(decode_vector3(fields["position"]), decode_float(fields["duration"]))
+        case "relative_high_level_move":
+            fields = _get_fields(value, "type", "offset", "duration")
+            return RelativeHighLevelMove(decode_vector3(fields["offset"]), decode_float(fields["duration"]))
+        case "high_level_descent":
+            fields = _get_fields(value, "type", "distance", "duration")
+            return HighLevelDescent(decode_float(fields["distance"]), decode_float(fields["duration"]))
+        case _:
+            raise ValueError(f"Not a movement command: {value!r}")
 
 
 # --- Command requests, verdicts and events -----------------------------------------------
@@ -427,7 +539,7 @@ def decode_request(value: object) -> CommandRequest:
 
 def _encode_request_and_verdict(answered: RequestAndVerdict) -> Json:
     verdict = answered.verdict
-    # TODO: the file says "reason" until the next format version renames it to "message" (#30, ADR-0131).
+    # TODO: the file says "reason" until #30's format version renames it to "message".
     return {
         "request": encode_request(answered.request),
         "verdict": {"is_approved": verdict.is_approved, "reason": verdict.message},
@@ -575,6 +687,7 @@ def encode_tick(tick: RecordedTick) -> dict[str, Json]:
         "kind": "tick",
         "tick_number": tick.tick_number,
         "snapshot": None if tick.snapshot is None else encode_snapshot(tick.snapshot),
+        "flight_state": None if tick.flight_state is None else encode_flight_state(tick.flight_state),
         "requests": [_encode_request_and_verdict(answered) for answered in tick.requests],
         "pre_check_failures": [failure for failure in tick.pre_check_failures],
         "replaced_requests": [_encode_replaced_request(replaced) for replaced in tick.replaced_requests],
@@ -593,6 +706,7 @@ def decode_tick(value: object) -> RecordedTick:
         "kind",
         "tick_number",
         "snapshot",
+        "flight_state",
         "requests",
         "pre_check_failures",
         "replaced_requests",
@@ -602,9 +716,11 @@ def decode_tick(value: object) -> RecordedTick:
         "work_time",
     )
     snapshot = fields["snapshot"]
+    flight_state = fields["flight_state"]
     return RecordedTick(
         tick_number=_decode_int(fields["tick_number"]),
         snapshot=None if snapshot is None else decode_snapshot(snapshot),
+        flight_state=None if flight_state is None else decode_flight_state(flight_state),
         requests=tuple(_decode_request_and_verdict(answered) for answered in _decode_list(fields["requests"])),
         pre_check_failures=tuple(_decode_str(failure) for failure in _decode_list(fields["pre_check_failures"])),
         replaced_requests=tuple(

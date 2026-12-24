@@ -1,6 +1,7 @@
 """The base class of fault drones, which inject a fault for a test program (ADR-0112)."""
 
 from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
@@ -56,6 +57,9 @@ class FaultDrone(DroneInterface):
 
     def take_snapshot(self, dt: float) -> Snapshot:
         return self._drone.take_snapshot(dt)
+
+    def get_flight_state(self) -> FlightState:
+        return self._drone.get_flight_state()
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         self._drone.update_take_off_and_landing(snapshot)

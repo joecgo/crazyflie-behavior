@@ -12,10 +12,10 @@ from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
-from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import FlightCommands, TakeOffAndLanding
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 
 START = 100.0
 TICK = 0.05
@@ -54,8 +54,6 @@ def snapshot_at(
         battery_voltage=None,
         previous_battery_voltage=None,
         drone_status=Stamped(status, time, None),
-        is_in_initial_climb=False,
-        may_be_flying=False,
     )
 
 
@@ -64,16 +62,22 @@ def commands() -> Mock:
     return Mock(spec=FlightCommands)
 
 
-@pytest.fixture
-def take_off_and_landing(commands: Mock) -> TakeOffAndLanding:
-    """In the initial climb: a take-off from the floor, decided at START."""
+def on_the_floor(commands: Mock) -> TakeOffAndLanding:
+    """Armed, on the floor, after an update at START."""
     take_off_and_landing = TakeOffAndLanding(
         commands, reading_limits=READING_LIMITS, tuning=TAKE_OFF_AND_LANDING_TUNING
     )
     take_off_and_landing.update(
         snapshot_at(START, down=0.02, velocity_uncertainty=Stamped(FLOW, START, None), status=ON_THE_FLOOR)
     )
-    take_off_and_landing.take_off(1.0, lambda _: None)
+    return take_off_and_landing
+
+
+@pytest.fixture
+def take_off_and_landing(commands: Mock) -> TakeOffAndLanding:
+    """In the initial climb: a take-off from the floor, decided at START."""
+    take_off_and_landing = on_the_floor(commands)
+    take_off_and_landing.take_off(1.0)
     return take_off_and_landing
 
 
@@ -146,10 +150,9 @@ def flying_without_an_estimate(
     take_off_and_landing = TakeOffAndLanding(
         commands, reading_limits=READING_LIMITS, tuning=take_off_and_landing_tuning
     )
-    take_off_and_landing.take_over_flight()  # airborne, past the initial climb
-    take_off_and_landing.update(
-        snapshot_at(START, down=1.0, velocity_uncertainty=Stamped(FLOW, START, None), has_position=False)
-    )
+    at_the_start = snapshot_at(START, down=1.0, velocity_uncertainty=Stamped(FLOW, START, None), has_position=False)
+    take_off_and_landing.take_over_flight(at_the_start)  # airborne, past the initial climb
+    take_off_and_landing.update(at_the_start)
     return take_off_and_landing
 
 
@@ -219,6 +222,65 @@ def test_without_a_position_estimate_the_landing_approach_waits_a_backup_past_th
     else:
         commands.send_level_setpoint.assert_not_called()
     assert ("hasn't reached the final descent height" in caplog.text) == is_past_the_limit
+
+
+# --- A send that raises -----------------------------------------------------------------
+# As when the link breaks: the command may have gone out, or not.
+
+SEND_ERROR = ConnectionError("the send broke")
+
+
+def test_a_take_off_whose_send_raises_still_counts_as_a_flight(commands: Mock) -> None:
+    # It may have gone out, so disconnect() must land the drone, not only stop its motors.
+    take_off_and_landing = on_the_floor(commands)
+    commands.send_level_setpoint.side_effect = SEND_ERROR
+
+    with pytest.raises(ConnectionError):
+        take_off_and_landing.take_off(1.0)
+
+    assert take_off_and_landing.may_be_flying(take_off_and_landing.snapshot)
+
+
+def test_a_motor_stop_whose_send_raises_doesnt_end_the_flight(
+    take_off_and_landing: TakeOffAndLanding, commands: Mock
+) -> None:
+    # It may not have gone out, so the motors may still be holding the drone up.
+    commands.stop_motors.side_effect = SEND_ERROR
+
+    with pytest.raises(ConnectionError):
+        take_off_and_landing.stop_motors()
+
+    assert take_off_and_landing.may_be_flying(take_off_and_landing.snapshot)
+    assert not take_off_and_landing.has_stopped_motors
+
+
+def test_a_high_level_final_descent_whose_send_raises_is_sent_again_with_a_new_time_limit(
+    flying_without_an_estimate: TakeOffAndLanding, commands: Mock
+) -> None:
+    # Only waited for, it would end in a motor stop at its time limit, on a drone that never came down.
+    def update_with_no_down_range(time: float) -> None:
+        flying_without_an_estimate.update(
+            snapshot_at(time, down=math.nan, velocity_uncertainty=Stamped(FLOW, time, None), has_position=False)
+        )
+
+    flying_without_an_estimate.land()
+    first_try = flying_without_an_estimate.landing_approach_ends_at
+    assert first_try is not None
+    commands.go_to_relative.side_effect = SEND_ERROR
+    with pytest.raises(ConnectionError):
+        update_with_no_down_range(first_try)
+    commands.go_to_relative.side_effect = None
+    commands.go_to_relative.reset_mock()
+
+    second_try = first_try + 1.0
+    update_with_no_down_range(second_try)
+
+    commands.go_to_relative.assert_called_once()
+    time_limit = commands.go_to_relative.call_args.args[1]  # the descent's move lasts until its time limit
+    update_with_no_down_range(first_try + time_limit + TICK)
+    commands.stop_motors.assert_not_called()
+    update_with_no_down_range(second_try + time_limit + TICK)
+    commands.stop_motors.assert_called_once()
 
 
 def test_cancelling_a_landing_keeps_an_initial_climb(take_off_and_landing: TakeOffAndLanding) -> None:

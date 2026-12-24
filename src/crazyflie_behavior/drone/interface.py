@@ -1,8 +1,9 @@
 """The drone interface: how the safety layer commands a drone (ADR-0008).
 
-The safety layer sends the commands; the tick step takes the snapshots,
-updates take-off and landing and drains its events; a program connects and disconnects. Behaviors never use it:
-they send command requests to the safety layer.
+The safety layer sends the commands; the tick step takes the snapshots, reads
+the flight state, updates take-off and landing and drains its events; a program
+connects and disconnects. Behaviors never use it: they send command requests to
+the safety layer.
 
 Rules every adapter follows:
 - Commands are non-blocking (ADR-0003). They start an action and return;
@@ -20,32 +21,13 @@ Rules every adapter follows:
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from types import TracebackType
-from typing import ClassVar, Self
+from typing import Self
 
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
-from crazyflie_behavior.tuning import TuningGroup
-
-
-@dataclass(frozen=True, slots=True)
-class ReadingLimits(TuningGroup):
-    """The limits the safety layer and the adapters share (ADR-0115): one object, so they can't disagree."""
-
-    NAME: ClassVar[str] = "reading_limits"
-
-    stale_after: float = 0.25
-    """Seconds. The age limit of every value but the battery voltage (ADR-0081)."""
-    touchdown_down_range: float = 0.05
-    """Meters. A down range at or below this means the drone is resting on something (ADR-0012)."""
-    flow_velocity_uncertainty: float = 0.03
-    """Meters per second. A velocity uncertainty under this means flow is arriving (ADR-0054). In flight,
-    the safety pre-check's limit grows from this with height (ADR-0064)."""
-    floor_max_speed: float = 0.05
-    """Meters per second. A drone on the floor is still, so with flow arriving its horizontal speed
-    estimate is under this (ADR-0054, ADR-0060)."""
 
 
 class DroneInterface(ABC):
@@ -126,9 +108,9 @@ class DroneInterface(ABC):
     def hover(self) -> None:
         """Stop and hold the current position.
 
-        Does nothing unless the drone may be flying (the adapter's judgment, which
-        says flying when unsure): on the floor, a move to hold the position would
-        spin up an armed drone's motors (ADR-0039).
+        Does nothing unless the drone may be flying (glossary: May be flying): on the
+        floor, a move to hold the position would spin up an armed drone's motors
+        (ADR-0039).
         """
 
     @abstractmethod
@@ -162,6 +144,17 @@ class DroneInterface(ABC):
         comes from the adapter's clock, read after its values are copied (ADR-0046).
         It only copies the telemetry: it sends nothing to the drone (ADR-0055).
         Raises `ConnectionError` after a lost link (ADR-0084, ADR-0086).
+        """
+
+    @abstractmethod
+    def get_flight_state(self) -> FlightState:
+        """What our code remembers about the current flight. The tick step reads it once per tick, right after
+        `take_snapshot()`.
+
+        It counts everything sent so far, and every down range `update_take_off_and_landing()` was given. So it
+        doesn't have this tick's snapshot yet, nor anything this tick sends. It sends nothing and never raises.
+        TODO: the tick step keeps the flight state itself once behaviors run the climb and the descent (backlog
+        #216).
         """
 
     @abstractmethod

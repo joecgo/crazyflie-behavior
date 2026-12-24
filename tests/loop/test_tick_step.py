@@ -3,28 +3,31 @@ the mock adapter."""
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import NamedTuple
 
 import pytest
 from tests.default_tuning import (
     HOVER_TEST_TUNING,
+    LIMITS,
     READING_LIMITS,
-    SAFETY_TUNING,
     TAKE_OFF_AND_LANDING_TUNING,
     TICK_TUNING,
     MockAdapterWithDefaults,
-    safety_layer_with_defaults,
+    tick_context_with_defaults,
 )
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTest
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.recording.encoding import RequestAndVerdict
 from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.requests import Arm, CommandRequest, Hover, Land, SetVelocity, TakeOff, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents, SafetyLayer
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 from crazyflie_behavior.timing.clock import SimClock
@@ -59,12 +62,12 @@ class CallNotingDrone(MockAdapterWithDefaults):
 
 class CallNotingSafetyLayer(SafetyLayer):
     def __init__(self, drone: MockAdapter, events: list[str]) -> None:
-        super().__init__(drone, safety=SAFETY_TUNING, reading_limits=READING_LIMITS)
+        super().__init__(drone)
         self._events = events
 
-    def pre_check(self, snapshot: Snapshot) -> bool:
+    def pre_check(self, tick: TickContext) -> bool:
         self._events.append("pre-check")
-        return super().pre_check(snapshot)
+        return super().pre_check(tick)
 
     def send(self) -> None:
         self._events.append("send")
@@ -102,8 +105,9 @@ def connected_mock(clock: SimClock) -> MockAdapter:
 def hover_flight(drone: MockAdapter) -> BehaviorTickStep:
     return BehaviorTickStep(
         drone,
-        safety_layer_with_defaults(drone),
+        SafetyLayer(drone),
         HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)),
+        LIMITS,
         TICK_TUNING,
     )
 
@@ -111,7 +115,7 @@ def hover_flight(drone: MockAdapter) -> BehaviorTickStep:
 def tick_until_hovering(tick_step: BehaviorTickStep, drone: MockAdapter, clock: SimClock) -> None:
     """Tick the hover test until the drone is at its take-off height, past the initial climb."""
     for _ in range(GIVE_UP_AFTER_TICKS):
-        if drone.take_snapshot(0.0).may_be_flying and height_now(drone) == HOVER_TEST_TUNING.take_off_height:
+        if tick_context_with_defaults(drone).may_be_flying and height_now(drone) == HOVER_TEST_TUNING.take_off_height:
             return
         assert not tick_step.run(clock.now(), TICK_PERIOD)
         clock.advance(TICK_PERIOD)
@@ -132,7 +136,9 @@ def test_a_tick_runs_snapshot_pre_check_take_off_and_landing_behavior_send_in_th
     events: list[str] = []
     drone = CallNotingDrone(clock, events)
     drone.connect()
-    tick_step = BehaviorTickStep(drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), TICK_TUNING)
+    tick_step = BehaviorTickStep(
+        drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), LIMITS, TICK_TUNING
+    )
 
     tick_step.run(clock.now(), TICK_PERIOD)
 
@@ -148,7 +154,9 @@ def test_a_failed_pre_check_skips_the_behavior_but_not_take_off_and_landing_and_
     drone.connect()
     drone.set_battery_voltage(3.0)
     drone.set_battery_voltage(3.0)  # two readings in a row (ADR-0069)
-    tick_step = BehaviorTickStep(drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), TICK_TUNING)
+    tick_step = BehaviorTickStep(
+        drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), LIMITS, TICK_TUNING
+    )
 
     is_done = tick_step.run(clock.now(), TICK_PERIOD)
 
@@ -174,8 +182,9 @@ def test_the_hover_test_arms_takes_off_hovers_and_lands(sim_clock: SimClock) -> 
     tick_count = fly(
         BehaviorTickStep(
             drone,
-            safety_layer_with_defaults(drone),
+            SafetyLayer(drone),
             HeightRecorder(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)),
+            LIMITS,
             TICK_TUNING,
         ),
         clock,
@@ -219,7 +228,7 @@ def test_a_low_battery_mid_hover_lands_the_drone_before_the_run_ends(
     assert not is_done  # the drone lands inside the tick loop first (ADR-0083)
     fly(tick_step, clock)
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
-    assert not drone.take_snapshot(0.0).may_be_flying
+    assert not tick_context_with_defaults(drone).may_be_flying
     assert "battery at 3.10 V" in caplog.text
 
 
@@ -251,7 +260,7 @@ class TickCountingHoverTest(HoverTest):
 
 
 class DoneInFlight(Behavior):
-    """Arms, takes off, and reports failed as soon as the drone may be flying, as a behavior that fails in the air."""
+    """Arms, takes off, and reports failed on the tick after, as a behavior that fails in the air."""
 
     def __init__(self) -> None:
         self.ticks_after_done = 0
@@ -264,7 +273,7 @@ class DoneInFlight(Behavior):
         # Each request once: a snapshot shows the drone as it was a tick earlier (ADR-0055).
         if self._is_done:
             self.ticks_after_done += 1
-        elif snapshot.may_be_flying:
+        elif len(self._requests) == 2:  # armed and took off, so the drone may be flying
             self._is_done = True
         elif not self._requests:
             self._ask(Arm(), ask_safety_layer)
@@ -286,7 +295,7 @@ class UnlandableMockAdapter(MockAdapterWithDefaults):
 
 def tick_until_it_may_be_flying(tick_step: BehaviorTickStep, drone: MockAdapter, clock: SimClock) -> None:
     for _ in range(GIVE_UP_AFTER_TICKS):
-        if drone.take_snapshot(0.0).may_be_flying:
+        if tick_context_with_defaults(drone).may_be_flying:
             return
         assert not tick_step.run(clock.now(), TICK_PERIOD)
         clock.advance(TICK_PERIOD)
@@ -299,8 +308,8 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
     clock = sim_clock
     drone = connected_mock(clock)
     behavior = TickCountingHoverTest()
-    safety_layer = safety_layer_with_defaults(drone)
-    tick_step = BehaviorTickStep(drone, safety_layer, behavior, TICK_TUNING)
+    safety_layer = SafetyLayer(drone)
+    tick_step = BehaviorTickStep(drone, safety_layer, behavior, LIMITS, TICK_TUNING)
     tick_until_it_may_be_flying(tick_step, drone, clock)
     ticks_before_the_stop_request = behavior.tick_count
 
@@ -311,7 +320,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
     assert behavior.tick_count == ticks_before_the_stop_request
     assert tick_step.behavior_status is BehaviorStatus.INTERRUPTED  # the flight end cut it off while it ran
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
-    assert not drone.take_snapshot(0.0).may_be_flying
+    assert not tick_context_with_defaults(drone).may_be_flying
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
     assert not safety_layer.has_pre_check_failed  # so it can't count as the failsafe program's pass
 
@@ -319,7 +328,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 def test_the_flight_end_marks_a_running_behavior_interrupted_on_the_next_tick(sim_clock: SimClock) -> None:
     clock = sim_clock
     drone = connected_mock(clock)
-    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), TickCountingHoverTest(), TICK_TUNING)
+    tick_step = BehaviorTickStep(drone, SafetyLayer(drone), TickCountingHoverTest(), LIMITS, TICK_TUNING)
     tick_until_it_may_be_flying(tick_step, drone, clock)
     tick_step.request_stop()
 
@@ -340,7 +349,7 @@ class InterruptedBehavior(Behavior):
 def test_a_behavior_that_reports_interrupted_itself_raises(sim_clock: SimClock) -> None:
     clock = sim_clock
     drone = connected_mock(clock)
-    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), InterruptedBehavior(), TICK_TUNING)
+    tick_step = BehaviorTickStep(drone, SafetyLayer(drone), InterruptedBehavior(), LIMITS, TICK_TUNING)
 
     with pytest.raises(RuntimeError, match="only the tick step sets"):
         tick_step.run(clock.now(), TICK_PERIOD)
@@ -350,7 +359,7 @@ def test_a_stop_request_on_the_floor_sends_a_land_and_ends_the_run_on_that_tick(
     clock = sim_clock
     events: list[str] = []
     drone = connected_mock(clock)
-    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), CallNotingBehavior(events), TICK_TUNING)
+    tick_step = BehaviorTickStep(drone, SafetyLayer(drone), CallNotingBehavior(events), LIMITS, TICK_TUNING)
 
     tick_step.request_stop()
     is_done = tick_step.run(clock.now(), TICK_PERIOD)
@@ -367,25 +376,25 @@ def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_befor
     clock = sim_clock
     drone = connected_mock(clock)
     behavior = DoneInFlight()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
-    tick_step = BehaviorTickStep(drone, safety_layer, behavior, TICK_TUNING)
+    tick_step = BehaviorTickStep(drone, safety_layer, behavior, LIMITS, TICK_TUNING)
     fly(tick_step, clock)
 
     assert safety_layer.flight_end_reason is FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert behavior.ticks_after_done == 0
     assert tick_step.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
-    assert not drone.take_snapshot(0.0).may_be_flying
+    assert not tick_context_with_defaults(drone).may_be_flying
 
 
 def test_a_behavior_done_on_the_floor_ends_the_run_with_no_flight_end(sim_clock: SimClock) -> None:
     clock = sim_clock
     drone = connected_mock(clock)
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
     tick_step = BehaviorTickStep(
-        drone, safety_layer, HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)), TICK_TUNING
+        drone, safety_layer, HoverTest(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION)), LIMITS, TICK_TUNING
     )
     fly(tick_step, clock)
 
@@ -420,8 +429,14 @@ def test_a_drone_that_may_still_be_flying_at_the_flight_ends_time_limit_is_an_er
 # --- The recording (ADR-0088) -------------------------------------------------------
 
 
-type TickStepRecord = tuple[Snapshot, SafetyEvents, tuple[TakeOffAndLandingEvent, ...], FlightEndReason | None]
-"""What `FakeRecorder.record_tick` keeps of each call, in its order."""
+class TickStepRecord(NamedTuple):
+    """What `FakeRecorder.record_tick` keeps of each call."""
+
+    snapshot: Snapshot
+    flight_state: FlightState
+    events: SafetyEvents
+    take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
+    flight_end_reason: FlightEndReason | None
 
 
 class FakeRecorder(Recorder):
@@ -440,12 +455,15 @@ class FakeRecorder(Recorder):
     def record_tick(
         self,
         snapshot: Snapshot,
+        flight_state: FlightState,
         events: SafetyEvents,
         take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...],
         flight_end_reason: FlightEndReason | None,
     ) -> None:
         self._events.append("record tick")
-        self.tick_step_records.append((snapshot, events, take_off_and_landing_events, flight_end_reason))
+        self.tick_step_records.append(
+            TickStepRecord(snapshot, flight_state, events, take_off_and_landing_events, flight_end_reason)
+        )
 
 
 class AskingBehavior(Behavior):
@@ -478,7 +496,7 @@ def test_with_a_recorder_a_tick_hands_it_each_request_as_asked_then_its_record_a
     drone.connect()
     recorder = FakeRecorder(events)
     tick_step = BehaviorTickStep(
-        drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), TICK_TUNING, recorder
+        drone, CallNotingSafetyLayer(drone, events), CallNotingBehavior(events), LIMITS, TICK_TUNING, recorder
     )
 
     tick_step.run(clock.now(), TICK_PERIOD)
@@ -501,9 +519,7 @@ def test_each_request_is_recorded_with_the_verdict_the_behavior_got(sim_clock: S
     behavior = AskingBehavior(Hover(), SetVelocity(Vector3(0.5, 0.0, 0.0)), Land())
     recorder = FakeRecorder()
 
-    BehaviorTickStep(drone, safety_layer_with_defaults(drone), behavior, TICK_TUNING, recorder).run(
-        clock.now(), TICK_PERIOD
-    )
+    BehaviorTickStep(drone, SafetyLayer(drone), behavior, LIMITS, TICK_TUNING, recorder).run(clock.now(), TICK_PERIOD)
 
     assert recorder.requests == [
         RequestAndVerdict(command_request, verdict)
@@ -512,7 +528,7 @@ def test_each_request_is_recorded_with_the_verdict_the_behavior_got(sim_clock: S
     assert [verdict.is_approved for verdict in behavior.verdicts] == [True, False, True]
 
 
-def test_the_tick_step_record_is_the_ticks_snapshot_and_its_events_once_the_behavior_has_run(
+def test_the_tick_step_record_is_the_snapshot_and_flight_state_the_tick_started_with_and_its_events(
     sim_clock: SimClock,
 ) -> None:
     clock = sim_clock
@@ -520,13 +536,15 @@ def test_the_tick_step_record_is_the_ticks_snapshot_and_its_events_once_the_beha
     drone.connect()
     recorder = FakeRecorder()
 
-    BehaviorTickStep(
-        drone, safety_layer_with_defaults(drone), AskingBehavior(Hover(), Land()), TICK_TUNING, recorder
-    ).run(clock.now(), TICK_PERIOD)
+    BehaviorTickStep(drone, SafetyLayer(drone), AskingBehavior(Hover(), Land()), LIMITS, TICK_TUNING, recorder).run(
+        clock.now(), TICK_PERIOD
+    )
 
     [snapshot] = drone.snapshots
     replaced = SafetyEvents(pre_check_failures=(), replaced_requests=(ReplacedRequest("movement", Hover(), Land()),))
-    assert recorder.tick_step_records == [(snapshot, replaced, (), None)]
+    # The land sent a motor stop, which the flight state shows only from the next tick on.
+    assert drone.get_flight_state() != FlightState()
+    assert recorder.tick_step_records == [TickStepRecord(snapshot, FlightState(), replaced, (), None)]
 
 
 def test_a_failed_pre_checks_record_has_its_reasons_and_the_flight_end_reason(sim_clock: SimClock) -> None:
@@ -536,13 +554,13 @@ def test_a_failed_pre_checks_record_has_its_reasons_and_the_flight_end_reason(si
     drone.set_battery_voltage(3.0)  # two readings in a row (ADR-0069)
     recorder = FakeRecorder()
 
-    BehaviorTickStep(drone, safety_layer_with_defaults(drone), CallNotingBehavior([]), TICK_TUNING, recorder).run(
+    BehaviorTickStep(drone, SafetyLayer(drone), CallNotingBehavior([]), LIMITS, TICK_TUNING, recorder).run(
         clock.now(), TICK_PERIOD
     )
 
-    [(_snapshot, events, _take_off_and_landing_events, flight_end_reason)] = recorder.tick_step_records
-    assert events.pre_check_failures == ("battery at 3.00 V (land below 3.20 V)",)
-    assert flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
+    [record] = recorder.tick_step_records
+    assert record.events.pre_check_failures == ("battery at 3.00 V (land below 3.20 V)",)
+    assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
 
 def test_a_tick_that_raised_after_its_snapshot_still_hands_its_record_over(sim_clock: SimClock) -> None:
@@ -551,13 +569,13 @@ def test_a_tick_that_raised_after_its_snapshot_still_hands_its_record_over(sim_c
     drone = CallNotingDrone(clock, [])
     drone.connect()
     recorder = FakeRecorder()
-    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), FailingBehavior(), TICK_TUNING, recorder)
+    tick_step = BehaviorTickStep(drone, SafetyLayer(drone), FailingBehavior(), LIMITS, TICK_TUNING, recorder)
 
     with pytest.raises(RuntimeError, match="the behavior broke"):
         tick_step.run(clock.now(), TICK_PERIOD)
 
     assert recorder.requests == [RequestAndVerdict(Hover(), Verdict.approved())]
-    assert [record[0] for record in recorder.tick_step_records] == drone.snapshots
+    assert [record.snapshot for record in recorder.tick_step_records] == drone.snapshots
 
 
 # --- The take-off and landing events (ADR-0121) ----------------------------------------
@@ -605,13 +623,15 @@ def test_each_take_off_and_landing_event_is_recorded_once_on_the_tick_it_happene
     drone = connected_mock(clock)
     recorder = FakeRecorder()
     behavior = ArmThenTakeOffBehavior()
-    tick_step = BehaviorTickStep(drone, safety_layer_with_defaults(drone), behavior, TICK_TUNING, recorder)
+    tick_step = BehaviorTickStep(drone, SafetyLayer(drone), behavior, LIMITS, TICK_TUNING, recorder)
 
     for _ in range(GIVE_UP_AFTER_TICKS):
         tick_step.run(clock.now(), TICK_PERIOD)
         clock.advance(TICK_PERIOD)
 
-    kinds_by_tick = [[event.kind for event in record[2]] for record in recorder.tick_step_records]
+    kinds_by_tick = [
+        [event.kind for event in record.take_off_and_landing_events] for record in recorder.tick_step_records
+    ]
     assert [kinds for kinds in kinds_by_tick if kinds] == [
         [TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED],
         [TakeOffAndLandingEventKind.INITIAL_CLIMB_HANDED_OVER],
@@ -625,18 +645,16 @@ def test_a_tick_that_raises_part_way_still_records_the_take_off_and_landing_even
     clock = sim_clock
     drone = connected_mock(clock)
     behavior = ArmThenTakeOffBehavior()
-    run_until_the_take_off(
-        BehaviorTickStep(drone, safety_layer_with_defaults(drone), behavior, TICK_TUNING), behavior, clock
-    )
+    run_until_the_take_off(BehaviorTickStep(drone, SafetyLayer(drone), behavior, LIMITS, TICK_TUNING), behavior, clock)
     # The same drone flies on, now under a safety layer whose send breaks after sending.
     recorder = FakeRecorder()
-    failing_send = SendThenFailSafetyLayer(drone, safety=SAFETY_TUNING, reading_limits=READING_LIMITS)
-    tick_step = BehaviorTickStep(drone, failing_send, AskingBehavior(Land()), TICK_TUNING, recorder)
+    failing_send = SendThenFailSafetyLayer(drone)
+    tick_step = BehaviorTickStep(drone, failing_send, AskingBehavior(Land()), LIMITS, TICK_TUNING, recorder)
 
     with pytest.raises(RuntimeError, match="the send broke"):
         tick_step.run(clock.now(), TICK_PERIOD)
 
-    [(_snapshot, _events, take_off_and_landing_events, _flight_end_reason)] = recorder.tick_step_records
-    assert [event.kind for event in take_off_and_landing_events] == [
+    [record] = recorder.tick_step_records
+    assert [event.kind for event in record.take_off_and_landing_events] == [
         TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL
     ]

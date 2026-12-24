@@ -11,15 +11,15 @@ from typing import Literal, NamedTuple, cast
 
 import pytest
 from tests.default_tuning import (
-    READING_LIMITS,
     SAFETY_TUNING,
     MockAdapterWithDefaults,
-    safety_layer_with_defaults,
 )
+from tests.safety.safety_test_helpers import tick_context
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import TakeOff
 from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
+from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -103,8 +103,6 @@ MISSING_VALUE_TABLE: list[Row] = [
 NOT_IN_THE_TABLE: dict[str, str] = {
     "time": "the snapshot's own time: every age counts from it",
     "dt": "neither the pre-check nor the take-off rule reads it",
-    "is_in_initial_climb": "a flag the adapter sets: never missing, stale or not finite",
-    "may_be_flying": "a flag the adapter sets: never missing, stale or not finite",
 }
 """Snapshot fields with no rows, and why."""
 
@@ -135,8 +133,6 @@ def good_snapshot(*, is_flying: bool, battery_voltage: float) -> Snapshot:
         battery_voltage=fresh(battery_voltage),
         previous_battery_voltage=fresh(CHARGED, age=1.0),
         drone_status=fresh(FLYING if is_flying else ARMED),
-        is_in_initial_climb=False,
-        may_be_flying=is_flying,
     )
 
 
@@ -183,12 +179,12 @@ def test_every_snapshot_value_is_in_the_missing_value_table() -> None:
 def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: Row) -> None:
     on_the_floor = with_one_value_changed(good_snapshot(is_flying=False, battery_voltage=row.battery_voltage), row)
     in_flight = with_one_value_changed(good_snapshot(is_flying=True, battery_voltage=row.battery_voltage), row)
-    safety_layer = safety_layer_with_defaults(MockAdapterWithDefaults(SimClock()))
-    safety_layer.pre_check(on_the_floor)
+    safety_layer = SafetyLayer(MockAdapterWithDefaults(SimClock()))
+    safety_layer.pre_check(tick_context(on_the_floor))
     take_off = safety_layer.request(TakeOff(1.0))
 
     assert (
-        "fails" if get_safety_pre_check_failures(on_the_floor, SAFETY_TUNING, READING_LIMITS) else "passes",
-        "fails" if get_safety_pre_check_failures(in_flight, SAFETY_TUNING, READING_LIMITS) else "passes",
+        "fails" if get_safety_pre_check_failures(tick_context(on_the_floor)) else "passes",
+        "fails" if get_safety_pre_check_failures(tick_context(in_flight)) else "passes",
         "approved" if take_off.is_approved else "refused",
     ) == (row.pre_check_on_the_floor, row.pre_check_in_flight, row.take_off)

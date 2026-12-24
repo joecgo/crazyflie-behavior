@@ -10,19 +10,19 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     DroneProfile,
     LinkTuning,
     LogPeriods,
-    TakeOffAndLandingTuning,
 )
-from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.loop.tick_step import TickTuning
+from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.recording.encoding import TuningGroupRecord
-from crazyflie_behavior.safety.rules import SafetyTuning
+from crazyflie_behavior.safety.limits import Limits, SafetyTuning
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.tuning import TuningGroup, get_override_range_for, get_tuning_values_for
 
 
 @dataclass(frozen=True, slots=True)
 class SharedTuning:
     """The tuning groups every run has, whichever adapter and program it uses. Each is built once, so the safety
-    layer and the adapter get the same reading limits."""
+    rules and the adapter get the same limits."""
 
     reading_limits: ReadingLimits = field(default_factory=ReadingLimits)
     safety: SafetyTuning = field(default_factory=SafetyTuning)
@@ -31,6 +31,12 @@ class SharedTuning:
     log_periods: LogPeriods = field(default_factory=LogPeriods)
     drone_profile: DroneProfile = field(default_factory=DroneProfile)
     tick: TickTuning = field(default_factory=TickTuning)
+
+    @property
+    def limits(self) -> Limits:
+        """The groups the safety rules decide with, for the tick step. The adapter gets the same `reading_limits` and
+        `take_off_and_landing`."""
+        return Limits(safety=self.safety, reading=self.reading_limits, take_off_and_landing=self.take_off_and_landing)
 
     def get_groups(self) -> tuple[TuningGroup, ...]:
         """Returns the shared tuning groups, in the order the log lists them."""

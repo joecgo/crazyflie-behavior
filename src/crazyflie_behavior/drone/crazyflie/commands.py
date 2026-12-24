@@ -22,9 +22,9 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
     compute_yaw_rate_deg_per_s,
     make_alt_hold_packet_data,
 )
-from crazyflie_behavior.drone.interface import ReadingLimits
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak
+from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
@@ -123,8 +123,8 @@ class CrazyflieCommands:
     # --- Motors ---------------------------------------------------------------
 
     def stop_motors(self) -> None:
-        """Stop the motors, then release the setpoint priority (ADR-0058). Sends only: `TakeOffAndLanding.stop_motors`
-        clears `is_airborne` and the phase.
+        """Stop the motors, then release the setpoint priority (ADR-0058). Sends only: `TakeOffAndLanding`
+        ends the flight and the phase under way.
 
         Without the release, the stopped high-level commander's motors-off setpoints are refused, and a
         drone whose status still says flying locks once its last setpoint is 2 s old.

@@ -7,6 +7,7 @@ Each test checks what the adapter would send to a real drone.
 
 import logging
 import math
+from dataclasses import replace
 from unittest.mock import call
 
 import pytest
@@ -164,7 +165,9 @@ def test_hover_right_after_the_initial_climb_still_flies_before_the_status_shows
 ) -> None:
     fly_above_the_bad_flow_zone(adapter, clock, fake_cflib)
     # A climb quicker than the status: still in the take-off grace.
-    adapter._take_off_and_landing._take_off_sent_at = clock.now()
+    take_off_and_landing = adapter._take_off_and_landing
+    just_took_off = replace(take_off_and_landing.flight_state, flight_started_at=clock.now())
+    take_off_and_landing._state = replace(take_off_and_landing._state, flight_state=just_took_off)
     send_state(fake_cflib, status=ON_THE_FLOOR)
     update_from_a_new_snapshot(adapter)
 

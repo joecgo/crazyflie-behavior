@@ -78,8 +78,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     drone = make_drone(use_crazyflie, clock, shared_tuning, is_take_off_log_enabled=is_take_off_log_enabled)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
-    tick_step = BehaviorTickStep(drone, safety_layer, hover_test, shared_tuning.tick, recorder)
+    safety_layer = SafetyLayer(drone)
+    tick_step = BehaviorTickStep(drone, safety_layer, hover_test, shared_tuning.limits, shared_tuning.tick, recorder)
     description = (
         f"Hover program, {adapter_name}, hovering {hover_tuning.hover_duration:g} s "
         f"at {hover_tuning.take_off_height:g} m"

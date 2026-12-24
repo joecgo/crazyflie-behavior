@@ -1,5 +1,6 @@
 """Fitness functions: the telemetry is read through snapshots, taken only where listed, and the drone package reads the
 clock only where listed (ADR-0104). Every command but the emergency stop carries `@after_first_snapshot` (ADR-0105).
+Every movement command goes through take-off and landing, which counts it in the flight state.
 
 Reads `src/` without running it. Uses match by attribute name, so `x.make_snapshot()` counts as a call to every
 `make_snapshot()`: a new method of that name elsewhere goes on a list or gets another name. A lambda's or a nested
@@ -29,6 +30,8 @@ TAKE_SNAPSHOT_USERS = {
     f"{ADAPTER}._land_at_disconnect": "each pass of the landing at disconnect",
     f"{ADAPTER}._wait_for_not_flying": "each pass of disconnect()'s wait for not flying",
     f"{ADAPTER}._reset_the_estimate_and_the_telemetry_buffer": "once, just before connect()'s estimate reset",
+    f"{ADAPTER}._take_over_the_flight": "once, at connect(): the time a taken-over flight counts from",
+    "drone/mock_adapter.py::MockAdapter.connect": "the same, in the mock adapter",
 }
 """Every function that takes a snapshot, or passes `take_snapshot` on: at the start of a tick, or of what stands in for
 one outside the tick loop (ADR-0104)."""
@@ -74,6 +77,22 @@ CLOCK_READERS = {
 }
 """Every function in the drone package that reads the clock, apart from the telemetry buffer's writes, which stamp each
 value's arrival time. Commands and a tick's update take their times from the snapshot instead (ADR-0104)."""
+
+
+TAKE_OFF_AND_LANDING = "drone/crazyflie/take_off_and_landing.py::TakeOffAndLanding"
+SENDS = {
+    "send_level_setpoint": {f"{TAKE_OFF_AND_LANDING}.send"},
+    "send_velocity_setpoint": {f"{TAKE_OFF_AND_LANDING}.send"},
+    "go_to": {f"{TAKE_OFF_AND_LANDING}.send"},
+    "go_to_relative": {f"{TAKE_OFF_AND_LANDING}.send"},
+    "stop_motors": {
+        f"{TAKE_OFF_AND_LANDING}._execute_step",
+        f"{ADAPTER}.disarm",  # these two call take-off and landing's own `stop_motors`
+        "drone/mock_adapter.py::MockAdapter.disarm",
+    },
+}
+"""Each send that moves the drone or stops its motors, and every function that calls it, outside the two classes that
+make the sends."""
 
 
 class AttributeUse(NamedTuple):
@@ -126,6 +145,7 @@ WITHOUT_THE_FIRST_SNAPSHOT_RULE = {
     "connect",
     "disconnect",
     "take_snapshot",
+    "get_flight_state",
     "update_take_off_and_landing",
     "drain_events",
     "emergency_stop",
@@ -182,6 +202,15 @@ def test_the_drone_package_reads_the_clock_only_where_listed() -> None:
     readers = {function for function in users_of("now") if function.startswith("drone/")}
 
     assert readers - buffer_writes == set(CLOCK_READERS)
+
+
+def test_every_movement_command_and_motor_stop_goes_through_take_off_and_landing() -> None:
+    """It counts each one in the flight state. One sent past it would leave the flight state wrong: a touchdown or a
+    final descent's time limit judged on a movement that had already been replaced."""
+    makes_the_sends = ("drone/crazyflie/commands.py::", "drone/fake_drone.py::")
+    senders = {name: {user for user in users_of(name) if not user.startswith(makes_the_sends)} for name in SENDS}
+
+    assert senders == SENDS
 
 
 def test_every_command_but_the_emergency_stop_carries_the_first_snapshot_check_in_both_adapters() -> None:

@@ -6,7 +6,17 @@ from dataclasses import replace
 
 import pytest
 from tests.default_tuning import READING_LIMITS, SAFETY_TUNING
-from tests.safety.safety_test_helpers import ARMED, FLYING, ON_THE_FLOOR, snapshot, stamped
+from tests.safety.safety_test_helpers import (
+    ARMED,
+    FLYING,
+    IN_THE_INITIAL_CLIMB,
+    JUST_TOOK_OFF,
+    NO_FLIGHT,
+    ON_THE_FLOOR,
+    snapshot,
+    stamped,
+    tick_context,
+)
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
@@ -51,7 +61,7 @@ def with_down_range(base: Snapshot, reading: RangeReading) -> Snapshot:
 
 
 def test_a_fresh_snapshot_with_a_charged_battery_passes() -> None:
-    assert get_safety_pre_check_failures(snapshot(FLYING), SAFETY_TUNING, READING_LIMITS) == []
+    assert get_safety_pre_check_failures(tick_context(snapshot(FLYING))) == []
 
 
 SNAPSHOT_WITH_AGE: dict[str, Callable[[float], Snapshot]] = {
@@ -75,9 +85,9 @@ SNAPSHOT_WITH_AGE: dict[str, Callable[[float], Snapshot]] = {
 def test_a_value_is_fresh_at_its_limit_and_stale_past_it(name: str, limit: float) -> None:
     snapshot_with_age = SNAPSHOT_WITH_AGE[name]
 
-    failures = get_safety_pre_check_failures(snapshot_with_age(limit + 0.01), SAFETY_TUNING, READING_LIMITS)
+    failures = get_safety_pre_check_failures(tick_context(snapshot_with_age(limit + 0.01)))
 
-    assert get_safety_pre_check_failures(snapshot_with_age(limit), SAFETY_TUNING, READING_LIMITS) == []
+    assert get_safety_pre_check_failures(tick_context(snapshot_with_age(limit))) == []
     assert len(failures) == 1
     assert failures[0].startswith(f"{name} is ")
 
@@ -90,9 +100,7 @@ def test_a_value_that_has_not_arrived_fails(missing: str) -> None:
     else:
         incomplete = replace(fresh, **{missing: None})
 
-    assert get_safety_pre_check_failures(incomplete, SAFETY_TUNING, READING_LIMITS) == [
-        f"no {missing.replace('_', ' ')} yet"
-    ]
+    assert get_safety_pre_check_failures(tick_context(incomplete)) == [f"no {missing.replace('_', ' ')} yet"]
 
 
 @pytest.mark.parametrize(
@@ -102,24 +110,21 @@ def test_a_down_range_with_no_distance_passes_the_pre_check(reading: RangeReadin
     """Such a reading has arrived and is fresh, so it doesn't end the flight."""
     over_a_drop = with_down_range(snapshot(FLYING), reading)
 
-    assert get_safety_pre_check_failures(over_a_drop, SAFETY_TUNING, READING_LIMITS) == []
+    assert get_safety_pre_check_failures(tick_context(over_a_drop)) == []
 
 
 def test_a_failure_says_what_and_by_how_much() -> None:
-    assert get_safety_pre_check_failures(snapshot(position_age=0.5), SAFETY_TUNING, READING_LIMITS) == [
+    assert get_safety_pre_check_failures(tick_context(snapshot(position_age=0.5))) == [
         "position estimate is 0.50 s old (stale after 0.25 s)"
     ]
 
 
 def test_a_battery_below_the_low_battery_limit_fails() -> None:
     assert (
-        get_safety_pre_check_failures(
-            snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage), SAFETY_TUNING, READING_LIMITS
-        )
-        == []
+        get_safety_pre_check_failures(tick_context(snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage))) == []
     )
     assert get_safety_pre_check_failures(
-        snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.01), SAFETY_TUNING, READING_LIMITS
+        tick_context(snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.01))
     ) == ["battery at 3.19 V (land below 3.20 V)"]
 
 
@@ -131,7 +136,7 @@ def test_two_battery_readings_in_a_row_below_the_low_battery_limit_fail() -> Non
     low_voltage = SAFETY_TUNING.low_battery_voltage - 0.01
 
     assert get_safety_pre_check_failures(
-        snapshot(battery_voltage=low_voltage, previous_battery_voltage=low_voltage), SAFETY_TUNING, READING_LIMITS
+        tick_context(snapshot(battery_voltage=low_voltage, previous_battery_voltage=low_voltage))
     ) == ["battery at 3.19 V (land below 3.20 V)"]
 
 
@@ -140,9 +145,9 @@ def test_one_low_battery_reading_after_one_at_the_limit_passes() -> None:
 
     assert (
         get_safety_pre_check_failures(
-            snapshot(battery_voltage=low_voltage, previous_battery_voltage=SAFETY_TUNING.low_battery_voltage),
-            SAFETY_TUNING,
-            READING_LIMITS,
+            tick_context(
+                snapshot(battery_voltage=low_voltage, previous_battery_voltage=SAFETY_TUNING.low_battery_voltage)
+            )
         )
         == []
     )
@@ -153,9 +158,9 @@ def test_a_battery_reading_at_the_limit_after_a_low_one_passes() -> None:
 
     assert (
         get_safety_pre_check_failures(
-            snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage, previous_battery_voltage=previous_low),
-            SAFETY_TUNING,
-            READING_LIMITS,
+            tick_context(
+                snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage, previous_battery_voltage=previous_low)
+            )
         )
         == []
     )
@@ -166,34 +171,30 @@ def test_a_previous_battery_reading_that_isnt_finite_counts_as_low(previous: flo
     low_voltage = SAFETY_TUNING.low_battery_voltage - 0.01
 
     assert get_safety_pre_check_failures(
-        snapshot(battery_voltage=low_voltage, previous_battery_voltage=previous), SAFETY_TUNING, READING_LIMITS
+        tick_context(snapshot(battery_voltage=low_voltage, previous_battery_voltage=previous))
     ) == ["battery at 3.19 V (land below 3.20 V)"]
     assert (
         get_safety_pre_check_failures(
-            snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage, previous_battery_voltage=previous),
-            SAFETY_TUNING,
-            READING_LIMITS,
+            tick_context(snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage, previous_battery_voltage=previous))
         )
         == []
     )
 
 
 def test_a_crashed_drone_fails() -> None:
-    assert get_safety_pre_check_failures(snapshot(replace(FLYING, is_crashed=True)), SAFETY_TUNING, READING_LIMITS) == [
+    assert get_safety_pre_check_failures(tick_context(snapshot(replace(FLYING, is_crashed=True)))) == [
         "the drone reports a crash"
     ]
 
 
 def test_a_tumbled_drone_fails() -> None:
-    assert get_safety_pre_check_failures(snapshot(replace(FLYING, is_tumbled=True)), SAFETY_TUNING, READING_LIMITS) == [
+    assert get_safety_pre_check_failures(tick_context(snapshot(replace(FLYING, is_tumbled=True)))) == [
         "the drone reports it has tumbled"
     ]
 
 
 def test_every_failure_is_reported_not_just_the_first() -> None:
-    failures = get_safety_pre_check_failures(
-        snapshot(position_age=1.0, battery_voltage=3.0), SAFETY_TUNING, READING_LIMITS
-    )
+    failures = get_safety_pre_check_failures(tick_context(snapshot(position_age=1.0, battery_voltage=3.0)))
 
     assert len(failures) == 2
 
@@ -202,28 +203,22 @@ def test_every_failure_is_reported_not_just_the_first() -> None:
 
 
 def test_arming_is_approved_on_the_floor_only() -> None:
-    assert judge(Arm(), snapshot(ON_THE_FLOOR), SAFETY_TUNING, READING_LIMITS).is_approved
-    assert judge(Arm(), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).message == "the drone is already flying"
+    assert judge(Arm(), tick_context(snapshot(ON_THE_FLOOR))).is_approved
+    assert judge(Arm(), tick_context(snapshot(FLYING))).message == "the drone is already flying"
 
 
 def test_taking_off_needs_an_armed_drone_on_the_floor() -> None:
-    assert judge(TakeOff(0.5), snapshot(ARMED), SAFETY_TUNING, READING_LIMITS).is_approved
-    assert judge(TakeOff(0.5), snapshot(ON_THE_FLOOR), SAFETY_TUNING, READING_LIMITS).message == "the drone isn't armed"
-    assert judge(TakeOff(0.5), snapshot(FLYING), SAFETY_TUNING, READING_LIMITS).message == "the drone is already flying"
+    assert judge(TakeOff(0.5), tick_context(snapshot(ARMED))).is_approved
+    assert judge(TakeOff(0.5), tick_context(snapshot(ON_THE_FLOOR))).message == "the drone isn't armed"
+    assert judge(TakeOff(0.5), tick_context(snapshot(FLYING))).message == "the drone is already flying"
 
 
 def test_a_take_off_is_approved_at_the_take_off_voltage_and_refused_below_it() -> None:
     assert judge(
-        TakeOff(0.5),
-        snapshot(ARMED, battery_voltage=SAFETY_TUNING.take_off_battery_voltage),
-        SAFETY_TUNING,
-        READING_LIMITS,
+        TakeOff(0.5), tick_context(snapshot(ARMED, battery_voltage=SAFETY_TUNING.take_off_battery_voltage))
     ).is_approved
     assert judge(
-        TakeOff(0.5),
-        snapshot(ARMED, battery_voltage=SAFETY_TUNING.take_off_battery_voltage - 0.01),
-        SAFETY_TUNING,
-        READING_LIMITS,
+        TakeOff(0.5), tick_context(snapshot(ARMED, battery_voltage=SAFETY_TUNING.take_off_battery_voltage - 0.01))
     ).message == ("battery at 3.61 V (take off from 3.62 V)")
 
 
@@ -236,22 +231,19 @@ def test_a_take_off_is_judged_on_the_latest_battery_reading_alone() -> None:
         ARMED, battery_voltage=voltage_below_take_off, previous_battery_voltage=SAFETY_TUNING.take_off_battery_voltage
     )
 
-    assert judge(TakeOff(0.5), after_a_low_one, SAFETY_TUNING, READING_LIMITS).is_approved
-    assert (
-        judge(TakeOff(0.5), after_a_high_one, SAFETY_TUNING, READING_LIMITS).message
-        == "battery at 3.61 V (take off from 3.62 V)"
-    )
+    assert judge(TakeOff(0.5), tick_context(after_a_low_one)).is_approved
+    assert judge(TakeOff(0.5), tick_context(after_a_high_one)).message == "battery at 3.61 V (take off from 3.62 V)"
 
 
 def test_a_take_off_is_refused_without_a_battery_voltage() -> None:
     no_battery = replace(snapshot(ARMED), battery_voltage=None)
 
-    assert judge(TakeOff(0.5), no_battery, SAFETY_TUNING, READING_LIMITS).message == "no battery voltage yet"
+    assert judge(TakeOff(0.5), tick_context(no_battery)).message == "no battery voltage yet"
 
 
 @pytest.mark.parametrize("voltage", [math.nan, math.inf])
 def test_a_take_off_is_refused_on_a_battery_voltage_that_isnt_finite(voltage: float) -> None:
-    assert judge(TakeOff(0.5), snapshot(ARMED, battery_voltage=voltage), SAFETY_TUNING, READING_LIMITS).message == (
+    assert judge(TakeOff(0.5), tick_context(snapshot(ARMED, battery_voltage=voltage))).message == (
         f"battery voltage isn't finite: {voltage} V"
     )
 
@@ -262,10 +254,7 @@ def test_only_a_take_off_is_judged_on_the_battery_voltage(command_request: Comma
     status = ON_THE_FLOOR if isinstance(command_request, Arm) else FLYING
 
     assert judge(
-        command_request,
-        snapshot(status, battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.5),
-        SAFETY_TUNING,
-        READING_LIMITS,
+        command_request, tick_context(snapshot(status, battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.5))
     ).is_approved
 
 
@@ -275,7 +264,7 @@ def test_hovering_and_landing_are_approved_whatever_the_drone_status_says(
     command_request: CommandRequest, status: DroneStatus
 ) -> None:
     """The adapter decides whether the drone may be flying (ADR-0039): the status lags a take-off."""
-    assert judge(command_request, snapshot(status), SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(command_request, tick_context(snapshot(status))).is_approved
 
 
 @pytest.mark.parametrize(
@@ -288,7 +277,7 @@ def test_hovering_and_landing_are_approved_whatever_the_drone_status_says(
 def test_velocity_and_move_to_requests_are_refused_until_their_speed_envelopes_exist(
     command_request: CommandRequest, message: str
 ) -> None:
-    assert judge(command_request, snapshot(FLYING), SAFETY_TUNING, READING_LIMITS) == Verdict.refused(message)
+    assert judge(command_request, tick_context(snapshot(FLYING))) == Verdict.refused(message)
 
 
 @pytest.mark.parametrize(
@@ -306,10 +295,8 @@ def test_a_request_is_refused_while_a_value_its_rules_need_is_missing(
     """Each rule refuses for the missing value itself (ADR-0124). Nothing else here would refuse the request."""
     incomplete = replace(snapshot(ARMED), **{missing: None})
 
-    assert judge(command_request, snapshot(ARMED), SAFETY_TUNING, READING_LIMITS).is_approved
-    assert judge(command_request, incomplete, SAFETY_TUNING, READING_LIMITS) == Verdict.refused(
-        f"no {missing.replace('_', ' ')} yet"
-    )
+    assert judge(command_request, tick_context(snapshot(ARMED))).is_approved
+    assert judge(command_request, tick_context(incomplete)) == Verdict.refused(f"no {missing.replace('_', ' ')} yet")
 
 
 @pytest.mark.parametrize("command_request", [Hover(), Land()])
@@ -317,7 +304,7 @@ def test_hovering_and_landing_are_approved_without_a_drone_status(command_reques
     """Approved whatever the status, even a missing one: the adapter decides if the drone may be flying (ADR-0039)."""
     no_status = replace(snapshot(FLYING), drone_status=None)
 
-    assert judge(command_request, no_status, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(command_request, tick_context(no_status)).is_approved
 
 
 # --- Judging buzzer requests (ADR-0053) ------------------------------------------------
@@ -331,7 +318,7 @@ def test_buzzer_requests_are_approved_whatever_the_drone_status_says(
     command_request: CommandRequest, status: DroneStatus
 ) -> None:
     """Nothing in the buzzer path moves the drone."""
-    assert judge(command_request, snapshot(status), SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(command_request, tick_context(snapshot(status))).is_approved
 
 
 @pytest.mark.parametrize("command_request", BUZZER_REQUESTS)
@@ -342,7 +329,7 @@ def test_buzzer_requests_are_approved_without_a_drone_status_or_a_charged_batter
         snapshot(battery_voltage=SAFETY_TUNING.low_battery_voltage - 0.5), drone_status=None
     )
 
-    assert judge(command_request, low_battery_and_no_status, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(command_request, tick_context(low_battery_and_no_status)).is_approved
 
 
 # --- The velocity uncertainty and the estimate reset (ADR-0054) -----------------------
@@ -372,22 +359,18 @@ def test_in_flight_a_velocity_uncertainty_not_under_the_limit_at_its_height_fail
     low_down = with_estimate(snapshot(FLYING, velocity_uncertainty=0.03), position=Vector3(0.0, 0.0, 0.2))
 
     assert (
-        get_safety_pre_check_failures(
-            replace(at_half_a_meter, velocity_uncertainty=stamped(0.04, 0.0)), SAFETY_TUNING, READING_LIMITS
-        )
+        get_safety_pre_check_failures(tick_context(replace(at_half_a_meter, velocity_uncertainty=stamped(0.04, 0.0))))
         == []
     )
     assert (
-        get_safety_pre_check_failures(
-            replace(at_half_a_meter, velocity_uncertainty=stamped(0.0499, 0.0)), SAFETY_TUNING, READING_LIMITS
-        )
+        get_safety_pre_check_failures(tick_context(replace(at_half_a_meter, velocity_uncertainty=stamped(0.0499, 0.0))))
         == []
     )
     [at_the_limit] = get_safety_pre_check_failures(
-        replace(at_half_a_meter, velocity_uncertainty=stamped(0.05, 0.0)), SAFETY_TUNING, READING_LIMITS
+        tick_context(replace(at_half_a_meter, velocity_uncertainty=stamped(0.05, 0.0)))
     )
     assert at_the_limit == "velocity uncertainty 0.050 m/s in flight, must be under 0.05 at 0.50 m: no flow"
-    [low_down_at_the_limit] = get_safety_pre_check_failures(low_down, SAFETY_TUNING, READING_LIMITS)
+    [low_down_at_the_limit] = get_safety_pre_check_failures(tick_context(low_down))
     assert low_down_at_the_limit == "velocity uncertainty 0.030 m/s in flight, must be under 0.03 at 0.20 m: no flow"
 
 
@@ -399,7 +382,7 @@ def test_in_flight_with_a_missing_stale_or_non_finite_height_the_strictest_limit
     not_finite = with_estimate(hovering, position=Vector3(0.0, 0.0, math.nan))
 
     for unknown_height in (missing, stale_snapshot, not_finite):
-        failures = get_safety_pre_check_failures(unknown_height, SAFETY_TUNING, READING_LIMITS)
+        failures = get_safety_pre_check_failures(tick_context(unknown_height))
         assert "velocity uncertainty 0.040 m/s in flight, must be under 0.03 at an unknown height: no flow" in failures
         assert len(failures) == 2  # the position estimate's own failure, too
 
@@ -413,10 +396,8 @@ def test_the_take_off_rule_keeps_its_flow_threshold_whatever_the_height() -> Non
     )
     without_flow = with_estimate(snapshot(ARMED, velocity_uncertainty=0.04), position=away_from_the_reset_point)
 
-    assert not judge(
-        TakeOff(1.0), with_flow, SAFETY_TUNING, READING_LIMITS
-    ).is_approved  # with flow, the estimate is checked
-    assert judge(TakeOff(1.0), without_flow, SAFETY_TUNING, READING_LIMITS).is_approved  # without, it isn't
+    assert not judge(TakeOff(1.0), tick_context(with_flow)).is_approved  # with flow, the estimate is checked
+    assert judge(TakeOff(1.0), tick_context(without_flow)).is_approved  # without, it isn't
 
 
 def test_a_velocity_uncertainty_at_exactly_the_flow_threshold_is_no_flow_for_a_take_off() -> None:
@@ -426,49 +407,41 @@ def test_a_velocity_uncertainty_at_exactly_the_flow_threshold_is_no_flow_for_a_t
         position=away_from_the_reset_point,
     )
 
-    assert judge(
-        TakeOff(1.0), at_the_threshold, SAFETY_TUNING, READING_LIMITS
-    ).is_approved  # no flow: the estimate isn't checked
+    assert judge(TakeOff(1.0), tick_context(at_the_threshold)).is_approved  # no flow: the estimate isn't checked
 
 
 def test_in_flight_a_missing_or_stale_velocity_uncertainty_fails() -> None:
     missing = replace(snapshot(FLYING), velocity_uncertainty=None)
     stale_snapshot = snapshot(FLYING, velocity_uncertainty_age=READING_LIMITS.stale_after + 0.01)
 
-    assert get_safety_pre_check_failures(missing, SAFETY_TUNING, READING_LIMITS) == ["no velocity uncertainty yet"]
-    assert "velocity uncertainty is" in get_safety_pre_check_failures(stale_snapshot, SAFETY_TUNING, READING_LIMITS)[0]
+    assert get_safety_pre_check_failures(tick_context(missing)) == ["no velocity uncertainty yet"]
+    assert "velocity uncertainty is" in get_safety_pre_check_failures(tick_context(stale_snapshot))[0]
 
 
 def test_on_the_floor_the_pre_check_ignores_the_velocity_uncertainty() -> None:
     dark_floor = snapshot(ARMED, velocity_uncertainty=NO_FLOW)
 
-    assert get_safety_pre_check_failures(dark_floor, SAFETY_TUNING, READING_LIMITS) == []
-    assert (
-        get_safety_pre_check_failures(replace(dark_floor, velocity_uncertainty=None), SAFETY_TUNING, READING_LIMITS)
-        == []
-    )
+    assert get_safety_pre_check_failures(tick_context(dark_floor)) == []
+    assert get_safety_pre_check_failures(tick_context(replace(dark_floor, velocity_uncertainty=None))) == []
 
 
 def test_after_the_motors_stop_the_pre_check_ignores_the_velocity_uncertainty() -> None:
     # The drone status says flying for 2 s after the motors stop; "may be flying" doesn't (ADR-0060).
-    landed_on_a_dark_floor = snapshot(FLYING, velocity_uncertainty=NO_FLOW, may_be_flying=False)
+    landed_on_a_dark_floor = snapshot(FLYING, velocity_uncertainty=NO_FLOW)
 
-    assert get_safety_pre_check_failures(landed_on_a_dark_floor, SAFETY_TUNING, READING_LIMITS) == []
+    assert get_safety_pre_check_failures(tick_context(landed_on_a_dark_floor, NO_FLIGHT)) == []
 
 
 def test_while_the_drone_may_be_flying_the_pre_check_checks_the_velocity_uncertainty_whatever_the_status() -> None:
     assert (
-        get_safety_pre_check_failures(
-            snapshot(ARMED, velocity_uncertainty=NO_FLOW, may_be_flying=True), SAFETY_TUNING, READING_LIMITS
-        )
-        != []
+        get_safety_pre_check_failures(tick_context(snapshot(ARMED, velocity_uncertainty=NO_FLOW), JUST_TOOK_OFF)) != []
     )
 
 
 def test_during_the_initial_climb_the_pre_check_ignores_the_velocity_uncertainty() -> None:
-    climbing_without_flow = snapshot(FLYING, velocity_uncertainty=NO_FLOW, is_in_initial_climb=True)
+    climbing_without_flow = snapshot(FLYING, velocity_uncertainty=NO_FLOW)
 
-    assert get_safety_pre_check_failures(climbing_without_flow, SAFETY_TUNING, READING_LIMITS) == []
+    assert get_safety_pre_check_failures(tick_context(climbing_without_flow, IN_THE_INITIAL_CLIMB)) == []
 
 
 def test_a_take_off_is_refused_unless_the_down_range_reads_the_floor() -> None:
@@ -481,12 +454,10 @@ def test_a_take_off_is_refused_unless_the_down_range_reads_the_floor() -> None:
 
     assert judge(
         TakeOff(1.0),
-        with_down_range(snapshot(ARMED), RangeReading.at_distance(READING_LIMITS.touchdown_down_range)),
-        SAFETY_TUNING,
-        READING_LIMITS,
+        tick_context(with_down_range(snapshot(ARMED), RangeReading.at_distance(READING_LIMITS.touchdown_down_range))),
     ).is_approved
     for refused in (above_the_floor, no_distance, not_finite, missing):
-        verdict = judge(TakeOff(1.0), refused, SAFETY_TUNING, READING_LIMITS)
+        verdict = judge(TakeOff(1.0), tick_context(refused))
         assert not verdict.is_approved
         assert "doesn't read the floor" in verdict.message
 
@@ -497,10 +468,8 @@ def test_with_flow_a_take_off_is_refused_when_the_estimate_moves() -> None:
     )  # exactly the limit
     nearly = Vector3(READING_LIMITS.floor_max_speed * 0.9, 0.0, 0.0)
 
-    assert judge(
-        TakeOff(1.0), with_estimate(snapshot(ARMED), velocity=nearly), SAFETY_TUNING, READING_LIMITS
-    ).is_approved
-    verdict = judge(TakeOff(1.0), with_estimate(snapshot(ARMED), velocity=moving), SAFETY_TUNING, READING_LIMITS)
+    assert judge(TakeOff(1.0), tick_context(with_estimate(snapshot(ARMED), velocity=nearly))).is_approved
+    verdict = judge(TakeOff(1.0), tick_context(with_estimate(snapshot(ARMED), velocity=moving)))
     assert not verdict.is_approved
     assert "moving" in verdict.message
 
@@ -509,11 +478,9 @@ def test_with_flow_a_take_off_is_refused_away_from_the_reset_point() -> None:
     limit = SAFETY_TUNING.take_off_max_distance_from_reset_point
     at_the_limit = Vector3(limit * 0.6, -limit * 0.8, 0.02)
 
-    assert judge(
-        TakeOff(1.0), with_estimate(snapshot(ARMED), position=at_the_limit), SAFETY_TUNING, READING_LIMITS
-    ).is_approved
+    assert judge(TakeOff(1.0), tick_context(with_estimate(snapshot(ARMED), position=at_the_limit))).is_approved
     for past_it in (Vector3(limit + 0.01, 0.0, 0.0), Vector3(0.0, limit + 0.01, 0.0)):
-        verdict = judge(TakeOff(1.0), with_estimate(snapshot(ARMED), position=past_it), SAFETY_TUNING, READING_LIMITS)
+        verdict = judge(TakeOff(1.0), tick_context(with_estimate(snapshot(ARMED), position=past_it)))
         assert not verdict.is_approved
         assert "reset point" in verdict.message
 
@@ -523,7 +490,7 @@ def test_without_flow_a_take_off_goes_ahead_whatever_the_estimate() -> None:
         snapshot(ARMED, velocity_uncertainty=NO_FLOW), position=Vector3(-87.0, 3.0, 0.0), velocity=Vector3(1.0, 0, 0)
     )
 
-    assert judge(TakeOff(1.0), runaway, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(TakeOff(1.0), tick_context(runaway)).is_approved
 
 
 def test_a_take_off_is_refused_without_a_fresh_velocity_uncertainty() -> None:
@@ -531,22 +498,19 @@ def test_a_take_off_is_refused_without_a_fresh_velocity_uncertainty() -> None:
     stale_snapshot = snapshot(ARMED, velocity_uncertainty_age=READING_LIMITS.stale_after + 0.01)
     not_a_number = snapshot(ARMED, velocity_uncertainty=math.nan)
 
-    assert judge(TakeOff(1.0), missing, SAFETY_TUNING, READING_LIMITS) == Verdict.refused("no velocity uncertainty yet")
-    assert judge(TakeOff(1.0), stale_snapshot, SAFETY_TUNING, READING_LIMITS) == Verdict.refused(
+    assert judge(TakeOff(1.0), tick_context(missing)) == Verdict.refused("no velocity uncertainty yet")
+    assert judge(TakeOff(1.0), tick_context(stale_snapshot)) == Verdict.refused(
         f"velocity uncertainty is {READING_LIMITS.stale_after + 0.01:.2f} s old "
         f"(stale after {READING_LIMITS.stale_after:g} s)"
     )
-    assert judge(TakeOff(1.0), not_a_number, SAFETY_TUNING, READING_LIMITS) == Verdict.refused(
+    assert judge(TakeOff(1.0), tick_context(not_a_number)) == Verdict.refused(
         "velocity uncertainty isn't finite: nan m/s"
     )
 
 
 def test_a_take_off_is_approved_on_a_velocity_uncertainty_exactly_at_its_age_limit() -> None:
     assert judge(
-        TakeOff(1.0),
-        snapshot(ARMED, velocity_uncertainty_age=READING_LIMITS.stale_after),
-        SAFETY_TUNING,
-        READING_LIMITS,
+        TakeOff(1.0), tick_context(snapshot(ARMED, velocity_uncertainty_age=READING_LIMITS.stale_after))
     ).is_approved
 
 
@@ -560,14 +524,14 @@ def test_a_take_off_is_refused_without_a_fresh_finite_velocity_estimate(velocity
     not_finite = with_estimate(base, velocity=Vector3(0.0, 0.0, math.inf))
 
     assert (
-        get_safety_pre_check_failures(stale_snapshot, SAFETY_TUNING, READING_LIMITS) == []
+        get_safety_pre_check_failures(tick_context(stale_snapshot)) == []
     )  # the safety pre-check doesn't check the velocity estimate
-    assert judge(TakeOff(1.0), missing, SAFETY_TUNING, READING_LIMITS) == Verdict.refused("no velocity estimate yet")
-    assert judge(TakeOff(1.0), stale_snapshot, SAFETY_TUNING, READING_LIMITS) == Verdict.refused(
+    assert judge(TakeOff(1.0), tick_context(missing)) == Verdict.refused("no velocity estimate yet")
+    assert judge(TakeOff(1.0), tick_context(stale_snapshot)) == Verdict.refused(
         f"velocity estimate is {READING_LIMITS.stale_after + 0.01:.2f} s old "
         f"(stale after {READING_LIMITS.stale_after:g} s)"
     )
-    assert judge(TakeOff(1.0), not_finite, SAFETY_TUNING, READING_LIMITS) == Verdict.refused(
+    assert judge(TakeOff(1.0), tick_context(not_finite)) == Verdict.refused(
         "velocity estimate isn't finite: (0.00, 0.00, inf) m/s"
     )
 
@@ -575,15 +539,13 @@ def test_a_take_off_is_refused_without_a_fresh_finite_velocity_estimate(velocity
 def test_a_take_off_is_approved_on_a_velocity_estimate_exactly_at_its_age_limit() -> None:
     at_the_limit = replace(snapshot(ARMED), velocity_estimate=stamped(Vector3.ZERO, READING_LIMITS.stale_after))
 
-    assert judge(TakeOff(1.0), at_the_limit, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert judge(TakeOff(1.0), tick_context(at_the_limit)).is_approved
 
 
 def test_an_estimate_reset_is_approved_only_on_the_floor() -> None:
-    assert judge(
-        ResetEstimate(), snapshot(ARMED, velocity_uncertainty=NO_FLOW), SAFETY_TUNING, READING_LIMITS
-    ).is_approved
+    assert judge(ResetEstimate(), tick_context(snapshot(ARMED, velocity_uncertainty=NO_FLOW))).is_approved
     # Reading the floor, so only the drone status can refuse it.
     flying = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.0))
-    assert not judge(ResetEstimate(), flying, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert not judge(ResetEstimate(), tick_context(flying)).is_approved
     lifted = with_down_range(snapshot(ON_THE_FLOOR), RangeReading.at_distance(0.3))
-    assert not judge(ResetEstimate(), lifted, SAFETY_TUNING, READING_LIMITS).is_approved
+    assert not judge(ResetEstimate(), tick_context(lifted)).is_approved

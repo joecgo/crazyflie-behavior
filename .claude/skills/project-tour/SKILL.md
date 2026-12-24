@@ -141,7 +141,7 @@ From Joe's feedback on chapter 1 (2026-11-27).
   No notes on how the excerpt was edited ("docstring left out"); a cut in
   the code shows as `...`.
 - A footer says the architecture and decisions are Joe's and the
-  implementation is AI-assisted, with the ADRs as the record.
+  implementation is AI-assisted.
 
 ## Patterns that worked
 

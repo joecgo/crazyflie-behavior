@@ -49,15 +49,51 @@ type TelemetryValue = float | Vector3 | RangeReading | DroneStatus
 """What a stamped value in a snapshot can hold."""
 
 
+@dataclass(frozen=True, slots=True)
+class Missing:
+    """No value has arrived yet."""
+
+
+@dataclass(frozen=True, slots=True)
+class Stale:
+    """The value is older than its age limit."""
+
+    age: float
+    """Seconds."""
+
+
+@dataclass(frozen=True, slots=True)
+class NotFinite:
+    """The value has a number in it that is NaN or infinite."""
+
+    value: TelemetryValue
+
+
+type UnusableReason = Missing | Stale | NotFinite
+"""Why no decision can rest on a value."""
+
+
+def get_unusable_reason(
+    stamped: Stamped[TelemetryValue] | None, time: float, stale_after: float
+) -> UnusableReason | None:
+    """Why no decision can rest on this value at `time`, or None if it's usable.
+
+    An out-of-range or invalid range reading is usable: it arrived and is fresh, so check its status before using its
+    distance.
+    """
+    if stamped is None:
+        return Missing()
+    if stamped.is_stale(time, stale_after):
+        return Stale(stamped.compute_age(time))
+    return None if _is_finite(stamped.value) else NotFinite(stamped.value)
+
+
 def is_value_usable[T: TelemetryValue](
     stamped: Stamped[T] | None, time: float, stale_after: float
 ) -> TypeGuard[Stamped[T]]:
-    """Whether a decision can rest on this value: it isn't missing, stale at `time` or non-finite (ADR-0110, ADR-0124).
-
-    An out-of-range or invalid range reading is usable too: it arrived and is fresh, so check its status before using
-    its distance. The `TypeGuard` tells pyright that a usable value isn't None.
-    """
-    return stamped is not None and not stamped.is_stale(time, stale_after) and _is_finite(stamped.value)
+    """Whether a decision can rest on this value: `get_unusable_reason` finds no reason against it. The `TypeGuard`
+    tells pyright that a usable value isn't None."""
+    return get_unusable_reason(stamped, time, stale_after) is None
 
 
 def _is_finite(value: TelemetryValue) -> bool:
@@ -177,8 +213,3 @@ class Snapshot:
     previous_battery_voltage: Stamped[float] | None
     """The battery reading before `battery_voltage`, in volts (ADR-0069). None until a second one arrives."""
     drone_status: Stamped[DroneStatus] | None
-    is_in_initial_climb: bool
-    """Whether the initial climb is running, as the adapter knew when it took the snapshot (ADR-0054)."""
-    may_be_flying: bool
-    """The adapter's "may be flying" when it took the snapshot (ADR-0039, ADR-0060). Unlike the
-    drone status, it says not flying as soon as our motor stop is sent."""

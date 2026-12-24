@@ -100,11 +100,11 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         tuning=tuning.get_own_group(ForgedLowBatteryTuning),
         failsafe_test_tuning=failsafe_test_tuning,
     )
-    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
+    safety_layer = SafetyLayer(drone)
     failsafe_test = FailsafeTest(failsafe_test_tuning)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, shared_tuning.tick, recorder)
+    tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, shared_tuning.limits, shared_tuning.tick, recorder)
     test_name = TEST_NAMES[trigger]
     description = f"Failsafe program, {adapter_name}, {test_name} ({failsafe_test_tuning.take_off_height:g} m)"
     if is_take_off_log_enabled:

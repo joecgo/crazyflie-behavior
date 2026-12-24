@@ -1,0 +1,272 @@
+"""The flight state: what our code remembers about the current flight, beside the snapshot (glossary: Flight state).
+
+It holds facts only. The functions here work out the next flight state, and judge one together with a snapshot and the
+tuning: whether the drone may be flying, is in the initial climb or has touched down. They send nothing and keep
+nothing, so everyone who asks gets the same answer.
+"""
+
+from dataclasses import dataclass, replace
+
+from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.reading_limits import ReadingLimits
+from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped, is_value_usable
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
+
+# --- Movement commands, as they were sent ---------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class LevelSetpoint:
+    """A level setpoint. The initial climb streams them up, and the level final descent down."""
+
+    vertical_speed: float
+    """Meters per second, up."""
+
+
+@dataclass(frozen=True, slots=True)
+class VelocitySetpoint:
+    """A velocity setpoint, streamed in steering mode."""
+
+    velocity: Vector3
+    """World frame, meters per second."""
+    yaw_rate_rad_per_s: float
+
+
+@dataclass(frozen=True, slots=True)
+class HighLevelMove:
+    """A high-level move to a position."""
+
+    position: Vector3
+    """World frame, meters."""
+    duration: float
+    """Seconds."""
+
+
+@dataclass(frozen=True, slots=True)
+class RelativeHighLevelMove:
+    """A high-level move by an offset from the high-level commander's own setpoint, or from the drone's position
+    estimate after a setpoint stream: a hover, or a landing approach with no position estimate."""
+
+    offset: Vector3
+    """World frame, meters."""
+    duration: float
+    """Seconds."""
+
+
+@dataclass(frozen=True, slots=True)
+class HighLevelDescent:
+    """The final descent without a fresh down range distance: one high-level move straight down, at a constant speed."""
+
+    distance: float
+    """Meters down."""
+    duration: float
+    """Seconds."""
+
+
+type MovementCommand = LevelSetpoint | VelocitySetpoint | HighLevelMove | RelativeHighLevelMove | HighLevelDescent
+"""A command that moves the drone, as it was sent."""
+
+
+@dataclass(frozen=True, slots=True)
+class SentMovement:
+    """The latest movement command, with when it was sent."""
+
+    command: MovementCommand
+    first_sent_at: float
+    """The time of the snapshot it was first sent on. Repeating a setpoint keeps it."""
+    last_sent_at: float
+    highest_down_distance: float | None
+    """Meters: how high the drone could be when the command was first sent, for the final descent's time limit. None if
+    the down range couldn't tell."""
+
+
+# --- The flight state -----------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class FlightState:
+    """What our code remembers about the current flight. Every time in it is a snapshot's time or a value's arrival
+    time."""
+
+    flight_started_at: float | None = None
+    """When the latest take-off was sent, or the flight was taken over. None with no flight: before the first, and once
+    a motor stop or an emergency stop was sent."""
+    was_taken_over: bool = False
+    """The flight was taken over and our code has sent no take-off since, so there's no take-off grace to wait out."""
+    motor_stop_sent_at: float | None = None
+    """When the latest motor stop was sent on this link."""
+    latest_movement: SentMovement | None = None
+    """None until the first movement command after the last motor stop."""
+    down_range_low_since: float | None = None
+    """When the down range's unbroken run of low readings began: on every tick a fresh distance, at or below
+    `touchdown_down_range`. A final descent starts the run over from the reading it was decided on, so readings from
+    before it never confirm touchdown."""
+    highest_down_distance: float | None = None
+    """Meters: the highest fresh down range distance of this flight."""
+    last_down_distance_at: float | None = None
+    """When the latest fresh down range distance of this flight arrived."""
+
+
+def start_flight(
+    previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> FlightState:
+    """The flight state once a take-off is sent. From the floor it's a new flight, which remembers only when the last
+    motor stop was sent. If the drone may already be flying, the flight goes on and only the take-off grace starts
+    again."""
+    if may_be_flying(previous, snapshot, reading_limits, tuning):
+        return replace(previous, flight_started_at=snapshot.time, was_taken_over=False)
+    return FlightState(flight_started_at=snapshot.time, motor_stop_sent_at=previous.motor_stop_sent_at)
+
+
+def take_over_flight(time: float) -> FlightState:
+    """The flight state for a drone another program left flying."""
+    return FlightState(flight_started_at=time, was_taken_over=True)
+
+
+def end_flight_with_emergency_stop(previous: FlightState) -> FlightState:
+    """The flight state after an emergency stop. It keeps no time for it, since an emergency stop needs no snapshot."""
+    return FlightState(motor_stop_sent_at=previous.motor_stop_sent_at)
+
+
+def end_flight_with_motor_stop(time: float) -> FlightState:
+    """The flight state once a motor stop was sent."""
+    return FlightState(motor_stop_sent_at=time)
+
+
+def add_movement(
+    previous: FlightState, command: MovementCommand, time: float, tuning: TakeOffAndLandingTuning
+) -> FlightState:
+    """The flight state once a movement command is sent.
+
+    A repeated setpoint is still the same movement. A high-level move sent again is a new one: the drone starts it over,
+    so a final descent's time limit has to start over too.
+    """
+    latest = previous.latest_movement
+    if latest is not None and latest.command == command and isinstance(command, LevelSetpoint | VelocitySetpoint):
+        return replace(previous, latest_movement=replace(latest, last_sent_at=time))
+    movement = SentMovement(command, time, time, get_highest_down_distance(previous, time, tuning))
+    low_since = previous.down_range_low_since
+    if _is_final_descent(command) and low_since is not None:
+        low_since = previous.last_down_distance_at
+    return replace(previous, latest_movement=movement, down_range_low_since=low_since)
+
+
+def add_down_range(previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits) -> FlightState:
+    """The flight state with the snapshot's down range added."""
+    distance = get_fresh_down_distance(snapshot, reading_limits)
+    if distance is None:
+        return replace(previous, down_range_low_since=None)
+    low_since = None
+    if distance.value <= reading_limits.touchdown_down_range:
+        is_run_new = previous.down_range_low_since is None
+        low_since = distance.arrival_time if is_run_new else previous.down_range_low_since
+    highest = previous.highest_down_distance
+    return replace(
+        previous,
+        down_range_low_since=low_since,
+        highest_down_distance=distance.value if highest is None else max(highest, distance.value),
+        last_down_distance_at=distance.arrival_time,
+    )
+
+
+# --- Judging it -----------------------------------------------------------
+
+
+def may_be_flying(
+    flight_state: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> bool:
+    """Whether the drone may be in the air, so stopping it needs a landing (glossary: May be flying).
+
+    - With no flight started, it isn't. The drone status can't be trusted here: it goes on saying flying for a while
+      after the motors stop.
+    - In a flight, it may be if the status is missing, stale or says flying. When unsure, say flying: landing a drone
+      that's already down only runs its motors a little longer, while stopping one in the air drops it.
+    - It also may be until the take-off grace is over, since the status shows a take-off only after a delay.
+    """
+    if flight_state.flight_started_at is None:
+        return False
+    status = snapshot.drone_status
+    if not is_value_usable(status, snapshot.time, reading_limits.stale_after) or status.value.is_flying:
+        return True
+    if flight_state.was_taken_over:
+        return False
+    return snapshot.time - flight_state.flight_started_at < tuning.take_off_status_grace
+
+
+def is_in_initial_climb(flight_state: FlightState) -> bool:
+    """Whether the drone climbs level through the bad-flow zone, at the start of a take-off."""
+    movement = flight_state.latest_movement
+    if movement is None or not isinstance(movement.command, LevelSetpoint):
+        return False
+    return movement.command.vertical_speed > 0.0
+
+
+def has_touched_down(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:
+    """Whether the down range confirms touchdown: in a final descent, low for the whole touchdown hold.
+
+    `flight_state` already has `snapshot`'s down range (`add_down_range`).
+    """
+    low_since = flight_state.down_range_low_since
+    if low_since is None or _get_final_descent(flight_state) is None:
+        return False
+    return snapshot.time - low_since >= tuning.touchdown_hold
+
+
+def is_final_descent_time_limit_up(
+    flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
+) -> bool:
+    """Whether the final descent has gone on so long that the drone must be on the floor."""
+    descent = _get_final_descent(flight_state)
+    if descent is None:
+        return False
+    time_limit = compute_final_descent_time_limit(descent.highest_down_distance, tuning)
+    return snapshot.time >= descent.first_sent_at + time_limit
+
+
+def compute_final_descent_time_limit(highest_down_distance: float | None, tuning: TakeOffAndLandingTuning) -> float:
+    """Seconds from the start of the final descent until the drone must be on the floor, even from
+    `highest_down_distance` meters up. An unknown height counts as `height_if_unknown`."""
+    height = tuning.height_if_unknown if highest_down_distance is None else highest_down_distance
+    return height / tuning.final_descent_speed + tuning.final_descent_time_margin
+
+
+def get_highest_down_distance(flight_state: FlightState, time: float, tuning: TakeOffAndLandingTuning) -> float | None:
+    """Meters: the highest the drone can be, by the down range: the flight's highest, so one low outlier can't make the
+    final descent's time limit too short. One false high reading makes it longer for the rest of the flight, which is
+    the safe side: the motors stop late, not in the air. None once the latest distance is over
+    `recent_down_range_window` old, since the drone may have climbed after it."""
+    last_at = flight_state.last_down_distance_at
+    if last_at is None or not time - last_at <= tuning.recent_down_range_window:
+        return None
+    return flight_state.highest_down_distance
+
+
+def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
+    """The down range's distance, if it's a finite distance reading fresh at the snapshot's time.
+
+    Take-off and landing reads the down range only here, so a distance that isn't finite counts as missing everywhere.
+    """
+    down = snapshot.range_readings.down
+    if (
+        not is_value_usable(down, snapshot.time, reading_limits.stale_after)
+        or down.value.status is not RangeStatus.DISTANCE
+        or down.value.distance is None
+    ):
+        return None
+    return Stamped(down.value.distance, down.arrival_time, down.drone_time)
+
+
+def _get_final_descent(flight_state: FlightState) -> SentMovement | None:
+    """The latest movement if it's a final descent, or None."""
+    movement = flight_state.latest_movement
+    return movement if movement is not None and _is_final_descent(movement.command) else None
+
+
+def _is_final_descent(command: MovementCommand) -> bool:
+    match command:
+        case LevelSetpoint(vertical_speed=vertical_speed):
+            return vertical_speed < 0.0
+        case HighLevelDescent():
+            return True
+        case VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove():
+            return False

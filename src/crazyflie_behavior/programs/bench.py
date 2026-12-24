@@ -49,7 +49,7 @@ class BenchTickStep(TickStep):
     """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
     It still updates take-off and landing each tick (ADR-0055), as every tick step does.
-    With a recorder, each snapshot is recorded, with no requests or events (ADR-0088).
+    With a recorder, each snapshot and flight state is recorded, with no requests or events (ADR-0088).
     """
 
     def __init__(self, drone: DroneInterface, recorder: Recorder | None = None) -> None:
@@ -65,7 +65,8 @@ class BenchTickStep(TickStep):
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
         if self._recorder is not None:
-            self._recorder.record_tick(snapshot, SafetyEvents(pre_check_failures=(), replaced_requests=()), (), None)
+            no_events = SafetyEvents(pre_check_failures=(), replaced_requests=())
+            self._recorder.record_tick(snapshot, self._drone.get_flight_state(), no_events, (), None)
         self._drone.update_take_off_and_landing(snapshot)
         # The bench sends no command, so there are none, but no tick step reads them here: dropped (ADR-0121).
         self._drone.drain_events()

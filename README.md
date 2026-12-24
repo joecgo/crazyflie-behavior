@@ -184,6 +184,7 @@ Setting up on Windows (first done 2026-11-04):
 src/crazyflie_behavior/
   geometry.py       # Vector3
   snapshot.py       # the per-tick snapshot and the types inside it
+  flight_state.py   # what the code remembers about the current flight
   timing/           # clocks: real and simulated
   loop/             # the tick loop (keeps time) and the tick step (what a tick does)
   safety/           # the safety layer: the only code that sends commands to the drone
@@ -192,7 +193,7 @@ src/crazyflie_behavior/
   drone/            # drone interface, telemetry buffer, mock adapter
     crazyflie/      # Crazyflie adapter: the only code that imports cflib
 tests/
-  architecture/     # fitness functions: ADR rules enforced as tests
+  architecture/     # fitness functions: structural rules enforced as tests
 tools/
   first_flight.py   # hardware smoke test: scan for a Crazyflie
   emergency_stop.py # last resort: stop a drone's motors over the radio
@@ -201,10 +202,10 @@ docs/
   catch-the-bird.md # the rules of the second game
   glossary.md       # the project's shared vocabulary
   coding-style.md   # conventions the tools can't check
-  choosing-what-to-test.md  # what makes a test worth having (advice, not a rule)
-  decisions/        # Architecture Decision Records (ADRs)
+  choosing-what-to-test.md  # which tests to write: the rules, then advice
+  decisions/        # Architecture Decision Records (ADRs), up to 2026-12-24
   decision-backlog.md  # open design questions, in order of need
   field-testing/    # real-world test process, test logs and session docs
   cflib-primer.md   # how cflib works, checked against the installed version
-  claude-mistakes.md  # mistakes Claude made, and what they say about its weak spots
+  claude-mistakes.md  # mistakes Claude made, up to 2026-12-24
 ```

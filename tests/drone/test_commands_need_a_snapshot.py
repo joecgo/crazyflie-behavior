@@ -16,7 +16,14 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.timing.clock import SimClock
 
-NOT_COMMANDS = {"connect", "disconnect", "take_snapshot", "update_take_off_and_landing", "drain_events"}
+NOT_COMMANDS = {
+    "connect",
+    "disconnect",
+    "take_snapshot",
+    "get_flight_state",
+    "update_take_off_and_landing",
+    "drain_events",
+}
 """The drone interface's methods that aren't commands: a program's and the tick step's."""
 
 COMMANDS: dict[str, Callable[[DroneInterface], None]] = {

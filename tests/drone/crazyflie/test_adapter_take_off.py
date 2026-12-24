@@ -17,17 +17,23 @@ from dataclasses import replace
 from unittest.mock import call
 
 import pytest
-from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_with_defaults
+from tests.default_tuning import (
+    DRONE_PROFILE,
+    READING_LIMITS,
+    TAKE_OFF_AND_LANDING_TUNING,
+    crazyflie_adapter_with_defaults,
+    tick_context_with_defaults,
+)
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, make_alt_hold_packet_data
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 
 TICK = 0.05
 CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
@@ -452,21 +458,25 @@ def test_land_one_tick_before_the_end_of_the_take_off_grace_lands(
     assert motor_stops(fake_cflib) == 0
 
 
-def test_land_during_a_climb_with_touchdown_already_confirmed_stops_the_motors_at_once(
+def test_land_during_a_climb_still_on_the_floor_stops_the_motors_a_touchdown_hold_later(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # The motors spin, the status says flying, but the drone hasn't left the floor.
+    # The motors spin, the status says flying, but the drone hasn't left the floor. Its low readings from before the
+    # landing don't count.
+    ticks_in_the_hold = round(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold / TICK)
     adapter.take_off(1.0)
-    for _ in range(round(TAKE_OFF_AND_LANDING_TUNING.touchdown_hold / TICK) + 1):
+    for _ in range(ticks_in_the_hold + 1):
         climb_tick(adapter, clock, fake_cflib, 0.02)
 
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
         adapter.land()
+        for _ in range(ticks_in_the_hold - 1):
+            climb_tick(adapter, clock, fake_cflib, 0.02)
+        assert motor_stops(fake_cflib) == 0
+        for _ in range(2):  # the hold, and a tick for rounding
+            climb_tick(adapter, clock, fake_cflib, 0.02)
 
     assert motor_stops(fake_cflib) == 1
-    assert level_setpoints(fake_cflib)[-1] == pytest.approx(
-        TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed
-    )  # no final descent setpoint
     assert any("Touchdown confirmed" in record.getMessage() for record in caplog.records)
 
 
@@ -638,14 +648,14 @@ def test_no_flow_below_the_final_descent_height_doesnt_stop_the_climb(
     assert len(go_to_calls(fake_cflib)) == 1
 
 
-def test_the_snapshot_says_whether_the_initial_climb_is_running(
+def test_the_flight_state_says_whether_the_initial_climb_is_running(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
-    assert not adapter.take_snapshot(TICK).is_in_initial_climb
+    assert not tick_context_with_defaults(adapter, TICK).is_in_initial_climb
     adapter.take_off(1.0)
-    assert adapter.take_snapshot(TICK).is_in_initial_climb
+    assert tick_context_with_defaults(adapter, TICK).is_in_initial_climb
     climb_until_handed_over(adapter, clock, fake_cflib)
-    assert not adapter.take_snapshot(TICK).is_in_initial_climb
+    assert not tick_context_with_defaults(adapter, TICK).is_in_initial_climb
 
 
 def low_light_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -660,8 +670,8 @@ def send_image_quality(fake_cflib: FakeCflib, quality: int) -> None:
 @pytest.mark.parametrize(
     ("quality", "warns"),
     [
-        (TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality - 1, True),
-        (TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality, False),
+        (DRONE_PROFILE.low_light_image_quality - 1, True),
+        (DRONE_PROFILE.low_light_image_quality, False),
     ],
 )
 def test_a_take_off_warns_of_low_light_under_the_image_quality_limit(
@@ -694,7 +704,7 @@ def test_a_take_off_with_an_image_quality_at_its_age_limit_gives_no_warning(
 ) -> None:
     # Still fresh at exactly its age limit (ADR-0081).
     skip_to_a_whole_second(adapter, clock)
-    send_image_quality(fake_cflib, TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality)
+    send_image_quality(fake_cflib, DRONE_PROFILE.low_light_image_quality)
     clock.advance(READING_LIMITS.stale_after)
     update_from_a_new_snapshot(adapter)
     clock.advance(WORK_TIME)  # the tick's work time: the age is still taken at the snapshot's time (ADR-0104)

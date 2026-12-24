@@ -55,8 +55,6 @@ def snapshot_at(
         battery_voltage=None,
         previous_battery_voltage=None,
         drone_status=Stamped(status, time, None),
-        is_in_initial_climb=False,
-        may_be_flying=False,
     )
 
 
@@ -78,19 +76,18 @@ def on_the_floor(commands: Mock) -> TakeOffAndLanding:
 def climbing(commands: Mock) -> TakeOffAndLanding:
     """In the initial climb: a take-off from the floor at START."""
     take_off_and_landing = on_the_floor(commands)
-    take_off_and_landing.take_off(FLYING_HEIGHT, lambda _: None)
+    take_off_and_landing.take_off(FLYING_HEIGHT)
     return drained(take_off_and_landing)
 
 
 def flying(commands: Mock, *, has_position: bool = True) -> TakeOffAndLanding:
     """Flying at FLYING_HEIGHT past the initial climb, after an update at START: no phase under way."""
     take_off_and_landing = TakeOffAndLanding(commands, reading_limits=READING_LIMITS, tuning=TUNING)
-    take_off_and_landing.take_over_flight()
-    take_off_and_landing.update(
-        snapshot_at(
-            START, down=FLYING_HEIGHT, velocity_uncertainty=Stamped(FLOW, START, None), has_position=has_position
-        )
+    at_the_start = snapshot_at(
+        START, down=FLYING_HEIGHT, velocity_uncertainty=Stamped(FLOW, START, None), has_position=has_position
     )
+    take_off_and_landing.take_over_flight(at_the_start)
+    take_off_and_landing.update(at_the_start)
     return drained(take_off_and_landing)
 
 
@@ -127,7 +124,7 @@ type EventsAndExpected = tuple[tuple[TakeOffAndLandingEvent, ...], list[TakeOffA
 
 def climb_starts(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = on_the_floor(commands)
-    take_off_and_landing.take_off(FLYING_HEIGHT, lambda _: None)
+    take_off_and_landing.take_off(FLYING_HEIGHT)
     return take_off_and_landing.drain_events(), [event(Kind.INITIAL_CLIMB_STARTED)]
 
 
@@ -251,7 +248,7 @@ def approach_backup_time_up_with_no_down_range(commands: Mock) -> EventsAndExpec
 
 def take_off_during_the_approach_cancels_it(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = approaching(commands)
-    take_off_and_landing.take_off(FLYING_HEIGHT, lambda _: None)
+    take_off_and_landing.take_off(FLYING_HEIGHT)
     return take_off_and_landing.drain_events(), [event(Kind.LANDING_CANCELLED)]
 
 
@@ -259,7 +256,7 @@ def take_off_on_the_floor_during_the_approach_cancels_it(commands: Mock) -> Even
     take_off_and_landing = approaching(commands)
     # Settled on the floor before the down range reached the final descent height: no longer "may be flying".
     take_off_and_landing.update(snapshot_at(START + TICK, down=None, status=ON_THE_FLOOR))
-    take_off_and_landing.take_off(FLYING_HEIGHT, lambda _: None)
+    take_off_and_landing.take_off(FLYING_HEIGHT)
     return take_off_and_landing.drain_events(), [event(Kind.LANDING_CANCELLED), event(Kind.INITIAL_CLIMB_STARTED)]
 
 
@@ -271,15 +268,17 @@ def descent_confirms_touchdown(commands: Mock) -> EventsAndExpected:
     return take_off_and_landing.drain_events(), [event(Kind.TOUCHDOWN_CONFIRMED)]
 
 
-def land_with_touchdown_already_confirmed(commands: Mock) -> EventsAndExpected:
-    # Low through the climb for the whole hold, then a land: no final descent, just the touchdown.
+def land_during_a_climb_that_stayed_low(commands: Mock) -> EventsAndExpected:
+    # Low through the climb for the whole hold, then a land: only readings from the final descent on confirm touchdown.
     take_off_and_landing = climbing(commands)
     low = READING_LIMITS.touchdown_down_range
-    for time in (START + TICK, START + 2 * TICK + TUNING.touchdown_hold):
+    landed_at = START + 2 * TICK + TUNING.touchdown_hold
+    for time in (START + TICK, landed_at):
         take_off_and_landing.update(snapshot_at(time, down=low, velocity_uncertainty=Stamped(FLOW, time, None)))
     take_off_and_landing.drain_events()
     take_off_and_landing.land()
-    return take_off_and_landing.drain_events(), [event(Kind.TOUCHDOWN_CONFIRMED)]
+    take_off_and_landing.update(snapshot_at(landed_at + TICK, down=low))
+    return take_off_and_landing.drain_events(), [event(Kind.FINAL_DESCENT_STARTED_LEVEL, down_distance=low)]
 
 
 def descent_time_limit_up(commands: Mock) -> EventsAndExpected:
@@ -306,7 +305,7 @@ PATHS: list[Callable[[Mock], EventsAndExpected]] = [
     take_off_during_the_approach_cancels_it,
     take_off_on_the_floor_during_the_approach_cancels_it,
     descent_confirms_touchdown,
-    land_with_touchdown_already_confirmed,
+    land_during_a_climb_that_stayed_low,
     descent_time_limit_up,
 ]
 

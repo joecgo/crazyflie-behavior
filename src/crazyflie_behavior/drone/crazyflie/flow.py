@@ -1,10 +1,9 @@
-"""The flow check at the end of the initial climb, the level crossing of the bad-flow zone (ADR-0048, ADR-0056,
-ADR-0077).
+"""Whether the Flow deck sees flow: the check at the end of the initial climb.
 
 This module doesn't import cflib, so it's type-checked strictly and unit-tested without a drone.
 """
 
-from crazyflie_behavior.drone.interface import ReadingLimits
+from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import Snapshot, is_value_usable
 
 

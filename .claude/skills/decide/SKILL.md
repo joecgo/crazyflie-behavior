@@ -1,6 +1,6 @@
 ---
 name: decide
-description: "Turns an open question in the crazyflie-behavior repo into the user's decision and its build plan: searches the backlog, its notes files, ARCHITECTURE.md and the glossary for the topic; gives lettered options, each with what it fixes, why to choose it and whether it breaks a pillar, a recommendation and the pitfalls stated plainly; waits for the user's answer; then writes the plan in the backlog item's notes file, with the glossary proposal and the backlog change, and asks one explain-back question. Use it whenever an architectural question needs deciding (an interface, a module boundary, data flow, timing and threading, units and frames, error and safety strategy, test strategy, a dependency), when a backlog row comes up for deciding, and when a request conflicts with ARCHITECTURE.md or a decided plan. It writes no code. Argument: the question in a few words, or a backlog row number such as #58."
+description: "Turns an open question in the crazyflie-behavior repo into the user's decision and its build plan: searches the backlog, its notes files, ARCHITECTURE.md and the glossary for the topic; gives lettered options, each with what it fixes, why to choose it and whether it breaks a pillar, a recommendation and the pitfalls stated plainly; waits for the user's answer; then writes the plan in the backlog item's notes file, with the glossary proposal and the backlog change, and queues one explain-back question for the next review. Use it whenever an architectural question needs deciding (an interface, a module boundary, data flow, timing and threading, units and frames, error and safety strategy, test strategy, a dependency), when a backlog row comes up for deciding, and when a request conflicts with ARCHITECTURE.md or a decided plan. It writes no code. Argument: the question in a few words, or a backlog row number such as #58."
 ---
 
 # Decide
@@ -85,12 +85,9 @@ row number. With neither, ask which question.
    for the user to confirm (working rule 8).
 9. **One explain-back question** about the decision, using only terms the
    user knows; define a new one briefly first. At most two parts, in
-   concrete words, with the code it needs quoted in it (`CLAUDE.local.md`'s
-   Teaching mode). If the answer is incomplete, say what's right and give one
-   hint, then let the user try once more. The full answer comes after the
-   second try. Ask it now only while Messages are under about 50k tokens;
-   otherwise add it to `docs/review-queue.md` ("Explain-backs"), as
-   `CLAUDE.local.md`'s "Deferred explain-backs" says.
+   concrete words, with the code it needs quoted in it. Don't ask it in chat:
+   add it to `docs/review-queue.md` ("Explain-backs"), as `CLAUDE.local.md`'s
+   Teaching mode says.
 
 ## Rules this keeps
 

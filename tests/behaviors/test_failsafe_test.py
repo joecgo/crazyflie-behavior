@@ -49,8 +49,6 @@ def snapshot(time: float, status: DroneStatus, height: float = 0.0) -> Snapshot:
         battery_voltage=fresh(4.0),
         previous_battery_voltage=None,
         drone_status=fresh(status),
-        is_in_initial_climb=False,
-        may_be_flying=status.is_flying,
     )
 
 

@@ -20,7 +20,7 @@ import logging
 from dataclasses import dataclass
 from enum import Enum
 
-from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.safety.requests import (
     Arm,
     BuzzerRequest,
@@ -37,8 +37,8 @@ from crazyflie_behavior.safety.requests import (
     Tone,
     Verdict,
 )
-from crazyflie_behavior.safety.rules import SafetyTuning, get_safety_pre_check_failures, judge
-from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.safety.rules import get_safety_pre_check_failures, judge
+from crazyflie_behavior.safety.tick_context import TickContext
 
 logger = logging.getLogger(__name__)
 
@@ -122,13 +122,10 @@ class SafetyLayer:
     later request is refused (ADR-0083).
     """
 
-    def __init__(self, drone: DroneInterface, *, safety: SafetyTuning, reading_limits: ReadingLimits) -> None:
-        """`reading_limits` is the same object the adapter has (ADR-0115)."""
+    def __init__(self, drone: DroneInterface) -> None:
         self._drone = drone
-        self._safety = safety
-        self._reading_limits = reading_limits
-        self._snapshot: Snapshot | None = None
-        """This tick's snapshot: requests are judged against it."""
+        self._tick: TickContext | None = None
+        """This tick's context: requests are judged on it."""
         self._movement_slot = _CommandSlot[MovementRequest]("movement")
         self._buzzer_slot = _CommandSlot[BuzzerRequest]("buzzer")
         self._is_estimate_reset_requested = False
@@ -166,23 +163,23 @@ class SafetyLayer:
         level = logging.INFO if flight_end_reason is FlightEndReason.STOP_REQUEST else logging.WARNING
         logger.log(level, "The flight is over: %s. Landing.", flight_end_reason.value)
 
-    def pre_check(self, snapshot: Snapshot) -> bool:
-        """Run the safety pre-check on this tick's snapshot. Returns whether behaviors may run.
+    def pre_check(self, tick: TickContext) -> bool:
+        """Run the safety pre-check on this tick's context. Returns whether behaviors may run.
 
         After the flight end they may not, and the snapshot isn't checked again.
         The first failure sets the flight end, so the failsafe takes the movement
         slot: land, whatever the drone status says. The adapter decides whether
         the drone may be flying, which the status alone can't tell (ADR-0039).
-        Every call keeps the snapshot to judge this tick's requests on, and
+        Every call keeps the context to judge this tick's requests on, and
         starts the tick's events empty.
         """
-        self._snapshot = snapshot
+        self._tick = tick
         # Each tick starts here, so this tick's events start empty.
         self._pre_check_failures = ()
         self._replaced_requests = []
         if self._flight_end_reason is not None:
             return False
-        failures = get_safety_pre_check_failures(snapshot, self._safety, self._reading_limits)
+        failures = get_safety_pre_check_failures(tick)
         if not failures:
             return True
         self._pre_check_failures = tuple(failures)
@@ -199,10 +196,10 @@ class SafetyLayer:
         """
         if self._flight_end_reason is not None:
             verdict = Verdict.refused(f"the flight is over: {self._flight_end_reason.value}")
-        elif self._snapshot is None:
+        elif self._tick is None:
             verdict = Verdict.refused("no safety pre-check yet")
         else:
-            verdict = judge(command_request, self._snapshot, self._safety, self._reading_limits)
+            verdict = judge(command_request, self._tick)
         if not verdict.is_approved:
             logger.debug("Refused %s: %s", command_request, verdict.message)
         elif isinstance(command_request, ResetEstimate):

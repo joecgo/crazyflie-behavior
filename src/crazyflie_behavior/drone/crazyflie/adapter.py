@@ -17,7 +17,6 @@ How the interface maps onto cflib:
   commander, which plans and flies trajectories on the drone.
 """
 
-import dataclasses
 import logging
 from collections.abc import Callable
 from typing import cast
@@ -28,7 +27,6 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     DroneProfile,
     LinkTuning,
     LogPeriods,
-    TakeOffAndLandingTuning,
 )
 from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
@@ -36,11 +34,14 @@ from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, make_drone_
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TakeOffAndLanding
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
-from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
+from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.flight_state import FlightState, HighLevelMove, RelativeHighLevelMove, VelocitySetpoint
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak, format_yes_or_no
+from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -69,7 +70,8 @@ class CrazyflieAdapter(DroneInterface):
         take_over_flight: bool = False,
         is_take_off_log_enabled: bool = False,
     ) -> None:
-        """The tuning groups are the run's (ADR-0115); `reading_limits` is the same object the safety layer has.
+        """The tuning groups are the run's (ADR-0115). The safety rules read the same `reading_limits` and
+        `take_off_and_landing_tuning`, from the tick context's limits.
 
         `take_over_flight`: only the rescue landing program sets this (ADR-0038). `connect()` then
         accepts a drone that is flying, skips the estimate reset and counts the drone as
@@ -292,15 +294,19 @@ class CrazyflieAdapter(DroneInterface):
             raise ValueError(
                 f"Take-off height must be above the final descent height, {final_descent_height:g} m: {height}"
             )
-        if not self._take_off_and_landing.take_off(height, self._log_take_off_warnings):
+        if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return
-        if self._take_off_and_landing.is_in_initial_climb:
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
+        if not self._take_off_and_landing.may_be_flying(snapshot):
+            # Before the first command, so a send that hangs can't lose them.
+            self._log_take_off_warnings(snapshot)
             # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
             # already flying ends neither.
             self._ignored_hover_streak.end()
             self._ignored_estimate_reset_streak.end()
-        # After the take-off's own commands (ADR-0065). The take-off just used the snapshot, so it's there.
-        self._log_blocks.start_take_off_block(self._take_off_and_landing.get_snapshot_for_commands())
+        self._take_off_and_landing.take_off(height)
+        # After the take-off's own commands (ADR-0065).
+        self._log_blocks.start_take_off_block(snapshot)
 
     @after_first_snapshot
     def land(self) -> None:
@@ -311,7 +317,7 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
         self._take_off_and_landing.cancel_landing()
-        self._commands.send_velocity_setpoint(velocity, yaw_rate_rad_per_s)
+        self._take_off_and_landing.send(VelocitySetpoint(velocity, yaw_rate_rad_per_s))
 
     @after_first_snapshot
     def move_to(self, position: Vector3, duration: float) -> None:
@@ -320,7 +326,8 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Move-to"):
             return
         self._take_off_and_landing.cancel_landing()
-        self._commands.go_to(position, max(duration, self._take_off_and_landing_tuning.min_move_duration))
+        move = HighLevelMove(position, max(duration, self._take_off_and_landing_tuning.min_move_duration))
+        self._take_off_and_landing.send(move)
 
     @after_first_snapshot
     def hover(self) -> None:
@@ -337,10 +344,12 @@ class CrazyflieAdapter(DroneInterface):
         self._take_off_and_landing.cancel_landing()
         # The drone holds at the high-level commander's own setpoint, or at its own position estimate after a
         # setpoint stream: both are on board, so no telemetry delay goes into it. It keeps the yaw (ADR-0103).
-        self._commands.go_to_relative(Vector3.ZERO, self._take_off_and_landing_tuning.hover_settle_duration)
+        hover = RelativeHighLevelMove(Vector3.ZERO, self._take_off_and_landing_tuning.hover_settle_duration)
+        self._take_off_and_landing.send(hover)
 
     def emergency_stop(self) -> None:
-        """Needs no snapshot: the kill switch calls it on its own thread, at any time (ADR-0013, ADR-0104)."""
+        """Needs no snapshot, so it can go out at any time (ADR-0104). Not safe from another thread: the tick that's
+        running can undo its change to the flight state and the phase."""
         self._take_off_and_landing.emergency_stop()
 
     @after_first_snapshot
@@ -349,7 +358,7 @@ class CrazyflieAdapter(DroneInterface):
         # Re-judged from the tick's snapshot, so a take-off sent earlier in the tick still counts (ADR-0104).
         if self._take_off_and_landing.may_be_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
-            # range still reads the floor, so the safety layer can't tell (ADR-0039).
+            # range still reads the floor, so the estimate reset's rules let it through (ADR-0039).
             if self._ignored_estimate_reset_streak.start():
                 logger.warning("Estimate reset ignored: the drone may be flying. Warned once per streak.")
             return
@@ -372,12 +381,10 @@ class CrazyflieAdapter(DroneInterface):
         """Raises after a lost link (ADR-0084). Every tick starts with a snapshot, so nothing else a tick calls
         needs its own check (ADR-0086)."""
         self._link.raise_if_lost()
-        # The copy says may be flying, the safe side when unsure (ADR-0039), until the line below judges it on the
-        # copy's own drone status and time (ADR-0104).
-        copy = self._log_blocks.telemetry_buffer.make_snapshot(
-            dt, is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb, may_be_flying=True
-        )
-        return dataclasses.replace(copy, may_be_flying=self._take_off_and_landing.may_be_flying(copy))
+        return self._log_blocks.telemetry_buffer.make_snapshot(dt)
+
+    def get_flight_state(self) -> FlightState:
+        return self._take_off_and_landing.flight_state
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         """Moves a take-off or landing under way on by one tick, and keeps `snapshot` for the tick's commands
@@ -435,7 +442,7 @@ class CrazyflieAdapter(DroneInterface):
 
         Image quality isn't in the snapshot (ADR-0050): its age is taken at the snapshot's time (ADR-0104)."""
         quality = self._log_blocks.latest_image_quality
-        low_light_image_quality = self._take_off_and_landing_tuning.low_light_image_quality
+        low_light_image_quality = self._drone_profile.low_light_image_quality
         if quality is None or quality.is_stale(snapshot.time, self._reading_limits.stale_after):
             return "Taking off with the Flow deck's image quality unknown: it may be low light."
         if quality.value < low_light_image_quality:
@@ -488,7 +495,7 @@ class CrazyflieAdapter(DroneInterface):
         """Take over the flight: count the drone as airborne, with no take-off grace, so whether it may be flying
         follows its status (ADR-0038, ADR-0039). `connect()` skips the estimate reset for it."""
         logger.warning("Taking over the flight: no estimate reset.")
-        self._take_off_and_landing.take_over_flight()
+        self._take_off_and_landing.take_over_flight(self.take_snapshot(0.0))
         self._is_drone_state_unknown = False
 
     def _raise_if_flying(self, drone_status: DroneStatus) -> None:

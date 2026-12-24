@@ -1,5 +1,8 @@
 # Claude's mistakes
 
+**Closed on 2026-12-24.** Claude no longer logs its mistakes (`CLAUDE.md`,
+"Integrity"). The rules below say how these entries were chosen.
+
 The implementation and many of the options in this project are AI-assisted
 (Claude Code). This log records Claude's mistakes so I can see what kind of
 work it finds hard: where to focus my own learning, where to double-check
@@ -71,10 +74,6 @@ code review could have caught it. If Claude makes the same mistake again, and
 a simple test could reliably catch it without much upkeep, Claude suggests
 adding one. If not, the guard is marked "accepted", which means we live with
 it and don't bring it up again.
-
-**Upkeep.** `python tools/mistakes_log.py write` gives new entries their IDs
-and rebuilds the tables below; a test fails when they're out of date. New
-entries go at the top of their section without an ID.
 
 ## At a glance
 

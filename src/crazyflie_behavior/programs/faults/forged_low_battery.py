@@ -21,7 +21,7 @@ from typing import ClassVar
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning, is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.programs.faults.fault_drone import FaultDrone
-from crazyflie_behavior.safety.rules import SafetyTuning
+from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 

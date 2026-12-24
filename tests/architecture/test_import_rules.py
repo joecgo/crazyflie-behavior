@@ -26,10 +26,10 @@ CFLIB_IMPORTERS = [CRAZYFLIE_ADAPTER_ROOT / name for name in ["adapter.py", "com
 TAKE_OFF_AND_LANDING = CRAZYFLIE_ADAPTER_ROOT / "take_off_and_landing.py"
 DECIDE_FROM_SNAPSHOTS_ONLY = [
     TAKE_OFF_AND_LANDING,
-    CRAZYFLIE_ADAPTER_ROOT / "touchdown.py",
-    CRAZYFLIE_ADAPTER_ROOT / "bad_flow_zone.py",
+    PACKAGE_ROOT / "flight_state.py",
+    CRAZYFLIE_ADAPTER_ROOT / "flow.py",
 ]
-"""The Crazyflie adapter's modules that decide only from the snapshots they're given (ADR-0104)."""
+"""The modules that decide only from the snapshots and the flight states they're given (ADR-0104)."""
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""
 PYPROJECT = REPO_ROOT / "pyproject.toml"
@@ -88,6 +88,7 @@ OTHER_DRONE_METHODS = {
     "disconnect",
     "emergency_stop",
     "take_snapshot",
+    "get_flight_state",
     "update_take_off_and_landing",
     "drain_events",
 }
@@ -278,7 +279,7 @@ def test_take_off_and_landing_reaches_no_cflib() -> None:
 
 
 @pytest.mark.parametrize("module", DECIDE_FROM_SNAPSHOTS_ONLY, ids=lambda path: path.name)
-def test_take_off_and_landing_touchdown_and_the_flow_check_reach_no_clock_and_no_telemetry_buffer(module: Path) -> None:
+def test_the_modules_that_decide_from_snapshots_reach_no_clock_and_no_telemetry_buffer(module: Path) -> None:
     """ADR-0104: they decide from the snapshots they're given, so they never read the time or the telemetry another
     way, not even through another module in `src/`."""
     offenders = [
@@ -410,13 +411,13 @@ def test_the_safety_package_never_imports_a_higher_layer() -> None:
 
 SAFETY_RULES_IMPORTS = {
     "collections.abc",
-    "dataclasses",
     "math",
-    "typing",
-    "crazyflie_behavior.drone.interface",
+    "crazyflie_behavior.geometry",
+    "crazyflie_behavior.reading_limits",
+    "crazyflie_behavior.safety.limits",
     "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.safety.tick_context",
     "crazyflie_behavior.snapshot",
-    "crazyflie_behavior.tuning",
 }
 """All that `safety/rules.py` imports: nothing that logs, reads a clock or waits (ADR-0130). The test of who sends
 commands checks that it sends none."""
@@ -507,6 +508,21 @@ def test_each_shared_module_imports_nothing_from_the_project(module: str) -> Non
     assert sorted(name for name in imported if imports_any_of(name, ["crazyflie_behavior"])) == []
 
 
+def test_the_shared_modules_import_only_each_other() -> None:
+    """ARCHITECTURE.md section 4: every layer uses the modules beside the packages, so none of them may use a layer."""
+    shared = [path for path in PACKAGE_ROOT.glob("*.py") if path.name != "__init__.py"]
+    names = [f"crazyflie_behavior.{path.stem}" for path in shared]
+    offenders = sorted(
+        f"{path.name}: {name}"
+        for path in shared
+        for name in imported_modules(path)
+        if imports_any_of(name, ["crazyflie_behavior"]) and name not in names
+    )
+
+    assert PACKAGE_ROOT / "flight_state.py" in shared
+    assert offenders == []
+
+
 def test_only_the_listed_programs_import_the_faults_package() -> None:
     """ADR-0041, ADR-0112: a fault must be unreachable from a game program, a behavior or the safety layer.
 
@@ -548,12 +564,13 @@ def test_only_the_tick_steps_and_the_programs_import_the_recording_package() -> 
     assert relative_paths(offenders) == []
 
 
-def test_the_recording_package_imports_only_the_snapshot_the_geometry_the_safety_package_and_the_events() -> None:
-    """ADR-0088: a recording holds the snapshots, the command requests and the events, so the recorder needs
-    nothing else from the project: not the drone package, the tick loop or a behavior. The take-off and landing
-    events' module, not the drone interface (ADR-0121)."""
+def test_the_recording_package_imports_only_what_a_recording_holds() -> None:
+    """ADR-0088: a recording holds the snapshots, the flight states, the command requests and the events, so the
+    recorder needs nothing else from the project: not the drone package, the tick loop or a behavior. The take-off and
+    landing events' module, not the drone interface (ADR-0121)."""
     allowed = [
         RECORDING_PACKAGE,
+        "crazyflie_behavior.flight_state",
         "crazyflie_behavior.snapshot",
         "crazyflie_behavior.geometry",
         "crazyflie_behavior.safety",
@@ -569,10 +586,10 @@ def test_the_recording_package_imports_only_the_snapshot_the_geometry_the_safety
     assert offenders == []
 
 
-def test_the_mock_imports_only_cflib_free_modules_from_the_crazyflie_package() -> None:
-    """ADR-0118: the mock runs the Crazyflie adapter's take-off and landing, which is free of cflib (ADR-0093), and
-    takes the numbers it mimics from the adapter's tuning. Nothing else of the Crazyflie adapter."""
-    allowed = [f"crazyflie_behavior.drone.crazyflie.{name}" for name in ["take_off_and_landing", "adapter_tuning"]]
+def test_the_mock_imports_only_take_off_and_landing_from_the_crazyflie_package() -> None:
+    """ADR-0118: the mock runs the Crazyflie adapter's take-off and landing, which is free of cflib (ADR-0093). Nothing
+    else of the Crazyflie adapter."""
+    allowed = ["crazyflie_behavior.drone.crazyflie.take_off_and_landing"]
     offenders = sorted(
         name
         for name in imported_modules(PACKAGE_ROOT / "drone" / "mock_adapter.py")
@@ -614,8 +631,9 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert not passes_keyword(PROGRAMS_ROOT / "hover.py", TAKE_OVER_SETTING)
     assert files_loaded_with(TAKE_OFF_AND_LANDING) >= {
         PACKAGE_ROOT / "__init__.py",
-        CRAZYFLIE_ADAPTER_ROOT / "touchdown.py",
-        DRONE_ROOT / "interface.py",
+        CRAZYFLIE_ADAPTER_ROOT / "flow.py",
+        DRONE_ROOT / "first_snapshot.py",
+        PACKAGE_ROOT / "flight_state.py",
         PACKAGE_ROOT / "geometry.py",
     }
     assert CRAZYFLIE_ADAPTER_ROOT / "link.py" in files_loaded_with(CRAZYFLIE_ADAPTER_ROOT / "adapter.py")
