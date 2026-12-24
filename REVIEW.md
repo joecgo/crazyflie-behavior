@@ -13,7 +13,8 @@ Claude's `/project-review` (step 6) and in my own reviews.
 5. What happens when a reading is missing, old or not a number?
 6. Could something left over from an earlier flight or connection fool this
    check?
-7. What if it's interrupted halfway, or twice?
+7. What if it's interrupted halfway, or twice, from PyCharm, a terminal or the
+   phone?
 8. What does this do when the drone is on the floor, taking off, flying and
    landing?
 9. Does it work on the first tick, with no earlier data, on the last, while

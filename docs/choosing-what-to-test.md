@@ -18,7 +18,7 @@ changed or removed to match either.
   code.
 - **A new test must catch a planted bug no other test in its folder
   catches.** Run the folder under `tests/` that mirrors the source's against
-  each plant. If another test there fails on every plant too, make the new
+  each plant. If every plant also fails some other test there, make the new
   one a parametrized case of an existing test, or drop it.
 - **Test exact limits only in safety code.** There, test just under, at and
   just over the limit, with cases from `tests/limit_test_helpers.py`:
@@ -34,6 +34,8 @@ changed or removed to match either.
   `Verdict` instead of its `is_approved`).
 - **A test that compares a log line exactly** holds fixed every optional part
   the line can carry, such as a warning or a timing.
+- **A fitness function gets a test that it reads real files,** so it can't pass
+  by scanning nothing.
 
 ## What a good test is
 

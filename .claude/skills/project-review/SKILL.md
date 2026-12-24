@@ -56,10 +56,11 @@ file, a line, the claim, and what it costs if it stays.
    everything once.
 3. **The design.** Check the changes against `ARCHITECTURE.md`: its pillars,
    the boundaries and imports of the touched modules, and every never/always
-   rule. If the change builds a decided plan (its backlog row links it), check
-   it against the plan too, its failure modes included. Also flag any rule the
-   change adds that the user didn't decide, such as when to stop, retry or
-   carry on: a rule chosen silently is a finding even if it's good.
+   rule. If the change builds a decided plan, check it against the plan too,
+   its failure modes included. The build deletes the plan's row and notes file,
+   so look for them in the diff's removed lines. Also flag any rule the change
+   adds that the user didn't decide, such as when to stop, retry or carry on: a
+   rule chosen silently is a finding even if it's good.
    Then the records: for each record the change touches that says something
    is built, running or already done (a backlog row, the glossary,
    `ARCHITECTURE.md`), find the code and the test. A claim with neither is a
