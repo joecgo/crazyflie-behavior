@@ -6,14 +6,15 @@ newest hover, failsafe or rescue landing log file in logs/, or the one given:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check
     .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check logs\\2026-12-15_10-02-11_hover.log
 
-A hover's log gets the hardware check, which alone decides: a hover thrust over
-about 44,500 waits (First flight 6's proposed limit, set by Joe on 2026-12-14),
-and so do M1 and M3 more than 10% apart: fix the motors before flying. More than
-8% apart is only a warning: it still goes on (both set by Joe on 2026-12-15, after
-Airworthy 1). Every other flight's log is decided by how it landed: touchdown confirmed goes on; the
-final descent's time limit, or no landing in the log (a kill), waits. A hover's
-line shows its landing too. Exit code 0 means go on, 1 wait, 2 no log file to
-read.
+The line ends in "go on", or in "wait" and why. A hover's log is decided by the
+hover alone. It says "wait" if the hover thrust is over 44,500 (First flight 6's
+proposed limit, set by Joe on 2026-12-14), or if M1 and M3 are more than 10%
+apart: fix the motors before flying. More than 8% apart only adds a warning (both
+set by Joe on 2026-12-15, after Airworthy 1). Every other flight's log is decided
+by how it landed. It says "go on" if touchdown was confirmed, and "wait" if the
+final descent's time limit ran out or the log has no landing (a kill). A hover's
+line shows its landing too, but that doesn't decide. Exit code 0 means go on, 1
+wait, 2 no log file to read.
 
 The diagnostic block logs motor outputs, which the firmware has adjusted for the
 battery voltage. The thrust command is each output with that adjustment undone,
@@ -30,7 +31,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LOG_DIRECTORY = Path("logs")
-"""Where the programs write their log files: start_up's folder, named again so reading a log needs no cflib."""
+"""Where the programs write their log files: the same folder as `start_up.LOG_DIRECTORY`, written out again because
+importing `start_up` needs cflib."""
 FLIGHT_PROGRAMS = ("hover", "failsafe", "rescue_landing")
 """The programs whose log files the check reads when it isn't given one."""
 HOVER_THRUST_LIMIT = 44_500
@@ -56,7 +58,7 @@ _DIAGNOSTIC = re.compile(r"Diagnostic: .*motors=\[(\d+), (\d+), (\d+), (\d+)\].*
 
 @dataclass(frozen=True, slots=True)
 class HoverBalance:
-    """The hover's means: the thrust command, and how far M1 is above M3 (negative: below), in percent."""
+    """The hover's averages: the thrust command, and how far M1 is above M3 (negative: below), in percent."""
 
     hover_thrust: float
     m1_over_m3_percent: float
@@ -104,7 +106,7 @@ def read_hover_balance(lines: Sequence[str]) -> HoverBalance | None:
     return HoverBalance(sum(thrusts) / len(thrusts), sum(m1_over_m3) / len(m1_over_m3), len(thrusts))
 
 
-def read_landing(lines: Sequence[str]) -> str:
+def read_landing_message(lines: Sequence[str]) -> str:
     """How the flight ended, by the last landing line in the log."""
     for line in reversed(lines):
         if _TOUCHDOWN_CONFIRMED in line:
@@ -118,17 +120,18 @@ def read_landing(lines: Sequence[str]) -> str:
 class _FlightLog:
     """What the check reads in one flight's log file."""
 
-    is_hover: bool
+    is_hover_log: bool
+    """Whether the hover program wrote the log, by its file name."""
     hover_balance: HoverBalance | None
     """None with no hover or no readings."""
-    landing: str
-    """How the flight ended, from `read_landing`."""
+    landing_message: str
+    """How the flight ended, from `read_landing_message`."""
 
 
 def _read_flight_log(log_path: Path) -> _FlightLog:
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    is_hover = log_path.stem.endswith("_hover")
-    return _FlightLog(is_hover, read_hover_balance(lines) if is_hover else None, read_landing(lines))
+    is_hover_log = log_path.stem.endswith("_hover")
+    return _FlightLog(is_hover_log, read_hover_balance(lines) if is_hover_log else None, read_landing_message(lines))
 
 
 # --- Rule lists (ADR-0124) ------------------------------------------------
@@ -136,27 +139,33 @@ def _read_flight_log(log_path: Path) -> _FlightLog:
 
 
 def _require_hover_readings(log: _FlightLog) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     return "can't check the hover" if log.hover_balance is None else None
 
 
 def _require_low_hover_thrust(log: _FlightLog) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     is_too_high = log.hover_balance is not None and log.hover_balance.hover_thrust > HOVER_THRUST_LIMIT
     return "hover thrust too high" if is_too_high else None
 
 
 def _require_m1_and_m3_in_limit(log: _FlightLog) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     is_too_far = log.hover_balance is not None and abs(log.hover_balance.m1_over_m3_percent) > M1_M3_LIMIT_PERCENT
     return "M1 and M3 too far apart, fix the motors before flying" if is_too_far else None
 
 
 def _require_m1_and_m3_close(log: _FlightLog) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     if log.hover_balance is not None and abs(log.hover_balance.m1_over_m3_percent) > M1_M3_WARNING_PERCENT:
         return f"M1 and M3 {abs(log.hover_balance.m1_over_m3_percent):.1f}% apart"
     return None
 
 
 def _require_touchdown_confirmed(log: _FlightLog) -> str | None:
-    return None if log.landing == "touchdown confirmed" else log.landing
+    """Returns a message saying why this rule is broken, or None if it isn't."""
+    # TODO: this compares a message's text. The landing becomes an enum once pull request #85 is merged.
+    return None if log.landing_message == "touchdown confirmed" else log.landing_message
 
 
 type _Rule = Callable[[_FlightLog], str | None]
@@ -176,21 +185,21 @@ def _get_broken_rule_messages(rules: tuple[_Rule, ...], log: _FlightLog) -> list
 
 def _format_flight_log(log: _FlightLog) -> str:
     """What the log says, whatever the check decides: a hover's thrust and balance, and any flight's landing."""
-    if not log.is_hover:
-        return log.landing
+    if not log.is_hover_log:
+        return log.landing_message
     if log.hover_balance is None:
-        return f"no hover readings; {log.landing}"
+        return f"no hover readings; {log.landing_message}"
     return (
         f"hover thrust {log.hover_balance.hover_thrust:,.0f} (limit {HOVER_THRUST_LIMIT:,}); "
         f"M1 vs M3 {log.hover_balance.m1_over_m3_percent:+.1f}% "
-        f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%); {log.landing}"
+        f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%); {log.landing_message}"
     )
 
 
 def check_log_file(log_path: Path) -> tuple[str, int]:
     """The one line to print, and the exit code: 0 go on, 1 wait."""
     log = _read_flight_log(log_path)
-    messages = _get_broken_rule_messages(_HOVER_RULES if log.is_hover else _OTHER_FLIGHT_RULES, log)
+    messages = _get_broken_rule_messages(_HOVER_RULES if log.is_hover_log else _OTHER_FLIGHT_RULES, log)
     if messages:
         return f"{log_path.name}: {_format_flight_log(log)}. wait: {', '.join(messages)}", 1
     warnings = [f", warning: {warning}" for warning in _get_broken_rule_messages(_HOVER_WARNING_RULES, log)]
