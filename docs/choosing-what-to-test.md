@@ -1,199 +1,126 @@
 # Choosing what to test
 
-A guideline, not an enforced rule. It adds the why to the Tests section of
-[`coding-style.md`](coding-style.md),
-[ADR-0108](decisions/0108-new-tests-come-from-an-approved-list-and-must-catch-their-planted-bug-alone-in-their-test-folder.md)
-and
-[ADR-0109](decisions/0109-boundary-checks-are-for-safety-code-only-and-no-bug-planting-tool-is-built.md):
-what makes a test worth having, and how to judge a test list before Claude
-writes it.
+Read this before planning tests. The rules are firm. Everything after them is
+advice for judging a test list. Existing tests don't have to be fixed,
+changed or removed to match either.
 
-Existing tests don't have to be fixed, changed or removed to match this
-guideline. It applies to new test lists.
+## Rules
+
+- **Joe approves a test list first.** For each test, list its name, the bug
+  it catches, why that bug is likely, its kind and its check (both below).
+  Joe cuts any they don't want. A safety-code test (see the glossary) isn't
+  cut because its bug is unlikely: a failsafe that rarely changes still needs
+  its test.
+- **Prove every new test by bug planting** (see the glossary). Plant the bug
+  the list names, and check that the test fails on its own, without hanging
+  or stopping the whole run. In safety code, also break the rest of the
+  behavior the test guards, one small change at a time. Then restore the
+  code.
+- **A new test must catch a planted bug no other test in its folder
+  catches.** Run the folder under `tests/` that mirrors the source's against
+  each plant. If another test there fails on every plant too, make the new
+  one a parametrized case of an existing test, or drop it.
+- **Test exact limits only in safety code.** There, test just under, at and
+  just over the limit, with cases from `tests/limit_test_helpers.py`:
+  `limit_cases_in_seconds` for a time limit, `limit_cases` with the test's
+  own `step` for any other. Plant the other comparison (`>` for `>=`) and,
+  for a time limit, the limit plus 0.8 of a tick period (`0.8 / TICK_RATE`).
+  Outside safety code, no exact-edge tests and no limit plants: a costly limit
+  gets a test of the decision it drives.
+- **Compare computed floats with `pytest.approx`**, never `==`: `0.1 + 0.2 ==
+  0.3` is false. `==` is fine for a value passed through unchanged, or for
+  whole numbers, halves and quarters.
+- **Assert a bool or a comparison**, not an object that's always true (a
+  `Verdict` instead of its `is_approved`).
+- **A test that compares a log line exactly** holds fixed every optional part
+  the line can carry, such as a warning or a timing.
 
 ## What a good test is
 
-A test is worth having when it scores well on four things at once. They pull
-against each other, so every test is a trade.
+It scores well on four things that pull against each other:
 
-1. **Catches real bugs:** it fails when the behavior someone relies on
-   breaks, and the bug it names could really happen here.
+1. **Catches real bugs:** it fails when behavior someone relies on breaks.
 2. **Survives refactoring:** it keeps passing when the code changes shape but
-   still behaves the same. A test that breaks on every rename costs time and
-   teaches people to ignore red.
-3. **Fast:** it runs in the normal suite in milliseconds, so it runs on every
-   push. Program tests run on the sim clock for this
-   ([ADR-0076](decisions/0076-program-tests-run-on-the-sim-clock.md)).
-4. **Cheap to keep:** it is short, reads like the behavior it guards, and
-   doesn't need edits each time nearby code changes.
-
-These are close to the four pillars in Vladimir Khorikov's *Unit Testing
-Principles, Practices, and Patterns*.
+   behaves the same.
+3. **Fast:** milliseconds, so it runs on every push.
+4. **Cheap to keep:** short, and reads like the behavior it guards.
 
 ## What to test
 
-Four kinds of test usually earn their place. Each example below is a real
-test in this repo.
+Four kinds of test usually earn their place.
 
-**Contracts at boundaries between abstractions.** Test what a boundary
-promises, not how one side keeps the promise, and run the same test against
-every implementation. That catches a mock drifting away from the real thing,
-and it survives refactoring because it never looks inside.
-
-- `tests/drone/test_commands_need_a_snapshot.py`: one test, run on both the
-  Crazyflie adapter and the mock adapter, checks that every command but the
-  emergency stop raises and sends nothing before the first snapshot
-  ([ADR-0104](decisions/0104-take-off-and-landing-decides-from-the-ticks-snapshot-and-the-telemetry-buffer-is-read-only-through-snapshots.md)).
-- `tests/programs/faults/test_fault_drone.py`: every method of the drone
-  interface passes its arguments to the wrapped drone unchanged.
-- `tests/architecture/test_adapter_rules.py`: a fitness function that the mock
-  adapter forwards each command the way the Crazyflie adapter does
-  ([ADR-0118](decisions/0118-the-mock-adapter-runs-the-crazyflie-adapters-take-off-and-landing-code.md)).
-
-**Invariants.** Something that must hold whatever happened before. Test it
-across every case at once, not one happy path, so a new case can't slip by.
-The project does this by parametrizing over every value of an enum or every
-method. Property-based testing (a tool such as Hypothesis makes up the
-inputs) isn't used and would be one more way.
-
-- `tests/safety/test_safety_layer.py`: once the flight ends, for every flight
-  end reason, the safety layer lands once, stops behaviors and refuses every
-  later request. After the failsafe, the flight never resumes, even if the
-  readings turn fresh again.
-- `tests/recording/test_encoding.py`: a tick with every field set comes back
-  the same after writing and reading, whatever its flight end reason.
-
-**Costly decisions.** A costly decision is a choice in the code where
-picking wrong is expensive: a crash, a landing that doesn't happen, a take-off
-refused that should have flown, or bad data saved in a recording. It earns a
-test even when it isn't a contract or an invariant. Safety code (see the
-glossary) always gets tests, even if it rarely changes (ADR-0108), and only
-there do tests check just under, at and just over each limit (ADR-0109,
-[ADR-0113](decisions/0113-safety-code-limit-tests-use-a-limit-cases-helper-and-the-time-limits-get-one-sweep.md)).
-A wrong landing decision drops a drone; a wrong log line doesn't.
-
-**Quiet failure points.** A quiet failure point is a spot where a bug gives a
-wrong but believable result and nothing fails: no error, no failed check, no
-crash. Signs of one: a fallback or default that hides a problem, data that
-can be dropped, a check that can switch itself off, units or frames that can
-mix (cflib uses degrees in some places and radians in others). A spot counts
-only when all three hold:
-
-- **Likely to break:** by the signs under "Judging "likely to break"" below.
-- **Unseen if it breaks:** the result still looks right.
-- **Costly if missed:** a skipped safety check, a wrong landing, bad data in
-  a recording.
-
-Most changes have none. When one does, make it loud first: raise, refuse, or
-write a flagged line that a check reads. Then test that it is loud; often the
-tests already there catch it once it is. Where it can't be loud, pin the
-output instead, with a golden file or a check of field data such as the log
-file check.
-
-- `tests/safety/test_missing_value_table.py`: two safety checks once let a
-  value that isn't finite through as safe (M-374).
-  [ADR-0110](decisions/0110-every-non-finite-value-the-safety-layer-or-the-landing-reads-counts-as-missing-and-a-missing-value-table-lists-each-snapshot-value.md)
-  made every such value count as missing, so the check fails, and the table
-  has a row for every snapshot value, so a new field can't skip the question.
-- `tests/recording/golden/`: the golden file
-  ([ADR-0089](decisions/0089-a-golden-file-of-the-current-format-version-makes-a-format-change-fail-the-tests-until-the-version-goes-up.md))
-  makes any change to what a recording holds fail the tests until the format
-  version goes up, so a reader never takes a new layout for an old one.
+- **Contracts at boundaries between abstractions.** Test what a boundary
+  promises, not how one side keeps the promise, with the same test on every
+  implementation. That catches a mock drifting from the real thing.
+  `tests/drone/test_commands_need_a_snapshot.py` runs on both adapters.
+- **Invariants.** Something that must hold whatever happened before, such as
+  "after the failsafe, the flight never resumes". Test every case at once, by
+  parametrizing over every value of an enum or every method, so a new case
+  can't slip by.
+- **Costly decisions.** A choice where picking wrong is expensive: a crash, a
+  landing that doesn't happen, a take-off refused that should have flown, bad
+  data saved in a recording. Every decision in safety code is one.
+- **Quiet failure points.** A spot where a bug gives a wrong but believable
+  result and nothing fails: a fallback that hides a problem, data that can be
+  dropped, a check that can switch itself off, units or frames that can mix.
+  It counts only when it's likely to break, unseen if it breaks, and costly
+  if missed; most changes have none. Make it loud first: raise, refuse, or
+  write a flagged line that a check reads. Then test that it's loud. Where it
+  can't be, pin the output with a golden file or a check of field data.
 
 ## What not to test
 
-- **Internals behind a boundary:** private helpers, the order of calls inside
-  a class, a value held in a private field. Test them through what the
-  boundary promises; a direct test breaks on the next refactor and catches
-  nothing the contract test misses.
-- **Mocked internals:** don't mock a part inside a boundary and assert that
-  it was called, how often or in what order. Test what the boundary promises
-  instead.
-- **Pass-through code:** a function that only hands its arguments on. One
-  contract test that covers every method at once, like the fault drone's, is
-  enough; one test per method is not. A new wrapper around the drone interface
-  still gets that one test: pass-through doesn't mean skip it.
-- **What another check already catches:** wrong types (pyright, strict), a
-  forbidden import or a non-frozen dataclass (fitness functions), formatting
-  (ruff). A unit test for these is a second guard on the same door.
+- **Internals behind a boundary:** private helpers, private fields, the order
+  of calls inside a class, or a mocked part being called. If a likely, costly
+  bug can only be tested there, raise it as a design question in the list.
+- **Pass-through code:** one contract test that covers every method at once is
+  enough. A new wrapper around the drone interface still gets that one.
+- **What another check already catches:** pyright, a fitness function, ruff.
 - **Other people's code:** cflib, the firmware, Python. Check facts about them
-  against their source and [`verified-facts.md`](verified-facts.md), and test
-  only what this project does with them.
-- **Exact edges outside safety code:** no just-under, at, just-over cases
-  there (ADR-0109). A costly limit there still gets a test of the decision it
-  drives. If it seems to need its edges tested, ask whether it belongs in
-  safety code.
-
-If a likely, costly bug can only be tested by reaching inside a boundary,
-raise it as a design question in the test list instead of writing the fragile
-test.
+  in [`verified-facts.md`](verified-facts.md) or their source, and test only
+  what this project does with them.
 
 ## Judging "likely to break"
 
-ADR-0108 asks why each test's bug is likely. These signs make it more likely:
+More likely:
 
 - The code is new, or changes often.
-- The bug already happened once: a field finding or an entry in the
-  [mistakes log](claude-mistakes.md).
-- The code deals with time, threads, limits or ordering, where small slips
-  hide.
-- Many callers depend on it, as with the drone interface.
-- The code rarely runs, like a fallback or a recovery path such as the
-  failsafe. Normal flights seldom go through it, so a test may be the only
-  thing that does. A fault drone, like the forged low battery drone that sets
-  off the real failsafe, is a way to reach it.
+- The bug already happened once.
+- It deals with time, threads, limits or ordering.
+- Many callers depend on it.
+- It rarely runs, like a fallback or the failsafe, so a test may be the only
+  thing that runs it. A fault drone is a way to reach it.
 
 Settled code, plain data records and pass-through code are the least likely.
-Safety code gets its test either way, because the cost of a miss is what
-counts there.
 
 ## Which check fits which risk
 
-Pick the cheapest check that can see the bug. A bug a unit test can catch
-shouldn't wait for a flight; a bug only the air can show shouldn't be faked
-into a unit test.
+Pick the cheapest check that can see the bug.
 
-| Risk | Cheapest check that can see it | Example |
-|---|---|---|
-| A wrong decision from given readings | Unit test | The safety layer's verdicts in `tests/safety/` |
-| A change that plays out over several ticks: a hold, a wait, two readings in a row | Unit test that ticks it with made-up snapshots at set times | `tests/behaviors/test_rescue_landing.py` |
-| A mock drifting from the real drone | Contract test on both adapters | `tests/drone/test_commands_need_a_snapshot.py` |
-| A broken structural rule | Fitness function | `tests/architecture/` |
-| Timing, ordering, a loop that never ends | Program test on the sim clock | The sim time limit ([ADR-0080](decisions/0080-sim-clock-program-tests-fail-after-120-s.md)) |
-| A program wired up wrong on the commit that flies | Mock run at the desk | Before every session ([field testing](field-testing/README.md)) |
-| Physics, sensors, firmware, hardware | Field test | Landing drift from the firmware's trim restart ([ADR-0073](decisions/0073-landing-drift-accepted-25-cm-clearance.md)); an unplugged Crazyradio hanging the program ([ADR-0119](decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md)) |
+| Risk | Cheapest check |
+|---|---|
+| A wrong decision from given readings | Unit test |
+| A change that plays out over several ticks | Unit test that ticks it with made-up snapshots at set times |
+| A mock drifting from the real drone | Contract test on both adapters |
+| A broken structural rule | Fitness function |
+| Timing, ordering, a loop that never ends | Program test on the sim clock |
+| A program wired up wrong on the commit that flies | Mock run at the desk |
+| Physics, sensors, firmware, hardware | Field test |
 
 ## When to delete a test
 
-This applies only when a change already touches a test. Existing tests
-aren't removed just to match this guideline.
+Only when a change already touches it:
 
 - The behavior it guards is gone.
-- It breaks on refactors that keep the behavior, without ever finding a real
-  bug: it is testing internals.
-- Every bug it catches, another test in its folder catches too (ADR-0108's
-  duplicate check). Fold it into that test as a parametrized case, or drop
-  it.
-- It is slow or flaky and a faster check covers the same risk, as when
-  program tests moved from the real clock to the sim clock (ADR-0076).
-
-Deleting a test is a normal change, not a loss. Fewer, sharper tests are
-easier to trust when one turns red.
+- It breaks on refactors that keep the behavior, and has never found a bug.
+- Another test in its folder catches every bug it catches.
+- It's slow or flaky, and a faster check covers the same risk.
 
 ## Questions for a test list
 
-Ask these of the list Claude proposes before it writes any tests. Beside
-ADR-0108's name, bug and why the bug is likely, each entry should name its
-kind (contract, invariant, costly decision or quiet failure point) and its
-check from the table above, so questions 2 and 5 can be answered from the
-list.
-
-1. What bug does this test catch, and could that bug really happen here?
+1. Could the bug it names really happen here?
 2. Does it test through a boundary, or reach inside one?
 3. Would it still pass after a refactor that keeps the behavior?
 4. Does another test, pyright or a fitness function already catch that bug?
-5. Is this the cheapest check that can see the bug, or does it need a mock
-   run or a field test? For the tick loop's timing, does it run on the sim
-   clock, not sleeps in real time?
+5. Is this the cheapest check that can see it?
 6. Could it be one more case of an existing parametrized test?
-7. In safety code: does it check just under, at and just over the limit?
