@@ -63,8 +63,7 @@ move the item, renumber the list, and update "Last commit" and
 Joe's review of pull request #86: everything since pull request #84 (after
 `8cf2307`), with the packet in `drafts/review-packets/2026-12-23.md`. The code is
 on `main`, so the pull request is only for reading. Close it when the review is
-done, then add the review to `REVIEW.md`'s log. One finding waits for Joe's OK: the
-glossary's *Safety rule* should say that the names aren't built yet (backlog #30).
+done, then add the review to `REVIEW.md`'s log.
 
 Pull request #85 (#209: the hover test and failsafe test, one frozen object per
 state) is open. Joe hasn't reviewed it yet.
