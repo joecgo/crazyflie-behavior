@@ -6,7 +6,7 @@ How the parts fit together, and the rules every change keeps.
 
 1. **Never drop the drone.** Unless the link is lost, a tick hangs or you hit
    the emergency stop, every way out ends in a landing.
-2. **Safety decides last.** The safety layer judges every command, and a
+2. **Safety has the final say.** The safety layer judges every command, and a
    missing or old reading counts as unsafe.
 3. **One steady tick.** 20 Hz, and nothing inside a tick waits.
 4. **Hardware behind an interface.** Behaviors never see cflib, so everything
