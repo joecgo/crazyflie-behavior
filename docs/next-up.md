@@ -8,10 +8,9 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-23 (Pacific)
-- **Last commit:** records only (review queue, mistakes log, work log and this
-  page), on `main`. The last code commit is `cd3a323`, docstrings the project
-  review found wrong or hard to read.
+- **Date:** 2026-12-24 (Pacific)
+- **Last commit:** this page, on `main`. The last code commits are the fixes
+  from Joe's comments on pull request #86 (2026-12-24).
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -63,7 +62,10 @@ move the item, renumber the list, and update "Last commit" and
 Joe's review of pull request #86: everything since pull request #84 (after
 `8cf2307`), with the packet in `drafts/review-packets/2026-12-23.md`. The code is
 on `main`, so the pull request is only for reading. Close it when the review is
-done, then add the review to `REVIEW.md`'s log.
+done, then add the review to `REVIEW.md`'s log. His first comments are fixed
+(2026-12-24): `pre_check_has_failed` is now `has_pre_check_failed`, the log file
+check's docstring is shorter, and the cut-short hover has a TODO in
+`read_hover_balance`.
 
 Pull request #85 (#209: the hover test and failsafe test, one frozen object per
 state) is open. Joe hasn't reviewed it yet.
