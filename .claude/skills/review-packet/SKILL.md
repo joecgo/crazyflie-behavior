@@ -1,6 +1,6 @@
 ---
 name: review-packet
-description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings and decisions as comments on the review's pull request: the reading order of the source files with the scale of each change, what changed in each and its ADR, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, after /project-review, whose findings it takes from docs/review-queue.md. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
+description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings and decisions as comments on the review's pull request: the reading order of the source files with the scale of each change, what changed in each and why, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, after /project-review, whose findings it takes from docs/review-queue.md. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
 ---
 
 # Review packet
@@ -12,9 +12,8 @@ explain-back questions show whether they can defend the change.
 
 **It's for the user to read, not Claude.** Keep it short and plain:
 
-- Plain sentences. No mistake IDs (M-172), REVIEW.md question numbers
-  (Q-26), work-session names, or bare decision letters ("your C2"): say
-  what was chosen.
+- Plain sentences. No REVIEW.md question numbers, work-session names, or bare
+  decision letters ("your C2"): say what was chosen.
 - Ask the user to read only `.py` files outside `tests/`. Tests are read by
   their names (section 4); docs aren't read at review.
 - Findings sit at their lines, as comments on the pull request, so PyCharm
@@ -71,11 +70,10 @@ the packet: say so, as step 1 does, and let the user choose.
       file's, "the same change as `hover.py`", never a bare "the same". No
       tier and no instruction on how to read it. A file comes after the
       project files it imports.
-   2. **What changed.** Two plain lines per file in the reading order, with
-      its ADR, under the same rule against a bare "the same". Then one line naming the ADRs the range adds or amends.
-      Then one line for each new class or module-level object: whether it
-      stays in its module by ARCHITECTURE.md's "When to split a module"
-      (`REVIEW.md` Q-61).
+   2. **What changed.** Two plain lines per file in the reading order, and why,
+      under the same rule against a bare "the same". Then one line for each new
+      class or module-level object: whether it stays in its module by
+      ARCHITECTURE.md's "When to split a module".
    3. **New log messages**, each beside the condition that prints it.
    4. **New and changed tests**, by name, grouped by file. The user reads
       them as a spec.
@@ -89,17 +87,16 @@ the packet: say so, as step 1 does, and let the user choose.
       Then every question in the queue's "Explain-backs", even one from
       before the range, with its number and code as written. If one already
       covers a change, don't write a second.
-4. **The comments.** Draft one per finding in `docs/review-queue.md` (and
-   any from this range's project review not in it yet), and one per decision
-   with a `file:line`, each at its line in the pull request's last commit.
-   The queue's decisions also go in the review's summary as a list, each
-   with its ADR link. Each comment starts with **"Claude:"**, since they post
-   under the user's GitHub account and the user's own comments are the
-   review's record. One or two sentences: a finding, then its outcome; a
-   decision, how it was made (the queue says), then its ADR. A line comment
-   only attaches to a line inside the pull request's diff; a finding or
-   decision with no such line goes in the review's summary instead. Post them
-   without asking (the user's standing yes), as one review:
+4. **The comments.** Draft one per finding in `docs/review-queue.md` (and any
+   from this range's project review not in it yet), and one per decision with a
+   `file:line`, each at its line in the pull request's last commit. The queue's
+   decisions also go in the review's summary as a list. Each comment starts
+   with **"Claude:"**, since they post under the user's GitHub account and the
+   user's own comments are the review's record. One or two sentences: a
+   finding, then its outcome; a decision, how it was made (the queue says),
+   then why. A line comment only attaches to a line inside the pull request's
+   diff; a finding or decision with no such line goes in the review's summary
+   instead. Post them without asking (the user's standing yes), as one review:
 
    ```bash
    gh api repos/<owner>/<repo>/pulls/<number>/reviews --input <review.json>

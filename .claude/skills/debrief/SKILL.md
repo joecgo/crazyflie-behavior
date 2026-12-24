@@ -5,15 +5,15 @@ description: "Turns a field-test session's flight data into analysis in the craz
 
 # Debrief
 
-Field data is where a wrong number does the most harm: it goes into a test
-log, and the next session's plan is built on it. The mistakes log's
-*reading-field-data* entries show how it happens: a hover height taken from
-one log line instead of the whole hover (M-148), an extraction cut off before
-the moment it was quoted for (M-118), motor outputs compared with the thrust
-command (M-156), a cause named from a log line the code never writes (M-100).
-This skill puts the checks those entries ask for in the order a debrief needs
-them. The README's rule holds throughout: observations and results come from
-the user or the recorded data; Claude's analysis is labeled and kept apart.
+Field data is where a wrong number does the most harm: it goes into a test log,
+and the next session's plan is built on it. Past sessions show how it happens:
+a hover height taken from one log line instead of the whole hover (M-148), an
+extraction cut off before the moment it was quoted for (M-118), motor outputs
+compared with the thrust command (M-156), a cause named from a log line the
+code never writes (M-100). This skill puts the checks for those in the order a
+debrief needs them. The README's rule holds throughout: observations and
+results come from the user or the recorded data; Claude's analysis is labeled
+and kept apart.
 
 ## Arguments
 
@@ -121,7 +121,7 @@ Logs are long, and every step re-reads the conversation.
      session 6's doc does: each finding with its numbers and how sure it is.
    - **Sim vs real:** only if a simulator run was made; otherwise the section
      goes, as the template says.
-   - **Next:** the code, simulator and ADR changes the findings point to,
+   - **Next:** the code, simulator and design changes the findings point to,
      and the next session's goal as a question for the user. A pass criterion
      proposed for it takes each value's limit from the code (M-097) and names
      the quantity that matters, not a sign that went with it once (M-098).
@@ -130,10 +130,10 @@ Logs are long, and every step re-reads the conversation.
    - Then read every analysis line back against its heading and its log
      (M-157).
 7. **Findings that need a decision.** A finding that would change the code,
-   the simulator or an ADR is an open question: add it to
+   the simulator or the design is an open question: add it to
    `docs/decision-backlog.md` (one writer at a time), then offer each to
-   `/decide`, one at a time. A finding that goes against an accepted ADR says
-   so, with its number. Nothing is decided here.
+   `/decide`, one at a time. A finding that goes against `ARCHITECTURE.md`
+   says so. Nothing is decided here.
 8. **The README's status brief.** `docs/field-testing/README.md` opens with a
    status brief and its last-updated date. Add the session in a few lines
    (what was flown, the results in the user's words, the main findings with
