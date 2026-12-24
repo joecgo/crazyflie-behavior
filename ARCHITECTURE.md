@@ -4,8 +4,8 @@ How the parts fit together, and the rules every change keeps.
 
 ## Pillars
 
-1. **Never drop the drone.** Unless the link is lost or you hit the emergency
-   stop, every way out ends in a landing.
+1. **Never drop the drone.** Unless the link is lost, a tick hangs or you hit
+   the emergency stop, every way out ends in a landing.
 2. **Safety decides last.** The safety layer judges every command, and a
    missing or old reading counts as unsafe.
 3. **One steady tick.** 20 Hz, and nothing inside a tick waits.
@@ -19,9 +19,9 @@ Adding or changing a pillar is rare, and always the architect's call.
 
 ## Changing this file
 
-It's edited in place, only when the architect asks, and only when a module
-boundary, the tick's order or a never/always rule changes. A task that
-conflicts with it stops and asks first. Terms are the
+It's edited in place, only when the architect asks, and only when a module's
+row, a module boundary, the tick's order or a never/always rule changes. A
+task that conflicts with it stops and asks first. Terms are the
 [glossary](docs/glossary.md)'s.
 
 **[fitness]** marks a rule that a fitness function in `tests/architecture/`
