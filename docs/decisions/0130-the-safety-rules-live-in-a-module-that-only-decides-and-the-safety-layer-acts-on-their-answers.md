@@ -64,4 +64,5 @@ tests that need a mock drone.
   to end logs "Landing." before it's known whether the drone may be flying. On
   the floor, only the motors stop.
 - `ARCHITECTURE.md` gets rows for `rules.py`.
-- Glossary: *Rule list* says where the lists are, on my OK.
+- Glossary: *Rule list* said where the lists are, on my OK. I took that out
+  again on 2026-12-23, so the row needs no update with each new use.

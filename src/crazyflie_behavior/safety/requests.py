@@ -110,8 +110,9 @@ class Verdict:
     """The safety layer's answer to a command request (glossary: Verdict).
 
     Approved means the safety layer accepted the request, not that the drone
-    did it: what happens shows up in later snapshots (ADR-0025). Nothing is
-    clamped yet: that comes with the speed envelope (backlog #30).
+    did it: what happens shows up in later snapshots (ADR-0025).
+    TODO: until backlog #30, nothing is clamped, and a refusal doesn't name the
+    broken rule (ADR-0131).
     """
 
     is_approved: bool

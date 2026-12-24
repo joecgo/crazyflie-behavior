@@ -53,7 +53,8 @@ class SafetyTuning(TuningGroup):
     """Volts. The sag value the take-off limit allows for."""
     take_off_max_distance_from_reset_point: float = 0.05
     """Meters: on a take-off request with flow arriving, how far from the reset point (0, 0) the horizontal
-    position estimate may be (ADR-0054). Its speed limit is the reading limits' `floor_max_speed` (ADR-0060)."""
+    position estimate may be (ADR-0054). How fast the estimate may be moving then is in the reading limits:
+    `floor_max_speed` (ADR-0060)."""
     velocity_uncertainty_limit_per_meter: float = 0.1
     """Meters per second, per meter of height: in flight, the velocity uncertainty must be under this times the
     height, kept between the reading limits' `flow_velocity_uncertainty` and the cap below (ADR-0064)."""
@@ -85,8 +86,10 @@ class SafetyTuning(TuningGroup):
 # A rule is a small function: the snapshot and the limits in; why the snapshot breaks the rule, or None, out. It
 # stores nothing, and its answer doesn't depend on the rules before it.
 #
-# The pre-check reports every broken rule, so a missing value breaks the rule that requires it and the others leave
-# it to that one. The flow rule still decides without a height, on its strictest limit (ADR-0064).
+# The pre-check reports every broken rule. A missing value is reported once, by the rule that requires it: with no
+# drone status, `_require_drone_status` returns a message, but `_require_no_crash` and `_require_no_tumble` don't.
+# The one exception is a missing height: `_require_flow_in_flight` still checks the flow then, against the lowest
+# limit (ADR-0064), and can return a message too.
 # A request is judged only on a snapshot that passed the pre-check, so its rules don't check again that the drone
 # status, the down range and the position estimate are fresh.
 
@@ -123,6 +126,7 @@ def _get_unusable_message(
 
 
 def _require_position_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
         "position estimate", snapshot.position_estimate, snapshot, limits.reading.stale_after, unit="m"
     )
@@ -130,37 +134,53 @@ def _require_position_estimate(snapshot: Snapshot, limits: _Limits) -> str | Non
 
 def _require_velocity_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
     """For a take-off only: the safety pre-check doesn't check the velocity estimate, which can go stale while the
-    position estimate stays fresh (ADR-0101)."""
+    position estimate stays fresh (ADR-0101).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     return _get_unusable_message(
         "velocity estimate", snapshot.velocity_estimate, snapshot, limits.reading.stale_after, unit="m/s"
     )
 
 
 def _require_velocity_uncertainty(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """Not finite counts as missing (ADR-0110). A take-off would otherwise read +inf as no flow, and -inf as flow."""
+    """Not finite counts as missing (ADR-0110). A take-off would otherwise read +inf as no flow, and -inf as flow.
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     return _get_unusable_message(
         "velocity uncertainty", snapshot.velocity_uncertainty, snapshot, limits.reading.stale_after, unit="m/s"
     )
 
 
 def _require_down_range(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """The latest down range reading must have arrived and be fresh. An out-of-range or invalid one passes: only
+    `_require_on_the_floor` needs a distance.
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     return _get_unusable_message(
         "down range", snapshot.range_readings.down, snapshot, limits.reading.stale_after, unit="m"
     )
 
 
 def _require_drone_status(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message("drone status", snapshot.drone_status, snapshot, limits.reading.stale_after)
 
 
 def _require_battery_voltage(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
         "battery voltage", snapshot.battery_voltage, snapshot, limits.safety.battery_stale_after, unit="V"
     )
 
 
 def _require_no_low_battery(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """Two readings in a row below the low-battery limit break it (ADR-0069)."""
+    """Two readings in a row below the low-battery limit break it (ADR-0069).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     battery = snapshot.battery_voltage
     limit = limits.safety.low_battery_voltage
     if (
@@ -179,17 +199,23 @@ def _was_previous_battery_reading_low(previous: Stamped[float] | None, safety: S
 
 
 def _require_no_crash(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     status = snapshot.drone_status
     return "the drone reports a crash" if status is not None and status.value.is_crashed else None
 
 
 def _require_no_tumble(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     status = snapshot.drone_status
     return "the drone reports it has tumbled" if status is not None and status.value.is_tumbled else None
 
 
 def _require_flow_in_flight(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """The velocity uncertainty must be under its limit at this height (ADR-0064)."""
+    """The velocity uncertainty must be under its limit at this height, or under the lowest limit if the height isn't
+    known (ADR-0064).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     uncertainty = snapshot.velocity_uncertainty
     if not is_value_usable(uncertainty, snapshot.time, limits.reading.stale_after):
         return None
@@ -208,7 +234,7 @@ def compute_in_flight_velocity_uncertainty_limit(
 ) -> float:
     """Meters per second: in flight, the velocity uncertainty must be under this at `height` meters (ADR-0064).
 
-    An unknown height (None, or not finite) gets the strictest limit.
+    An unknown height (None, or not finite) gets the lowest limit.
     """
     if height is None or not math.isfinite(height):
         return reading_limits.flow_velocity_uncertainty
@@ -223,6 +249,7 @@ def _get_known_height(snapshot: Snapshot, limits: _Limits) -> float | None:
 
 
 def _require_not_flying(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     status = snapshot.drone_status
     if status is None:
         return _require_drone_status(snapshot, limits)
@@ -230,6 +257,7 @@ def _require_not_flying(snapshot: Snapshot, limits: _Limits) -> str | None:
 
 
 def _require_no_reset_in_flight(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     status = snapshot.drone_status
     if status is None:
         return _require_drone_status(snapshot, limits)
@@ -237,6 +265,7 @@ def _require_no_reset_in_flight(snapshot: Snapshot, limits: _Limits) -> str | No
 
 
 def _require_armed(snapshot: Snapshot, limits: _Limits) -> str | None:
+    """Returns a message saying why this rule is broken, or None if it isn't."""
     status = snapshot.drone_status
     if status is None:
         return _require_drone_status(snapshot, limits)
@@ -244,9 +273,12 @@ def _require_armed(snapshot: Snapshot, limits: _Limits) -> str | None:
 
 
 def _require_take_off_battery(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """At or above the take-off limit (ADR-0051). Checked on a take-off request, before the motors cause any sag."""
-    # The pre-check can't check it whenever the drone status says "not flying": the status still says so just after
-    # a take-off, so the sag would land every flight.
+    """At or above the take-off limit (ADR-0051). Checked on a take-off request, before the motors cause any sag.
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
+    # The pre-check doesn't check this limit on the floor too: just after a take-off the drone status still says "not
+    # flying" but the voltage already sags, so every flight would fail the pre-check and land.
     battery = snapshot.battery_voltage
     if battery is None:
         return _require_battery_voltage(snapshot, limits)
@@ -257,7 +289,10 @@ def _require_take_off_battery(snapshot: Snapshot, limits: _Limits) -> str | None
 
 
 def _require_on_the_floor(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """The down range must read the floor (ADR-0054)."""
+    """The down range must read the floor (ADR-0054).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     down = snapshot.range_readings.down
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return "the down range doesn't read the floor: no distance"
@@ -277,7 +312,10 @@ def _is_without_flow(snapshot: Snapshot, limits: _Limits) -> bool:
 
 def _require_still_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
     """With flow arriving, the estimated horizontal speed must be a still drone's: under `floor_max_speed` (ADR-0054,
-    ADR-0060)."""
+    ADR-0060).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     if _is_without_flow(snapshot, limits):
         return None
     velocity = snapshot.velocity_estimate
@@ -291,7 +329,10 @@ def _require_still_estimate(snapshot: Snapshot, limits: _Limits) -> str | None:
 
 
 def _require_estimate_at_the_reset_point(snapshot: Snapshot, limits: _Limits) -> str | None:
-    """With flow arriving, the position estimate must show the drone at the reset point (ADR-0054)."""
+    """With flow arriving, the position estimate must show the drone at the reset point (ADR-0054).
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     if _is_without_flow(snapshot, limits):
         return None
     position = snapshot.position_estimate
