@@ -9,13 +9,22 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-24 (Pacific)
-- **Last commit:** this page, on `main`. The last code commits are the fixes
-  from Joe's comments on pull request #86 (2026-12-24).
+- **Last commit:** the records of pull request #85 and pull request #86, on
+  `main`. The last code commit is pull request #85's merge, `21ce201`.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **Pull request #85 merged** into `main` (`21ce201`, 2026-12-24, approved by
+  Joe): the hover test and failsafe test keep one frozen object per state
+  (ADR-0122, #209). Not flown yet. Joe's answers to its questions: the hover
+  test's landing gets no time limit, the proposed test isn't added, and the
+  *Failsafe test* glossary row is fixed.
+- **Pull request #86 reviewed by Joe** and closed (2026-12-24). His comments led
+  to `5d98828` to `3452c83`: `pre_check_has_failed` is now
+  `has_pre_check_failed`, the log file check's docstring is shorter, and the
+  cut-short hover (M-454) has a TODO in `read_hover_balance`.
 - **Pull request #84 reviewed by Joe** and closed (2026-12-23). His eight comments
   and the project review of the changes led to `8ad543a` to `cd3a323`:
   `is_usable` is now `is_value_usable`, and every rule's docstring says what it
@@ -59,16 +68,7 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-Joe's review of pull request #86: everything since pull request #84 (after
-`8cf2307`), with the packet in `drafts/review-packets/2026-12-23.md`. The code is
-on `main`, so the pull request is only for reading. Close it when the review is
-done, then add the review to `REVIEW.md`'s log. His first comments are fixed
-(2026-12-24): `pre_check_has_failed` is now `has_pre_check_failed`, the log file
-check's docstring is shorter, and the cut-short hover has a TODO in
-`read_hover_balance`.
-
-Pull request #85 (#209: the hover test and failsafe test, one frozen object per
-state) is open. Joe hasn't reviewed it yet.
+Nothing.
 
 ## Next three
 
@@ -85,7 +85,7 @@ state) is open. Joe hasn't reviewed it yet.
    with #210's wording and rename riding along. Then `/project-review`, and
    Failsafe low and high flown. Opus, Extra.
 
-**Once PR 85 (#209) merges:** finding 1 of PR 84's simplicity review
+**Ready now that pull request #85 is merged:** finding 1 of PR 84's simplicity review
 (`drafts/2026-12-23-pr84-simplicity-review.md`, not in the repository).
 `hover_test.py` owns the "hovered" and "touchdown confirmed" texts as
 constants that `log_file_check.py` imports, and the landing is a `Landing`
@@ -99,12 +99,11 @@ guard becomes that test). A TODO in
 ## Then, in order
 
 4. #216: build ADR-0125's step 3 with ADR-0132's part (the tick step holds the
-    flight state, and "battery low since" replaces the previous reading), with
-    #209 riding along (the hover test and failsafe test to one frozen object per
-    state), then `/project-review`, and Hover, Failsafe low and Failsafe high
+    flight state, and "battery low since" replaces the previous reading),
+    then `/project-review`, and Hover, Failsafe low and Failsafe high
     flown. Before Fetch's first flight (Joe, 2026-12-20). Opus, Extra.
 5. #218: build ADR-0128, ADR-0129 and ADR-0133, behaviors as pure decide
-    functions and the tick logger, with #209 and #216, in its own pull request.
+    functions and the tick logger, with #216, in its own pull request.
     Its open questions are settled. Read
     `docs/decision-backlog/218.md` first. Then `/project-review`. Before
     Fetch's first flight. Opus, Extra.
@@ -133,7 +132,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 `0657caf`, pull request #54 and pull request #55, approved and closed
 2026-12-14. The next code review covers everything after it. Since then, pull
-request #74, pull request #82, pull request #83 and pull request #84 were
-reviewed one at a time (`REVIEW.md`'s log).
+request #74, pull request #82, pull request #83, pull request #84, pull
+request #85 and pull request #86 were reviewed one at a time (`REVIEW.md`'s log).
 
 Review queue: see `docs/review-queue.md`.
