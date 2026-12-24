@@ -14,6 +14,7 @@ One line each: date, backlog number, `file:line` where it shows in the code
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-24, #30, [plan](decision-backlog/030.md): the safety rules' 22 recorded names (Claude's list, approved by Joe); a refusal gives every broken rule, not only the first; a request before the first safety pre-check raises an error; a move's bad duration is clamped, never an error (Joe, over Claude's first recommendation to raise); the version 3 recordings are converted once, probably with #218 (Claude's recommendations, accepted by Joe).
 - 2026-12-22, [ADR-0129](decisions/0129-a-tick-logger-writes-a-ticks-messages-just-before-the-send-and-refusals-once-per-streak.md): a tick logger writes a tick's messages just before the send, and refusals and replaced requests once per streak (option A, Joe; before the send instead of after it, Claude's recommendation, accepted). The same condition means the same request type and rule, and the name (Joe). Pure logic and per-tick conditions go through it; a command is logged directly, right before the call that sends it, so the line survives a hang (Gemini's split, added by Joe). No behavior module has a logger, checked by a fitness function: Claude's detail. Refusals at info level, no debug line for each, a behavior's own messages not limited, and no behavior state in the recording: Claude's defaults, kept by Joe. Building it with #218: Claude's detail.
 - 2026-12-21, [ADR-0128](decisions/0128-a-behavior-is-a-pure-decide-function-the-tick-step-repeats-until-every-request-is-approved.md): a behavior is a pure decide function, and the tick step repeats it from the original state until every request is approved, up to an attempt limit (option A, Joe). Every behavior uses it, the limit's range is 1-100, and the tick step logs (Joe). A behavior as a frozen object that holds its tuning and start state: Claude's detail.
 - 2026-12-20, [ADR-0125](decisions/0125-behaviors-run-take-off-and-landing-as-pure-functions-and-the-snapshot-carries-the-flight-state.md) amended: step 3 (backlog #216) comes before Fetch's first flight, not after, so Fetch is written once on the climb and descent functions; the hover test and failsafe test's conversion (#209) comes with it (Joe).
@@ -73,4 +74,12 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-The next one is E73.
+- **E73, every broken rule in a refusal** (2026-12-24, #30). Today a refusal gives only the first rule in the list that's broken:
+
+  ```python
+  return Verdict.refused(messages[0]) if messages else Verdict.approved()
+  ```
+
+  Fetch asks for a move to a point outside the flight box while the initial climb is still running. What could go wrong in what Fetch does next if it hears only one of the two broken rules?
+
+The next one is E74.

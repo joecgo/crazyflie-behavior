@@ -11,11 +11,15 @@ move the item, renumber the list, and update "Last commit" and
 - **Date:** 2026-12-24 (Pacific)
 - **Last commit:** the records of pull request #85 and pull request #86, on
   `main`. The last code commit is pull request #85's merge, `21ce201`.
-- **Uncommitted:** nothing.
+- **Uncommitted:** #215's build, under way, and the edits closing the ADR index and
+  the mistakes log.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **#30's open questions decided** (Joe, 2026-12-24), not built: the rules' names,
+  a refusal that gives every broken rule, and the version 3 recordings converted
+  once, probably with #218. The plan is `docs/decision-backlog/030.md`.
 - **Pull request #85 merged** into `main` (`21ce201`, 2026-12-24, approved by
   Joe): the hover test and failsafe test keep one frozen object per state
   (ADR-0122, #209). Not flown yet. Joe's answers to its questions: the hover
@@ -81,8 +85,9 @@ Nothing.
    state goes beside the snapshot, in a tick context that every safety rule
    takes. Then `/project-review`. Failsafe low and high are flown after it, in
    item 1's session if #215 comes first (ADR-0125). Opus, Extra.
-3. #30: the `MoveTo` rule with ADR-0126's formula, and ADR-0131's rule names,
-   with #210's wording and rename riding along. Then `/project-review`, and
+3. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
+   rename riding along. Read `docs/decision-backlog/030.md` first: it's the plan,
+   with one small question to settle. Then `/project-review`, and
    Failsafe low and high flown. Opus, Extra.
 
 **Ready now that pull request #85 is merged:** finding 1 of PR 84's simplicity review
