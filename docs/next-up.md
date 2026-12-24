@@ -9,8 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-24 (Pacific)
-- **Last commit:** `6243c80`, the flight state's build, then this page's own
-  commit, both on `main`. Uncommitted: nothing.
+- **Last commit:** `6243c80`, the flight state's build, then two commits of docs
+  and records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -32,9 +32,6 @@ move the item, renumber the list, and update "Last commit" and
 
 - **Joe's code review of pull request #90**, the flight state. Its packet is
   `drafts/review-packets/2026-12-24.md` (not in the repository).
-- **Three texts wait for Joe's OK:** two glossary rows and one line of
-  `ARCHITECTURE.md`, at the end of `drafts/215-review-findings.md` (not in the
-  repository).
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
   README.md, lines 23-27, and the footers of the tour's pages.
 

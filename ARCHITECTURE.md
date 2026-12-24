@@ -173,7 +173,8 @@ Forbidden:
 4. A drone command called from outside `safety/safety_layer.py` and `drone/`
    (ADR-0008, ADR-0030, ADR-0130). **[fitness]** Two exceptions: fault drones
    in `programs/faults/` pass commands on unchanged (ADR-0041, ADR-0112), and
-   the kill switch (ADR-0013, accepted, not built).
+   the kill switch: KILL in the field test app, then `tools/emergency_stop.py`
+   (ADR-0120).
 5. In `loop/tick_loop.py`: any project code but the clock (ADR-0026).
    **[fitness]**
 6. `programs/faults/` imported by anything but its own modules and the listed
