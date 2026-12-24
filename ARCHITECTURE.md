@@ -1,18 +1,31 @@
 # Architecture
 
-How the parts fit together, and the rules every change keeps. This file
-summarizes the accepted ADRs in [docs/decisions/](docs/decisions/README.md)
-and decides nothing itself: where it and an accepted ADR disagree, the ADR
-wins and this file is fixed. It changes only when the architect asks, in the
-same commit as the ADR that changes the architecture. A task that conflicts
-with it stops and asks first. Terms are the [glossary](docs/glossary.md)'s.
+How the parts fit together, and the rules every change keeps.
 
-Each rule is marked with where it comes from:
+## Pillars
 
-- **(ADR-nnnn):** decided there.
-- **[fitness]:** also enforced by a fitness function in `tests/architecture/`.
-- **[target]:** planned by the refactor (section 7), not decided. Until its
-  ADR is accepted, the rule beside it holds and nothing is built from it.
+1. **Never drop the drone.** Unless the link is lost or you hit the emergency
+   stop, every way out ends in a landing.
+2. **Safety decides last.** The safety layer judges every command, and a
+   missing or old reading counts as unsafe.
+3. **One steady tick.** 20 Hz, and nothing inside a tick waits.
+4. **Hardware behind an interface.** Behaviors never see cflib, so everything
+   runs without a drone.
+5. **Functional core, imperative shell.** Decisions are pure functions on
+   frozen data. Only the outer layer sends, logs or keeps state.
+6. **Log every failure.** Keep flying when it's safe, land when it isn't.
+
+Adding or changing a pillar is rare, and always the architect's call.
+
+## Changing this file
+
+It's edited in place, only when the architect asks, and only when a module
+boundary, the tick's order or a never/always rule changes. A task that
+conflicts with it stops and asks first. Terms are the
+[glossary](docs/glossary.md)'s.
+
+**[fitness]** marks a rule that a fitness function in `tests/architecture/`
+enforces. **(ADR-nnnn)** marks where a rule was decided.
 
 ## 1. Data flow
 
@@ -255,21 +268,3 @@ Forbidden:
   takes one over (ADR-0038).
 - A failure is logged. The code carries on when that's safe and fails safe
   when it isn't (ADR-0020).
-
-## 7. The refactor's target
-
-Proposed by the codebase review of 2026-11-13. Every row is **[target]**: it
-binds nothing until its ADR is accepted, and then this file changes with it.
-The options for each row are in the review's working notes, which stay out of
-the repository until they're decided. Module names are working names.
-
-| Target | Changes here | Needs |
-|---|---|---|
-| A tick reports a behavior status, up to the program. | Section 3 | Built (ADR-0036, ADR-0122) |
-| Recordings, replay tests, and program tests on the sim clock. | A recorder beside the tick step | The recorder is built (ADR-0034, ADR-0087, ADR-0088). Program tests on the sim clock are built (ADR-0076). Replay tests are deferred until Fetch turns out to need them (backlog #204, Future features); recordings keep the take-off and landing events (ADR-0121, built 2026-12-18) |
-| Tuning values are grouped, passed in, and logged with every run. | Where constants live | Built (ADR-0115, ADR-0116) |
-| The mock adapter runs the Crazyflie adapter's take-off and landing code. | Section 4, the mock's row | Built (ADR-0118) |
-
-During a refactor, structure moves only toward this table, and only for a row
-whose ADR is accepted. A move-only commit changes no behavior, no boundary
-and no test body.
