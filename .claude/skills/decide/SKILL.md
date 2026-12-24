@@ -39,7 +39,8 @@ row number. With neither, ask which question.
      layer), the failure modes: for each input, what happens if it's missing,
      stale or wrong; whether any backup fails together with what it backs up
      (a shared sensor, estimate or thread); what must never happen; and what
-     must always eventually happen.
+     must always eventually happen. If a safety gap is put off, does a planned
+     feature open it first?
    - **Portability:** if an option would let a Crazyflie-only concept reach
      behavior code, raise it as a portability decision (`CLAUDE.md`,
      "Portability checkpoints").
@@ -52,15 +53,23 @@ row number. With neither, ask which question.
    accepted. Write nothing until the answer.
 5. **The plan**, in the backlog row's notes file,
    `docs/decision-backlog/<NNN>.md`. A decision built right away needs no
-   file: its commit message says the same in short.
+   file: its commit message says the same in short. A question with no row
+   needs one first, on the user's OK (step 7), since the file takes the row's
+   number.
    - The choice and why, in the user's words, with any risk they accepted,
      and what was turned down.
    - For a safety decision, step 3's failure modes in full. Each "never"
      becomes a test, proposed in the test list.
-   - The exact `ARCHITECTURE.md` edit, if a module boundary, the tick's order
-     or a never/always rule changes. The commit that builds it makes it.
+   - The exact `ARCHITECTURE.md` edit, if a module's row, a module boundary,
+     the tick's order or a never/always rule changes. The commit that builds it
+     makes it.
 
-   It's committed, and edited in place while it's a plan. The pull request
+   A decision that needs no code (a risk accepted, an option turned down) gets
+   no file. The commit that removes its row says what was decided, why and
+   what was turned down. Anything later work must respect, such as a clearance
+   or a step for the operator, goes in the doc or backlog row that needs it.
+
+   The file is committed, and edited in place while it's a plan. The pull request
    that builds it deletes it, and the commit message carries the short
    summary. A code comment says why only where someone would otherwise undo
    the choice by mistake. Rough work stays in `drafts/`.
