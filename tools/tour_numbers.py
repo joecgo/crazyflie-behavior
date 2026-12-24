@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -22,8 +22,6 @@ PINNED_LINK = re.compile(re.escape(REPOSITORY_URL) + r"/(?:blob|tree)/(?P<commit
 """A link pinned to a full commit hash, as tests/docs/test_tour_links.py reads it."""
 
 ADAPTER_FOLDER = "src/crazyflie_behavior/drone/crazyflie/"
-SAFETY_LAYER = "src/crazyflie_behavior/safety/safety_layer.py"
-SAFETY_RULES = "src/crazyflie_behavior/safety/rules.py"
 GLOSSARY = "docs/glossary.md"
 
 
@@ -33,13 +31,14 @@ class TourNumbersError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class ConstantSpec:
-    """A number the tour shows: its name, its module and its unit's symbol."""
+    """A number the tour shows: its name, the module it's in and its unit's symbol."""
 
     name: str
     """A constant at the module's top level by its own name, such as `TICK_RATE`, or a tuning group's field as
     `GROUP.FIELD`, by the group's name as `--set` takes it (ADR-0115, ADR-0116), such as
     `reading_limits.stale_after`."""
-    path: str
+    paths: tuple[str, ...]
+    """The module, newest place first when the number has moved: a page reads it from the one its commit has."""
     unit: str
 
     @property
@@ -48,31 +47,37 @@ class ConstantSpec:
         return self.name.partition(".")[0] if "." in self.name else ""
 
 
-INTERFACE = "src/crazyflie_behavior/drone/interface.py"
-ADAPTER_TUNING = ADAPTER_FOLDER + "adapter_tuning.py"
-TICK_STEP = "src/crazyflie_behavior/loop/tick_step.py"
+ADAPTER_TUNING = (ADAPTER_FOLDER + "adapter_tuning.py",)
+TAKE_OFF_AND_LANDING_TUNING = ("src/crazyflie_behavior/take_off_and_landing_tuning.py", *ADAPTER_TUNING)
+READING_LIMITS = ("src/crazyflie_behavior/reading_limits.py", "src/crazyflie_behavior/drone/interface.py")
+SAFETY_TUNING = (
+    "src/crazyflie_behavior/safety/limits.py",
+    "src/crazyflie_behavior/safety/rules.py",
+    "src/crazyflie_behavior/safety/safety_layer.py",
+)
+TICK_STEP = ("src/crazyflie_behavior/loop/tick_step.py",)
 
 CONSTANTS = (
-    ConstantSpec("reading_limits.stale_after", INTERFACE, "s"),
-    ConstantSpec("reading_limits.touchdown_down_range", INTERFACE, "m"),
-    ConstantSpec("reading_limits.flow_velocity_uncertainty", INTERFACE, "m/s"),
-    ConstantSpec("reading_limits.floor_max_speed", INTERFACE, "m/s"),
-    ConstantSpec("take_off_and_landing.initial_climb_speed", ADAPTER_TUNING, "m/s"),
-    ConstantSpec("take_off_and_landing.final_descent_speed", ADAPTER_TUNING, "m/s"),
-    ConstantSpec("take_off_and_landing.final_descent_height", ADAPTER_TUNING, "m"),
-    ConstantSpec("take_off_and_landing.initial_climb_time_limit", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.landing_approach_aim_below", ADAPTER_TUNING, "m"),
-    ConstantSpec("take_off_and_landing.landing_approach_backup_time", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.landing_approach_speed", ADAPTER_TUNING, "m/s"),
-    ConstantSpec("take_off_and_landing.take_off_height_speed", ADAPTER_TUNING, "m/s"),
-    ConstantSpec("take_off_and_landing.hover_settle_duration", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.min_move_duration", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.take_off_status_grace", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.touchdown_hold", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.recent_down_range_window", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.final_descent_time_margin", ADAPTER_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.height_if_unknown", ADAPTER_TUNING, "m"),
-    ConstantSpec("take_off_and_landing.last_resort_landing_speed", ADAPTER_TUNING, "m/s"),
+    ConstantSpec("reading_limits.stale_after", READING_LIMITS, "s"),
+    ConstantSpec("reading_limits.touchdown_down_range", READING_LIMITS, "m"),
+    ConstantSpec("reading_limits.flow_velocity_uncertainty", READING_LIMITS, "m/s"),
+    ConstantSpec("reading_limits.floor_max_speed", READING_LIMITS, "m/s"),
+    ConstantSpec("take_off_and_landing.initial_climb_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.final_descent_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.final_descent_height", TAKE_OFF_AND_LANDING_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.initial_climb_time_limit", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.landing_approach_aim_below", TAKE_OFF_AND_LANDING_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.landing_approach_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.landing_approach_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.hover_settle_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.min_move_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.take_off_status_grace", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.touchdown_hold", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.recent_down_range_window", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.final_descent_time_margin", TAKE_OFF_AND_LANDING_TUNING, "s"),
+    ConstantSpec("take_off_and_landing.height_if_unknown", TAKE_OFF_AND_LANDING_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.last_resort_landing_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
     ConstantSpec("link.open_link_time_limit", ADAPTER_TUNING, "s"),
     ConstantSpec("link.parameters_time_limit", ADAPTER_TUNING, "s"),
     ConstantSpec("link.telemetry_wait_time_limit", ADAPTER_TUNING, "s"),
@@ -82,27 +87,19 @@ CONSTANTS = (
     ConstantSpec("log_periods.down_range_period_ms", ADAPTER_TUNING, "ms"),
     ConstantSpec("log_periods.multiranger_period_ms", ADAPTER_TUNING, "ms"),
     ConstantSpec("log_periods.battery_period_ms", ADAPTER_TUNING, "ms"),
-    ConstantSpec("safety.battery_stale_after", SAFETY_LAYER, "s"),
-    ConstantSpec("safety.low_battery_voltage", SAFETY_LAYER, "V"),
-    ConstantSpec("safety.battery_sag_voltage", SAFETY_LAYER, "V"),
-    ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_LAYER, "m"),
-    ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_LAYER, "m/s"),
-    ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_LAYER, "m/s"),
-    # Where the safety tuning group is since ADR-0130.
-    ConstantSpec("safety.battery_stale_after", SAFETY_RULES, "s"),
-    ConstantSpec("safety.low_battery_voltage", SAFETY_RULES, "V"),
-    ConstantSpec("safety.battery_sag_voltage", SAFETY_RULES, "V"),
-    ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_RULES, "m"),
-    ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_RULES, "m/s"),
-    ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_RULES, "m/s"),
+    ConstantSpec("safety.battery_stale_after", SAFETY_TUNING, "s"),
+    ConstantSpec("safety.low_battery_voltage", SAFETY_TUNING, "V"),
+    ConstantSpec("safety.battery_sag_voltage", SAFETY_TUNING, "V"),
+    ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_TUNING, "m"),
+    ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_TUNING, "m/s"),
+    ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_TUNING, "m/s"),
     ConstantSpec("tick.flight_end_time_limit", TICK_STEP, "s"),
     ConstantSpec("tick.hang_timeout", TICK_STEP, "s"),
-    ConstantSpec("LOG_TIMESTAMP_RANGE_MS", ADAPTER_FOLDER + "conversions.py", "ms"),
-    ConstantSpec("WAIT_SLICE", ADAPTER_FOLDER + "time_limit.py", "s"),
-    ConstantSpec("TICK_RATE", "src/crazyflie_behavior/timing/tick_rate.py", "Hz"),
+    ConstantSpec("LOG_TIMESTAMP_RANGE_MS", (ADAPTER_FOLDER + "conversions.py",), "ms"),
+    ConstantSpec("WAIT_SLICE", (ADAPTER_FOLDER + "time_limit.py",), "s"),
+    ConstantSpec("TICK_RATE", ("src/crazyflie_behavior/timing/tick_rate.py",), "Hz"),
 )
-"""Every page is pinned after ADR-0115's phase 2. A name may have more than one spec, for a number that moved:
-each page reads the one its commit has."""
+"""Every page is pinned after ADR-0115's phase 2."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,7 +312,7 @@ def is_assigned(source: str, spec: ConstantSpec) -> bool:
 
 
 def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
-    """`spec`'s value, lines and docstring from a module's source, without running it."""
+    """`spec`'s value, lines and docstring, from `source`, its module's text, without running it."""
     body = _get_spec_body(source, spec)
     name = get_assigned_name(spec)
     found = [
@@ -325,7 +322,7 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     ]
     if len(found) != 1:
         where = f"in {spec.group}" if spec.group else "at the top level"
-        raise TourNumbersError(f"{spec.path}: {name} is assigned {len(found)} times {where}, not once")
+        raise TourNumbersError(f"{spec.paths[0]}: {name} is assigned {len(found)} times {where}, not once")
     index, value_node = found[0]
     statement = body[index]
     following = body[index + 1] if index + 1 < len(body) else None
@@ -334,7 +331,7 @@ def read_constant(source: str, spec: ConstantSpec) -> CodeConstant:
     description = " ".join((docstring or "").split())
     return CodeConstant(
         name=spec.name,
-        path=spec.path,
+        path=spec.paths[0],
         unit=spec.unit,
         value=evaluate(value_node, {}),
         code=f"{spec.name} = {ast.get_source_segment(source, value_node)}",
@@ -637,14 +634,17 @@ def load_numbers(commit: str, modules: Iterable[str] = ()) -> TourNumbers:
     formula using one; a page pinned there that shows it still raises, in render_page.
     """
     files = set(run_git("ls-tree", "-r", "--name-only", commit).splitlines())
-    sources = {path: run_git("show", f"{commit}:{path}") for path in sorted({spec.path for spec in CONSTANTS} & files)}
+    sources = {
+        path: run_git("show", f"{commit}:{path}")
+        for path in sorted({path for spec in CONSTANTS for path in spec.paths} & files)
+    }
     constants: dict[str, CodeConstant] = {}
     for spec in CONSTANTS:
-        if spec.path not in sources or not is_assigned(sources[spec.path], spec):
-            continue
-        if spec.name in constants:
-            raise TourNumbersError(f"{spec.name} is assigned in two places at {commit[:7]}: give it one spec there")
-        constants[spec.name] = read_constant(sources[spec.path], spec)
+        places = [path for path in spec.paths if path in sources and is_assigned(sources[path], spec)]
+        if len(places) > 1:
+            raise TourNumbersError(f"{spec.name} is assigned in two places at {commit[:7]}: {', '.join(places)}")
+        for path in places:
+            constants[spec.name] = read_constant(sources[path], replace(spec, paths=(path,)))
     formulas = {
         spec.key: compute_formula_value(spec, constants)
         for spec in FORMULAS

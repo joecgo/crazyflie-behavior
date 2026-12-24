@@ -8,8 +8,10 @@ from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.recording.recorder import Recorder
+from crazyflie_behavior.safety.limits import Limits
 from crazyflie_behavior.safety.requests import CommandRequest, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyLayer
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import TuningGroup
 
 logger = logging.getLogger(__name__)
@@ -33,7 +35,7 @@ class TickTuning(TuningGroup):
 class BehaviorTickStep(TickStep):
     """One tick, always in the same order (ADR-0025, ADR-0026, ADR-0055).
 
-    1. Snapshot.
+    1. Snapshot, and the tick context with it: the drone's flight state and the limits.
     2. Safety pre-check. If it fails, the behavior is skipped and the
        failsafe takes over.
     3. The drone updates a take-off or landing under way. Always, a failed
@@ -46,12 +48,12 @@ class BehaviorTickStep(TickStep):
     interrupted when the flight end cuts the behavior off (ADR-0122). After the
     flight end (a failed pre-check, a stop request, or the behavior done while
     the drone may be flying) the behavior is skipped and the ticks go on until
-    a snapshot says the drone isn't flying, so the landing runs inside the tick
+    a tick context says the drone isn't flying, so the landing runs inside the tick
     loop (ADR-0083).
 
     With a recorder, the behavior's command requests and their verdicts are
-    recorded as they're asked, then the snapshot and the events once the send
-    is done (ADR-0088). The take-off and landing events are drained after the
+    recorded as they're asked, then the snapshot, the flight state and the events
+    once the send is done (ADR-0088). The take-off and landing events are drained after the
     send on every tick, recorder or not, so a tick that raises part way still
     records those that happened before the error (ADR-0121).
     """
@@ -61,10 +63,13 @@ class BehaviorTickStep(TickStep):
         drone: DroneInterface,
         safety_layer: SafetyLayer,
         behavior: Behavior,
+        limits: Limits,
         tick_tuning: TickTuning,
         recorder: Recorder | None = None,
     ) -> None:
+        """`limits`: the run's, with the same reading limits and take-off and landing tuning as the drone's."""
         self._drone = drone
+        self._limits = limits
         self._tick_tuning = tick_tuning
         self._safety_layer = safety_layer
         self._behavior = behavior
@@ -87,8 +92,11 @@ class BehaviorTickStep(TickStep):
 
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
+        # Read before the update, so the pre-check, the safety rules and the recording see the same flight state.
+        # Take-off and landing decides from a newer one, with this snapshot's down range.
+        tick = TickContext(snapshot, self._drone.get_flight_state(), self._limits)
         try:
-            behavior_may_run = self._safety_layer.pre_check(snapshot)
+            behavior_may_run = self._safety_layer.pre_check(tick)
             self._drone.update_take_off_and_landing(snapshot)
             if behavior_may_run:
                 ask = self._safety_layer.request if self._recorder is None else self._ask_and_record
@@ -96,7 +104,7 @@ class BehaviorTickStep(TickStep):
                 self._has_behavior_ticked = True
                 if self._behavior_status is BehaviorStatus.INTERRUPTED:
                     raise RuntimeError("A behavior reported interrupted, which only the tick step sets (ADR-0122)")
-                if self._behavior_status is not BehaviorStatus.RUNNING and snapshot.may_be_flying:
+                if self._behavior_status is not BehaviorStatus.RUNNING and tick.may_be_flying:
                     self._safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
             self._safety_layer.send()
         finally:
@@ -106,6 +114,7 @@ class BehaviorTickStep(TickStep):
             if self._recorder is not None:
                 self._recorder.record_tick(
                     snapshot,
+                    tick.flight_state,
                     self._safety_layer.events_this_tick,
                     take_off_and_landing_events,
                     self._safety_layer.flight_end_reason,
@@ -116,7 +125,7 @@ class BehaviorTickStep(TickStep):
         if self._behavior_status is BehaviorStatus.RUNNING and self._has_behavior_ticked:
             self._behavior_status = BehaviorStatus.INTERRUPTED
             logger.info("The behavior was interrupted: %s", flight_end_reason.value)
-        if not snapshot.may_be_flying:
+        if not tick.may_be_flying:
             return True
         self._check_the_flight_end_time_limit(snapshot.time)
         return False

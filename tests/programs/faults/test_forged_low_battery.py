@@ -4,9 +4,11 @@ import logging
 from dataclasses import replace
 
 import pytest
-from tests.default_tuning import FAILSAFE_TEST_TUNING, FORGED_LOW_BATTERY_TUNING, READING_LIMITS, SAFETY_TUNING
+from tests.default_tuning import FAILSAFE_TEST_TUNING, FORGED_LOW_BATTERY_TUNING, SAFETY_TUNING
+from tests.safety.safety_test_helpers import tick_context
 
 from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs.faults.forged_low_battery import FaultTrigger, ForgedLowBatteryDrone
 from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
@@ -51,6 +53,9 @@ class StandInDrone(DroneInterface):
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         self.updated_with.append(snapshot)
+
+    def get_flight_state(self) -> FlightState:
+        return FlightState()
 
     def drain_events(self) -> tuple[TakeOffAndLandingEvent, ...]:
         return ()
@@ -111,8 +116,6 @@ class StandInDrone(DroneInterface):
                 else Stamped(self.previous_battery_voltage, arrival_time=time - 1.0, drone_time=time - 1.0)
             ),
             drone_status=fresh(self.status),
-            is_in_initial_climb=False,
-            may_be_flying=self.status.is_flying,
         )
 
     def _down_reading(self, time: float) -> Stamped[RangeReading]:
@@ -190,10 +193,8 @@ def test_the_forged_snapshot_fails_the_real_safety_pre_check_for_the_battery_onl
     stand_in, forged_drone = hovered_drone()
     time = 1.0 + FORGED_LOW_BATTERY_TUNING.hover_duration_before_fault
 
-    real_failures = get_safety_pre_check_failures(snapshot_at(time, stand_in), SAFETY_TUNING, READING_LIMITS)
-    forged_failures = get_safety_pre_check_failures(
-        snapshot_at(time, stand_in, forged_drone), SAFETY_TUNING, READING_LIMITS
-    )
+    real_failures = get_safety_pre_check_failures(tick_context(snapshot_at(time, stand_in)))
+    forged_failures = get_safety_pre_check_failures(tick_context(snapshot_at(time, stand_in, forged_drone)))
 
     assert real_failures == []
     assert len(forged_failures) == 1
@@ -312,7 +313,7 @@ def test_a_missing_previous_battery_reading_is_left_missing_and_the_forged_one_f
 
     assert snapshot.previous_battery_voltage is None
     assert forged(snapshot)
-    assert get_safety_pre_check_failures(snapshot, SAFETY_TUNING, READING_LIMITS)[0].startswith("battery at 3.00 V")
+    assert get_safety_pre_check_failures(tick_context(snapshot))[0].startswith("battery at 3.00 V")
 
 
 def test_every_command_goes_to_the_real_drone_unchanged() -> None:

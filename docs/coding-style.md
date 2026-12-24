@@ -275,7 +275,7 @@ it was found.
   time kept in fields of their own, each changed on its own line, can
   disagree, and nothing says which combinations make sense. Keep state in one
   frozen dataclass, in one field, and replace the whole object when something
-  changes, as take-off and landing does with `_phase`
+  changes, as take-off and landing does with `_state`
   ([ADR-0117](decisions/0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md)).
   The exception, for now, is a reference to an object that lives as long as
   the class does, passed in and never reassigned: `self._drone`,

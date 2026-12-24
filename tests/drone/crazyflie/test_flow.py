@@ -5,7 +5,7 @@ import math
 import pytest
 from tests.default_tuning import READING_LIMITS
 
-from crazyflie_behavior.drone.crazyflie.bad_flow_zone import has_fresh_flow
+from crazyflie_behavior.drone.crazyflie.flow import has_fresh_flow
 from crazyflie_behavior.snapshot import RangeReadings, Snapshot, Stamped
 
 NOW = 10.0
@@ -25,8 +25,6 @@ def snapshot_with(velocity_uncertainty: float | None, arrived: float = NOW) -> S
         battery_voltage=None,
         previous_battery_voltage=None,
         drone_status=None,
-        is_in_initial_climb=True,
-        may_be_flying=True,
     )
 
 

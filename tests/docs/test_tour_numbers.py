@@ -69,7 +69,7 @@ GLOSSARY = """# Glossary
 
 
 def constant(name: str, unit: str) -> CodeConstant:
-    return read_constant(SOURCE, ConstantSpec(name, "src/module.py", unit))
+    return read_constant(SOURCE, ConstantSpec(name, ("src/module.py",), unit))
 
 
 def fake_numbers() -> TourNumbers:
@@ -192,14 +192,14 @@ def test_a_constant_may_be_arithmetic_on_literals() -> None:
 )
 def test_a_constant_the_tour_cant_read_raises(source: str) -> None:
     with pytest.raises(TourNumbersError):
-        read_constant(source, ConstantSpec("SPEED", "src/module.py", "m/s"))
+        read_constant(source, ConstantSpec("SPEED", ("src/module.py",), "m/s"))
 
 
 def test_a_constant_counts_as_assigned_at_its_top_level_only() -> None:
     source = "SPEED = 0.4\nPERIOD_MS: int = 20\nif True:\n    HIDDEN = 1\n"
 
     assigned = [
-        name for name in ("SPEED", "PERIOD_MS", "HIDDEN") if is_assigned(source, ConstantSpec(name, MODULE, "s"))
+        name for name in ("SPEED", "PERIOD_MS", "HIDDEN") if is_assigned(source, ConstantSpec(name, (MODULE,), "s"))
     ]
 
     assert assigned == ["SPEED", "PERIOD_MS"]
@@ -217,7 +217,7 @@ GROUP_SOURCE = '''class TickTuning(TuningGroup):
 
 
 def test_a_tuning_group_field_is_read_by_its_groups_name_and_its_own() -> None:
-    hang = read_constant(GROUP_SOURCE, ConstantSpec("tick.hang_timeout", MODULE, "s"))
+    hang = read_constant(GROUP_SOURCE, ConstantSpec("tick.hang_timeout", (MODULE,), "s"))
 
     assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "tick.hang_timeout = 1.0", 6, 8)
     assert hang.description == "Seconds a tick may run before it's reported (ADR-0026)."
@@ -225,10 +225,10 @@ def test_a_tuning_group_field_is_read_by_its_groups_name_and_its_own() -> None:
 
 def test_a_tuning_group_field_counts_as_assigned_only_in_the_group_with_that_name() -> None:
     """The group is found by its `NAME`, the name `--set` takes (ADR-0116), not by its class's name."""
-    in_group = ConstantSpec("tick.hang_timeout", MODULE, "s")
-    other_group = ConstantSpec("safety.hang_timeout", MODULE, "s")
-    by_class_name = ConstantSpec("TickTuning.hang_timeout", MODULE, "s")
-    top_level = ConstantSpec("hang_timeout", MODULE, "s")
+    in_group = ConstantSpec("tick.hang_timeout", (MODULE,), "s")
+    other_group = ConstantSpec("safety.hang_timeout", (MODULE,), "s")
+    by_class_name = ConstantSpec("TickTuning.hang_timeout", (MODULE,), "s")
+    top_level = ConstantSpec("hang_timeout", (MODULE,), "s")
 
     assigned = [is_assigned(GROUP_SOURCE, spec) for spec in (in_group, other_group, by_class_name, top_level)]
     assert assigned == [True, False, False, False]
@@ -321,7 +321,7 @@ def test_a_constant_is_shown_in_its_form(name: str, form: str | None, expected: 
 
 
 def test_a_length_is_shown_in_centimeters() -> None:
-    aim = read_constant("AIM = 0.05\n", ConstantSpec("AIM", "src/module.py", "m"))
+    aim = read_constant("AIM = 0.05\n", ConstantSpec("AIM", ("src/module.py",), "m"))
 
     assert format_constant_in_form(aim, "cm") == "5 cm"
 
@@ -414,7 +414,7 @@ def test_a_page_naming_what_the_script_cant_write_raises(body: str) -> None:
 
 def test_a_link_to_constants_in_two_files_raises() -> None:
     numbers = fake_numbers()
-    other = read_constant("OTHER = 1\n", ConstantSpec("OTHER", "src/other.py", "s"))
+    other = read_constant("OTHER = 1\n", ConstantSpec("OTHER", ("src/other.py",), "s"))
     numbers = TourNumbers(
         numbers.commit,
         {**numbers.constants, "OTHER": other},

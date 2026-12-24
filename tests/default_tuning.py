@@ -1,4 +1,4 @@
-"""The default tuning groups, and the safety layer and adapters built with them, for tests (ADR-0115, ADR-0106).
+"""The default tuning groups, and the limits, tick contexts and adapters built with them, for tests.
 
 A test that needs another value builds a variant with `dataclasses.replace` and passes it in.
 """
@@ -11,19 +11,21 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     DroneProfile,
     LinkTuning,
     LogPeriods,
-    TakeOffAndLandingTuning,
 )
-from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_step import TickTuning
 from crazyflie_behavior.programs.faults.forged_low_battery import ForgedLowBatteryTuning
-from crazyflie_behavior.safety.rules import SafetyTuning
-from crazyflie_behavior.safety.safety_layer import SafetyLayer
+from crazyflie_behavior.reading_limits import ReadingLimits
+from crazyflie_behavior.safety.limits import Limits, SafetyTuning
+from crazyflie_behavior.safety.tick_context import TickContext
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
 
 READING_LIMITS = ReadingLimits()
 SAFETY_TUNING = SafetyTuning()
 TAKE_OFF_AND_LANDING_TUNING = TakeOffAndLandingTuning()
+LIMITS = Limits(safety=SAFETY_TUNING, reading=READING_LIMITS, take_off_and_landing=TAKE_OFF_AND_LANDING_TUNING)
 LINK_TUNING = LinkTuning()
 LOG_PERIODS = LogPeriods()
 DRONE_PROFILE = DroneProfile()
@@ -34,10 +36,9 @@ FORGED_LOW_BATTERY_TUNING = ForgedLowBatteryTuning()
 RESCUE_LANDING_TUNING = RescueLandingTuning()
 
 
-def safety_layer_with_defaults(
-    drone: DroneInterface, *, safety: SafetyTuning = SAFETY_TUNING, reading_limits: ReadingLimits = READING_LIMITS
-) -> SafetyLayer:
-    return SafetyLayer(drone, safety=safety, reading_limits=reading_limits)
+def tick_context_with_defaults(drone: DroneInterface, dt: float = 0.0) -> TickContext:
+    """The tick context a tick step would build from `drone` now, with the default limits."""
+    return TickContext(drone.take_snapshot(dt), drone.get_flight_state(), LIMITS)
 
 
 class MockAdapterWithDefaults(MockAdapter):

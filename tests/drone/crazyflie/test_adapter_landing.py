@@ -23,6 +23,7 @@ from tests.default_tuning import (
     READING_LIMITS,
     TAKE_OFF_AND_LANDING_TUNING,
     crazyflie_adapter_with_defaults,
+    tick_context_with_defaults,
 )
 from tests.drone.crazyflie.adapter_test_helpers import (
     send_down_range,
@@ -35,13 +36,14 @@ from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning, TakeOffAndLandingTuning
+from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning
 from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEventKind
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 
 TICK = 0.05
 CLIMB_STEP = TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed * TICK
@@ -496,11 +498,11 @@ def test_a_down_range_lost_mid_descent_keeps_it_level_until_its_time_limit(
     while not motors_stopped(fake_cflib):
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
-    assert clock.now() == pytest.approx(
-        final_descent_starts
-        + 0.6 / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
-        + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
+    # From the highest down range of the flight, 1.0 m, on the first tick past it.
+    time_limit = (
+        1.0 / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
     )
+    assert time_limit <= clock.now() - final_descent_starts < time_limit + TICK
     assert all(
         speed == pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
         for speed in level_setpoints(fake_cflib)
@@ -584,12 +586,12 @@ def test_a_failed_down_sensor_still_stops_the_motors_after_the_time_limit(
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
     tick(adapter, clock, fake_cflib, OUT_OF_RANGE)  # the landing approach's backup starts the final descent
-    # In the order compute_final_descent_deadline() adds them, so it's exact.
-    deadline = (
-        clock.now()
-        + TAKE_OFF_AND_LANDING_TUNING.height_if_unknown / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
+    # In the order the flight state's functions add them, so it's exact.
+    time_limit = (
+        TAKE_OFF_AND_LANDING_TUNING.height_if_unknown / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
         + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
     )
+    deadline = clock.now() + time_limit
     while clock.now() + 2 * TICK < deadline:
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
     assert not motors_stopped(fake_cflib)
@@ -1114,30 +1116,31 @@ def test_land_after_our_own_stop_does_not_land_again(
     assert len(landing_approach_moves(fake_cflib)) == 1  # only the first landing
 
 
-def test_after_our_own_stop_the_snapshot_says_not_flying_while_the_status_still_says_flying(
+def test_after_our_own_stop_the_drone_isnt_flying_while_the_status_still_says_flying(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    assert adapter.take_snapshot(TICK).may_be_flying
+    assert tick_context_with_defaults(adapter, TICK).may_be_flying
     tick_for(adapter, clock, fake_cflib, TAKE_OFF_AND_LANDING_TUNING.touchdown_hold + TICK, 0.02)
     assert motors_stopped(fake_cflib)
     send_state(fake_cflib, status=FLYING)
 
-    assert not adapter.take_snapshot(TICK).may_be_flying  # so the safety pre-check skips the flow (ADR-0060)
+    # So the safety pre-check skips the flow (ADR-0060).
+    assert not tick_context_with_defaults(adapter, TICK).may_be_flying
 
 
-def test_each_snapshot_judges_whether_the_drone_may_be_flying_on_its_own_status_and_time(
+def test_each_tick_judges_whether_the_drone_may_be_flying_on_its_own_snapshots_status_and_time(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Not on the snapshot take-off and landing keeps from the last update (ADR-0104).
     clock.advance(TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace + TICK)
     send_state(fake_cflib, status=ON_THE_FLOOR)  # fresh, after the take-off grace
-    on_the_floor = adapter.take_snapshot(TICK)
-    adapter.update_take_off_and_landing(on_the_floor)
+    on_the_floor = tick_context_with_defaults(adapter, TICK)
+    adapter.update_take_off_and_landing(on_the_floor.snapshot)
     clock.advance(READING_LIMITS.stale_after + TICK)  # then the status stream stalls
 
     assert not on_the_floor.may_be_flying
-    assert adapter.take_snapshot(TICK).may_be_flying  # unsure, so flying (ADR-0039)
+    assert tick_context_with_defaults(adapter, TICK).may_be_flying  # unsure, so flying (ADR-0039)
 
 
 @pytest.mark.parametrize(("status_age", "is_stale"), limit_cases_in_seconds(READING_LIMITS.stale_after))

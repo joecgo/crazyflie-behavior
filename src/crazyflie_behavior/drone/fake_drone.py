@@ -80,6 +80,15 @@ class FakeDrone:
         self._last_velocity_setpoint_time = None
         self._last_level_setpoint_time = self._get_time()
 
+    def send_velocity_setpoint(self, velocity: Vector3, yaw_rate_rad_per_s: float) -> None:
+        """A velocity setpoint, ignored on the floor. The fake drone has no yaw, so it ignores the yaw rate."""
+        if not self.is_flying:
+            return
+        self._move = None
+        self.velocity = velocity
+        self._last_velocity_setpoint_time = self._get_time()
+        self._last_level_setpoint_time = None
+
     def go_to(self, position: Vector3, duration: float) -> None:
         """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream. It starts
         the motors of an armed drone on the floor, as on the drone (ADR-0039). A duration of 0 or less is a bug, as
@@ -110,14 +119,6 @@ class FakeDrone:
         self._drop_to_floor()
 
     # --- The rest of the commands --------------------------------------------
-
-    def send_velocity_setpoint(self, velocity: Vector3) -> None:
-        if not self.is_flying:
-            return
-        self._move = None
-        self.velocity = velocity
-        self._last_velocity_setpoint_time = self._get_time()
-        self._last_level_setpoint_time = None
 
     def arm(self) -> None:
         self.is_armed = True

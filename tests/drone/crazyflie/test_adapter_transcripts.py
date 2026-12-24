@@ -1,4 +1,4 @@
-"""Transcript tests: every cflib call the Crazyflie adapter makes, in order, for two scripted flights (ADR-0093).
+"""Transcript tests: every cflib call the Crazyflie adapter makes, in order, for five scripted flights (ADR-0093).
 
 Each flight runs the adapter against the shared fake cflib on a sim clock and compares its calls with a stored
 transcript in `transcripts/`, one call per line, so a move that reorders or changes a send fails. A missing
@@ -23,6 +23,7 @@ from tests.default_tuning import TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.timing.clock import SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -59,6 +60,8 @@ class FakeDrone:
         self._moving_since = clock.now()
         self.is_flying = False
         """What its status reports. The motor stop clears it."""
+        self.has_down_range = True
+        """False: the down range reads out of range."""
         cflib.before_each_packet = self.write_samples
         cflib.link.cf.high_level_commander.stop.side_effect = self.stop_motors
 
@@ -90,7 +93,7 @@ class FakeDrone:
         flight_values = {
             "stateEstimate.z": height,
             "supervisor.info": FLYING if self.is_flying else 0.0,
-            "range.zrange": height * 1000.0,
+            "range.zrange": height * 1000.0 if self.has_down_range else float(OUT_OF_RANGE_THRESHOLD_MM),
         }
         for sample in self._cflib.samples.values():
             for variable in sample.keys() & flight_values.keys():
@@ -208,6 +211,29 @@ def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: Scripted
     check_transcript(flight, "take_off_to_touchdown")
 
 
+def test_a_landing_during_the_initial_climb_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
+    adapter = crazyflie_adapter_with_defaults(flight.clock)
+    adapter.connect()
+    tick(adapter, flight)
+    take_off(adapter, flight)
+    # Half the final descent height: still in the initial climb, above the touchdown range.
+    fly_until(adapter, flight, lambda: flight.drone.height() >= TAKE_OFF_AND_LANDING_TUNING.final_descent_height / 2)
+    land_and_wait_for_the_motor_stop(adapter, flight)
+    adapter.disconnect()
+    check_transcript(flight, "landing_during_the_initial_climb")
+
+
+def test_a_landing_with_no_usable_down_range_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
+    adapter = crazyflie_adapter_with_defaults(flight.clock)
+    adapter.connect()
+    take_off_and_hover(adapter, flight)
+    flight.drone.has_down_range = False
+    tick(adapter, flight)
+    land_and_wait_for_the_motor_stop(adapter, flight)  # at the final descent's time limit
+    adapter.disconnect()
+    check_transcript(flight, "landing_with_no_usable_down_range")
+
+
 def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     flight.drone.place(TAKE_OVER_HEIGHT)
     flight.drone.is_flying = True
@@ -217,3 +243,13 @@ def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: Scrip
     land_and_wait_for_the_motor_stop(adapter, flight)
     adapter.disconnect()
     check_transcript(flight, "take_over_then_landing")
+
+
+def test_a_disconnect_while_flying_lands_then_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
+    adapter = crazyflie_adapter_with_defaults(flight.clock)
+    adapter.connect()
+    take_off_and_hover(adapter, flight)
+    # It follows the landing that disconnect() sends.
+    flight.drone.move(0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
+    adapter.disconnect()
+    check_transcript(flight, "disconnect_while_flying")

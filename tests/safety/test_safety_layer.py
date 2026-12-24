@@ -4,8 +4,8 @@ import logging
 from dataclasses import replace
 
 import pytest
-from tests.default_tuning import MockAdapterWithDefaults, safety_layer_with_defaults
-from tests.safety.safety_test_helpers import ARMED, FLYING, ON_THE_FLOOR, snapshot
+from tests.default_tuning import MockAdapterWithDefaults
+from tests.safety.safety_test_helpers import ARMED, FLYING, ON_THE_FLOOR, snapshot, tick_context
 
 from crazyflie_behavior.safety.requests import (
     Arm,
@@ -18,7 +18,7 @@ from crazyflie_behavior.safety.requests import (
     TakeOff,
     Tone,
 )
-from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
+from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents, SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -48,8 +48,8 @@ def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 def test_an_approved_request_is_sent_at_the_end_of_the_tick() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
     assert safety_layer.request(Arm()).is_approved
     assert drone.command_log == []
@@ -60,8 +60,8 @@ def test_an_approved_request_is_sent_at_the_end_of_the_tick() -> None:
 
 def test_a_take_off_is_sent_with_its_height() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ARMED))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ARMED)))
 
     safety_layer.request(TakeOff(0.75))
     safety_layer.send()
@@ -72,8 +72,8 @@ def test_a_take_off_is_sent_with_its_height() -> None:
 @pytest.mark.parametrize(("command_request", "command"), [(Hover(), "hover"), (Land(), "land")])
 def test_hover_and_land_are_sent_as_themselves(command_request: CommandRequest, command: str) -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     safety_layer.request(command_request)
     safety_layer.send()
@@ -83,12 +83,12 @@ def test_hover_and_land_are_sent_as_themselves(command_request: CommandRequest, 
 
 def test_each_command_is_sent_once() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
     safety_layer.request(Arm())
     safety_layer.send()
 
-    safety_layer.pre_check(snapshot(ARMED))
+    safety_layer.pre_check(tick_context(snapshot(ARMED)))
     safety_layer.send()
 
     assert drone.command_log == ["arm"]
@@ -96,8 +96,8 @@ def test_each_command_is_sent_once() -> None:
 
 def test_a_refused_request_sends_nothing() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
     assert not safety_layer.request(TakeOff(0.5)).is_approved  # not armed
     safety_layer.send()
@@ -106,7 +106,7 @@ def test_a_refused_request_sends_nothing() -> None:
 
 
 def test_a_request_before_any_pre_check_is_refused() -> None:
-    assert not safety_layer_with_defaults(CallNotingDrone()).request(Arm()).is_approved
+    assert not SafetyLayer(CallNotingDrone()).request(Arm()).is_approved
 
 
 # --- The movement slot -----------------------------------------------------------
@@ -117,8 +117,8 @@ def test_a_later_request_in_the_same_tick_replaces_the_earlier_with_a_warning(
 ) -> None:
     caplog.set_level(logging.DEBUG, logger=SAFETY_LOGGER)
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     safety_layer.request(Hover())
     safety_layer.request(Land())
@@ -133,10 +133,10 @@ def test_replacements_warn_once_per_streak_and_every_one_is_logged_at_debug(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG, logger=SAFETY_LOGGER)
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
     def tick(replacements: int) -> None:
-        safety_layer.pre_check(snapshot(FLYING))
+        safety_layer.pre_check(tick_context(snapshot(FLYING)))
         safety_layer.request(Hover())
         for _ in range(replacements):
             safety_layer.request(Hover())
@@ -185,8 +185,8 @@ class BuzzerCallNotingDrone(CallNotingDrone):
 )
 def test_a_buzzer_request_is_sent_at_the_end_of_the_tick(command_request: CommandRequest, command: str) -> None:
     drone = BuzzerCallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     assert safety_layer.request(command_request).is_approved
     assert drone.commands == []
@@ -199,8 +199,8 @@ def test_a_movement_and_a_buzzer_request_in_one_tick_are_both_sent_movement_firs
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     drone = BuzzerCallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     safety_layer.request(Chirp())
     safety_layer.request(Land())
@@ -215,8 +215,8 @@ def test_a_later_buzzer_request_in_the_same_tick_replaces_the_earlier_with_a_war
 ) -> None:
     caplog.set_level(logging.DEBUG, logger=SAFETY_LOGGER)
     drone = BuzzerCallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
     safety_layer.request(Tone(440.0))
     safety_layer.request(Silence())
@@ -229,13 +229,13 @@ def test_a_later_buzzer_request_in_the_same_tick_replaces_the_earlier_with_a_war
 
 def test_each_slot_has_its_own_replacement_streak(caplog: pytest.LogCaptureFixture) -> None:
     """A movement streak going on doesn't hide the start of a buzzer streak."""
-    safety_layer = safety_layer_with_defaults(BuzzerCallNotingDrone())
+    safety_layer = SafetyLayer(BuzzerCallNotingDrone())
 
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.request(Hover())
     safety_layer.request(Hover())  # a movement streak starts
     safety_layer.send()
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.request(Hover())
     safety_layer.request(Hover())  # the movement streak goes on
     safety_layer.request(Chirp())
@@ -250,11 +250,11 @@ def test_each_slot_has_its_own_replacement_streak(caplog: pytest.LogCaptureFixtu
 
 def test_after_the_failsafe_buzzer_requests_are_refused_too() -> None:
     drone = BuzzerCallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING, position_age=1.0))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING, position_age=1.0)))
     safety_layer.send()
 
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     verdict = safety_layer.request(Chirp())
     safety_layer.send()
 
@@ -269,9 +269,9 @@ def test_a_failed_pre_check_lands_a_flying_drone_and_skips_behaviors(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
-    behaviors_may_run = safety_layer.pre_check(snapshot(FLYING, battery_voltage=3.1))
+    behaviors_may_run = safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1)))
     safety_layer.send()
 
     assert not behaviors_may_run
@@ -283,9 +283,9 @@ def test_a_failed_pre_check_lands_a_flying_drone_and_skips_behaviors(
 
 def test_the_failsafe_lands_on_a_stale_drone_status_that_says_flying() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
-    safety_layer.pre_check(snapshot(FLYING, status_age=1.0))
+    safety_layer.pre_check(tick_context(snapshot(FLYING, status_age=1.0)))
     safety_layer.send()
 
     assert drone.command_log == ["land"]
@@ -297,9 +297,9 @@ def test_the_failsafe_always_lands_and_leaves_whether_the_drone_may_be_flying_to
 ) -> None:
     """The status lags a take-off by about a second, so it can't gate the landing (ADR-0039)."""
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
-    safety_layer.pre_check(snapshot(status, position_age=1.0))
+    safety_layer.pre_check(tick_context(snapshot(status, position_age=1.0)))
     safety_layer.send()
 
     assert drone.command_log == ["land"]
@@ -311,9 +311,9 @@ def test_the_failsafe_always_lands_and_leaves_whether_the_drone_may_be_flying_to
 
 def test_the_failsafe_lands_without_any_drone_status() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
-    safety_layer.pre_check(replace(snapshot(FLYING), drone_status=None))
+    safety_layer.pre_check(tick_context(replace(snapshot(FLYING), drone_status=None)))
     safety_layer.send()
 
     assert drone.command_log == ["land"]
@@ -321,11 +321,11 @@ def test_the_failsafe_lands_without_any_drone_status() -> None:
 
 def test_after_the_failsafe_the_flight_never_resumes() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING, position_age=1.0))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING, position_age=1.0)))
     safety_layer.send()
 
-    behaviors_may_run = safety_layer.pre_check(snapshot(FLYING))  # fresh again
+    behaviors_may_run = safety_layer.pre_check(tick_context(snapshot(FLYING)))  # fresh again
     verdict = safety_layer.request(Hover())
     safety_layer.send()
 
@@ -345,13 +345,13 @@ def test_a_flight_end_lands_once_skips_behaviors_and_refuses_every_later_request
     flight_end_reason: FlightEndReason,
 ) -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
     safety_layer.end_flight(flight_end_reason)
-    behaviors_may_run = safety_layer.pre_check(snapshot(FLYING))
+    behaviors_may_run = safety_layer.pre_check(tick_context(snapshot(FLYING)))
     verdict = safety_layer.request(Hover())
     safety_layer.send()
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.send()
 
     assert not behaviors_may_run
@@ -362,10 +362,10 @@ def test_a_flight_end_lands_once_skips_behaviors_and_refuses_every_later_request
 
 def test_after_a_stop_request_the_pre_check_never_fails_so_it_cant_count_as_the_failsafe() -> None:
     # The failsafe program's pass needs a failed pre-check (ADR-0041).
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
     safety_layer.end_flight(FlightEndReason.STOP_REQUEST)
-    safety_layer.pre_check(snapshot(FLYING, battery_voltage=3.1, previous_battery_voltage=3.1))
+    safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1, previous_battery_voltage=3.1)))
 
     assert not safety_layer.has_pre_check_failed
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
@@ -374,8 +374,8 @@ def test_after_a_stop_request_the_pre_check_never_fails_so_it_cant_count_as_the_
 @pytest.mark.parametrize("flight_end_reason", TICK_STEP_FLIGHT_END_REASONS)
 def test_the_first_flight_end_stays(flight_end_reason: FlightEndReason) -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING, position_age=1.0))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING, position_age=1.0)))
 
     safety_layer.end_flight(flight_end_reason)
     safety_layer.send()
@@ -385,7 +385,7 @@ def test_the_first_flight_end_stays(flight_end_reason: FlightEndReason) -> None:
 
 
 def test_only_the_pre_check_sets_the_flight_end_for_a_failed_pre_check() -> None:
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
     with pytest.raises(ValueError, match="Only the safety pre-check"):
         safety_layer.end_flight(FlightEndReason.PRE_CHECK_FAILED)
@@ -402,7 +402,7 @@ def test_a_flight_end_is_logged_with_its_reason(
 ) -> None:
     caplog.set_level(logging.INFO, logger=SAFETY_LOGGER)
 
-    safety_layer_with_defaults(CallNotingDrone()).end_flight(flight_end_reason)
+    SafetyLayer(CallNotingDrone()).end_flight(flight_end_reason)
 
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
         (level, f"The flight is over: {flight_end_reason.value}. Landing.")
@@ -416,8 +416,8 @@ def test_an_approved_estimate_reset_is_sent_after_the_slots_commands_and_takes_n
     drone = CallNotingDrone()
     drone.connect()
     drone.update_take_off_and_landing(drone.take_snapshot(0.0))  # connect() dropped the snapshot (ADR-0104)
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
     safety_layer.request(ResetEstimate())
     safety_layer.request(Arm())
@@ -429,8 +429,8 @@ def test_an_approved_estimate_reset_is_sent_after_the_slots_commands_and_takes_n
 
 def test_a_refused_estimate_reset_is_not_sent() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     assert not safety_layer.request(ResetEstimate()).is_approved
     safety_layer.send()
@@ -440,11 +440,11 @@ def test_a_refused_estimate_reset_is_not_sent() -> None:
 
 def test_an_estimate_reset_is_sent_once_per_approval() -> None:
     drone = CallNotingDrone()
-    safety_layer = safety_layer_with_defaults(drone)
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
     safety_layer.request(ResetEstimate())
     safety_layer.send()
-    safety_layer.pre_check(snapshot(ON_THE_FLOOR))
+    safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
     safety_layer.send()
 
     assert drone.command_log.count("reset_estimate") == 1
@@ -456,9 +456,9 @@ NO_EVENTS = SafetyEvents(pre_check_failures=(), replaced_requests=())
 
 
 def test_a_tick_with_a_passing_pre_check_and_one_request_per_slot_has_no_events() -> None:
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.request(Hover())
     safety_layer.request(Chirp())
     safety_layer.send()
@@ -468,12 +468,12 @@ def test_a_tick_with_a_passing_pre_check_and_one_request_per_slot_has_no_events(
 
 def test_a_failed_pre_checks_messages_are_events_on_its_tick_only() -> None:
     """After the flight end the pre-check doesn't run, so it has no messages either."""
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
-    safety_layer.pre_check(snapshot(FLYING, position_age=1.0, battery_voltage=3.1))
+    safety_layer.pre_check(tick_context(snapshot(FLYING, position_age=1.0, battery_voltage=3.1)))
     failing_tick = safety_layer.events_this_tick
     safety_layer.send()
-    safety_layer.pre_check(snapshot(FLYING, battery_voltage=3.1))
+    safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1)))
 
     assert failing_tick == SafetyEvents(
         pre_check_failures=(
@@ -486,9 +486,9 @@ def test_a_failed_pre_checks_messages_are_events_on_its_tick_only() -> None:
 
 
 def test_each_replaced_request_is_an_event_with_its_command_slot() -> None:
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     for command_request in [Hover(), Chirp(), Land(), Silence()]:
         safety_layer.request(command_request)
 
@@ -500,9 +500,9 @@ def test_each_replaced_request_is_an_event_with_its_command_slot() -> None:
 
 def test_the_landing_for_a_behavior_done_in_flight_replaces_its_request_that_tick() -> None:
     """The flight end's Land takes the movement slot at once (ADR-0083)."""
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
+    safety_layer = SafetyLayer(CallNotingDrone())
 
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.request(Hover())
     safety_layer.end_flight(FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT)
 
@@ -510,14 +510,14 @@ def test_the_landing_for_a_behavior_done_in_flight_replaces_its_request_that_tic
 
 
 def test_this_ticks_events_are_still_there_after_the_send_and_start_empty_at_the_next_pre_check() -> None:
-    safety_layer = safety_layer_with_defaults(CallNotingDrone())
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer = SafetyLayer(CallNotingDrone())
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
     safety_layer.request(Hover())
     safety_layer.request(Land())
 
     safety_layer.send()
     after_the_send = safety_layer.events_this_tick
-    safety_layer.pre_check(snapshot(FLYING))
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
     assert after_the_send.replaced_requests == (ReplacedRequest("movement", Hover(), Land()),)
     assert safety_layer.events_this_tick == NO_EVENTS

@@ -25,7 +25,7 @@ def test_values_are_stamped_with_arrival_time_and_drone_time() -> None:
 
     buffer.write_position_estimate(Vector3(1.0, 2.0, 0.5), drone_time=3.5)
     clock.advance(0.1)
-    snapshot = buffer.make_snapshot(dt=0.1, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.1)
 
     position_estimate = snapshot.position_estimate
     assert position_estimate is not None
@@ -36,7 +36,7 @@ def test_values_are_stamped_with_arrival_time_and_drone_time() -> None:
 def test_snapshot_carries_its_clocks_time_and_dt() -> None:
     buffer = TelemetryBuffer(SimClock(start=7.0))
 
-    snapshot = buffer.make_snapshot(dt=0.05, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.05)
 
     assert (snapshot.time, snapshot.dt) == (7.0, 0.05)
 
@@ -70,7 +70,7 @@ def test_the_snapshots_time_is_read_after_its_values_are_copied() -> None:
     buffer.write_battery_voltage(3.9, drone_time=None)
     clock.buffer = buffer
 
-    snapshot = buffer.make_snapshot(dt=0.05, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.05)
 
     assert snapshot.battery_voltage is not None
     assert snapshot.battery_voltage.value == 3.9  # copied before the time was read
@@ -78,7 +78,7 @@ def test_the_snapshots_time_is_read_after_its_values_are_copied() -> None:
 
 
 def test_nothing_received_yet_shows_as_none() -> None:
-    snapshot = TelemetryBuffer(SimClock()).make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = TelemetryBuffer(SimClock()).make_snapshot(dt=0.0)
 
     assert snapshot.position_estimate is None
     assert snapshot.drone_status is None
@@ -89,11 +89,11 @@ def test_a_battery_reading_becomes_the_previous_one_when_the_next_arrives() -> N
     clock = SimClock(start=1.0)
     buffer = TelemetryBuffer(clock)
     buffer.write_battery_voltage(3.9, drone_time=0.5)
-    first = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    first = buffer.make_snapshot(dt=0.0)
     clock.advance(1.0)
 
     buffer.write_battery_voltage(3.8, drone_time=1.5)
-    second = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    second = buffer.make_snapshot(dt=0.0)
 
     assert first.previous_battery_voltage is None
     assert second.previous_battery_voltage == Stamped(3.9, arrival_time=1.0, drone_time=0.5)
@@ -103,7 +103,7 @@ def test_a_battery_reading_becomes_the_previous_one_when_the_next_arrives() -> N
 def test_a_snapshot_does_not_change_when_new_telemetry_arrives() -> None:
     buffer = TelemetryBuffer(SimClock())
     buffer.write_battery_voltage(3.9, drone_time=None)
-    snapshot = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.0)
 
     buffer.write_battery_voltage(3.6, drone_time=None)
 
@@ -114,7 +114,7 @@ def test_a_snapshot_does_not_change_when_new_telemetry_arrives() -> None:
 type BufferOperation = Callable[[TelemetryBuffer], object]
 
 EVERY_OPERATION: dict[str, BufferOperation] = {
-    "make_snapshot": lambda buffer: buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False),
+    "make_snapshot": lambda buffer: buffer.make_snapshot(dt=0.0),
     "find_missing_values": lambda buffer: buffer.find_missing_values(),
     "write_position_estimate": lambda buffer: buffer.write_position_estimate(ORIGIN, None),
     "write_velocity_estimate": lambda buffer: buffer.write_velocity_estimate(ORIGIN, None),
@@ -182,7 +182,7 @@ def test_range_readings_written_together_never_appear_split() -> None:
     writer.start()
     try:
         for _ in range(5000):
-            readings = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False).range_readings
+            readings = buffer.make_snapshot(dt=0.0).range_readings
             five = [readings.front, readings.back, readings.left, readings.right, readings.up]
             distances = {stamped.value.distance for stamped in five if stamped is not None}
             assert len(distances) <= 1
@@ -196,7 +196,7 @@ def test_estimates_and_status_written_together_share_one_arrival() -> None:
     buffer = TelemetryBuffer(clock)
 
     buffer.write_estimates_and_status(ORIGIN, ORIGIN, LANDED, drone_time=1.25)
-    snapshot = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.0)
 
     assert snapshot.position_estimate == Stamped(ORIGIN, 3.0, 1.25)
     assert snapshot.velocity_estimate == Stamped(ORIGIN, 3.0, 1.25)
@@ -247,7 +247,7 @@ def count_not_yet_arrived(value: object) -> int:
 def test_missing_values_covers_every_value_in_the_snapshot() -> None:
     # A snapshot value left out of find_missing_values would let connect() return before it arrives (ADR-0031).
     buffer = TelemetryBuffer(SimClock())
-    snapshot = buffer.make_snapshot(dt=0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = buffer.make_snapshot(dt=0.0)
     # Except the previous battery reading: connect doesn't wait for a second one (ADR-0069).
     with_a_previous_reading = dataclasses.replace(snapshot, previous_battery_voltage=Stamped(4.0, 0.0, 0.0))
 

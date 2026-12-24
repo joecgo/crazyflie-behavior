@@ -62,8 +62,10 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     rescue_landing = RescueLanding(tuning.get_own_group(RescueLandingTuning))
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    safety_layer = SafetyLayer(drone, safety=shared_tuning.safety, reading_limits=shared_tuning.reading_limits)
-    tick_step = BehaviorTickStep(drone, safety_layer, rescue_landing, shared_tuning.tick, recorder)
+    safety_layer = SafetyLayer(drone)
+    tick_step = BehaviorTickStep(
+        drone, safety_layer, rescue_landing, shared_tuning.limits, shared_tuning.tick, recorder
+    )
     description = f"Rescue landing program, {adapter_name}"
     exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
     # A rescue that failed or was cut short fails the program, even though the program itself ran fine.

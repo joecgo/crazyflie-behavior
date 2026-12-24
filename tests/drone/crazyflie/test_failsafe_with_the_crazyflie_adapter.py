@@ -16,7 +16,7 @@ from tests.default_tuning import (
     SAFETY_TUNING,
     TAKE_OFF_AND_LANDING_TUNING,
     crazyflie_adapter_with_defaults,
-    safety_layer_with_defaults,
+    tick_context_with_defaults,
 )
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
@@ -75,11 +75,11 @@ def level_setpoints(fake_cflib: FakeCflib) -> list[float]:
 def fail_the_pre_check_and_send(adapter: CrazyflieAdapter, clock: SimClock) -> SafetyLayer:
     """One tick, in the tick's order, with no behaviors: the snapshot, the pre-check, the update, the send. Checks that
     the update kept the initial climb going: had it landed on its own, a test would pass without the failsafe."""
-    safety_layer = safety_layer_with_defaults(adapter)
+    safety_layer = SafetyLayer(adapter)
     clock.advance(TICK)
-    snapshot = adapter.take_snapshot(TICK)
-    safety_layer.pre_check(snapshot)
-    adapter.update_take_off_and_landing(snapshot)
+    tick = tick_context_with_defaults(adapter, TICK)
+    safety_layer.pre_check(tick)
+    adapter.update_take_off_and_landing(tick.snapshot)
     is_in_initial_climb = adapter._take_off_and_landing.is_in_initial_climb
     assert is_in_initial_climb, "the update ended the initial climb before the failsafe could"
     safety_layer.send()

@@ -1,69 +1,9 @@
-"""The Crazyflie adapter's tuning groups (ADR-0115): take-off and landing, the link, the log periods and the drone
-profile.
-
-This module doesn't import cflib, so the mock adapter takes the take-off and landing group from here for the
-numbers it mimics.
-"""
+"""The Crazyflie adapter's tuning groups (ADR-0115): the link, the log periods and the drone profile."""
 
 from dataclasses import dataclass
 from typing import ClassVar
 
 from crazyflie_behavior.tuning import TuningGroup
-
-
-@dataclass(frozen=True, slots=True)
-class TakeOffAndLandingTuning(TuningGroup):
-    """Take-off and landing: crossing the bad-flow zone level, the high-level moves and touchdown."""
-
-    NAME: ClassVar[str] = "take_off_and_landing"
-
-    # Crossing the bad-flow zone level (ADR-0048, ADR-0056, ADR-0077).
-    initial_climb_speed: float = 0.4
-    """Meters per second: up in the level initial climb (ADR-0070, ADR-0077)."""
-    final_descent_speed: float = 0.3
-    """Meters per second: down in the final descent, level or by one high-level move; it also sets the final
-    descent's time limit (ADR-0072, ADR-0099)."""
-    final_descent_height: float = 0.15
-    """Meters, by the down range: the initial climb ends here and the final descent starts here. Take-off
-    targets must be above it."""
-    initial_climb_time_limit: float = 1.5
-    """Seconds from the take-off to the end of the initial climb, or the drone lands."""
-
-    landing_approach_aim_below: float = 0.05
-    """How far below the final descent height the landing approach aims, in meters (ADR-0068)."""
-    landing_approach_backup_time: float = 1.0
-    """Seconds after the landing approach's `go_to` ends before the final descent starts anyway, if
-    the down range hasn't started it (ADR-0068)."""
-    landing_approach_speed: float = 0.3
-    """Meters per second: down in the landing approach's high-level move (ADR-0099)."""
-    take_off_height_speed: float = 0.3
-    """Meters per second: the high-level move to a take-off height, up or down (ADR-0099)."""
-    hover_settle_duration: float = 1.0
-    """Seconds to settle into a hover."""
-    min_move_duration: float = 0.5
-    """Seconds. The shortest move ever requested from the high-level commander."""
-    take_off_status_grace: float = 1.0
-    """Seconds after a take-off is sent during which the drone may be flying before its
-    status shows it (ADR-0032). VERIFY at the bench."""
-
-    # Touchdown (ADR-0012, ADR-0019).
-    touchdown_hold: float = 0.3
-    """Seconds the down range must stay at or below the reading limits' `touchdown_down_range` to confirm
-    touchdown, so one noisy reading can't."""
-    recent_down_range_window: float = 1.0
-    """Seconds of down range history used to set the final descent's time limit."""
-    final_descent_time_margin: float = 2.0
-    """Seconds added to the final descent's time limit."""
-    height_if_unknown: float = 2.0
-    """Meters. The most the drone could be above the floor (about the ceiling),
-    assumed when its height is unknown."""
-
-    last_resort_landing_speed: float = 0.3
-    """Meters per second: sets the last-resort landing's fixed time, the time to come down from the highest
-    height assumed (ADR-0084, ADR-0099)."""
-    low_light_image_quality: int = 60
-    """The Flow deck's image quality (`motion.squal`) under which a take-off logs a low-light warning
-    (ADR-0054)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,3 +73,6 @@ class DroneProfile(TuningGroup):
     """Meters per second, written to the drone at connect. In a high-level move, the firmware asks for at most this
     plus 10% on each axis, so a diagonal move can go faster (ADR-0126). Under 0.5, the vertical axis still gets 0.5.
     VERIFY in flight."""
+    low_light_image_quality: int = 60
+    """The Flow deck's image quality (`motion.squal`) under which a take-off logs a low-light warning
+    (ADR-0054)."""

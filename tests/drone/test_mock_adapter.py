@@ -7,13 +7,13 @@ from tests.default_tuning import (
     READING_LIMITS,
     TAKE_OFF_AND_LANDING_TUNING,
     MockAdapterWithDefaults,
-    safety_layer_with_defaults,
+    tick_context_with_defaults,
 )
 
-from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT, SETPOINT_CUT_MOTORS_AFTER, SETPOINT_LEVEL_OUT_AFTER
 from crazyflie_behavior.drone.mock_adapter import FLOOR_DOWN_RANGE, TAKEN_OVER_HEIGHT, MockAdapter
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import (
     DroneStatus,
     RangeDirection,
@@ -21,6 +21,7 @@ from crazyflie_behavior.snapshot import (
     RangeStatus,
     Snapshot,
 )
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import SimClock
 
 TICK = 0.05
@@ -1071,7 +1072,7 @@ def armed_drone(clock: SimClock) -> MockAdapter:
 def climb(drone: MockAdapter, clock: SimClock) -> list[float]:
     """Tick until the initial climb is over. Returns each tick's height."""
     heights: list[float] = []
-    while snapshot_now(drone).is_in_initial_climb or not heights:
+    while tick_context_with_defaults(drone).is_in_initial_climb or not heights:
         if len(heights) > 100:
             pytest.fail("the initial climb never ended")
         tick(drone, clock)
@@ -1124,29 +1125,29 @@ def test_a_climb_without_flow_at_the_final_descent_height_lands_there(dark_floor
     assert not status_of(snapshot_now(drone)).is_flying
 
 
-def test_the_snapshot_says_may_be_flying_from_the_take_off_to_touchdown() -> None:
+def test_the_drone_may_be_flying_from_the_take_off_to_touchdown() -> None:
     clock = SimClock()
     drone = armed_drone(clock)
-    assert not snapshot_now(drone).may_be_flying
+    assert not tick_context_with_defaults(drone).may_be_flying
 
     drone.take_off(0.8)
     climb(drone, clock)
-    assert snapshot_now(drone).may_be_flying
+    assert tick_context_with_defaults(drone).may_be_flying
 
     drone.land()
     tick_until_landed(drone, clock)
-    assert not snapshot_now(drone).may_be_flying
+    assert not tick_context_with_defaults(drone).may_be_flying
 
 
 def test_a_flow_cut_in_flight_fails_the_pre_check_so_the_failsafe_lands() -> None:
     clock = SimClock()
     drone = flying_drone(clock)
-    safety_layer = safety_layer_with_defaults(drone)
+    safety_layer = SafetyLayer(drone)
 
     drone.cut_flow()
     tick(drone, clock)
 
-    assert not safety_layer.pre_check(snapshot_now(drone))
+    assert not safety_layer.pre_check(tick_context_with_defaults(drone))
     safety_layer.send()
     assert drone.command_log[-1] == "land"
 
@@ -1173,3 +1174,20 @@ def test_an_estimate_reset_in_flight_is_ignored() -> None:
     tick(drone, clock)
 
     assert xyz(position_of(snapshot_now(drone)))[:2] == (1.0, -2.0)
+
+
+def test_an_estimate_reset_in_the_same_tick_as_a_take_off_is_ignored() -> None:
+    # The tick's snapshot says on the floor, so only the flight state knows about the take-off.
+    clock = SimClock()
+    drone = flying_drone(clock)
+    drone.move_to(Vector3(1.0, -2.0, 0.5), 1.0)
+    tick(drone, clock, 1.0)
+    tick(drone, clock)  # the landing goes straight down from where this snapshot has the drone
+    drone.land()
+    tick_until_landed(drone, clock)
+    tick(drone, clock)
+
+    drone.take_off(0.8)
+    drone.reset_estimate()
+
+    assert xyz(position_of(snapshot_now(drone)))[:2] == pytest.approx((1.0, -2.0))

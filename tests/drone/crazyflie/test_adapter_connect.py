@@ -282,7 +282,7 @@ def test_without_a_multi_ranger_its_directions_read_invalid_never_clear(
 ) -> None:
     adapter.connect()
 
-    snapshot = adapter._log_blocks.telemetry_buffer.make_snapshot(0.0, is_in_initial_climb=False, may_be_flying=False)
+    snapshot = adapter._log_blocks.telemetry_buffer.make_snapshot(0.0)
     readings = snapshot.range_readings
     for reading in (readings.front, readings.back, readings.left, readings.right, readings.up):
         assert reading is not None
@@ -810,9 +810,7 @@ def test_taking_over_keeps_the_position_the_drone_already_reported(
 
     taking_over_adapter.connect()
 
-    position_estimate = taking_over_adapter._log_blocks.telemetry_buffer.make_snapshot(
-        0.0, is_in_initial_climb=False, may_be_flying=False
-    ).position_estimate
+    position_estimate = taking_over_adapter._log_blocks.telemetry_buffer.make_snapshot(0.0).position_estimate
     assert position_estimate is not None
     assert position_estimate.value.z == pytest.approx(0.4)
 
@@ -1296,7 +1294,7 @@ def test_a_velocity_cap_the_firmware_cannot_write_is_warned_and_the_drone_still_
 def test_a_take_off_logs_every_warning_that_applies_and_no_others(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, is_all_well: bool
 ) -> None:
-    limit = TAKE_OFF_AND_LANDING_TUNING.low_light_image_quality
+    limit = DRONE_PROFILE.low_light_image_quality
     image_quality = limit if is_all_well else limit - 1
     fake_cflib.reports_written_values = is_all_well  # the thrust base and the velocity cap
     adapter.connect()
@@ -1314,6 +1312,23 @@ def test_a_take_off_logs_every_warning_that_applies_and_no_others(
         UNCONFIRMED_CAP_WARNING,
     ]
     assert [record.getMessage() for record in caplog.records] == ([] if is_all_well else all_three)
+
+
+def test_a_take_offs_warnings_are_logged_before_its_first_command(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+) -> None:
+    # So a send that hangs or raises can't lose them.
+    fake_cflib.reports_written_values = False
+    adapter.connect()
+    update_from_a_new_snapshot(adapter)
+    caplog.clear()
+    fake_cflib.link.cf.send_packet.side_effect = ConnectionError("the send broke")
+
+    with pytest.raises(ConnectionError, match="the send broke"):
+        adapter.take_off(1.0)
+
+    warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+    assert warnings == [UNCONFIRMED_TAKE_OFF_WARNING, UNCONFIRMED_CAP_WARNING]
 
 
 # --- The controller block and the take-off block (ADR-0063, ADR-0065) -------------------

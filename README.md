@@ -184,6 +184,7 @@ Setting up on Windows (first done 2026-11-04):
 src/crazyflie_behavior/
   geometry.py       # Vector3
   snapshot.py       # the per-tick snapshot and the types inside it
+  flight_state.py   # what the code remembers about the current flight
   timing/           # clocks: real and simulated
   loop/             # the tick loop (keeps time) and the tick step (what a tick does)
   safety/           # the safety layer: the only code that sends commands to the drone

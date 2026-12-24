@@ -31,7 +31,7 @@ class TakeOffAndLandingEventKind(Enum):
     FINAL_DESCENT_STARTED_HIGH_LEVEL = auto()
     """One high-level move down, without a fresh down range distance (ADR-0099)."""
     TOUCHDOWN_CONFIRMED = auto()
-    """The touchdown detector confirmed touchdown, so the motors stop."""
+    """The down range confirmed touchdown, so the motors stop."""
     FINAL_DESCENT_TIME_LIMIT_UP = auto()
     """Touchdown never confirmed: the final descent's time limit was up, so the motors stop."""
     LANDING_CANCELLED = auto()

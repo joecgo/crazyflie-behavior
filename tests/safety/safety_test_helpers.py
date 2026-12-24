@@ -1,8 +1,13 @@
-"""Hand-built snapshots for the safety rules' and the safety layer's tests (ADR-0106)."""
+"""Hand-built snapshots, flight states and tick contexts for the safety rules' and the safety layer's tests."""
 
 from dataclasses import replace
 
+from tests.default_tuning import LIMITS, TAKE_OFF_AND_LANDING_TUNING
+
+from crazyflie_behavior.flight_state import FlightState, LevelSetpoint, SentMovement
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.safety.limits import Limits
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import (
     DroneStatus,
     RangeReading,
@@ -20,6 +25,17 @@ ON_THE_FLOOR = DroneStatus(
 ARMED = replace(ON_THE_FLOOR, is_armed=True)
 FLYING = replace(ARMED, is_flying=True)
 
+IN_FLIGHT = FlightState(flight_started_at=NOW - 5.0, was_taken_over=True)
+"""A flight with no take-off grace, so whether the drone may be flying follows its status."""
+NO_FLIGHT = FlightState()
+"""Before the first take-off, or after a motor stop: the drone isn't flying, whatever its status says."""
+JUST_TOOK_OFF = FlightState(flight_started_at=NOW)
+"""In the take-off grace: the drone may be flying, whatever its status says."""
+IN_THE_INITIAL_CLIMB = replace(
+    JUST_TOOK_OFF,
+    latest_movement=SentMovement(LevelSetpoint(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed), NOW, NOW, None),
+)
+
 
 def stamped[T](value: T, age: float) -> Stamped[T]:
     return Stamped(value, arrival_time=NOW - age, drone_time=None)
@@ -36,14 +52,10 @@ def snapshot(
     previous_battery_voltage: float | None = None,
     velocity_uncertainty: float = 0.01,
     velocity_uncertainty_age: float = 0.0,
-    is_in_initial_climb: bool = False,
-    may_be_flying: bool | None = None,
 ) -> Snapshot:
     """A hand-built snapshot: everything fresh and the battery charged, unless asked otherwise.
 
     The previous battery reading, if any, arrived a second before the latest.
-
-    `may_be_flying` follows the status unless set.
     """
     height = 0.5 if status.is_flying else 0.0
     return Snapshot(
@@ -65,6 +77,9 @@ def snapshot(
             None if previous_battery_voltage is None else stamped(previous_battery_voltage, battery_age + 1.0)
         ),
         drone_status=stamped(status, status_age),
-        is_in_initial_climb=is_in_initial_climb,
-        may_be_flying=status.is_flying if may_be_flying is None else may_be_flying,
     )
+
+
+def tick_context(snapshot: Snapshot, flight_state: FlightState = IN_FLIGHT, limits: Limits = LIMITS) -> TickContext:
+    """The tick context for a hand-built snapshot. By default, whether the drone may be flying follows its status."""
+    return TickContext(snapshot, flight_state, limits)

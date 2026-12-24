@@ -50,20 +50,21 @@ buzzer on the next tick, as a parameter write takes a while to reach the drone; 
 ones still waiting (ADR-0085), and a lost link drops those (ADR-0083).
 """
 
-import dataclasses
 import logging
 import math
 
-from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TakeOffAndLanding
 from crazyflie_behavior.drone.fake_drone import FakeDrone
 from crazyflie_behavior.drone.first_snapshot import after_first_snapshot
-from crazyflie_behavior.drone.interface import DroneInterface, ReadingLimits
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
+from crazyflie_behavior.flight_state import FlightState, HighLevelMove, RelativeHighLevelMove, VelocitySetpoint
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import Streak
+from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
+from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -81,10 +82,6 @@ VELOCITY_UNCERTAINTY_WITH_FLOW = 0.01
 """Meters per second: the velocity uncertainty while flow arrives. An estimate reset's value (ADR-0054)."""
 VELOCITY_UNCERTAINTY_WITHOUT_FLOW = 0.5
 """Meters per second: the velocity uncertainty without flow, well over any threshold."""
-
-
-def _log_no_take_off_warnings(snapshot: Snapshot) -> None:
-    """The mock has no light level or thrust base to warn about before an initial climb."""
 
 
 class MockAdapter(DroneInterface):
@@ -201,8 +198,9 @@ class MockAdapter(DroneInterface):
         self._build_take_off_and_landing_and_streaks()
         if self._take_over_flight:
             self._fake_drone.hover_at(TAKEN_OVER_HEIGHT)
-            self._take_off_and_landing.take_over_flight()
         self._publish_state()
+        if self._take_over_flight:
+            self._take_off_and_landing.take_over_flight(self.take_snapshot(0.0))
 
     def disconnect(self) -> None:
         self.command_log.append("disconnect")
@@ -253,13 +251,14 @@ class MockAdapter(DroneInterface):
             raise ValueError(
                 f"Take-off height must be above the final descent height, {final_descent_height:g} m: {height}"
             )
-        if not self._take_off_and_landing.take_off(height, _log_no_take_off_warnings):
+        if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return
-        if self._take_off_and_landing.is_in_initial_climb:
+        if not self._take_off_and_landing.may_be_flying(self._take_off_and_landing.get_snapshot_for_commands()):
             # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
             # already flying ends neither.
             self._ignored_hover_streak.end()
             self._ignored_estimate_reset_streak.end()
+        self._take_off_and_landing.take_off(height)
 
     @after_first_snapshot
     def land(self) -> None:
@@ -272,8 +271,7 @@ class MockAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
         self._take_off_and_landing.cancel_landing()
-        # The mock models no yaw, so it ignores the yaw rate; the Crazyflie adapter sends it.
-        self._fake_drone.send_velocity_setpoint(velocity)
+        self._take_off_and_landing.send(VelocitySetpoint(velocity, yaw_rate_rad_per_s))
 
     @after_first_snapshot
     def move_to(self, position: Vector3, duration: float) -> None:
@@ -283,7 +281,7 @@ class MockAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Move-to"):
             return
         self._take_off_and_landing.cancel_landing()
-        self._fake_drone.go_to(position, max(duration, self._tuning.min_move_duration))
+        self._take_off_and_landing.send(HighLevelMove(position, max(duration, self._tuning.min_move_duration)))
 
     @after_first_snapshot
     def hover(self) -> None:
@@ -298,7 +296,7 @@ class MockAdapter(DroneInterface):
             return
         self._ignored_hover_streak.end()  # this hover goes through
         self._take_off_and_landing.cancel_landing()
-        self._fake_drone.go_to_relative(Vector3.ZERO, self._tuning.hover_settle_duration)
+        self._take_off_and_landing.send(RelativeHighLevelMove(Vector3.ZERO, self._tuning.hover_settle_duration))
 
     def emergency_stop(self) -> None:
         """Needs no snapshot, as the Crazyflie adapter's (ADR-0013, ADR-0104)."""
@@ -339,12 +337,10 @@ class MockAdapter(DroneInterface):
     def take_snapshot(self, dt: float) -> Snapshot:
         """Raises after a lost link, as the Crazyflie adapter's does (ADR-0086)."""
         self._raise_if_the_link_is_lost()
-        # As in the Crazyflie adapter: the copy says may be flying until take-off and landing judges it on the copy's
-        # own drone status and time (ADR-0104).
-        copy = self._telemetry.make_snapshot(
-            dt, is_in_initial_climb=self._take_off_and_landing.is_in_initial_climb, may_be_flying=True
-        )
-        return dataclasses.replace(copy, may_be_flying=self._take_off_and_landing.may_be_flying(copy))
+        return self._telemetry.make_snapshot(dt)
+
+    def get_flight_state(self) -> FlightState:
+        return self._take_off_and_landing.flight_state
 
     def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
         """Moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's following, then
