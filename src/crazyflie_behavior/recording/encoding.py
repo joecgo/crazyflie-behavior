@@ -46,7 +46,8 @@ _FLIGHT_END_REASONS = {
     FlightEndReason.STOP_REQUEST: "stop_request",
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: "behavior_done_in_flight",
 }
-"""Each flight end reason's name in a recording. Its value is a sentence for the log, free to change."""
+"""Each flight end reason's name in a recording: part of the format. The enum member's own value is a sentence for the
+log, free to change."""
 
 _TAKE_OFF_AND_LANDING_EVENT_KINDS = {
     TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED: "initial_climb_started",
@@ -102,8 +103,8 @@ class RecordingHeader:
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
     converted_from: str | None
     """What the recording was converted from, such as "format version 2", or None for one written during its run. A
-    converted recording has no take-off and landing events, so it never reads as a run where none happened
-    (ADR-0121)."""
+    converted recording has no take-off and landing events because its old format had none, not because none
+    happened (ADR-0121)."""
 
 
 @dataclass(frozen=True, slots=True)

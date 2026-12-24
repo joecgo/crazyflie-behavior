@@ -162,8 +162,8 @@ class Snapshot:
     Behaviors read time here, never from a clock (ADR-0009)."""
     dt: float
     """Seconds since the previous tick, start to start: 0.0 on the first, and in `connect()`. In `disconnect()`'s
-    waits, since the wait's previous pass, or on its first since the snapshot take-off and landing got last
-    (ADR-0105)."""
+    waits each pass counts as a tick, and a wait's first pass counts from the last snapshot that take-off and
+    landing was given (ADR-0105)."""
     position_estimate: Stamped[Vector3] | None
     """The drone's estimated position: world frame, meters. It drifts. Its height comes
     mostly from the down range sensor, so it isn't an independent check on that reading."""

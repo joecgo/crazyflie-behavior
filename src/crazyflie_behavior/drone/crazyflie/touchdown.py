@@ -1,11 +1,11 @@
 """Deciding whether a landing has really touched down, and when the final descent must be over (ADR-0012,
 ADR-0019). Every down range the take-off and landing code reads goes through `get_fresh_down_distance` here.
 
-The Crazyflie adapter stops the motors only once touchdown is confirmed, so a
-landing planned from a stale or drifted height estimate can't cut the motors
-in mid-air. The final descent goes on until it is, or until a time limit says
-the drone must be on the floor. This module doesn't import cflib, so it's
-type-checked strictly and unit-tested without a drone.
+A landing stops the motors once the down range confirms touchdown, or once the
+final descent's time limit is up, when the drone must be on the floor. It never
+stops them just because the planned descent is over: a plan made from a stale
+or drifted height estimate could cut them in mid-air. This module doesn't
+import cflib, so it's type-checked strictly and unit-tested without a drone.
 """
 
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import TakeOffAndLandingTuning
@@ -43,9 +43,11 @@ def compute_final_descent_deadline(
 
 
 class TouchdownDetector:
-    """Watches the down range from the start of an initial climb or a landing: take-off and landing builds a new one
-    at the start of each, except a landing during the initial climb, which keeps the climb's: its readings set the
-    final descent's time limit (ADR-0049).
+    """Watches the down range during an initial climb or a landing. It says when touchdown is confirmed, and gives the
+    highest recent reading, which sets the final descent's time limit.
+
+    Take-off and landing builds a new one when either starts. A landing that starts during the initial climb keeps
+    the climb's, for the readings it already has (ADR-0049).
 
     It remembers readings across ticks, so it's an ordinary class, not a
     dataclass (ADR-0018). Give it every snapshot from then on.
