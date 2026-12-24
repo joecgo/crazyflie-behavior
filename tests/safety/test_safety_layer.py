@@ -276,7 +276,7 @@ def test_a_failed_pre_check_lands_a_flying_drone_and_skips_behaviors(
 
     assert not behaviors_may_run
     assert drone.command_log == ["land"]
-    assert safety_layer.pre_check_has_failed
+    assert safety_layer.has_pre_check_failed
     assert safety_layer.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
     assert warnings_in(caplog) == ["Safety pre-check failed: battery at 3.10 V (land below 3.20 V). Landing."]
 
@@ -303,7 +303,7 @@ def test_the_failsafe_always_lands_and_leaves_whether_the_drone_may_be_flying_to
     safety_layer.send()
 
     assert drone.command_log == ["land"]
-    assert safety_layer.pre_check_has_failed
+    assert safety_layer.has_pre_check_failed
     assert warnings_in(caplog) == [
         "Safety pre-check failed: position estimate is 1.00 s old (stale after 0.25 s). Landing."
     ]
@@ -367,7 +367,7 @@ def test_after_a_stop_request_the_pre_check_never_fails_so_it_cant_count_as_the_
     safety_layer.end_flight(FlightEndReason.STOP_REQUEST)
     safety_layer.pre_check(snapshot(FLYING, battery_voltage=3.1, previous_battery_voltage=3.1))
 
-    assert not safety_layer.pre_check_has_failed
+    assert not safety_layer.has_pre_check_failed
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
 
 

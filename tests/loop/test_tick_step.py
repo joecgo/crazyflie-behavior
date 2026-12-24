@@ -313,7 +313,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert not drone.take_snapshot(0.0).may_be_flying
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
-    assert not safety_layer.pre_check_has_failed  # so it can't count as the failsafe program's pass
+    assert not safety_layer.has_pre_check_failed  # so it can't count as the failsafe program's pass
 
 
 def test_the_flight_end_marks_a_running_behavior_interrupted_on_the_next_tick(sim_clock: SimClock) -> None:

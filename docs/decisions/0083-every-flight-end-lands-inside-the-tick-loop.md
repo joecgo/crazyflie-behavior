@@ -36,7 +36,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   may be flying sets it. It fills the movement slot with `Land()` and refuses
   every later request. It never clears within a run: a landing a behavior
   requests between rounds doesn't set it (ADR-0030's "never resumes").
-  `pre_check_has_failed` keeps its meaning, so a Ctrl+C can't count as the
+  `has_pre_check_failed` keeps its meaning, so a Ctrl+C can't count as the
   failsafe program's pass (`failsafe.py:99`).
 - **The tick step keeps ticking until the drone is down.** After the flight
   end it skips behaviors and still runs the snapshot, the pre-check, the
@@ -75,7 +75,7 @@ off again on the same link, so the landing can't live in shutdown. From the
   - `SILENCE_HOLD` stays: ADR-0053 records its 1 s wait.
   - After the flight end, `pre_check()` returns False without running its
     checks: a fault during that landing isn't logged by the pre-check and
-    doesn't set `pre_check_has_failed`.
+    doesn't set `has_pre_check_failed`.
 
 ## Failure modes
 

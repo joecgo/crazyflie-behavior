@@ -143,7 +143,7 @@ class SafetyLayer:
         return SafetyEvents(self._pre_check_failures, tuple(self._replaced_requests))
 
     @property
-    def pre_check_has_failed(self) -> bool:
+    def has_pre_check_failed(self) -> bool:
         """Whether the safety pre-check has failed. Only the pre-check sets it, so a stop request never counts."""
         return self._flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
@@ -158,7 +158,7 @@ class SafetyLayer:
         The first flight end stays for the rest of the run (ADR-0083).
         """
         if flight_end_reason is FlightEndReason.PRE_CHECK_FAILED:
-            # So a stop request or a behavior can never make `pre_check_has_failed` true.
+            # So a stop request or a behavior can never make `has_pre_check_failed` true.
             raise ValueError("Only the safety pre-check sets the flight end for a failed pre-check")
         if self._flight_end_reason is not None:
             return

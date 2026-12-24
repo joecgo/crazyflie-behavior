@@ -94,7 +94,7 @@ def test_the_failsafe_lands_during_the_take_off_grace_period_though_the_status_s
 
     safety_layer = fail_the_pre_check_and_send(adapter, clock)
 
-    assert safety_layer.pre_check_has_failed
+    assert safety_layer.has_pre_check_failed
     # The climb's setpoints, from the take-off and the update, then the final descent's.
     assert level_setpoints(fake_cflib) == [
         pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),

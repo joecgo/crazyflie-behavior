@@ -116,7 +116,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     # safety pre-check failed, and the flight end interrupted the test: it didn't end by its own rules (ADR-0122).
     has_test_passed = (
         drone.has_forged_battery_voltage
-        and safety_layer.pre_check_has_failed
+        and safety_layer.has_pre_check_failed
         and tick_step.behavior_status is BehaviorStatus.INTERRUPTED
     )
     return EXIT_OK if has_test_passed else EXIT_ERROR
