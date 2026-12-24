@@ -22,11 +22,9 @@ layer or a stop request cut it short (ADR-0062, ADR-0122).
 """
 
 import logging
-import math
 from bisect import bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
-from enum import Enum
+from dataclasses import dataclass, replace
 from itertools import accumulate
 from typing import ClassVar, NamedTuple
 
@@ -114,23 +112,112 @@ _CHARGE_LENGTH = sum(note.length for note in CHARGE)
 """Seconds from the start of "Charge" to its silence."""
 
 
-class _Step(Enum):
-    FLOOR_CHIRP = "chirp on the floor"
-    AFTER_FLOOR_CHIRP = "after the chirp on the floor"
-    START = "start"
-    ARMING = "arming"
-    TAKING_OFF = "taking off"
-    HOVERING = "hovering"
-    LANDING = "landing"
-    LANDED = "landed"
-    AFTER_LANDED_CHIRP = "after the chirp after landing"
-    CHARGE = "playing Charge"
-    SILENCED = "silenced"
-    DONE = "done"
+@dataclass(frozen=True, slots=True)
+class _Start:
+    """Nothing asked for yet."""
 
 
-_IN_FLIGHT_STEPS = {_Step.TAKING_OFF, _Step.HOVERING, _Step.LANDING}
-"""The steps that chirp every `chirp_period`: from the take-off request until the drone status says not flying."""
+@dataclass(frozen=True, slots=True)
+class _FloorChirpWait:
+    """Chirped on the floor. Arms when the wait ends."""
+
+    ends_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class _Arming:
+    """Waiting for the drone status to show armed."""
+
+    deadline: float
+
+
+@dataclass(frozen=True, slots=True)
+class _TakingOff:
+    """Climbing to the take-off height."""
+
+    deadline: float
+    next_chirp_at: float | None
+    """None without chirps."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Hovering:
+    """At the take-off height. Lands when the hover ends."""
+
+    ends_at: float
+    next_chirp_at: float | None
+    """None without chirps."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Landing:
+    """Waiting for the drone status to say not flying."""
+
+    next_chirp_at: float | None
+    """None without chirps."""
+    has_failed: bool
+    """Whether the take-off ran out of time. The test then lands like any other, but ends failed."""
+
+
+@dataclass(frozen=True, slots=True)
+class _LandedChirpDelay:
+    """Landed. Chirps when the delay ends."""
+
+    ends_at: float
+    has_failed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _ChargeMelodyWait:
+    """Chirped after landing. Starts "Charge" when the wait ends."""
+
+    ends_at: float
+    has_failed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _PlayingCharge:
+    """Playing "Charge", then the silence."""
+
+    started_at: float
+    last_note_index: int | None
+    """The index of the latest note approved, None before the first."""
+    has_failed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _SilenceHold:
+    """Silenced. Done when the hold ends."""
+
+    ends_at: float
+    has_failed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _Done:
+    """Asks for nothing more."""
+
+    has_failed: bool
+    """By the hover test's own rules: a refused request or a time limit."""
+
+
+_InFlightState = _TakingOff | _Hovering | _Landing
+"""The states that chirp every `chirp_period`: from the take-off request until the drone status says not flying.
+Without the `type` keyword, so `isinstance` takes it."""
+
+type _HoverTestState = (
+    _Start
+    | _FloorChirpWait
+    | _Arming
+    | _InFlightState
+    | _LandedChirpDelay
+    | _ChargeMelodyWait
+    | _PlayingCharge
+    | _SilenceHold
+    | _Done
+)
+"""The hover test's behavior state (ADR-0122). Every time in it is a snapshot time. A transition replaces the whole
+object, so what a later state needs is handed on."""
 
 
 class HoverTest(Behavior):
@@ -140,18 +227,8 @@ class HoverTest(Behavior):
         """`tuning`: the run's, its take-off height and hover duration among them. `should_chirp`: chirp on the floor,
         in flight and after landing, then play "Charge" (ADR-0053)."""
         self._tuning = tuning
-        self._hover_duration = tuning.hover_duration
-        self._take_off_height = tuning.take_off_height
         self._should_chirp = should_chirp
-        self._step = _Step.FLOOR_CHIRP if should_chirp else _Step.START
-        self._step_started_at = 0.0
-        """The snapshot time the current step started."""
-        self._next_chirp_at = math.inf
-        """The snapshot time of the next chirp in flight."""
-        self._last_charge_note_index: int | None = None
-        """The index of the latest note approved."""
-        self._has_failed = False
-        """By its own rules: a refused request or a time limit."""
+        self._state: _HoverTestState = _Start()
 
     def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
         status = snapshot.drone_status
@@ -159,126 +236,154 @@ class HoverTest(Behavior):
         if status is None or position is None:
             raise RuntimeError("tick ran without a drone status or position: the safety pre-check should rule this out")
         now = snapshot.time
-        time_in_step = now - self._step_started_at
         height = position.value.z
-        match self._step:
-            case _Step.FLOOR_CHIRP:
-                if self._ask_or_fail(ask_safety_layer, Chirp(), now):
-                    logger.info("Hover test: chirp on the floor. Arming in %g s", self._tuning.floor_chirp_wait)
-                    self._start_step(_Step.AFTER_FLOOR_CHIRP, now)
-            case _Step.AFTER_FLOOR_CHIRP:
-                if time_in_step >= self._tuning.floor_chirp_wait:
-                    self._arm(ask_safety_layer, now)
-            case _Step.START:
-                self._arm(ask_safety_layer, now)
-            case _Step.ARMING:
+        tuning = self._tuning
+        match self._state:
+            case _Start():
+                if self._should_chirp:
+                    self._start_floor_chirp_wait(snapshot, ask_safety_layer)
+                else:
+                    self._start_arming(snapshot, ask_safety_layer)
+            case _FloorChirpWait() as wait:
+                if now >= wait.ends_at:
+                    self._start_arming(snapshot, ask_safety_layer)
+            case _Arming() as arming:
                 if status.value.is_armed:
-                    if self._ask_or_fail(ask_safety_layer, TakeOff(self._take_off_height), now):
-                        logger.info("Hover test: armed. Taking off to %.2f m", self._take_off_height)
-                        self._start_step(_Step.TAKING_OFF, now)
-                        self._next_chirp_at = now + self._tuning.chirp_period
-                elif time_in_step > self._tuning.arm_time_limit:
-                    self._fail(f"the drone didn't report armed within {self._tuning.arm_time_limit:g} s", now)
-            case _Step.TAKING_OFF:
-                if abs(height - self._take_off_height) <= self._tuning.height_tolerance:
-                    logger.info("Hover test: at %.2f m. Hovering for %g s", height, self._hover_duration)
-                    self._start_step(_Step.HOVERING, now)
-                elif time_in_step > self._tuning.take_off_time_limit:
-                    self._fail(
-                        f"not at {self._take_off_height:.2f} m after {self._tuning.take_off_time_limit:g} s "
-                        f"(at {height:.2f} m). Landing.",
-                        now,
+                    self._start_taking_off(snapshot, ask_safety_layer)
+                elif now > arming.deadline:
+                    self._fail(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
+            case _TakingOff() as taking_off:
+                if abs(height - tuning.take_off_height) <= tuning.height_tolerance:
+                    logger.info("Hover test: at %.2f m. Hovering for %g s", height, tuning.hover_duration)
+                    self._state = _Hovering(ends_at=now + tuning.hover_duration, next_chirp_at=taking_off.next_chirp_at)
+                elif now > taking_off.deadline:
+                    self._log_failure(
+                        f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                        f"(at {height:.2f} m). Landing."
                     )
-                    self._land(ask_safety_layer, now)
-            case _Step.HOVERING:
-                if time_in_step >= self._hover_duration:
-                    logger.info("Hover test: hovered %g s. Landing.", self._hover_duration)
-                    self._land(ask_safety_layer, now)
-            case _Step.LANDING:
+                    self._start_landing(ask_safety_layer, taking_off, has_failed=True)
+            case _Hovering() as hovering:
+                if now >= hovering.ends_at:
+                    logger.info("Hover test: hovered %g s. Landing.", tuning.hover_duration)
+                    self._start_landing(ask_safety_layer, hovering, has_failed=False)
+            case _Landing() as landing:
                 if not status.value.is_flying:
                     if self._should_chirp:
-                        logger.info("Hover test: landed. Chirping in %g s", self._tuning.landed_chirp_delay)
-                        self._start_step(_Step.LANDED, now)
+                        logger.info("Hover test: landed. Chirping in %g s", tuning.landed_chirp_delay)
+                        self._state = _LandedChirpDelay(
+                            ends_at=now + tuning.landed_chirp_delay, has_failed=landing.has_failed
+                        )
                     else:
                         logger.info("Hover test: landed. Done.")
-                        self._start_step(_Step.DONE, now)
-            case _Step.LANDED:
-                if time_in_step >= self._tuning.landed_chirp_delay and self._ask_or_fail(
-                    ask_safety_layer, Chirp(), now
-                ):
-                    logger.info('Hover test: chirp after landing. "Charge" in %g s', self._tuning.charge_melody_wait)
-                    self._start_step(_Step.AFTER_LANDED_CHIRP, now)
-            case _Step.AFTER_LANDED_CHIRP:
-                if time_in_step >= self._tuning.charge_melody_wait:
+                        self._state = _Done(has_failed=landing.has_failed)
+            case _LandedChirpDelay() as delay:
+                if now >= delay.ends_at:
+                    self._start_charge_melody_wait(snapshot, ask_safety_layer, delay)
+            case _ChargeMelodyWait() as wait:
+                if now >= wait.ends_at:
                     logger.info('Hover test: playing "Charge"')
-                    self._start_step(_Step.CHARGE, now)
-                    self._play_charge(ask_safety_layer, now, time_in_charge=0.0)
-            case _Step.CHARGE:
-                self._play_charge(ask_safety_layer, now, time_in_step)
-            case _Step.SILENCED:
-                if time_in_step >= self._tuning.silence_hold:
+                    playing = _PlayingCharge(started_at=now, last_note_index=None, has_failed=wait.has_failed)
+                    self._state = playing
+                    self._play_charge(snapshot, ask_safety_layer, playing)
+            case _PlayingCharge() as playing:
+                self._play_charge(snapshot, ask_safety_layer, playing)
+            case _SilenceHold() as hold:
+                if now >= hold.ends_at:
                     logger.info("Hover test: done.")
-                    self._start_step(_Step.DONE, now)
-            case _Step.DONE:
+                    self._state = _Done(has_failed=hold.has_failed)
+            case _Done():
                 pass
-        if self._should_chirp and self._step in _IN_FLIGHT_STEPS and now >= self._next_chirp_at:
-            self._chirp_in_flight(ask_safety_layer, now)
-        if self._step is not _Step.DONE:
+        # After the match, so a chirp due on the tick that changes the state goes out on that tick.
+        if isinstance(self._state, _InFlightState):
+            self._chirp_if_due(snapshot, ask_safety_layer, self._state)
+        if not isinstance(self._state, _Done):
             return BehaviorStatus.RUNNING
-        return BehaviorStatus.FAILED if self._has_failed else BehaviorStatus.SUCCEEDED
+        return BehaviorStatus.FAILED if self._state.has_failed else BehaviorStatus.SUCCEEDED
 
-    def _arm(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
-        if self._ask_or_fail(ask_safety_layer, Arm(), now):
+    def _start_floor_chirp_wait(
+        self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]
+    ) -> None:
+        if self._ask_or_fail(ask_safety_layer, Chirp()):
+            logger.info("Hover test: chirp on the floor. Arming in %g s", self._tuning.floor_chirp_wait)
+            self._state = _FloorChirpWait(ends_at=snapshot.time + self._tuning.floor_chirp_wait)
+
+    def _start_arming(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
+        if self._ask_or_fail(ask_safety_layer, Arm()):
             logger.info("Hover test: arming")
-            self._start_step(_Step.ARMING, now)
+            self._state = _Arming(deadline=snapshot.time + self._tuning.arm_time_limit)
 
-    def _land(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
-        if self._ask_or_fail(ask_safety_layer, Land(), now):
-            self._start_step(_Step.LANDING, now)
+    def _start_taking_off(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
+        if self._ask_or_fail(ask_safety_layer, TakeOff(self._tuning.take_off_height)):
+            logger.info("Hover test: armed. Taking off to %.2f m", self._tuning.take_off_height)
+            self._state = _TakingOff(
+                deadline=snapshot.time + self._tuning.take_off_time_limit,
+                next_chirp_at=snapshot.time + self._tuning.chirp_period if self._should_chirp else None,
+            )
 
-    def _chirp_in_flight(self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float) -> None:
-        if self._ask_or_fail(ask_safety_layer, Chirp(), now):
+    def _start_landing(
+        self,
+        ask_safety_layer: Callable[[CommandRequest], Verdict],
+        flying: _TakingOff | _Hovering,
+        *,
+        has_failed: bool,
+    ) -> None:
+        if self._ask_or_fail(ask_safety_layer, Land()):
+            self._state = _Landing(next_chirp_at=flying.next_chirp_at, has_failed=has_failed)
+
+    def _start_charge_melody_wait(
+        self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict], delay: _LandedChirpDelay
+    ) -> None:
+        if self._ask_or_fail(ask_safety_layer, Chirp()):
+            logger.info('Hover test: chirp after landing. "Charge" in %g s', self._tuning.charge_melody_wait)
+            self._state = _ChargeMelodyWait(
+                ends_at=snapshot.time + self._tuning.charge_melody_wait, has_failed=delay.has_failed
+            )
+
+    def _chirp_if_due(
+        self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict], in_flight: _InFlightState
+    ) -> None:
+        due_at = in_flight.next_chirp_at
+        if due_at is None or snapshot.time < due_at:
+            return
+        if self._ask_or_fail(ask_safety_layer, Chirp()):
             # The next chirp is due one chirp period after the last one was, unless a long gap between ticks has
             # already passed that time.
-            self._next_chirp_at += self._tuning.chirp_period
-            if self._next_chirp_at <= now:
-                self._next_chirp_at = now + self._tuning.chirp_period
+            next_chirp_at = due_at + self._tuning.chirp_period
+            if next_chirp_at <= snapshot.time:
+                next_chirp_at = snapshot.time + self._tuning.chirp_period
+            self._state = replace(in_flight, next_chirp_at=next_chirp_at)
 
     def _play_charge(
-        self, ask_safety_layer: Callable[[CommandRequest], Verdict], now: float, time_in_charge: float
+        self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict], playing: _PlayingCharge
     ) -> None:
         """Request the silence once the last note has ended; before that, the note due now, unless it's the latest one
         approved.
 
         A note whose whole length falls between two ticks is skipped, so the rest stay on time.
         """
+        time_in_charge = snapshot.time - playing.started_at
         if time_in_charge >= _CHARGE_LENGTH:
-            if self._ask_or_fail(ask_safety_layer, Silence(), now):
-                self._start_step(_Step.SILENCED, now)
+            if self._ask_or_fail(ask_safety_layer, Silence()):
+                self._state = _SilenceHold(
+                    ends_at=snapshot.time + self._tuning.silence_hold, has_failed=playing.has_failed
+                )
             return
         note_due = bisect_right(_CHARGE_NOTE_STARTS, time_in_charge) - 1
-        if note_due != self._last_charge_note_index and self._ask_or_fail(
-            ask_safety_layer, _CHARGE_TONES[note_due], now
-        ):
-            self._last_charge_note_index = note_due
+        if note_due != playing.last_note_index and self._ask_or_fail(ask_safety_layer, _CHARGE_TONES[note_due]):
+            self._state = replace(playing, last_note_index=note_due)
 
     def _ask_or_fail(
-        self,
-        ask_safety_layer: Callable[[CommandRequest], Verdict],
-        command_request: CommandRequest,
-        now: float,
+        self, ask_safety_layer: Callable[[CommandRequest], Verdict], command_request: CommandRequest
     ) -> bool:
         """Make a command request; returns whether it was approved. A refused one ends the hover test."""
         verdict = ask_safety_layer(command_request)
         if not verdict.is_approved:
-            self._fail(f"{command_request} was refused: {verdict.message}", now)
+            self._fail(f"{command_request} was refused: {verdict.message}")
         return verdict.is_approved
 
-    def _fail(self, message: str, now: float) -> None:
-        logger.error("Hover test failed: %s", message)
-        self._has_failed = True
-        self._start_step(_Step.DONE, now)
+    def _fail(self, message: str) -> None:
+        self._log_failure(message)
+        self._state = _Done(has_failed=True)
 
-    def _start_step(self, step: _Step, now: float) -> None:
-        self._step = step
-        self._step_started_at = now
+    def _log_failure(self, message: str) -> None:
+        logger.error("Hover test failed: %s", message)
