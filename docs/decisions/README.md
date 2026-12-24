@@ -1,6 +1,11 @@
 # Architecture decisions
 
-Every architecture decision in this project, one line each. Each record
+**Closed on 2026-12-24.** No new records are written:
+[`ARCHITECTURE.md`](../../ARCHITECTURE.md) is the truth about the design, and a
+later decision is in the message of the commit that built it. These stay as
+history.
+
+Every architecture decision up to then, one line each. Each record
 explains the context, the options considered and why this one was chosen.
 
 **Origin** says where the decision came from. I make every decision; the

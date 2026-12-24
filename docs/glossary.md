@@ -97,7 +97,7 @@ only an example: "For example, about 43,300 for this drone".
 | **Emergency stop** (e-stop) | Immediately cut all motors. The drone falls. |
 | **Supervisor** | Firmware subsystem tracking safety state (armed, flying, tumbled, crashed). |
 | **Failsafe** | The safety layer's automatic response to a failure that makes flying unsafe: hover, land or stop, depending on how serious it is ([ADR-0020](decisions/0020-failures-degrade-gracefully.md)). |
-| **Failure mode** | One way something can go wrong. A safety-related ADR has a *Failure modes* section ([template](decisions/0000-template.md)) asking four things: what happens if each input is missing, stale or wrong; whether a backup fails together with what it backs up; what must never happen; and what must always happen in the end. |
+| **Failure mode** | One way something can go wrong. The build plan of a safety-related decision has a *Failure modes* section asking four things: what happens if each input is missing, stale or wrong; whether a backup fails together with what it backs up; what must never happen; and what must always happen in the end. |
 
 ## Architecture
 
@@ -226,7 +226,7 @@ only an example: "For example, about 43,300 for this drone".
 
 | Term | Definition |
 |---|---|
-| **Fitness function** | A test that enforces a structural rule from an ADR, such as "only the Crazyflie adapter imports cflib". It reads the code, for example its imports, instead of running it, and fails continuous integration when the rule is broken. Fitness functions live in `tests/architecture/`. |
+| **Fitness function** | A test that enforces a structural rule, such as "only the Crazyflie adapter imports cflib". It reads the code, for example its imports, instead of running it, and fails continuous integration when the rule is broken. Fitness functions live in `tests/architecture/`. |
 | **Import scanner** | The fitness functions' reader of a source file's import statements, without running it: the modules each `import` and `from` names, relative imports resolved ([ADR-0002](decisions/0002-behavior-depends-only-on-drone-interface.md)). |
 | **Import follower** | The fitness functions' reader that follows a file's imports through `src/`, file by file, to every file importing it may run, imports inside functions and for type checking only included. It shows whether take-off and landing reaches cflib through another module ([ADR-0093](decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md)). |
 | **Comment scanner** | The fitness functions' reader of a source file's comments: it finds each `# pyright:` or `# type: ignore` comment, the comments that can change what pyright checks ([ADR-0093](decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md)). |
@@ -262,25 +262,22 @@ only an example: "For example, about 43,300 for this drone".
 | Term | Definition |
 |---|---|
 | **First flight** | The project's first milestone: everything up to the drone's first hover through the project's own code (the Hover field test). Code "minimal for First flight" does only what that hover needs. |
-| **Airworthy** | The project's second milestone: the refactor toward ARCHITECTURE.md's target, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
+| **Airworthy** | The project's second milestone: the refactor, the review and docs process, and a project tour. Reached when the First flight suite passes on the refactored code and the tour's overview and first chapter are published. |
 | **Fetch** | The project's third milestone, an interactive behavior with no spatial analysis or point clouds yet. The drone picks a location from a square grid of possible landing points, the player picks it up, fanfare plays, the player puts it back down at the launch point, and the operator presses the launch button. It repeats until the battery runs out. |
 
 ## Review and records
 
-How the project tracks Claude's mistakes and the checks they lead to ([mistakes log](claude-mistakes.md), [review checklist](../REVIEW.md)).
+How the project keeps its facts and runs its reviews ([review checklist](../REVIEW.md)).
 
 | Term | Definition |
 |---|---|
-| **Mistake ID** | `M-001` onward: the label of an entry in the mistakes log. A script numbers entries oldest first, across both sections, and an ID never changes once given. |
-| **Question ID** | `Q-01` onward: the label of a question in the review checklist. Each question ends with the mistake IDs it came from. |
-| **Pattern** | How a mistake went wrong, from a short fixed list in the mistakes log (for example *records-ahead-of-code*). Kind says what sort of work went wrong; pattern says how. |
-| **Guard** | What stops a mistake from happening again: a question ID, a test or fitness function (by its path), a working rule, or "none yet". |
-| **Working rule** | A one-line rule in `CLAUDE.md`'s "Working rules from the mistakes log", for a mistake no code review can catch. A mistake's guard names it by number, as `working rule 3`. |
-| **Fact** | Something the project relies on being true, held in one place. A fact of the project's own (a value, an order of steps, a rule) has one owner, such as a constant, the code that does it, an ADR or the glossary; other places point to the owner instead of copying it, so a change is made once. A fact about outside code or hardware (cflib, the firmware, Python, Windows) is checked in its source and kept in the facts register, so it isn't looked up again or guessed. |
+| **Mistake ID** | `M-001` onward: the label of an entry in the [mistakes log](claude-mistakes.md), closed on 2026-12-24. Some skills cite one as a step's reason. |
+| **Guard** | What stops a mistake from happening again: a test or fitness function, a review question or a working rule. Added only when the architect asks. |
+| **Working rule** | A one-line rule in `CLAUDE.md`'s "Working rules", for a mistake no code review can catch. |
+| **Fact** | Something the project relies on being true, held in one place. A fact of the project's own (a value, an order of steps, a rule) has one owner, such as a constant, the code that does it, `ARCHITECTURE.md` or the glossary; other places point to the owner instead of copying it, so a change is made once. A fact about outside code or hardware (cflib, the firmware, Python, Windows) is checked in its source and kept in the facts register, so it isn't looked up again or guessed. |
 | **Facts register** | [`docs/verified-facts.md`](verified-facts.md): each fact about cflib, the firmware, Python or Windows that the project relies on, with its source file and lines, the version, the date checked, and what relies on it. A fact not in it is checked before it's said or written, then added. |
 | **Work dependency** | A `#N` that cites a backlog row from text saying what is still to do, so the row must still exist: in the backlog's "Needed by" column, the next-up brief except "Done last", the ADR index's Built column, the glossary, `ARCHITECTURE.md`, or a `TODO:` comment in `src/`, `tests/` or `tools/` ([ADR-0091](decisions/0091-a-test-fails-when-a-live-doc-cites-a-removed-backlog-row.md)). A `#N` in history, such as the work log, isn't one. |
-| **Escalation ladder** | How we decide whether a repeated mistake is worth adding a test for. If Claude makes the same mistake again, and a simple test could reliably catch it, Claude suggests adding one. If not, the mistake's guard is marked "accepted", which means we live with it and don't bring it up again. |
-| **Review tier** | Which review Claude runs on a path's changes: tier 1 `/project-review` with the fresh-context read, tier 2 `/project-review` at high, tier 3 the path map's questions. The review checklist lists the paths in each tier. |
+| **Review tier** | Which review Claude runs on a path's changes: tier 1 `/project-review` with the fresh-context read, tier 2 `/project-review` at high, tier 3 the 12 questions, or `/project-review` at high for a test fake. The review checklist lists the paths in each tier. |
 | **Review packet** | What Claude hands over for a code review: the reading order of the source files, what changed in each and why, new log messages, new test names, and explain-back questions. `/review-packet` writes it to `drafts/` and posts the findings as comments on the review's pull request. |
 | **Explain-back question** | A question that asks the user to explain a change or a decision in their own words, so they can defend it: in a review packet, and at the end of `/decide`. |
 
