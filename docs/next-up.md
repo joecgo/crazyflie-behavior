@@ -9,15 +9,20 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-23 (Pacific)
-- **Last commit:** the work log and this page, on `main`. Just before: `a6750c8`,
-  a verdict's text is its message, not its reason.
+- **Last commit:** the records (review queue, review log, work log and this page),
+  on `main`. Just before: `cd3a323`, docstrings the project review found wrong or
+  hard to read.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **"Reason, rule, or message"** (2026-12-23, `a6750c8`), from reviewing pull
-  request #84: a new coding-style rule, and `Verdict.reason` is now
+- **Pull request #84 reviewed by Joe** and closed (2026-12-23). His eight comments
+  and the project review of the changes led to `8ad543a` to `cd3a323`:
+  `is_usable` is now `is_value_usable`, and every rule's docstring says what it
+  returns. No rule changed.
+- **"Reason, rule, or message"** (2026-12-23, `a6750c8`), from the same review:
+  a new coding-style rule, and `Verdict.reason` is now
   `Verdict.message`. The recording keeps the key `reason` until #30's format
   version renames it (ADR-0131 amended; TODOs in `encoding.py` and
   `test_encoding.py`).
@@ -55,11 +60,13 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-Joe's review of #212's build: pull request #84, with the packet in
-`drafts/review-packets/2026-12-22.md`. The code is on `main`, so the pull request
-is only for reading. Close it when the review is done, then add the review to
-`REVIEW.md`'s log. The changes from reviewing it (`a6750c8` on) then go in a
-pull request of their own for Joe to read. The build's flights are in item 1.
+Joe's review of everything since pull request #84 (after `8cf2307`), in a pull
+request of its own, with the packet in `drafts/review-packets/2026-12-23.md`. The
+code is on `main`, so the pull request is only for reading. Close it when the
+review is done, then add the review to `REVIEW.md`'s log.
+
+Pull request #85 (#209: the hover test and failsafe test, one frozen object per
+state) is open. Joe hasn't reviewed it yet.
 
 ## Next three
 
@@ -82,8 +89,9 @@ pull request of their own for Joe to read. The build's flights are in item 1.
 constants that `log_file_check.py` imports, and the landing is a `Landing`
 enum, not a sentence. Joe decided (2026-12-23) that `read_hover_balance`
 returns None when the log never shows the hover ending, with a test: a hover
-log cut short by a stop request says "wait: can't check the hover". Finding 8
-is done (uncommitted). Small: Sonnet, medium.
+log cut short by a stop request says "wait: can't check the hover". A TODO in
+`_require_touchdown_confirmed` marks where the enum goes. Finding 8 is done
+(`a6750c8`). Small: Sonnet, medium.
 
 ## Then, in order
 
@@ -121,6 +129,8 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 ## Last reviewed
 
 `0657caf`, pull request #54 and pull request #55, approved and closed
-2026-12-14. The next code review covers everything after it.
+2026-12-14. The next code review covers everything after it. Since then, pull
+request #74, pull request #82, pull request #83 and pull request #84 were
+reviewed one at a time (`REVIEW.md`'s log).
 
 Review queue: see `docs/review-queue.md`.

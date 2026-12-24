@@ -40,6 +40,7 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 - 2026-12-17, pull request #73 (`a1f3ce8..8b37e85`, docs only: ADR-0121, the glossary, the backlog, the ADR index, ADR-0087 and ADR-0034's status lines, ARCHITECTURE.md, next-up). Run inline by its steps, level low (no code changed), no `/code-review` subagents; four findings.
 - 2026-12-17, pull request #76 (`6294e83`): `docs/choosing-what-to-test.md`, `docs/coding-style.md`, `CLAUDE.md`, `README.md`. Run inline by its steps, level low (docs only), no `/code-review` subagents; six findings, one of them wrong.
 - 2026-12-18, uncommitted on pull request #73's branch after `4330b5f`: ADR-0121's build (`take_off_and_landing_events.py`, `drone/crazyflie/take_off_and_landing.py`, `drone/crazyflie/adapter.py`, `drone/interface.py`, `drone/mock_adapter.py`, `loop/tick_step.py`, `recording/`, `programs/bench.py`, `programs/faults/fault_drone.py`, `tools/convert_recordings_v2_to_v3.py`, their tests, ARCHITECTURE.md, the glossary and the decision docs). Level high, `fresh`; nine findings.
+- 2026-12-23, `a6750c8` and the changes from pull request #84's comments (`8ad543a` to `cd3a323`, uncommitted then), code and tests: `safety/`, `snapshot.py`, `drone/crazyflie/bad_flow_zone.py`, `drone/crazyflie/touchdown.py`, `recording/encoding.py`, `programs/log_file_check.py`, the three behaviors that read a verdict, and their tests. Level high, `fresh`; twelve findings, no bug from these changes. Not covered: the docs (ADR-0131 to ADR-0133 among them), and the wording fixed after it.
 
 ## Findings
 
@@ -66,6 +67,18 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-18, `tools/convert_recordings_v2_to_v3.py:60`: read the file with `read_text`, against CLAUDE.md rule 11. Fixed: bytes, decoded.
 - 2026-12-18, `docs/glossary.md:230` and `:232`: the *Recording event* and *Take-off and landing event* rows still say the events aren't recorded or built yet (backlog #206), now that they are (Q-39). Fixed (Joe, 2026-12-18): both rows drop the words; backlog #206 removed.
 - 2026-12-18, `tests/architecture/`: no fitness test that `take_off_and_landing_events.py` imports nothing from the project, as the log helpers' fitness test does for its module. Fixed (Joe, 2026-12-18): that test is parametrized over both modules; bug-planted. Later widened to all seven modules that `ARCHITECTURE.md` says import nothing, and that row marked **[fitness]** (Joe, 2026-12-18); each new case bug-planted.
+- 2026-12-23, `src/crazyflie_behavior/programs/log_file_check.py:86`: the log of a hover cut short by a stop request has its landing averaged in, so a hover thrust over the limit can say "go on" (run on a made-up log). Older than this change. Open: Joe decided the fix (2026-12-23), and it waits for pull request #85.
+- 2026-12-23, `src/crazyflie_behavior/drone/crazyflie/touchdown.py:4`: the docstring said the motors stop only once touchdown is confirmed, but the final descent's time limit stops them too. Older than this change. Fixed in `cd3a323`.
+- 2026-12-23, `src/crazyflie_behavior/safety/rules.py:89`: Claude's rewording of the comment on missing values was wrong: with the height missing, the flow rule can return a message too (ADR-0064). Fixed before the commit, `0ed2f07`.
+- 2026-12-23, `src/crazyflie_behavior/programs/log_file_check.py:167`: the landing rule compares a message's text, against the coding style's new "Reason, rule, or message". Older than that rule. Open: a TODO there; the landing becomes an enum once pull request #85 is merged.
+- 2026-12-23, `src/crazyflie_behavior/recording/encoding.py:49`: "free to change" read as if a flight end reason's recorded name could change; only the enum's sentence can. Fixed in `cd3a323`.
+- 2026-12-23, `src/crazyflie_behavior/safety/rules.py:157`: nothing said that an out-of-range or invalid down range passes its rule. Fixed in `0ed2f07`.
+- 2026-12-23, `src/crazyflie_behavior/safety/requests.py:114`: "Nothing is clamped yet" was a to-do without a TODO. Fixed in `0ed2f07`.
+- 2026-12-23, older wording that was hard to follow, in 8 places: `src/crazyflie_behavior/snapshot.py:165`, `src/crazyflie_behavior/safety/rules.py:56` and `:280`, `src/crazyflie_behavior/drone/crazyflie/touchdown.py:46`, `src/crazyflie_behavior/recording/encoding.py:106`, `src/crazyflie_behavior/programs/log_file_check.py:9`, `:34` and `:61`. Fixed in `d706759`, `0ed2f07` and `cd3a323`.
+- 2026-12-23, `src/crazyflie_behavior/safety/rules.py:396`: `get_safety_pre_check_failures` and `SafetyEvents.pre_check_failures` hold messages but aren't named for them. Left until backlog #30, which makes each failure a rule name with its message (ADR-0131). Joe's call.
+- 2026-12-23, `docs/glossary.md:183`: *Safety rule* reads as if each rule already has a name in the code, but the names come with backlog #30. Open: the new wording needs Joe's OK.
+- 2026-12-23, `docs/decisions/0130-the-safety-rules-live-in-a-module-that-only-decides-and-the-safety-layer-acts-on-their-answers.md:67`: its last line pointed at the *Rule list* sentence that Joe took out of the glossary. Fixed in `0ed2f07`.
+- 2026-12-23, `docs/review-queue.md:130`: E70's code still had the key `reason`, which ADR-0131 now calls `message`. Fixed.
 
 ## Explain-backs
 
@@ -114,10 +127,10 @@ under the same number. I can answer by number in any work session.
 - E70, ADR-0131's rule names, 2026-12-22: a recording will hold each broken safety rule like this:
 
   ```json
-  {"rule": "low_battery", "reason": "battery at 3.00 V (land below 3.20 V)"}
+  {"rule": "low_battery", "message": "battery at 3.00 V (land below 3.20 V)"}
   ```
 
-  (1) A replay test checks that a recorded flight was ended by the low battery. Why should it compare `rule`, not `reason`? (2) Next month you add a rule named `too_far_away`, and the format version stays the same. The reader keeps `rule` as plain text. If it accepted only the names it knows, what would happen when last month's code reads a new recording?
+  (1) A replay test checks that a recorded flight was ended by the low battery. Why should it compare `rule`, not `message`? (2) Next month you add a rule named `too_far_away`, and the format version stays the same. The reader keeps `rule` as plain text. If it accepted only the names it knows, what would happen when last month's code reads a new recording?
 
 - E71, ADR-0132's flight state, 2026-12-22: the tick step will keep the flight state, which says whether a flight has started. A first version of its update is:
 
@@ -128,4 +141,13 @@ under the same number. I can answer by number in any work session.
 
   The program's exit then lands a drone that has started a flight, and only closes the link for one that hasn't. Closing it sends a zero-thrust setpoint. (1) What does the flight state say after this tick, and what happens to the drone at the exit? (2) What has to change in the code above?
 
-The next one is E72.
+- E72, ADR-0133's fields, 2026-12-23: a behavior will return its whole decision at once, with one field per command slot. The rejected design held a tuple of requests, where a later movement request replaces an earlier one with a warning:
+
+  ```python
+  Decision(status=..., next_state=..., movement=Hover(), buzzer=Chirp())     # chosen
+  Decision(status=..., next_state=..., requests=(Hover(), Chirp(), Land()))  # rejected: Land() replaces Hover()
+  ```
+
+  (1) A bug asks for both `Hover()` and `Land()` in one tick. With each design, what catches it, and when? (2) A behavior ends while the drone is in flight, and its decision on that tick has `movement=MoveTo(...)`. What does the drone do, and what in the recording shows both?
+
+The next one is E73.
