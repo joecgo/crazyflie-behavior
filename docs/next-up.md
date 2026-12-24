@@ -9,88 +9,51 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-24 (Pacific)
-- **Last commit:** the records of pull request #85 and pull request #86, on
-  `main`. The last code commit is pull request #85's merge, `21ce201`.
-- **Uncommitted:** #215's build, under way, and the edits closing the ADR index and
-  the mistakes log.
+- **Last commit:** `6243c80`, the flight state's build, then this page's own
+  commit, both on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#30's open questions decided** (Joe, 2026-12-24), not built: the rules' names,
-  a refusal that gives every broken rule, and the version 3 recordings converted
-  once, probably with #218. The plan is `docs/decision-backlog/030.md`.
-- **Pull request #85 merged** into `main` (`21ce201`, 2026-12-24, approved by
-  Joe): the hover test and failsafe test keep one frozen object per state
-  (ADR-0122, #209). Not flown yet. Joe's answers to its questions: the hover
-  test's landing gets no time limit, the proposed test isn't added, and the
-  *Failsafe test* glossary row is fixed.
-- **Pull request #86 reviewed by Joe** and closed (2026-12-24). His comments led
-  to `5d98828` to `3452c83`: `pre_check_has_failed` is now
-  `has_pre_check_failed`, the log file check's docstring is shorter, and the
-  cut-short hover (M-454) has a TODO in `read_hover_balance`.
-- **Pull request #84 reviewed by Joe** and closed (2026-12-23). His eight comments
-  and the project review of the changes led to `8ad543a` to `cd3a323`:
-  `is_usable` is now `is_value_usable`, and every rule's docstring says what it
-  returns. No rule changed.
-- **"Reason, rule, or message"** (2026-12-23, `a6750c8`), from the same review:
-  a new coding-style rule, and `Verdict.reason` is now
-  `Verdict.message`. The recording keeps the key `reason` until #30's format
-  version renames it (ADR-0131 amended; TODOs in `encoding.py` and
-  `test_encoding.py`).
-- **ADR-0124 and ADR-0130 built and reviewed** (2026-12-22, #212), not flown:
-  the safety rules are lists of small functions in `safety/rules.py`, which only
-  decides, and the safety layer acts on their answers. No verdict changed.
-- **ADR-0132 and ADR-0133** decided (2026-12-22), not built. Behaviors and the
-  safety rules decide from one tick context: the snapshot, the flight state
-  beside it, and the limits. A decision has one field per command slot, so
-  replaced requests go. They settle what #218 left open, and change what #215 and
-  #216 build.
-- **ADR-0131** decided (2026-12-22), not built: a recording names each broken
-  safety rule beside its reason, and the failsafe program passes only on the low
-  battery. Built with #30.
-- **ADR-0129** decided (2026-12-22), not built: a tick logger writes a tick's
-  messages just before the send, and refusals once per streak. Built with #218.
-- **The version 2 recordings are converted to version 3** (2026-12-21,
-  ADR-0121): all 39, from 2026-12-11 to 2026-12-15, mock runs included. Only
-  the first recording, of 2026-11-26, stays at version 1.
-- **Pull request #83** merged into `main` (2026-12-21, approved by Joe):
-  ADR-0125 and ADR-0128, decisions only, neither built.
-- **Pull request #82** reviewed by Joe and closed (2026-12-21). ADR-0124's
-  decision and the reworded Q-62 are on `main` (`68482ac`).
-- **Pull request #81** merged into `main` (`426ff0e`, 2026-12-21, approved by
-  Joe): one assignment per line in 16 places.
-- **ADR-0126** (2026-12-20, on `main`): the firmware's velocity cap,
-  0.5 m/s on each axis, is written at connect and limits a move's speed.
-  ADR-0123's curve math, its tests and the acceleration limit are removed.
-  Not flown yet.
-- **The pause at the hand-over: Joe chose to wait** (2026-12-21) until #215
-  and #216 are built. He wants the landing changed too: quickly through the
-  bad-flow zone, with no setpoint mode change on the way in. That reopens
-  ADR-0073. The options are in `docs/decision-backlog/217.md`.
-- **ADR-0125 decided** (2026-12-19), not built.
+- **The flight state is built** (#215, `6243c80`: ADR-0125's steps 1 and 2), not
+  flown. What our code remembers about the flight is one frozen value beside the
+  snapshot, the safety rules decide from a tick context, and the climb and the
+  descent are pure functions. The commit message lists the four things the drone
+  does differently.
+- **Its project review** (2026-12-24, high, with a fresh-context read) has twenty
+  findings, all on pull request #90, fixed as recommended (Joe). Two are kept as
+  they are: one false high down range reading lengthens the final descent's time
+  limit, and an emergency stop isn't safe from another thread.
+- **#30 planned** (Joe, 2026-12-24), not built: `docs/decision-backlog/030.md`.
+- **Pull requests #85 and #86 reviewed** (2026-12-24). #85 is merged: the hover
+  test and failsafe test keep one frozen object per state, not flown.
 
 ## In progress
 
-Nothing.
+- **Joe's code review of pull request #90**, the flight state. Its packet is
+  `drafts/review-packets/2026-12-24.md` (not in the repository).
+- **Three texts wait for Joe's OK:** two glossary rows and one line of
+  `ARCHITECTURE.md`, at the end of `drafts/215-review-findings.md` (not in the
+  repository).
+- **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
+  README.md, lines 23-27, and the footers of the tour's pages.
 
 ## Next three
 
-1. The next field-test session (`/field-session`), the first on the new safety
-   rules, so Failsafe low and Failsafe high come first (#212). Then the velocity
-   cap's first flight: look at the speed on a take-off to 1 m and its landing.
-   The pause at about 0.28 m will still be there (#217 waits). Opus, high for
-   `/debrief`.
-2. #215: build ADR-0125's steps 1 and 2 as ADR-0132 changed them: the flight
-   state goes beside the snapshot, in a tick context that every safety rule
-   takes. Then `/project-review`. Failsafe low and high are flown after it, in
-   item 1's session if #215 comes first (ADR-0125). Opus, Extra.
+1. Joe's comments on pull request #90, once there are any: answer each one there
+   and fix on `main`. Then close it and add its row to `REVIEW.md`'s log. With no
+   comments, close it when Joe says so, or start with 2. Opus, high.
+2. The next field-test session (`/field-session`), the first on the new safety
+   rules and the flight state, so Failsafe low and Failsafe high come first
+   (#212). Then the velocity cap's first flight: look at the speed on a take-off
+   to 1 m and its landing. The pause at about 0.28 m will still be there (#217
+   waits). Opus, high for `/debrief`.
 3. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
    rename riding along. Read `docs/decision-backlog/030.md` first: it's the plan,
-   with one small question to settle. Then `/project-review`, and
-   Failsafe low and high flown. Opus, Extra.
+   with nothing left to settle. Then `/project-review`, and Failsafe low and high
+   flown. Opus, Extra.
 
-**Ready now that pull request #85 is merged:** finding 1 of PR 84's simplicity review
+**Small, ready any time** (Sonnet, medium): finding 1 of pull request #84's simplicity review
 (`drafts/2026-12-23-pr84-simplicity-review.md`, not in the repository).
 `hover_test.py` owns the "hovered" and "touchdown confirmed" texts as
 constants that `log_file_check.py` imports, and the landing is a `Landing`
@@ -98,8 +61,8 @@ enum, not a sentence. Joe decided (2026-12-23) that `read_hover_balance`
 returns None when the log never shows the hover ending, with a test: a hover
 log cut short by a stop request says "wait: can't check the hover" (M-454, whose
 guard becomes that test). A TODO in
-`_require_touchdown_confirmed` marks where the enum goes. Finding 8 is done
-(`a6750c8`). Small: Sonnet, medium.
+`_require_touchdown_confirmed` marks where the enum goes. Small too: the older
+wording listed in pull request #90's review summary.
 
 ## Then, in order
 
@@ -140,4 +103,5 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 request #74, pull request #82, pull request #83, pull request #84, pull
 request #85 and pull request #86 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: see `docs/review-queue.md`.
+Review queue: empty. What was in it is on pull request #90, and E73 and E74 are
+in its packet.
