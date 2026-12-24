@@ -14,6 +14,8 @@ How the parts fit together, and the rules every change keeps.
 5. **Functional core, imperative shell.** Decisions are pure functions on
    frozen data. Only the outer layer sends, logs or keeps state.
 6. **Log every failure.** Keep flying when it's safe, land when it isn't.
+7. **Every flight can be replayed.** A run records what the drone knew, what was
+   asked and what safety decided, so any decision can be checked afterwards.
 
 Adding or changing a pillar is rare, and always the architect's call.
 
