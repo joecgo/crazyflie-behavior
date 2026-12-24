@@ -2,9 +2,9 @@
 
 Open architecture questions, grouped by when they need deciding, in number
 order within each section. The order to work through them, once decided, is
-in [`next-up.md`](next-up.md). When one is decided it becomes an ADR in [`decisions/`](decisions/) and is removed
-from this list. The ADRs keep their follow-up notes as history; this file is
-the live list. A row keeps its question in a line or two; a long history
+in [`next-up.md`](next-up.md). When one is decided, its plan goes in its notes
+file, and the row stays until it's built (`/decide`). This file is the live
+list. A row keeps its question in a line or two; a long history
 moves to a notes file in [`decision-backlog/`](decision-backlog/).
 
 "Needed by" is one of five values, with the row's own trigger after a colon
