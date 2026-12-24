@@ -1,25 +1,14 @@
-"""The log file check: reads a flight's log file and prints one line saying whether to go on. Never connects.
+"""The log file check: reads a finished flight's log file and says whether it's OK to fly again.
 
-For Airworthy 1, so nobody reads a log by hand during a session. It reads the
-newest hover, failsafe or rescue landing log file in logs/, or the one given:
+It only reads the file, so the drone can be off. With no file named, it reads
+the newest flight's:
 
     .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check
-    .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check logs\\2026-12-15_10-02-11_hover.log
+    .venv\\Scripts\\python -m crazyflie_behavior.programs.log_file_check logs\\<log file>
 
-The line ends in "go on", or in "wait" and why. A hover's log is decided by the
-hover alone. It says "wait" if the hover thrust is over 44,500 (First flight 6's
-proposed limit, set by Joe on 2026-12-14), or if M1 and M3 are more than 10%
-apart: fix the motors before flying. More than 8% apart only adds a warning (both
-set by Joe on 2026-12-15, after Airworthy 1). Every other flight's log is decided
-by how it landed. It says "go on" if touchdown was confirmed, and "wait" if the
-final descent's time limit ran out or the log has no landing (a kill). A hover's
-line shows its landing too, but that doesn't decide. Exit code 0 means go on, 1
-wait, 2 no log file to read.
-
-The diagnostic block logs motor outputs, which the firmware has adjusted for the
-battery voltage. The thrust command is each output with that adjustment undone,
-averaged over the four motors; M1 and M3 are compared the same way. See the
-facts register for the firmware's formula and its constants.
+It prints one line in the terminal: what it found, then "go on" (OK to fly
+again) or "wait" and the reason. The exit code is 0 for "go on", 1 for "wait"
+and 2 if there was no log file to read.
 """
 
 import argparse
@@ -101,6 +90,8 @@ def read_hover_balance(lines: Sequence[str]) -> HoverBalance | None:
                 continue
             thrusts.append(sum(commands) / len(commands))
             m1_over_m3.append((commands[0] / commands[2] - 1) * 100)
+    # TODO: a hover cut short by a stop request never logs its end, so its landing is averaged in too. Once pull request
+    # #85 is merged, return None when the log doesn't show the hover's end.
     if not thrusts:
         return None
     return HoverBalance(sum(thrusts) / len(thrusts), sum(m1_over_m3) / len(m1_over_m3), len(thrusts))
