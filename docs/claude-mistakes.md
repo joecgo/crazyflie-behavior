@@ -81,14 +81,14 @@ entries go at the top of their section without an ID.
 <!-- generated: kinds -->
 | Kind | I pointed it out | Claude caught it later |
 |---|---|---|
-| design | 10 | 35 |
+| design | 10 | 36 |
 | safety design | 5 | 28 |
 | recommendation | 9 | 16 |
 | environment | 4 | 11 |
 | communication | 33 | 95 |
 | testing | 5 | 58 |
 | process | 14 | 53 |
-| **Total** | **80** | **296** |
+| **Total** | **80** | **297** |
 <!-- end generated -->
 
 <!-- generated: patterns -->
@@ -99,7 +99,7 @@ entries go at the top of their section without an ID.
 | weak-test | 48 |
 | records-ahead-of-code | 40 |
 | vocabulary | 26 |
-| safety-judgment | 22 |
+| safety-judgment | 23 |
 | recommendation | 21 |
 | message-misstates-outcome | 20 |
 | window-between-steps | 19 |
@@ -124,6 +124,7 @@ times so far).
 <!-- generated: index -->
 | ID | Date | Title | Kind | Pattern | Guard |
 |---|---|---|---|---|---|
+| M-454 | 2026-12-23 | The log file check averages a cut-short hover's landing into its hover thrust | design | safety-judgment | the test that comes with the fix, once pull request #85 is merged |
 | M-453 | 2026-12-22 | The test of who sends drone commands never counted an estimate reset | testing | weak-test | `test_every_drone_interface_method_is_listed_as_a_command_or_not_one`, proven by planting a new command |
 | M-452 | 2026-12-20 | Two velocity cap docstrings promised more than the code and the firmware do | communication | records-ahead-of-code | `test_a_moves_max_average_speed_is_never_above_the_velocity_cap` for the first, REVIEW.md Q-50 for the second |
 | M-451 | 2026-12-20 | ADR-0126 gave x and y's speed rule for up and down too | safety design | said-without-checking | REVIEW.md Q-02, which caught it |
@@ -741,6 +742,15 @@ times so far).
 ---
 
 ## Mistakes Claude caught itself
+
+### M-454, 2026-12-23: The log file check averages a cut-short hover's landing into its hover thrust
+
+- **What happened:** `read_hover_balance` averages the diagnostic lines up to the "hovered" line. A hover cut short by a stop request or a failed safety pre-check never logs that line, so the landing is averaged in. On a made-up log, a hover thrust of 45,502, over the 44,500 limit, averaged 43,359, and the check said "go on". Whether it was ever wrong about a real log wasn't checked.
+- **Caught at:** a simplicity review of pull request #84, 2026-12-23.
+- **Kind:** design.
+- **Pattern:** safety-judgment.
+- **Guard:** the test that comes with the fix, once pull request #85 is merged.
+- **Takeaway:** applies to reviews. A check that looks for a line in a log says "wait" when the line isn't there.
 
 ### M-453, 2026-12-22: The test of who sends drone commands never counted an estimate reset
 

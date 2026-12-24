@@ -9,9 +9,9 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-23 (Pacific)
-- **Last commit:** the records (review queue, review log, work log and this page),
-  on `main`. Just before: `cd3a323`, docstrings the project review found wrong or
-  hard to read.
+- **Last commit:** records only (review queue, mistakes log, work log and this
+  page), on `main`. The last code commit is `cd3a323`, docstrings the project
+  review found wrong or hard to read.
 - **Uncommitted:** nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -60,10 +60,11 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-Joe's review of everything since pull request #84 (after `8cf2307`), in a pull
-request of its own, with the packet in `drafts/review-packets/2026-12-23.md`. The
-code is on `main`, so the pull request is only for reading. Close it when the
-review is done, then add the review to `REVIEW.md`'s log.
+Joe's review of pull request #86: everything since pull request #84 (after
+`8cf2307`), with the packet in `drafts/review-packets/2026-12-23.md`. The code is
+on `main`, so the pull request is only for reading. Close it when the review is
+done, then add the review to `REVIEW.md`'s log. One finding waits for Joe's OK: the
+glossary's *Safety rule* should say that the names aren't built yet (backlog #30).
 
 Pull request #85 (#209: the hover test and failsafe test, one frozen object per
 state) is open. Joe hasn't reviewed it yet.
@@ -89,7 +90,8 @@ state) is open. Joe hasn't reviewed it yet.
 constants that `log_file_check.py` imports, and the landing is a `Landing`
 enum, not a sentence. Joe decided (2026-12-23) that `read_hover_balance`
 returns None when the log never shows the hover ending, with a test: a hover
-log cut short by a stop request says "wait: can't check the hover". A TODO in
+log cut short by a stop request says "wait: can't check the hover" (M-454, whose
+guard becomes that test). A TODO in
 `_require_touchdown_confirmed` marks where the enum goes. Finding 8 is done
 (`a6750c8`). Small: Sonnet, medium.
 

@@ -74,8 +74,9 @@ A review walks only the sections for the paths it touches:
   the failsafe's own action. (M-001, M-055, M-057)
 - **Q-13.** For each failure or refusal the code handles: does it stop, retry or carry
   on, and does that follow ADR-0020 (or ADR-0033, for a field test)? (M-033)
-- **Q-14.** A decision made from telemetry: what does it do when the value is missing,
-  old or not a number? Is that the safe choice for that decision? (M-030, M-032, M-376)
+- **Q-14.** A decision made from telemetry or a log file: what does it do when the value
+  is missing, old or not a number? Is that the safe choice for that decision? (M-030,
+  M-032, M-376, M-454)
 - **Q-15.** A verdict read from the drone status (landed, armed): can the run end
   during the status's lag, such as its 2 s of flying after a motor stop,
   before the verdict is recorded? (M-146)
