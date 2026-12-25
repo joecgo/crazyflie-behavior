@@ -43,6 +43,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-25 | ~2.0 | Fetch | **Reviewing pull request #90** (the flight state), not finished. The final descent's time limit now uses the highest down range of the last 1 to 2 s, not of the flight (recording format 5). `Limits` is now `DecisionTuning`, and `may_be_flying` is `is_possibly_flying`. The tick context holds only facts, with a coding-style rule for it. The mistakes logs are deleted. |
 | 2026-12-24 | ~2.0 | Fetch | Built the flight state (#215, ADR-0125's steps 1 and 2): the safety rules decide from a tick context, and the climb and the descent are pure functions. Its project review's findings fixed; pull request #90 opened for my review. Planned `MoveTo` and the safety rules' names (#30). |
 | 2026-12-23 | ~3.5 | Fetch | **Reviewing pull request #84** (ADR-0124, ADR-0130): walked through the safety rules, `is_usable` and why an out-of-range or invalid down range passes the safety pre-check. A new coding-style rule, "Reason, rule, or message": `Verdict.reason` became `Verdict.message`, with ADR-0131 amended so #30's format version renames the recorded key. A simplicity review of #84 in another work session. **Afternoon (~1 h):** Joe's eight comments acted on, two of them pushed back on (the import lists stay): `is_usable` is now `is_value_usable`, every safety rule's docstring says what it returns, and the log file check has plainer names. The project review found no bug in the changes; its wording findings are fixed. Pull request #86 and its review packet cover everything since #84. |
 | 2026-12-22 | ~2.5 | Fetch | **ADR-0124 built and reviewed: the safety rules are rule lists.** They're in `safety/rules.py`, which only decides, and the safety layer acts on their answers (ADR-0130); one shared check finds a missing, stale or non-finite value. No verdict changed. The review found that no test would have noticed an estimate reset sent from outside the safety layer; now one does. Not flown yet. **ADR-0129 decided:** a tick logger writes a tick's messages just before the send, and refusals once per streak. It's built with ADR-0128 (backlog #218). **ADR-0131 decided:** a recording names each broken safety rule beside its reason, and the failsafe program passes only if the low battery is the only broken rule. It's built with move-to mode's rules (backlog #30). **ADR-0132 decided:** behaviors and the safety rules decide from one tick context: the snapshot, the flight state beside it, and the limits. **ADR-0133 decided:** a decision has one field per command slot, so no request replaces another. They settle what backlog #218 left open. Neither is built yet. |
@@ -228,5 +229,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 |---|---|
 | First flight | ~79.75 |
 | Airworthy | ~93.25 |
-| Fetch | ~17.5 |
-| **Total** | **~190.5** |
+| Fetch | ~19.5 |
+| **Total** | **~192.5** |
