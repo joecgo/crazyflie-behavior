@@ -2,7 +2,7 @@
 
 It runs the Crazyflie adapter's take-off and landing code (`TakeOffAndLanding`) on a fake drone that satisfies
 `FlightCommands`, and forwards to it as the Crazyflie adapter does (ADR-0118). So the initial climb, the hand-over,
-the landing approach, the final descent and "may be flying" are the real code's, with that adapter's take-off and
+the landing approach, the final descent and "possibly flying" are the real code's, with that adapter's take-off and
 landing tuning group and the run's reading limits (ADR-0115). A test can darken the floor with `set_dark_floor` (no
 flow below a height) or cut the flow with `cut_flow`: the velocity uncertainty is then high (ADR-0054).
 
@@ -14,8 +14,8 @@ as on the drone (ADR-0039), and a velocity setpoint is ignored on the floor.
 
 Two known differences: its status stops saying flying the moment its motors stop, where the drone's keeps saying
 flying for about 2 s (ADR-0032); and its battery reading comes every tick, where the drone's comes once a second, so
-a low battery lands it about a second early (ADR-0069). The estimate reset is ignored while the drone may be flying,
-as in the Crazyflie adapter.
+a low battery lands it about a second early (ADR-0069). The estimate reset is ignored while the drone is possibly
+flying, as in the Crazyflie adapter.
 
 `update_take_off_and_landing` moves the fake drone by the snapshot's `dt`, under the setpoint or high-level move it's
 following, then
@@ -138,9 +138,9 @@ class MockAdapter(DroneInterface):
         """Take-off and landing (ADR-0118), with no flight under way and no snapshot, so every drone interface command
         but the emergency stop raises until the first tick (ADR-0104)."""
         self._ignored_hover_streak = Streak()
-        """Hovers ignored while `may_be_flying` is false: the log line comes once per streak."""
+        """Hovers ignored while `is_possibly_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
-        """Estimate resets ignored because the drone may be flying: the warning comes once per streak."""
+        """Estimate resets ignored because the drone is possibly flying: the warning comes once per streak."""
 
     @property
     def playing_tone(self) -> float | None:
@@ -253,7 +253,7 @@ class MockAdapter(DroneInterface):
             )
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return
-        if not self._take_off_and_landing.may_be_flying(self._take_off_and_landing.get_snapshot_for_commands()):
+        if not self._take_off_and_landing.is_possibly_flying(self._take_off_and_landing.get_snapshot_for_commands()):
             # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
             # already flying ends neither.
             self._ignored_hover_streak.end()
@@ -289,7 +289,7 @@ class MockAdapter(DroneInterface):
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
-        if not self._take_off_and_landing.may_be_flying(snapshot):
+        if not self._take_off_and_landing.is_possibly_flying(snapshot):
             # Ignored on the floor, as in the Crazyflie adapter (ADR-0039).
             if self._ignored_hover_streak.start():
                 logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
@@ -305,12 +305,12 @@ class MockAdapter(DroneInterface):
 
     @after_first_snapshot
     def reset_estimate(self) -> None:
-        """Ignored while the drone may be flying, as in the Crazyflie adapter (ADR-0039)."""
+        """Ignored while the drone is possibly flying, as in the Crazyflie adapter (ADR-0039)."""
         self.command_log.append("reset_estimate")
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
-        if self._take_off_and_landing.may_be_flying(snapshot):
+        if self._take_off_and_landing.is_possibly_flying(snapshot):
             if self._ignored_estimate_reset_streak.start():
-                logger.warning("Estimate reset ignored: the drone may be flying. Warned once per streak.")
+                logger.warning("Estimate reset ignored: the drone is possibly flying. Warned once per streak.")
             return
         self._ignored_estimate_reset_streak.end()  # this reset goes through
         self._fake_drone.reset_estimate()
@@ -363,9 +363,9 @@ class MockAdapter(DroneInterface):
 
     def _log_closing_after_the_lost_link(self) -> None:
         # The Crazyflie adapter's lines, judged as it judges them: on the snapshot the latest update was given.
-        if self._take_off_and_landing.may_be_flying(self._take_off_and_landing.snapshot):
+        if self._take_off_and_landing.is_possibly_flying(self._take_off_and_landing.snapshot):
             logger.error(
-                "Closing without landing: the link is lost and the drone may still be flying. "
+                "Closing without landing: the link is lost and the drone is possibly still flying. "
                 "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
             )
         else:

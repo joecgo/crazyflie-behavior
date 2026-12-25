@@ -104,7 +104,9 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     failsafe_test = FailsafeTest(failsafe_test_tuning)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    tick_step = BehaviorTickStep(drone, safety_layer, failsafe_test, shared_tuning.limits, shared_tuning.tick, recorder)
+    tick_step = BehaviorTickStep(
+        drone, safety_layer, failsafe_test, shared_tuning.decision, shared_tuning.tick, recorder
+    )
     test_name = TEST_NAMES[trigger]
     description = f"Failsafe program, {adapter_name}, {test_name} ({failsafe_test_tuning.take_off_height:g} m)"
     if is_take_off_log_enabled:

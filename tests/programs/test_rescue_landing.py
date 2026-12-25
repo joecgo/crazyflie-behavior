@@ -15,7 +15,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import rescue_landing as rescue_landing_program
 from crazyflie_behavior.programs.rescue_landing import main
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -49,7 +49,7 @@ def test_the_rescue_landing_program_lands_before_disconnecting(
     drones: list[MockAdapter] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, take_over_flight: bool = False
     ) -> DroneInterface:
         drones.append(MockAdapterWithDefaults(clock, take_over_flight=take_over_flight))
         return drones[-1]
@@ -88,7 +88,7 @@ def test_a_rescue_that_fails_exits_with_1_though_the_program_itself_ran_fine(
     monkeypatch.chdir(tmp_path)
 
     def make_unlandable_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, take_over_flight: bool = False
     ) -> DroneInterface:
         assert take_over_flight
         return UnlandableMockAdapter(clock, take_over_flight=True)
@@ -118,7 +118,7 @@ def test_a_failed_rescue_exits_with_1_though_the_flight_end_then_lands_the_drone
     monkeypatch.chdir(tmp_path)
 
     def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, take_over_flight: bool = False
     ) -> DroneInterface:
         return IgnoresFirstLandMockAdapter(clock, take_over_flight=take_over_flight)
 
@@ -153,7 +153,7 @@ def test_a_rescue_a_stop_request_cuts_short_exits_with_1(
     monkeypatch.chdir(tmp_path)
 
     def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, take_over_flight: bool = False
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, take_over_flight: bool = False
     ) -> DroneInterface:
         return StopRequestWhileLandingMockAdapter(clock, take_over_flight=take_over_flight)
 

@@ -12,8 +12,10 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT, SETPOINT_CUT_MOTORS_AFTER, SETPOINT_LEVEL_OUT_AFTER
 from crazyflie_behavior.drone.mock_adapter import FLOOR_DOWN_RANGE, TAKEN_OVER_HEIGHT, MockAdapter
+from crazyflie_behavior.flight_state import is_in_initial_climb
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
+from crazyflie_behavior.safety.tick_context import is_possibly_flying_this_tick
 from crazyflie_behavior.snapshot import (
     DroneStatus,
     RangeDirection,
@@ -984,7 +986,7 @@ def test_after_a_lost_link_in_flight_disconnect_leaves_the_drone_flying_and_says
     drone.disconnect()  # the tick's error is on its way: no second one
 
     assert drone.command_log == ["connect", "arm", "take_off", "disconnect"]
-    assert "the link is lost and the drone may still be flying" in caplog.messages[-1]
+    assert "the link is lost and the drone is possibly still flying" in caplog.messages[-1]
 
 
 def test_a_link_lost_on_the_floor_since_the_last_snapshot_makes_disconnect_raise_and_says_the_drone_wasnt_flying(
@@ -1072,7 +1074,7 @@ def armed_drone(clock: SimClock) -> MockAdapter:
 def climb(drone: MockAdapter, clock: SimClock) -> list[float]:
     """Tick until the initial climb is over. Returns each tick's height."""
     heights: list[float] = []
-    while tick_context_with_defaults(drone).is_in_initial_climb or not heights:
+    while is_in_initial_climb(tick_context_with_defaults(drone).flight_state) or not heights:
         if len(heights) > 100:
             pytest.fail("the initial climb never ended")
         tick(drone, clock)
@@ -1125,18 +1127,18 @@ def test_a_climb_without_flow_at_the_final_descent_height_lands_there(dark_floor
     assert not status_of(snapshot_now(drone)).is_flying
 
 
-def test_the_drone_may_be_flying_from_the_take_off_to_touchdown() -> None:
+def test_the_drone_is_possibly_flying_from_the_take_off_to_touchdown() -> None:
     clock = SimClock()
     drone = armed_drone(clock)
-    assert not tick_context_with_defaults(drone).may_be_flying
+    assert not is_possibly_flying_this_tick(tick_context_with_defaults(drone))
 
     drone.take_off(0.8)
     climb(drone, clock)
-    assert tick_context_with_defaults(drone).may_be_flying
+    assert is_possibly_flying_this_tick(tick_context_with_defaults(drone))
 
     drone.land()
     tick_until_landed(drone, clock)
-    assert not tick_context_with_defaults(drone).may_be_flying
+    assert not is_possibly_flying_this_tick(tick_context_with_defaults(drone))
 
 
 def test_a_flow_cut_in_flight_fails_the_pre_check_so_the_failsafe_lands() -> None:

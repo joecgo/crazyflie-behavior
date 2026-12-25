@@ -254,7 +254,7 @@ def take_off_during_the_approach_cancels_it(commands: Mock) -> EventsAndExpected
 
 def take_off_on_the_floor_during_the_approach_cancels_it(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = approaching(commands)
-    # Settled on the floor before the down range reached the final descent height: no longer "may be flying".
+    # Settled on the floor before the down range reached the final descent height: no longer "possibly flying".
     take_off_and_landing.update(snapshot_at(START + TICK, down=None, status=ON_THE_FLOOR))
     take_off_and_landing.take_off(FLYING_HEIGHT)
     return take_off_and_landing.drain_events(), [event(Kind.LANDING_CANCELLED), event(Kind.INITIAL_CLIMB_STARTED)]

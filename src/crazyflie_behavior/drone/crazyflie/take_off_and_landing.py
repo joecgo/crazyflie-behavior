@@ -31,7 +31,7 @@ from crazyflie_behavior.flight_state import (
     has_touched_down,
     is_final_descent_time_limit_up,
     is_in_initial_climb,
-    may_be_flying,
+    is_possibly_flying,
     start_flight,
     take_over_flight,
 )
@@ -109,7 +109,7 @@ class _Inputs:
 def _start_climb(height: float, inputs: _Inputs) -> _PhaseStep:
     """Start climbing level through the bad-flow zone, or move straight to `height` if the drone may already be
     flying."""
-    if may_be_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
+    if is_possibly_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
         return _PhaseStep(None, _make_move_to_height(height, inputs))
     return _PhaseStep(
         _InitialClimb(take_off_height=height),
@@ -157,7 +157,7 @@ def _make_no_flow_event(down_distance: float, inputs: _Inputs) -> TakeOffAndLand
 
 def _land_from_the_climb(event: TakeOffAndLandingEvent, inputs: _Inputs) -> _PhaseStep:
     """End the climb in a landing, whose `event` says why. A drone that never left the floor only gets a motor stop."""
-    if not may_be_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
+    if not is_possibly_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
         return _PhaseStep(None, _MotorStop(), (event,))
     descent = _start_final_descent(inputs)
     return replace(descent, events=(event, *descent.events))
@@ -177,7 +177,7 @@ def _make_move_to_height(height: float, inputs: _Inputs) -> MovementCommand:
 
 def _start_landing(phase: _Phase, inputs: _Inputs) -> _PhaseStep:
     """Start a landing, or only stop the motors of a drone that isn't flying."""
-    if not may_be_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
+    if not is_possibly_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
         # On the floor, a move down would spin an armed drone's motors up, so just make sure they're stopped.
         event = TakeOffAndLandingEvent(TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE)
         return _PhaseStep(None, _MotorStop(), () if phase is None else (event,))
@@ -372,12 +372,12 @@ class TakeOffAndLanding:
             raise RuntimeError(NO_SNAPSHOT_MESSAGE)
         return self._state.snapshot
 
-    def may_be_flying(self, snapshot: Snapshot | None) -> bool:
-        """Whether the drone may be in the air, judged on `snapshot` and on the flight state now, so a take-off sent
-        earlier in the same tick counts. With no snapshot yet, a drone that's airborne may be flying."""
+    def is_possibly_flying(self, snapshot: Snapshot | None) -> bool:
+        """Whether the drone could be in the air, judged on `snapshot` and on the flight state now, so a take-off sent
+        earlier in the same tick counts. With no snapshot yet, a drone that's airborne is possibly flying."""
         if snapshot is None:
             return self.is_airborne
-        return may_be_flying(self._state.flight_state, snapshot, self._reading_limits, self._tuning)
+        return is_possibly_flying(self._state.flight_state, snapshot, self._reading_limits, self._tuning)
 
     # --- Commands -----------------------------------------------------------
 
@@ -398,7 +398,7 @@ class TakeOffAndLanding:
 
     def update(self, snapshot: Snapshot) -> None:
         """Keep `snapshot` for the commands that follow it, then move a take-off or landing under way on by one tick."""
-        flight_state = add_down_range(self._state.flight_state, snapshot, self._reading_limits)
+        flight_state = add_down_range(self._state.flight_state, snapshot, self._reading_limits, self._tuning)
         self._state = replace(self._state, snapshot=snapshot, flight_state=flight_state)
         match self._state.phase:
             case _InitialClimb() as climb:

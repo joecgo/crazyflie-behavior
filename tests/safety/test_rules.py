@@ -263,7 +263,7 @@ def test_only_a_take_off_is_judged_on_the_battery_voltage(command_request: Comma
 def test_hovering_and_landing_are_approved_whatever_the_drone_status_says(
     command_request: CommandRequest, status: DroneStatus
 ) -> None:
-    """The adapter decides whether the drone may be flying (ADR-0039): the status lags a take-off."""
+    """The adapter decides whether the drone is possibly flying (ADR-0039): the status lags a take-off."""
     assert judge(command_request, tick_context(snapshot(status))).is_approved
 
 
@@ -301,7 +301,8 @@ def test_a_request_is_refused_while_a_value_its_rules_need_is_missing(
 
 @pytest.mark.parametrize("command_request", [Hover(), Land()])
 def test_hovering_and_landing_are_approved_without_a_drone_status(command_request: CommandRequest) -> None:
-    """Approved whatever the status, even a missing one: the adapter decides if the drone may be flying (ADR-0039)."""
+    """Approved whatever the status, even a missing one: the adapter decides if the drone is possibly flying
+    (ADR-0039)."""
     no_status = replace(snapshot(FLYING), drone_status=None)
 
     assert judge(command_request, tick_context(no_status)).is_approved
@@ -426,13 +427,13 @@ def test_on_the_floor_the_pre_check_ignores_the_velocity_uncertainty() -> None:
 
 
 def test_after_the_motors_stop_the_pre_check_ignores_the_velocity_uncertainty() -> None:
-    # The drone status says flying for 2 s after the motors stop; "may be flying" doesn't (ADR-0060).
+    # The drone status says flying for 2 s after the motors stop; "possibly flying" doesn't (ADR-0060).
     landed_on_a_dark_floor = snapshot(FLYING, velocity_uncertainty=NO_FLOW)
 
     assert get_safety_pre_check_failures(tick_context(landed_on_a_dark_floor, NO_FLIGHT)) == []
 
 
-def test_while_the_drone_may_be_flying_the_pre_check_checks_the_velocity_uncertainty_whatever_the_status() -> None:
+def test_while_the_drone_is_possibly_flying_the_pre_check_checks_the_velocity_uncertainty_whatever_the_status() -> None:
     assert (
         get_safety_pre_check_failures(tick_context(snapshot(ARMED, velocity_uncertainty=NO_FLOW), JUST_TOOK_OFF)) != []
     )

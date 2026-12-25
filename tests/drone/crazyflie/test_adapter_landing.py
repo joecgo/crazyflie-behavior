@@ -41,6 +41,7 @@ from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.safety.tick_context import is_possibly_flying_this_tick
 from crazyflie_behavior.snapshot import DroneStatus, Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEventKind
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
@@ -498,7 +499,7 @@ def test_a_down_range_lost_mid_descent_keeps_it_level_until_its_time_limit(
     while not motors_stopped(fake_cflib):
         tick(adapter, clock, fake_cflib, OUT_OF_RANGE)
 
-    # From the highest down range of the flight, 1.0 m, on the first tick past it.
+    # From the highest recent down range, 1.0 m, on the first tick past it.
     time_limit = (
         1.0 / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed + TAKE_OFF_AND_LANDING_TUNING.final_descent_time_margin
     )
@@ -712,7 +713,7 @@ def test_the_landing_at_disconnect_drops_its_take_off_and_landing_events(
 def test_a_landing_that_raises_sends_the_firmwares_land_then_the_release_then_closes_only_the_radio_link(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
-    # The last-resort landing (ADR-0084): the drone may still be flying (ADR-0038).
+    # The last-resort landing (ADR-0084): the drone is possibly still flying (ADR-0038).
     commander = fake_cflib.link.cf.high_level_commander
     commander.go_to.side_effect = OSError("made-up landing error")
     land_times: list[float] = []
@@ -1083,7 +1084,7 @@ def test_shutdown_without_a_motor_stop_does_not_wait_for_not_flying(
     assert closed_at == [started_at]
 
 
-# --- Whether the drone may be flying (ADR-0039) ---------------------------------------
+# --- Whether the drone is possibly flying (ADR-0039) ---------------------------------------
 
 
 def test_land_on_the_floor_just_stops_the_motors(
@@ -1120,16 +1121,16 @@ def test_after_our_own_stop_the_drone_isnt_flying_while_the_status_still_says_fl
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    assert tick_context_with_defaults(adapter, TICK).may_be_flying
+    assert is_possibly_flying_this_tick(tick_context_with_defaults(adapter, TICK))
     tick_for(adapter, clock, fake_cflib, TAKE_OFF_AND_LANDING_TUNING.touchdown_hold + TICK, 0.02)
     assert motors_stopped(fake_cflib)
     send_state(fake_cflib, status=FLYING)
 
     # So the safety pre-check skips the flow (ADR-0060).
-    assert not tick_context_with_defaults(adapter, TICK).may_be_flying
+    assert not is_possibly_flying_this_tick(tick_context_with_defaults(adapter, TICK))
 
 
-def test_each_tick_judges_whether_the_drone_may_be_flying_on_its_own_snapshots_status_and_time(
+def test_each_tick_judges_whether_the_drone_is_possibly_flying_on_its_own_snapshots_status_and_time(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     # Not on the snapshot take-off and landing keeps from the last update (ADR-0104).
@@ -1139,8 +1140,8 @@ def test_each_tick_judges_whether_the_drone_may_be_flying_on_its_own_snapshots_s
     adapter.update_take_off_and_landing(on_the_floor.snapshot)
     clock.advance(READING_LIMITS.stale_after + TICK)  # then the status stream stalls
 
-    assert not on_the_floor.may_be_flying
-    assert tick_context_with_defaults(adapter, TICK).may_be_flying  # unsure, so flying (ADR-0039)
+    assert not is_possibly_flying_this_tick(on_the_floor)
+    assert is_possibly_flying_this_tick(tick_context_with_defaults(adapter, TICK))  # unsure, so flying (ADR-0039)
 
 
 @pytest.mark.parametrize(("status_age", "is_stale"), limit_cases_in_seconds(READING_LIMITS.stale_after))
@@ -1148,7 +1149,7 @@ def test_an_on_the_floor_status_counts_until_its_age_limit_so_land_just_stops_th
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, status_age: float, is_stale: bool
 ) -> None:
     # Still fresh at exactly its age limit (ADR-0081), after the take-off grace. Once the status stream has stalled
-    # past it, the drone may be flying: landing is safe, stopping the motors could drop it.
+    # past it, the drone is possibly flying: landing is safe, stopping the motors could drop it.
     clock.advance(TAKE_OFF_AND_LANDING_TUNING.take_off_status_grace)
     skip_to_a_whole_second(clock)
     send_state(fake_cflib, status=ON_THE_FLOOR)
@@ -1209,7 +1210,7 @@ def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_
     assert handed_to_cflib(fake_cflib) == 0  # no landing, no silence
     assert fake_cflib.calls_since_mark("close_link") == []
     assert caplog.messages[-1] == (
-        "Closing without landing: the link is lost and the drone may still be flying. "
+        "Closing without landing: the link is lost and the drone is possibly still flying. "
         "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
     )
 
@@ -1278,7 +1279,7 @@ def test_a_link_lost_while_disconnect_lands_stops_its_wait_with_no_last_resort(
 
     assert len(landing_approach_moves(fake_cflib)) == 1  # the landing had started
     assert fake_cflib.calls_since_mark("cf.high_level_commander.land") == []
-    assert "may still be flying" in caplog.messages[-1]
+    assert "is possibly still flying" in caplog.messages[-1]
 
 
 def test_a_link_lost_while_waiting_for_not_flying_stops_the_wait_at_once(

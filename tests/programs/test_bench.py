@@ -14,7 +14,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import bench as bench_module
 from crazyflie_behavior.programs.bench import BenchTickStep, format_snapshot_summary, main
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, RangeReadings, Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -217,7 +217,7 @@ def test_a_link_lost_on_the_floor_ends_the_run_at_once_with_1_and_says_the_drone
     monkeypatch.chdir(tmp_path)
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         return LinkLostOnTheThirdTickMockAdapter(clock)
 
@@ -240,7 +240,7 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     descriptions: list[str] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         take_off_logs.append(is_take_off_log_enabled)
         return MockAdapterWithDefaults(clock)

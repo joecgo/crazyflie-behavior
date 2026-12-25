@@ -71,7 +71,7 @@ MISSING_VALUE_TABLE: list[Row] = [
     Row("velocity_estimate", "missing", "passes", "passes", "refused"),
     Row("velocity_estimate", "stale", "passes", "passes", "refused"),
     Row("velocity_estimate", "not finite", "passes", "passes", "refused", Vector3(0.0, 0.0, math.inf)),
-    # The pre-check checks the velocity uncertainty only while the drone may be flying (ADR-0060).
+    # The pre-check checks the velocity uncertainty only while the drone is possibly flying (ADR-0060).
     Row("velocity_uncertainty", "missing", "passes", "fails", "refused"),
     Row("velocity_uncertainty", "stale", "passes", "fails", "refused"),
     Row("velocity_uncertainty", "not finite", "passes", "fails", "refused", math.nan),

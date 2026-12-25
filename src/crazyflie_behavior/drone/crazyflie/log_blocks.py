@@ -179,7 +179,8 @@ class LogBlocks:
         periods = self._log_periods
         self._create_log_block("battery", periods.battery_period_ms, [_BATTERY_VARIABLE], self._on_battery)
         self._create_log_block("down", periods.down_range_period_ms, list(_DOWN_VARIABLES), self._on_down_block)
-        # A take-over connects to a drone that may be flying: a missing debug-only variable mustn't fail it (ADR-0067).
+        # A take-over connects to a drone that is possibly flying: a missing debug-only variable mustn't fail it
+        # (ADR-0067).
         if not self._take_over_flight:
             self._create_log_block(
                 "diagnostic", periods.diagnostic_period_ms, list(_DIAGNOSTIC_VARIABLES), self._on_diagnostic

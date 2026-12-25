@@ -43,7 +43,7 @@ from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequ
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 4
+FORMAT_VERSION = 5
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -382,7 +382,9 @@ def encode_flight_state(flight_state: FlightState) -> dict[str, Json]:
         "motor_stop_sent_at": _encode_optional_float(flight_state.motor_stop_sent_at),
         "latest_movement": None if movement is None else _encode_sent_movement(movement),
         "down_range_low_since": _encode_optional_float(flight_state.down_range_low_since),
+        "down_block_started_at": _encode_optional_float(flight_state.down_block_started_at),
         "highest_down_distance": _encode_optional_float(flight_state.highest_down_distance),
+        "previous_highest_down_distance": _encode_optional_float(flight_state.previous_highest_down_distance),
         "last_down_distance_at": _encode_optional_float(flight_state.last_down_distance_at),
     }
 
@@ -395,7 +397,9 @@ def decode_flight_state(value: object) -> FlightState:
         "motor_stop_sent_at",
         "latest_movement",
         "down_range_low_since",
+        "down_block_started_at",
         "highest_down_distance",
+        "previous_highest_down_distance",
         "last_down_distance_at",
     )
     movement = fields["latest_movement"]
@@ -405,7 +409,9 @@ def decode_flight_state(value: object) -> FlightState:
         motor_stop_sent_at=_decode_optional_float(fields["motor_stop_sent_at"]),
         latest_movement=None if movement is None else _decode_sent_movement(movement),
         down_range_low_since=_decode_optional_float(fields["down_range_low_since"]),
+        down_block_started_at=_decode_optional_float(fields["down_block_started_at"]),
         highest_down_distance=_decode_optional_float(fields["highest_down_distance"]),
+        previous_highest_down_distance=_decode_optional_float(fields["previous_highest_down_distance"]),
         last_down_distance_at=_decode_optional_float(fields["last_down_distance_at"]),
     )
 

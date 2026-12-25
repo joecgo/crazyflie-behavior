@@ -14,7 +14,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import hover as hover_module
 from crazyflie_behavior.programs.hover import main
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -52,7 +52,7 @@ def test_with_chirp_the_buzzer_commands_reach_the_drone(
     drones: list[MockAdapter] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         drone = MockAdapterWithDefaults(clock)
         drones.append(drone)
@@ -82,7 +82,7 @@ def capture_the_mock_adapter[T: MockAdapter](
     drones: list[T] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         drones.append(adapter_class(clock))
         return drones[-1]
@@ -202,7 +202,7 @@ def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_ma
     assert drone.command_log == ["connect", "arm", "take_off", "disconnect"]
     log_text = the_log_file_text(tmp_path / "logs")
     assert "The radio link to the drone was lost" in log_text
-    assert "Closing without landing: the link is lost and the drone may still be flying." in log_text
+    assert "Closing without landing: the link is lost and the drone is possibly still flying." in log_text
     assert "Sending Land()" not in log_text
 
 
@@ -224,7 +224,7 @@ def test_a_hover_the_safety_layer_cut_short_exits_with_1(
     monkeypatch.chdir(tmp_path)
 
     def make_sagging_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         return SaggingBatteryMockAdapter(clock)
 
@@ -257,7 +257,7 @@ def test_the_interrupt_signal_while_connecting_still_exits_with_130(
     monkeypatch.chdir(tmp_path)
 
     def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         return InterruptedWhileConnectingMockAdapter(clock)
 
@@ -273,7 +273,7 @@ def test_an_error_after_a_full_hover_still_exits_with_1(
     monkeypatch.chdir(tmp_path)
 
     def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         return FailingDisconnectMockAdapter(clock)
 
@@ -323,7 +323,7 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     descriptions: list[str] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         take_off_logs.append(is_take_off_log_enabled)
         return MockAdapterWithDefaults(clock)
@@ -368,7 +368,7 @@ def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
     drones_made: list[bool] = []
 
     def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool
+        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
     ) -> DroneInterface:
         drones_made.append(use_crazyflie)
         return MockAdapterWithDefaults(clock)

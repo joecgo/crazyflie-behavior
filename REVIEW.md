@@ -48,7 +48,7 @@ ARCHITECTURE.md open.
   the diff adds to a tick, a command or a cflib callback wait?
 - **Safety gates.** Does every command still pass through the safety layer?
   Does every way a flight ends still land or stop, and is the link of a drone
-  that may be flying still closed without cflib's `close_link()`?
+  that is possibly flying still closed without cflib's `close_link()`?
 - **Move-only commits.** Are the test bodies unchanged, and the cflib calls
   in the same order?
 - **Scope.** Does `git diff --stat` show ARCHITECTURE.md, or a file outside

@@ -9,7 +9,7 @@ Each tick, the tick step calls it in this order (ADR-0025):
 3. `send`: each slot's command goes to the drone.
 
 The tick step also sets the flight end, for a stop request or a behavior done
-while the drone may be flying (ADR-0083).
+while the drone is possibly flying (ADR-0083).
 
 What's safe is decided in `rules.py`, by functions that only decide (ADR-0130).
 Acting on their answers happens here, and only here: the command slots, the
@@ -91,7 +91,7 @@ class FlightEndReason(Enum):
 
     PRE_CHECK_FAILED = "the safety pre-check failed"
     STOP_REQUEST = "a stop request"
-    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone may be flying"
+    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone is possibly flying"
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +169,7 @@ class SafetyLayer:
         After the flight end they may not, and the snapshot isn't checked again.
         The first failure sets the flight end, so the failsafe takes the movement
         slot: land, whatever the drone status says. The adapter decides whether
-        the drone may be flying, which the status alone can't tell (ADR-0039).
+        the drone is possibly flying, which the status alone can't tell (ADR-0039).
         Every call keeps the context to judge this tick's requests on, and
         starts the tick's events empty.
         """
@@ -230,7 +230,7 @@ class SafetyLayer:
 
     def _set_flight_end(self, flight_end_reason: FlightEndReason) -> None:
         """Ends the flight for `flight_end_reason`: a failed safety pre-check, a stop request, or a behavior done
-        while the drone may be flying. A land takes the movement slot (ADR-0030, ADR-0083)."""
+        while the drone is possibly flying. A land takes the movement slot (ADR-0030, ADR-0083)."""
         self._flight_end_reason = flight_end_reason
         self._fill(self._movement_slot, Land())
 

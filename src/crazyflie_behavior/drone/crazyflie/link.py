@@ -55,7 +55,7 @@ class CrazyflieLink:
         link_tuning: LinkTuning,
         drone_profile: DroneProfile,
     ) -> None:
-        """`take_over_flight`: leave the drone profile unwritten, since the drone may be flying (ADR-0061)."""
+        """`take_over_flight`: leave the drone profile unwritten, since the drone is possibly flying (ADR-0061)."""
         self._clock = clock
         self._link_tuning = link_tuning
         self._uri = uri
@@ -121,7 +121,7 @@ class CrazyflieLink:
             advice="Check the Crazyflie is switched on, charged and in range.",
             clock=self._clock,
             # Stop a connection still under way, without cflib's zero-thrust
-            # setpoint: the drone may be flying (ADR-0038). When connecting
+            # setpoint: the drone is possibly flying (ADR-0038). When connecting
             # fails on its own, cflib closes the link itself.
             on_abandon=self.close_radio_link_only,
         )
@@ -151,7 +151,7 @@ class CrazyflieLink:
             return
         try:
             if radio_link_only:
-                # The drone may be flying: cflib's close_link() would drop it (ADR-0038).
+                # The drone is possibly flying: cflib's close_link() would drop it (ADR-0038).
                 self.close_radio_link_only()
             else:
                 try:
@@ -191,7 +191,7 @@ class CrazyflieLink:
             return
         crazyflie = self._sync_crazyflie.cf
         if crazyflie.link is not None:
-            logger.info("Closing the radio link only, with no zero-thrust setpoint: the drone may be flying")
+            logger.info("Closing the radio link only, with no zero-thrust setpoint: the drone is possibly flying")
             crazyflie.link.close()
             crazyflie.link = None
         if crazyflie.incoming and crazyflie.incoming.is_alive():
@@ -214,8 +214,8 @@ class CrazyflieLink:
         """Write the drone profile's thrust base and velocity cap, and log what the drone reports back, unless taking
         over a flight (ADR-0061, ADR-0126)."""
         if self._take_over_flight:
-            # The drone may be flying: a new thrust base would change its thrust at once.
-            logger.info("Thrust base and velocity cap left as they are: the drone may be flying.")
+            # The drone is possibly flying: a new thrust base would change its thrust at once.
+            logger.info("Thrust base and velocity cap left as they are: the drone is possibly flying.")
             return
         param = self.crazyflie.param
         for complete_name, (label, value) in self._profile_parameters.items():

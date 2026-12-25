@@ -127,9 +127,9 @@ class CrazyflieAdapter(DroneInterface):
         )
         """The radio link (ADR-0093), with no lost link, and no thrust base or velocity cap confirmed yet."""
         self._ignored_hover_streak = Streak()
-        """Hovers ignored while `may_be_flying` is false: the log line comes once per streak."""
+        """Hovers ignored while `is_possibly_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
-        """Estimate resets ignored because the drone may be flying: the warning comes once per streak."""
+        """Estimate resets ignored because the drone is possibly flying: the warning comes once per streak."""
 
     # --- Connection ---------------------------------------------------------
 
@@ -297,7 +297,7 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
-        if not self._take_off_and_landing.may_be_flying(snapshot):
+        if not self._take_off_and_landing.is_possibly_flying(snapshot):
             # Before the first command, so a send that hangs can't lose them.
             self._log_take_off_warnings(snapshot)
             # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
@@ -334,7 +334,7 @@ class CrazyflieAdapter(DroneInterface):
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
-        if not self._take_off_and_landing.may_be_flying(snapshot):
+        if not self._take_off_and_landing.is_possibly_flying(snapshot):
             # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
             # an armed drone's motors (ADR-0039).
             if self._ignored_hover_streak.start():
@@ -356,11 +356,11 @@ class CrazyflieAdapter(DroneInterface):
     def reset_estimate(self) -> None:
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         # Re-judged from the tick's snapshot, so a take-off sent earlier in the tick still counts (ADR-0104).
-        if self._take_off_and_landing.may_be_flying(snapshot):
+        if self._take_off_and_landing.is_possibly_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
             # range still reads the floor, so the estimate reset's rules let it through (ADR-0039).
             if self._ignored_estimate_reset_streak.start():
-                logger.warning("Estimate reset ignored: the drone may be flying. Warned once per streak.")
+                logger.warning("Estimate reset ignored: the drone is possibly flying. Warned once per streak.")
             return
         self._ignored_estimate_reset_streak.end()  # this reset goes through
         self._commands.send_estimate_reset(snapshot)
@@ -409,11 +409,11 @@ class CrazyflieAdapter(DroneInterface):
             self._link.raise_if_lost()
 
     def _log_closing_after_the_lost_link(self) -> None:
-        """Whether the drone may be flying is judged on the snapshot the latest update was given, from before the
-        loss: a snapshot after it raises (ADR-0104). With none yet, a drone that's airborne may be flying."""
-        if self._take_off_and_landing.may_be_flying(self._take_off_and_landing.snapshot):
+        """Whether the drone is possibly flying is judged on the snapshot the latest update was given, from before the
+        loss: a snapshot after it raises (ADR-0104). With none yet, a drone that's airborne is possibly flying."""
+        if self._take_off_and_landing.is_possibly_flying(self._take_off_and_landing.snapshot):
             logger.error(
-                "Closing without landing: the link is lost and the drone may still be flying. "
+                "Closing without landing: the link is lost and the drone is possibly still flying. "
                 "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
             )
         else:
@@ -492,7 +492,7 @@ class CrazyflieAdapter(DroneInterface):
         return make_drone_status_from_flags(drone_status_flags)
 
     def _take_over_the_flight(self) -> None:
-        """Take over the flight: count the drone as airborne, with no take-off grace, so whether it may be flying
+        """Take over the flight: count the drone as airborne, with no take-off grace, so whether it is possibly flying
         follows its status (ADR-0038, ADR-0039). `connect()` skips the estimate reset for it."""
         logger.warning("Taking over the flight: no estimate reset.")
         self._take_off_and_landing.take_over_flight(self.take_snapshot(0.0))

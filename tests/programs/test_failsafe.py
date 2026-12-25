@@ -18,7 +18,7 @@ from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs import failsafe as failsafe_module
 from crazyflie_behavior.programs.failsafe import main
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, Snapshot
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
@@ -67,7 +67,12 @@ class MockAdapterMaker:
         """What the program asked for."""
 
     def __call__(
-        self, use_crazyflie: bool, clock: Clock, shared_tuning: SharedTuning, *, is_take_off_log_enabled: bool = False
+        self,
+        use_crazyflie: bool,
+        clock: Clock,
+        shared_tuning: SharedFlightTuning,
+        *,
+        is_take_off_log_enabled: bool = False,
     ) -> DroneInterface:
         assert not use_crazyflie
         self.is_take_off_log_enabled = is_take_off_log_enabled

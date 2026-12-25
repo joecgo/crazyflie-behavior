@@ -412,6 +412,7 @@ def test_the_safety_package_never_imports_a_higher_layer() -> None:
 SAFETY_RULES_IMPORTS = {
     "collections.abc",
     "math",
+    "crazyflie_behavior.flight_state",
     "crazyflie_behavior.geometry",
     "crazyflie_behavior.reading_limits",
     "crazyflie_behavior.safety.limits",

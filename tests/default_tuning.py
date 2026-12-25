@@ -1,4 +1,4 @@
-"""The default tuning groups, and the limits, tick contexts and adapters built with them, for tests.
+"""The default tuning groups, and the decision tuning, tick contexts and adapters built with them, for tests.
 
 A test that needs another value builds a variant with `dataclasses.replace` and passes it in.
 """
@@ -17,7 +17,7 @@ from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_step import TickTuning
 from crazyflie_behavior.programs.faults.forged_low_battery import ForgedLowBatteryTuning
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.safety.limits import Limits, SafetyTuning
+from crazyflie_behavior.safety.limits import DecisionTuning, SafetyTuning
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
@@ -25,7 +25,9 @@ from crazyflie_behavior.timing.clock import Clock
 READING_LIMITS = ReadingLimits()
 SAFETY_TUNING = SafetyTuning()
 TAKE_OFF_AND_LANDING_TUNING = TakeOffAndLandingTuning()
-LIMITS = Limits(safety=SAFETY_TUNING, reading=READING_LIMITS, take_off_and_landing=TAKE_OFF_AND_LANDING_TUNING)
+DECISION_TUNING = DecisionTuning(
+    safety=SAFETY_TUNING, reading=READING_LIMITS, take_off_and_landing=TAKE_OFF_AND_LANDING_TUNING
+)
 LINK_TUNING = LinkTuning()
 LOG_PERIODS = LogPeriods()
 DRONE_PROFILE = DroneProfile()
@@ -37,8 +39,8 @@ RESCUE_LANDING_TUNING = RescueLandingTuning()
 
 
 def tick_context_with_defaults(drone: DroneInterface, dt: float = 0.0) -> TickContext:
-    """The tick context a tick step would build from `drone` now, with the default limits."""
-    return TickContext(drone.take_snapshot(dt), drone.get_flight_state(), LIMITS)
+    """The tick context a tick step would build from `drone` now, with the default decision tuning."""
+    return TickContext(drone.take_snapshot(dt), drone.get_flight_state(), DECISION_TUNING)
 
 
 class MockAdapterWithDefaults(MockAdapter):

@@ -27,7 +27,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
 from crazyflie_behavior.programs.console_output import console_output
-from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedTuning, build_flight_tuning
+from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedFlightTuning, build_flight_tuning
 from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroupRecord
 from crazyflie_behavior.recording.recorder import Recorder, read_code_version
 from crazyflie_behavior.timing.clock import Clock
@@ -64,7 +64,7 @@ _SignalHandler = Callable[[int, FrameType | None], Any] | int | signal.Handlers 
 def make_drone(
     use_crazyflie: bool,
     clock: Clock,
-    shared_tuning: SharedTuning,
+    shared_tuning: SharedFlightTuning,
     *,
     take_over_flight: bool = False,
     is_take_off_log_enabled: bool = False,
@@ -127,7 +127,7 @@ def build_tuning_for_run(
     """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
     connecting (ADR-0116)."""
     try:
-        return build_flight_tuning(SharedTuning(), own, set_arguments)
+        return build_flight_tuning(SharedFlightTuning(), own, set_arguments)
     except ValueError as error:
         parser.error(f"--set: {error}")
 

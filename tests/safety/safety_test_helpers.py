@@ -2,11 +2,11 @@
 
 from dataclasses import replace
 
-from tests.default_tuning import LIMITS, TAKE_OFF_AND_LANDING_TUNING
+from tests.default_tuning import DECISION_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
 from crazyflie_behavior.flight_state import FlightState, LevelSetpoint, SentMovement
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.limits import Limits
+from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import (
     DroneStatus,
@@ -26,11 +26,11 @@ ARMED = replace(ON_THE_FLOOR, is_armed=True)
 FLYING = replace(ARMED, is_flying=True)
 
 IN_FLIGHT = FlightState(flight_started_at=NOW - 5.0, was_taken_over=True)
-"""A flight with no take-off grace, so whether the drone may be flying follows its status."""
+"""A flight with no take-off grace, so whether the drone is possibly flying follows its status."""
 NO_FLIGHT = FlightState()
 """Before the first take-off, or after a motor stop: the drone isn't flying, whatever its status says."""
 JUST_TOOK_OFF = FlightState(flight_started_at=NOW)
-"""In the take-off grace: the drone may be flying, whatever its status says."""
+"""In the take-off grace: the drone is possibly flying, whatever its status says."""
 IN_THE_INITIAL_CLIMB = replace(
     JUST_TOOK_OFF,
     latest_movement=SentMovement(LevelSetpoint(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed), NOW, NOW, None),
@@ -80,6 +80,9 @@ def snapshot(
     )
 
 
-def tick_context(snapshot: Snapshot, flight_state: FlightState = IN_FLIGHT, limits: Limits = LIMITS) -> TickContext:
-    """The tick context for a hand-built snapshot. By default, whether the drone may be flying follows its status."""
-    return TickContext(snapshot, flight_state, limits)
+def tick_context(
+    snapshot: Snapshot, flight_state: FlightState = IN_FLIGHT, tuning: DecisionTuning = DECISION_TUNING
+) -> TickContext:
+    """The tick context for a hand-built snapshot. By default, whether the drone is possibly flying follows its
+    status."""
+    return TickContext(snapshot, flight_state, tuning)

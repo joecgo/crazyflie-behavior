@@ -64,7 +64,7 @@ class DroneInterface(ABC):
     def disconnect(self) -> None:
         """Leave the drone on the ground with motors stopped and the buzzer silent, then close the link.
 
-        If the drone may be flying, it lands first. If that landing raises, it
+        If the drone is possibly flying, it lands first. If that landing raises, it
         sends the last-resort landing, closes the link without stopping the
         motors, and raises the error again (ADR-0038, ADR-0084). After a lost
         link it closes without landing, raising `ConnectionError` unless a
@@ -108,7 +108,7 @@ class DroneInterface(ABC):
     def hover(self) -> None:
         """Stop and hold the current position.
 
-        Does nothing unless the drone may be flying (glossary: May be flying): on the
+        Does nothing unless the drone is possibly flying (glossary: Possibly flying): on the
         floor, a move to hold the position would spin up an armed drone's motors
         (ADR-0039).
         """
@@ -121,7 +121,7 @@ class DroneInterface(ABC):
     def reset_estimate(self) -> None:
         """Estimate reset (ADR-0054): position (0, 0, 0) where the drone sits, velocity zero.
 
-        Doesn't wait for it. Ignored, logged once per streak, while the drone may be flying.
+        Doesn't wait for it. Ignored, logged once per streak, while the drone is possibly flying.
         """
 
     @abstractmethod

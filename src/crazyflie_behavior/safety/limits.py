@@ -1,4 +1,4 @@
-"""The limits the safety rules decide with: the safety layer's tuning group, and the two it shares with the drone
+"""The tuning the safety rules decide with: the safety layer's own group, and the two it shares with the drone
 package."""
 
 from dataclasses import dataclass
@@ -56,7 +56,7 @@ class SafetyTuning(TuningGroup):
 
 
 @dataclass(frozen=True, slots=True)
-class Limits:
+class DecisionTuning:
     """The tuning groups a tick decides with, in its tick context. The program hands them to the tick step once, so
     every safety rule uses the same ones. TODO: the behaviors too, once they get the tick context (backlog #218)."""
 

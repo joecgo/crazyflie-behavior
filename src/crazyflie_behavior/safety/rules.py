@@ -8,6 +8,7 @@ keeps state: `safety_layer.py` acts on the answers.
 import math
 from collections.abc import Callable
 
+from crazyflie_behavior.flight_state import is_in_initial_climb
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.safety.limits import SafetyTuning
@@ -25,7 +26,7 @@ from crazyflie_behavior.safety.requests import (
     Tone,
     Verdict,
 )
-from crazyflie_behavior.safety.tick_context import TickContext
+from crazyflie_behavior.safety.tick_context import TickContext, is_possibly_flying_this_tick
 from crazyflie_behavior.snapshot import (
     Missing,
     NotFinite,
@@ -75,7 +76,7 @@ def _get_unusable_message(
 def _require_position_estimate(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
-        "position estimate", tick.snapshot.position_estimate, tick, tick.limits.reading.stale_after, unit="m"
+        "position estimate", tick.snapshot.position_estimate, tick, tick.tuning.reading.stale_after, unit="m"
     )
 
 
@@ -86,7 +87,7 @@ def _require_velocity_estimate(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "velocity estimate", tick.snapshot.velocity_estimate, tick, tick.limits.reading.stale_after, unit="m/s"
+        "velocity estimate", tick.snapshot.velocity_estimate, tick, tick.tuning.reading.stale_after, unit="m/s"
     )
 
 
@@ -96,7 +97,7 @@ def _require_velocity_uncertainty(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "velocity uncertainty", tick.snapshot.velocity_uncertainty, tick, tick.limits.reading.stale_after, unit="m/s"
+        "velocity uncertainty", tick.snapshot.velocity_uncertainty, tick, tick.tuning.reading.stale_after, unit="m/s"
     )
 
 
@@ -107,19 +108,19 @@ def _require_down_range(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "down range", tick.snapshot.range_readings.down, tick, tick.limits.reading.stale_after, unit="m"
+        "down range", tick.snapshot.range_readings.down, tick, tick.tuning.reading.stale_after, unit="m"
     )
 
 
 def _require_drone_status(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
-    return _get_unusable_message("drone status", tick.snapshot.drone_status, tick, tick.limits.reading.stale_after)
+    return _get_unusable_message("drone status", tick.snapshot.drone_status, tick, tick.tuning.reading.stale_after)
 
 
 def _require_battery_voltage(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
-        "battery voltage", tick.snapshot.battery_voltage, tick, tick.limits.safety.battery_stale_after, unit="V"
+        "battery voltage", tick.snapshot.battery_voltage, tick, tick.tuning.safety.battery_stale_after, unit="V"
     )
 
 
@@ -129,11 +130,11 @@ def _require_no_low_battery(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     battery = tick.snapshot.battery_voltage
-    limit = tick.limits.safety.low_battery_voltage
+    limit = tick.tuning.safety.low_battery_voltage
     if (
-        is_value_usable(battery, tick.snapshot.time, tick.limits.safety.battery_stale_after)
+        is_value_usable(battery, tick.snapshot.time, tick.tuning.safety.battery_stale_after)
         and battery.value < limit
-        and _was_previous_battery_reading_low(tick.snapshot.previous_battery_voltage, tick.limits.safety)
+        and _was_previous_battery_reading_low(tick.snapshot.previous_battery_voltage, tick.tuning.safety)
     ):
         return f"battery at {battery.value:.2f} V (land below {limit:.2f} V)"
     return None
@@ -164,10 +165,10 @@ def _require_flow_in_flight(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     uncertainty = tick.snapshot.velocity_uncertainty
-    if not is_value_usable(uncertainty, tick.snapshot.time, tick.limits.reading.stale_after):
+    if not is_value_usable(uncertainty, tick.snapshot.time, tick.tuning.reading.stale_after):
         return None
     height = _get_known_height(tick)
-    limit = compute_in_flight_velocity_uncertainty_limit(height, tick.limits.safety, tick.limits.reading)
+    limit = compute_in_flight_velocity_uncertainty_limit(height, tick.tuning.safety, tick.tuning.reading)
     if uncertainty.value < limit:
         return None
     at_height = "an unknown height" if height is None else f"{height:.2f} m"
@@ -192,7 +193,7 @@ def compute_in_flight_velocity_uncertainty_limit(
 def _get_known_height(tick: TickContext) -> float | None:
     """Meters: the position estimate's height, or None if the estimate isn't usable."""
     position = tick.snapshot.position_estimate
-    return position.value.z if is_value_usable(position, tick.snapshot.time, tick.limits.reading.stale_after) else None
+    return position.value.z if is_value_usable(position, tick.snapshot.time, tick.tuning.reading.stale_after) else None
 
 
 def _require_not_flying(tick: TickContext) -> str | None:
@@ -229,7 +230,7 @@ def _require_take_off_battery(tick: TickContext) -> str | None:
     battery = tick.snapshot.battery_voltage
     if battery is None:
         return _require_battery_voltage(tick)
-    limit = tick.limits.safety.take_off_battery_voltage
+    limit = tick.tuning.safety.take_off_battery_voltage
     if battery.value >= limit:
         return None
     return f"battery at {battery.value:.2f} V (take off from {limit:.2f} V)"
@@ -244,7 +245,7 @@ def _require_on_the_floor(tick: TickContext) -> str | None:
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return "the down range doesn't read the floor: no distance"
     # False for NaN too, so a distance that isn't finite doesn't read the floor (ADR-0110).
-    limit = tick.limits.reading.touchdown_down_range
+    limit = tick.tuning.reading.touchdown_down_range
     if down.value.distance <= limit:
         return None
     return f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {limit:g})"
@@ -254,7 +255,7 @@ def _is_without_flow(tick: TickContext) -> bool:
     """Whether a take-off starts without flow. The two rules below look for wrong flow, so then they don't apply. The
     take-off goes ahead, and the initial climb checks the flow at the final descent height (ADR-0054, ADR-0077)."""
     uncertainty = tick.snapshot.velocity_uncertainty
-    return uncertainty is not None and uncertainty.value >= tick.limits.reading.flow_velocity_uncertainty
+    return uncertainty is not None and uncertainty.value >= tick.tuning.reading.flow_velocity_uncertainty
 
 
 def _require_still_estimate(tick: TickContext) -> str | None:
@@ -269,7 +270,7 @@ def _require_still_estimate(tick: TickContext) -> str | None:
     if velocity is None:
         return _require_velocity_estimate(tick)
     speed = math.hypot(velocity.value.x, velocity.value.y)
-    limit = tick.limits.reading.floor_max_speed
+    limit = tick.tuning.reading.floor_max_speed
     if speed < limit:  # false for NaN too
         return None
     return f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {limit:g}"
@@ -286,7 +287,7 @@ def _require_estimate_at_the_reset_point(tick: TickContext) -> str | None:
     if position is None:
         return _require_position_estimate(tick)
     distance = math.hypot(position.value.x, position.value.y)
-    limit = tick.limits.safety.take_off_max_distance_from_reset_point
+    limit = tick.tuning.safety.take_off_max_distance_from_reset_point
     if distance <= limit:  # false for NaN too
         return None
     return f"the estimate is {distance:.3f} m from the reset point, must be within {limit:g}: request an estimate reset"
@@ -347,9 +348,9 @@ def get_safety_pre_check_failures(tick: TickContext) -> list[str]:
     """
     rules = _PRE_CHECK_RULES
     # Only in flight: a drone that landed in the dark has no flow, and a failed pre-check ends the flight for good.
-    # By "may be flying", not the drone status, which says flying for 2 s after the motors stop.
+    # By "possibly flying", not the drone status, which says flying for 2 s after the motors stop.
     # The initial climb checks the flow itself, at its end (ADR-0054, ADR-0060, ADR-0077).
-    if tick.may_be_flying and not tick.is_in_initial_climb:
+    if is_possibly_flying_this_tick(tick) and not is_in_initial_climb(tick.flight_state):
         rules = _PRE_CHECK_RULES + _IN_FLIGHT_PRE_CHECK_RULES
     return _get_broken_rule_messages(rules, tick)
 

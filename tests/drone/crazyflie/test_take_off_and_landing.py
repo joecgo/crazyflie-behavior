@@ -238,7 +238,7 @@ def test_a_take_off_whose_send_raises_still_counts_as_a_flight(commands: Mock) -
     with pytest.raises(ConnectionError):
         take_off_and_landing.take_off(1.0)
 
-    assert take_off_and_landing.may_be_flying(take_off_and_landing.snapshot)
+    assert take_off_and_landing.is_possibly_flying(take_off_and_landing.snapshot)
 
 
 def test_a_motor_stop_whose_send_raises_doesnt_end_the_flight(
@@ -250,7 +250,7 @@ def test_a_motor_stop_whose_send_raises_doesnt_end_the_flight(
     with pytest.raises(ConnectionError):
         take_off_and_landing.stop_motors()
 
-    assert take_off_and_landing.may_be_flying(take_off_and_landing.snapshot)
+    assert take_off_and_landing.is_possibly_flying(take_off_and_landing.snapshot)
     assert not take_off_and_landing.has_stopped_motors
 
 

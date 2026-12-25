@@ -135,6 +135,17 @@ durations, and commands that have no snapshot.
   `PascalCase` for classes, `UPPER_SNAKE_CASE` for constants. A leading `_`
   marks something private to its module or class.
 
+## Questions about a frozen data class
+
+- **A frozen data class holds facts.** A property on one only reads or combines
+  its own fields, as `SafetyTuning.take_off_battery_voltage` does. A judgment
+  is a free function.
+- **Several arguments from one tick:** add a function that takes the tick
+  context, named with `_this_tick`, not an `@overload`:
+  `is_possibly_flying_this_tick(tick)`.
+- **One argument:** call the function directly:
+  `is_in_initial_climb(tick.flight_state)`.
+
 ## The cflib boundary
 
 - Only the Crazyflie adapter imports `cflib`

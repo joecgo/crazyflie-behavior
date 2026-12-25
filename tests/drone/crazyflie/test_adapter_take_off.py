@@ -31,6 +31,7 @@ from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie.adapter import LANDING_AT_DISCONNECT_PASS_PERIOD, CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM, make_alt_hold_packet_data
+from crazyflie_behavior.flight_state import is_in_initial_climb
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
@@ -651,11 +652,11 @@ def test_no_flow_below_the_final_descent_height_doesnt_stop_the_climb(
 def test_the_flight_state_says_whether_the_initial_climb_is_running(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
-    assert not tick_context_with_defaults(adapter, TICK).is_in_initial_climb
+    assert not is_in_initial_climb(tick_context_with_defaults(adapter, TICK).flight_state)
     adapter.take_off(1.0)
-    assert tick_context_with_defaults(adapter, TICK).is_in_initial_climb
+    assert is_in_initial_climb(tick_context_with_defaults(adapter, TICK).flight_state)
     climb_until_handed_over(adapter, clock, fake_cflib)
-    assert not tick_context_with_defaults(adapter, TICK).is_in_initial_climb
+    assert not is_in_initial_climb(tick_context_with_defaults(adapter, TICK).flight_state)
 
 
 def low_light_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -768,7 +769,7 @@ def test_an_estimate_reset_whose_write_fails_logs_only_that_it_wasnt_sent_and_wh
     assert caplog.messages == [f"Estimate reset not sent: {cause}."]
 
 
-def test_an_estimate_reset_while_the_drone_may_be_flying_is_ignored_and_warned_once_per_streak(
+def test_an_estimate_reset_while_the_drone_is_possibly_flying_is_ignored_and_warned_once_per_streak(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     send_state(fake_cflib, status=ON_THE_FLOOR)  # the status still says not flying

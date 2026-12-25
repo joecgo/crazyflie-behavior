@@ -47,7 +47,7 @@ from crazyflie_behavior.timing.clock import RealClock, SimClock
 
 
 def assert_only_the_radio_link_closed(fake_cflib: FakeCflib) -> None:
-    """The drone may be flying, so no zero-thrust setpoint (cflib's close_link sends it) (ADR-0038)."""
+    """The drone is possibly flying, so no zero-thrust setpoint (cflib's close_link sends it) (ADR-0038)."""
     fake_cflib.radio_link.close.assert_called_once()
     fake_cflib.link.close_link.assert_not_called()
     fake_cflib.link.cf.close_link.assert_not_called()
@@ -87,8 +87,8 @@ def test_connecting_twice_initializes_cflibs_drivers_once(
 def test_connecting_while_a_link_is_open_raises_and_leaves_that_link_alone(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, is_link_lost: bool
 ) -> None:
-    """New parts would lose track of the open link of a drone that may be flying, and closing it could drop the drone
-    (ADR-0102)."""
+    """New parts would lose track of the open link of a drone that is possibly flying, and closing it could drop the
+    drone (ADR-0102)."""
     adapter.connect()
     if is_link_lost:
         fake_cflib.lose_the_link()
@@ -220,16 +220,16 @@ def test_connecting_again_warns_again_about_an_ignored_estimate_reset(
     adapter.connect()
     update_from_a_new_snapshot(adapter)
     adapter.take_off(0.5)
-    adapter.reset_estimate()  # the drone may be flying: ignored
+    adapter.reset_estimate()  # the drone is possibly flying: ignored
     adapter._shut_down_link()  # the connection ends mid-streak
     adapter.connect()  # a drone on the floor
     update_from_a_new_snapshot(adapter)
     adapter.take_off(0.5)
 
-    adapter.reset_estimate()  # may be flying again, on a new link
+    adapter.reset_estimate()  # possibly flying again, on a new link
 
     assert [r.getMessage() for r in caplog.records if "Estimate reset ignored" in r.getMessage()] == [
-        "Estimate reset ignored: the drone may be flying. Warned once per streak."
+        "Estimate reset ignored: the drone is possibly flying. Warned once per streak."
     ] * 2
 
 
@@ -793,7 +793,7 @@ def test_taking_over_accepts_a_flying_drone_and_never_resets_its_estimate(
 def test_taking_over_starts_no_diagnostic_or_controller_block(
     taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    """The drone may be flying: a missing debug-only variable mustn't fail the connect (ADR-0067)."""
+    """The drone is possibly flying: a missing debug-only variable mustn't fail the connect (ADR-0067)."""
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
 
@@ -895,7 +895,7 @@ def test_disconnecting_after_taking_over_lands_the_drone_then_closes_the_link(
 def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_may_still_be_flying(
     taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With no snapshot yet, "may be flying" goes by our own flight state, and a taken-over drone is airborne
+    """With no snapshot yet, "possibly flying" goes by our own flight state, and a taken-over drone is airborne
     (ADR-0104)."""
     fake_cflib.samples["state"]["stateEstimate.z"] = 0.4
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
@@ -907,7 +907,7 @@ def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_may_
         taking_over_adapter.disconnect()
 
     assert caplog.messages[-1] == (
-        "Closing without landing: the link is lost and the drone may still be flying. "
+        "Closing without landing: the link is lost and the drone is possibly still flying. "
         "Run the rescue landing, or tools/emergency_stop.py with something soft under the drone."
     )
 
@@ -1106,7 +1106,7 @@ def test_taking_over_leaves_the_thrust_base_as_it_is(
         taking_over_adapter.connect()
 
     assert thrust_base_writes(fake_cflib) == []
-    assert thrust_base_logs(caplog) == ["Thrust base and velocity cap left as they are: the drone may be flying."]
+    assert thrust_base_logs(caplog) == ["Thrust base and velocity cap left as they are: the drone is possibly flying."]
 
 
 @pytest.mark.parametrize(

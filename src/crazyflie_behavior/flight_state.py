@@ -1,7 +1,7 @@
 """The flight state: what our code remembers about the current flight, beside the snapshot (glossary: Flight state).
 
 It holds facts only. The functions here work out the next flight state, and judge one together with a snapshot and the
-tuning: whether the drone may be flying, is in the initial climb or has touched down. They send nothing and keep
+tuning: whether the drone is possibly flying, is in the initial climb or has touched down. They send nothing and keep
 nothing, so everyone who asks gets the same answer.
 """
 
@@ -101,8 +101,12 @@ class FlightState:
     """When the down range's unbroken run of low readings began: on every tick a fresh distance, at or below
     `touchdown_down_range`. A final descent starts the run over from the reading it was decided on, so readings from
     before it never confirm touchdown."""
+    down_block_started_at: float | None = None
+    """When the first distance of the current down range block arrived (see `add_down_range`)."""
     highest_down_distance: float | None = None
-    """Meters: the highest fresh down range distance of this flight."""
+    """Meters: the highest fresh down range distance of the current block."""
+    previous_highest_down_distance: float | None = None
+    """Meters: the highest of the block before it. None in a flight's first block."""
     last_down_distance_at: float | None = None
     """When the latest fresh down range distance of this flight arrived."""
 
@@ -113,7 +117,7 @@ def start_flight(
     """The flight state once a take-off is sent. From the floor it's a new flight, which remembers only when the last
     motor stop was sent. If the drone may already be flying, the flight goes on and only the take-off grace starts
     again."""
-    if may_be_flying(previous, snapshot, reading_limits, tuning):
+    if is_possibly_flying(previous, snapshot, reading_limits, tuning):
         return replace(previous, flight_started_at=snapshot.time, was_taken_over=False)
     return FlightState(flight_started_at=snapshot.time, motor_stop_sent_at=previous.motor_stop_sent_at)
 
@@ -151,7 +155,9 @@ def add_movement(
     return replace(previous, latest_movement=movement, down_range_low_since=low_since)
 
 
-def add_down_range(previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits) -> FlightState:
+def add_down_range(
+    previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> FlightState:
     """The flight state with the snapshot's down range added."""
     distance = get_fresh_down_distance(snapshot, reading_limits)
     if distance is None:
@@ -160,11 +166,26 @@ def add_down_range(previous: FlightState, snapshot: Snapshot, reading_limits: Re
     if distance.value <= reading_limits.touchdown_down_range:
         is_run_new = previous.down_range_low_since is None
         low_since = distance.arrival_time if is_run_new else previous.down_range_low_since
+    # The final descent's time limit needs the highest distance of the last `recent_down_range_window` (1 s). Instead of
+    # a list of readings, we keep two numbers: the highest of the current 1 s block, and of the block before it. The
+    # larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep arriving. So one
+    # false low reading can't make the time limit too short, even as the first of a new block, and one false high
+    # reading is soon forgotten.
+    started_at = previous.down_block_started_at
     highest = previous.highest_down_distance
+    previous_highest = previous.previous_highest_down_distance
+    if started_at is None or highest is None:
+        started_at, highest = distance.arrival_time, distance.value
+    elif distance.arrival_time - started_at >= tuning.recent_down_range_window:
+        started_at, highest, previous_highest = distance.arrival_time, distance.value, highest
+    else:
+        highest = max(highest, distance.value)
     return replace(
         previous,
         down_range_low_since=low_since,
-        highest_down_distance=distance.value if highest is None else max(highest, distance.value),
+        down_block_started_at=started_at,
+        highest_down_distance=highest,
+        previous_highest_down_distance=previous_highest,
         last_down_distance_at=distance.arrival_time,
     )
 
@@ -172,10 +193,10 @@ def add_down_range(previous: FlightState, snapshot: Snapshot, reading_limits: Re
 # --- Judging it -----------------------------------------------------------
 
 
-def may_be_flying(
+def is_possibly_flying(
     flight_state: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
 ) -> bool:
-    """Whether the drone may be in the air, so stopping it needs a landing (glossary: May be flying).
+    """Whether the drone could be in the air, so stopping it needs a landing (glossary: Possibly flying).
 
     - With no flight started, it isn't. The drone status can't be trusted here: it goes on saying flying for a while
       after the motors stop.
@@ -231,14 +252,17 @@ def compute_final_descent_time_limit(highest_down_distance: float | None, tuning
 
 
 def get_highest_down_distance(flight_state: FlightState, time: float, tuning: TakeOffAndLandingTuning) -> float | None:
-    """Meters: the highest the drone can be, by the down range: the flight's highest, so one low outlier can't make the
-    final descent's time limit too short. One false high reading makes it longer for the rest of the flight, which is
-    the safe side: the motors stop late, not in the air. None once the latest distance is over
-    `recent_down_range_window` old, since the drone may have climbed after it."""
+    """Meters: the highest the drone can be, by the down range: the higher of the last two blocks' highest (see
+    `add_down_range`). None once the latest distance is over `recent_down_range_window` old, since the drone may have
+    climbed after it."""
     last_at = flight_state.last_down_distance_at
     if last_at is None or not time - last_at <= tuning.recent_down_range_window:
         return None
-    return flight_state.highest_down_distance
+    highest = flight_state.highest_down_distance
+    previous_highest = flight_state.previous_highest_down_distance
+    if highest is None or previous_highest is None:
+        return highest
+    return max(highest, previous_highest)
 
 
 def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:

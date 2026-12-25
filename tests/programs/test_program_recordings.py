@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from crazyflie_behavior.programs import bench, failsafe, hover, rescue_landing
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.recording.encoding import Recording, read_recording
 from crazyflie_behavior.timing.clock import Clock, SimClock
 
-SHARED_GROUP_NAMES = [group.NAME for group in SharedTuning().get_groups()]
+SHARED_GROUP_NAMES = [group.NAME for group in SharedFlightTuning().get_groups()]
 """The tuning groups every run records, before its program's own (ADR-0115)."""
 
 

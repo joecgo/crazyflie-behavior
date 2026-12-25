@@ -292,7 +292,7 @@ def test_the_failsafe_lands_on_a_stale_drone_status_that_says_flying() -> None:
 
 
 @pytest.mark.parametrize("status", [ON_THE_FLOOR, ARMED, FLYING], ids=["on the floor", "armed", "flying"])
-def test_the_failsafe_always_lands_and_leaves_whether_the_drone_may_be_flying_to_the_adapter(
+def test_the_failsafe_always_lands_and_leaves_whether_the_drone_is_possibly_flying_to_the_adapter(
     status: DroneStatus, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The status lags a take-off by about a second, so it can't gate the landing (ADR-0039)."""

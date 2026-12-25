@@ -16,7 +16,7 @@ from types import ModuleType
 import pytest
 
 import crazyflie_behavior
-from crazyflie_behavior.programs.tuning_values import SharedTuning
+from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.tuning import TuningGroup, get_override_range_for
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -144,7 +144,7 @@ def test_every_tuning_group_is_in_a_run() -> None:
     own_groups: tuple[TuningGroup, ...] = tuple(
         group for module in modules for group in getattr(module, "OWN_TUNING_DEFAULTS", ())
     )
-    in_a_run = {type(group) for group in (*SharedTuning().get_groups(), *own_groups)}
+    in_a_run = {type(group) for group in (*SharedFlightTuning().get_groups(), *own_groups)}
 
     assert every_group, "the scan found no tuning group"
     assert every_group - in_a_run == set()
@@ -153,7 +153,7 @@ def test_every_tuning_group_is_in_a_run() -> None:
 def test_a_moves_max_average_speed_is_never_above_the_velocity_cap() -> None:
     """The two are in different tuning groups, since the safety layer can't import the Crazyflie adapter's
     (ADR-0126). The default is always inside the range."""
-    tuning = SharedTuning()
+    tuning = SharedFlightTuning()
     pace_range = get_override_range_for(tuning.safety, "move_max_average_speed")
 
     assert pace_range is not None

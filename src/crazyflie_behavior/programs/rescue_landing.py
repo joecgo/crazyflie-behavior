@@ -64,7 +64,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     recorder = make_recorder(use_crazyflie, arguments)
     safety_layer = SafetyLayer(drone)
     tick_step = BehaviorTickStep(
-        drone, safety_layer, rescue_landing, shared_tuning.limits, shared_tuning.tick, recorder
+        drone, safety_layer, rescue_landing, shared_tuning.decision, shared_tuning.tick, recorder
     )
     description = f"Rescue landing program, {adapter_name}"
     exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)

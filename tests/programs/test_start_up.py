@@ -37,7 +37,7 @@ from crazyflie_behavior.programs.start_up import (
     run_program,
     run_tick_loop,
 )
-from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedTuning
+from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedFlightTuning
 from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     LastLine,
@@ -429,17 +429,17 @@ def test_the_previous_interrupt_signal_handler_is_back_after_a_run(log_file: Tex
 def test_the_mock_adapter_is_the_default_and_the_crazyflie_needs_the_flag(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    assert isinstance(make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedTuning()), MockAdapter)
-    assert isinstance(make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning()), CrazyflieAdapter)
+    assert isinstance(make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning()), MockAdapter)
+    assert isinstance(make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning()), CrazyflieAdapter)
 
 
 def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock: SimClock) -> None:
     clock = sim_clock
 
-    mock_drone = make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedTuning(), take_over_flight=True)
+    mock_drone = make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning(), take_over_flight=True)
     mock_drone.connect()
     mock_status = mock_drone.take_snapshot(0.0).drone_status
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning(), take_over_flight=True)
+    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning(), take_over_flight=True)
 
     assert mock_status is not None
     assert mock_status.value.is_flying
@@ -447,7 +447,7 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock:
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
 
-TEST_TUNING = FlightTuning(replace(SharedTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
+TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
 """The default tuning groups, but for one value, so a test can tell the run's values from the defaults."""
 
 
@@ -556,10 +556,12 @@ def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_cloc
     clock = sim_clock
 
     mock_drone = make_drone(
-        use_crazyflie=False, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True
+        use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning(), is_take_off_log_enabled=True
     )
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning(), is_take_off_log_enabled=True)
-    default_drone = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedTuning())
+    crazyflie = make_drone(
+        use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning(), is_take_off_log_enabled=True
+    )
+    default_drone = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning())
 
     assert isinstance(mock_drone, MockAdapter)  # it has no take-off block
     assert isinstance(crazyflie, CrazyflieAdapter)

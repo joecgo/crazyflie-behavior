@@ -22,7 +22,7 @@ from crazyflie_behavior.flight_state import (
     has_touched_down,
     is_final_descent_time_limit_up,
     is_in_initial_climb,
-    may_be_flying,
+    is_possibly_flying,
     start_flight,
 )
 from crazyflie_behavior.geometry import Vector3
@@ -86,7 +86,7 @@ def low_reading_at(time: float) -> Snapshot:
 def after(flight_state: FlightState, *snapshots: Snapshot) -> FlightState:
     """`flight_state` with each snapshot's down range added, in order."""
     for snapshot in snapshots:
-        flight_state = add_down_range(flight_state, snapshot, READING_LIMITS)
+        flight_state = add_down_range(flight_state, snapshot, READING_LIMITS, TUNING)
     return flight_state
 
 
@@ -99,7 +99,7 @@ def descending_from(time: float) -> FlightState:
 
 
 def test_in_a_flight_a_missing_drone_status_counts_as_flying() -> None:
-    assert may_be_flying(FLYING, snapshot_at(0.0), READING_LIMITS, TUNING)
+    assert is_possibly_flying(FLYING, snapshot_at(0.0), READING_LIMITS, TUNING)
 
 
 @pytest.mark.parametrize(
@@ -251,6 +251,31 @@ def test_the_highest_distance_ignores_short_outliers() -> None:
     flying = after(FLYING, down_reading_at(0.9, 0.0), down_reading_at(0.1, 0.05), down_reading_at(0.85, 0.1))
 
     assert get_highest_down_distance(flying, 0.1, TUNING) == 0.9
+
+
+def test_a_low_outlier_that_starts_a_new_block_doesnt_hide_the_height() -> None:
+    # The unsafe case: it can also start the final descent, and a short time limit stops the motors in the air.
+    window = TUNING.recent_down_range_window
+    flying = after(FLYING, down_reading_at(0.9, 0.0), down_reading_at(0.1, window))
+
+    assert get_highest_down_distance(flying, window, TUNING) == 0.9
+
+
+def test_the_highest_distance_always_covers_the_window_and_never_much_over_twice_it() -> None:
+    window = TUNING.recent_down_range_window
+    tick = 0.05
+    # The high reading at every place in a block, looked back on after each later tick.
+    for high_tick in range(45):
+        flying = FLYING
+        for tick_number in range(high_tick + 60):
+            time = tick_number * tick
+            flying = after(flying, down_reading_at(3.0 if tick_number == high_tick else 0.5, time))
+            age = (tick_number - high_tick) * tick
+            highest = get_highest_down_distance(flying, time, TUNING)
+            if 0.0 <= age <= window:
+                assert highest == 3.0
+            elif age < 0.0 or age > 2 * window + 2 * tick:
+                assert highest == 0.5
 
 
 @pytest.mark.parametrize(("time", "is_unknown"), limit_cases_in_seconds(TUNING.recent_down_range_window))
