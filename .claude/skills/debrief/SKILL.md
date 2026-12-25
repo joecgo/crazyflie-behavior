@@ -7,10 +7,10 @@ description: "Turns a field-test session's flight data into analysis in the craz
 
 Field data is where a wrong number does the most harm: it goes into a test log,
 and the next session's plan is built on it. Past sessions show how it happens:
-a hover height taken from one log line instead of the whole hover (M-148), an
-extraction cut off before the moment it was quoted for (M-118), motor outputs
-compared with the thrust command (M-156), a cause named from a log line the
-code never writes (M-100). This skill puts the checks for those in the order a
+a hover height taken from one log line instead of the whole hover, an
+extraction cut off before the moment it was quoted for, motor outputs
+compared with the thrust command, a cause named from a log line the
+code never writes. This skill puts the checks for those in the order a
 debrief needs them. The README's rule holds throughout: observations and
 results come from the user or the recorded data; Claude's analysis is labeled
 and kept apart.
@@ -69,34 +69,34 @@ Logs are long, and every step re-reads the conversation.
    - The parts of a flight (the initial climb, the hover, the final descent)
      are bounded by the lines the code logs at each step. A script that relies
      on a log line first checks, in the source, that the code writes it in
-     every case the script covers, a mock run and a flight (M-100, M-158).
+     every case the script covers, a mock run and a flight.
    - Where the cause of a finding can be checked by replay, replay it: the
      logged snapshots through the real code, as
-     `drafts/replays/replay_touchdown.py` does (M-100).
+     `drafts/replays/replay_touchdown.py` does.
 3. **The numbers.** Every number written down names its script and its log; a
    table or section whose numbers all come from one script and log names them
    once, at its top, as `drafts/ff5/findings.md` does. Before writing one:
    - **The whole part it describes** (working rule 4): every sample of the
-     hover, the climb or the descent, not a line logged at one moment of it
-     (M-148); and the extraction reaches the moment it's quoted for (M-118).
+     hover, the climb or the descent, not a line logged at one moment of it;
+     and the extraction reaches the moment it's quoted for.
    - **The same variable:** before comparing with a threshold, the plan or an
-     earlier session, check it's the same logged variable (M-156).
+     earlier session, check it's the same logged variable.
    - **Bound or measurement:** a number from a pass/fail check is a bound, and
-     says so (M-111).
+     says so.
    - **Margins:** a step's duration is compared with that step's time limit,
-     and the margin said (M-116).
+     and the margin said.
    - **Timing, not chance:** before giving a chance that a reading falls
-     somewhere, list when the readings fell (M-150).
+     somewhere, list when the readings fell.
    - **Earlier sessions:** before linking a finding to one, check that the
-     code it flew had the feature (M-117); compare only numbers already
-     checked (M-118).
+     code it flew had the feature; compare only numbers already
+     checked.
    - **Predictions:** each prediction in the session doc gets its number from
      the data: met, missed or not tested.
 
    Before calling something a cause: the log holds the data that shows it,
-   or it's a likely cause (M-114); a missing log line shows nothing until the
-   code is checked to log that outcome (M-100); a reading is a cause only
-   after a case where it differs, and a hypothesis until then (M-096).
+   or it's a likely cause; a missing log line shows nothing until the
+   code is checked to log that outcome; a reading is a cause only
+   after a case where it differs, and a hypothesis until then.
 4. **Charts.** Only for a finding a table can't show: drift over time, noise
    by surface, a sim-vs-real overlay, one part of the flight across flights.
    Use the `dataviz` skill, on a dark theme (the black surface of
@@ -123,12 +123,11 @@ Logs are long, and every step re-reads the conversation.
      goes, as the template says.
    - **Next:** the code, simulator and design changes the findings point to,
      and the next session's goal as a question for the user. A pass criterion
-     proposed for it takes each value's limit from the code (M-097) and names
-     the quantity that matters, not a sign that went with it once (M-098).
+     proposed for it takes each value's limit from the code and names
+     the quantity that matters, not a sign that went with it once.
    - **The session doc's "Results":** the user's words only, per test:
      passed, failed or not flown. Claude never writes a result.
-   - Then read every analysis line back against its heading and its log
-     (M-157).
+   - Then read every analysis line back against its heading and its log.
 7. **Findings that need a decision.** A finding that would change the code,
    the simulator or the design is an open question: add it to
    `docs/decision-backlog.md` (one writer at a time), then offer each to

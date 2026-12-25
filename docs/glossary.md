@@ -274,7 +274,6 @@ How the project keeps its facts and runs its reviews ([review checklist](../REVI
 
 | Term | Definition |
 |---|---|
-| **Mistake ID** | `M-001` onward: the label of an entry in the [mistakes log](claude-mistakes.md), closed on 2026-12-24. Some skills cite one as a step's reason. |
 | **Guard** | What stops a mistake from happening again: a test or fitness function, a review question or a working rule. Added only when the architect asks. |
 | **Working rule** | A one-line rule in `CLAUDE.md`'s "Working rules", for a mistake no code review can catch. |
 | **Fact** | Something the project relies on being true, held in one place. A fact of the project's own (a value, an order of steps, a rule) has one owner, such as a constant, the code that does it, `ARCHITECTURE.md` or the glossary; other places point to the owner instead of copying it, so a change is made once. A fact about outside code or hardware (cflib, the firmware, Python, Windows) is checked in its source and kept in the facts register, so it isn't looked up again or guessed. |

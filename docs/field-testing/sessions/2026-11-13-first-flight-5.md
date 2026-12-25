@@ -46,8 +46,7 @@ Exit codes were not captured.
    landed, Joe picked the drone up while the program waited to play
    "Charge"; the safety pre-check failed on the drone's tumble report and the
    tick loop stopped. Claude started flight 8 without reading how flight 7
-   had ended, against the README's rule after an abnormal end
-   ([mistakes log](../../claude-mistakes.md)).
+   had ended, against the README's rule after an abnormal end.
 4. Propeller test runs 3-6 (11:21 to 11:28). Joe worked on the propellers
    between runs 3 and 6; what he did isn't recorded.
 

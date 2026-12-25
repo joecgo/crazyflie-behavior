@@ -100,7 +100,7 @@ file, a line, the claim, and what it costs if it stays.
    is a reader without the author's context, which is what the user brings.
 8. **Report.** A finding that cites a rule (the coding style,
    `ARCHITECTURE.md`, a checklist question) is read against the rule's plain
-   words before it's marked verified, `/code-review`'s included (M-385). Merge
+   words before it's marked verified, `/code-review`'s included. Merge
    everything into one list, most severe first: safety and correctness, then
    conflicts with the design, then names, comments and the rest. Drop
    duplicates, and mark each one verified or plausible. Call `ReportFindings`

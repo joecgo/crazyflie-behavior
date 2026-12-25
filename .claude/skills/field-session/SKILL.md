@@ -10,8 +10,8 @@ most: a crash, a lost flight's data, or a result nobody can trace to its
 code. Most steps here come from a session that went wrong without them. Session
 5 flew with no plan written; session 6 flew with its pass criteria still open
 and one flight on uncommitted code; a flight was started without reading how
-the one before it ended (M-151); a flight command went out without
-`--crazyflie` (M-153); and Claude's terminal tool cancelled a program before
+the one before it ended; a flight command went out without
+`--crazyflie`; and Claude's terminal tool cancelled a program before
 it connected. The rules are the README's (`docs/field-testing/README.md`);
 this skill puts them in the order a session needs them.
 
@@ -54,7 +54,7 @@ waits for `/debrief`, unless the user asks for it.
      `.venv\Scripts\python -m crazyflie_behavior.programs.log_file_check`,
      which prints go on or wait; if a test needs a check it can't do, say so
      and propose adding it to that program.
-2. **How the last flight ended** (M-151). The newest log in `logs/` whose
+2. **How the last flight ended.** The newest log in `logs/` whose
    program line, near the top, says "the Crazyflie", not "the mock adapter"
    (mock runs write their logs there too). Its
    last lines from `crazyflie_behavior` loggers, not cflib's "Disconnected":
@@ -99,8 +99,8 @@ waits for `/debrief`, unless the user asks for it.
    ```
 
    Then each test's command, built from the program's own arguments (its
-   `argparse` lines or `--help`), never copied from the mock-run list
-   (M-153). Every command to the drone has `--crazyflie`, is complete, and
+   `argparse` lines or `--help`), never copied from the mock-run list.
+   Every command to the drone has `--crazyflie`, is complete, and
    stands alone in a single-line `bash` block.
 7. **Before each run.** The user's terminal is back at its prompt
    (`read_terminal`): a program still waiting to connect holds the radio,

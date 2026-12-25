@@ -207,5 +207,4 @@ docs/
   decision-backlog.md  # open design questions, in order of need
   field-testing/    # real-world test process, test logs and session docs
   cflib-primer.md   # how cflib works, checked against the installed version
-  claude-mistakes.md  # mistakes Claude made, up to 2026-12-24
 ```

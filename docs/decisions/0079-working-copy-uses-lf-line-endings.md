@@ -6,7 +6,7 @@
 
 ## Context
 
-Twice a scripted edit changed a file's line endings ([M-169, M-171](../claude-mistakes.md); backlog #119, closed). The repository stores LF, but `core.autocrlf=true` gives Windows working copies CRLF, and the working copy is already mixed: 119 files CRLF, 121 LF (`git ls-files --eol`, 2026-11-18). A script can't know which a file uses.
+Twice a scripted edit changed a file's line endings (M-169, M-171; backlog #119, closed). The repository stores LF, but `core.autocrlf=true` gives Windows working copies CRLF, and the working copy is already mixed: 119 files CRLF, 121 LF (`git ls-files --eol`, 2026-11-18). A script can't know which a file uses.
 
 ## Options considered
 

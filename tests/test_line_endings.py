@@ -1,7 +1,7 @@
 """Every text file in the working tree has LF line endings, as `.gitattributes` says.
 
 Git turns CRLF into LF when it adds a file, so no commit carries it, but an edit on Windows can still write CRLF into
-the working tree (M-356 and the entries before it). This catches it when the tests run locally; continuous integration's
+the working tree. This catches it when the tests run locally; continuous integration's
 checkout is always LF.
 """
 
