@@ -37,7 +37,7 @@ class SharedFlightTuning:
         """The groups the safety rules decide with, for the tick step. The adapter gets the same `reading_limits` and
         `take_off_and_landing`."""
         return DecisionTuning(
-            safety=self.safety, reading=self.reading_limits, take_off_and_landing=self.take_off_and_landing
+            safety=self.safety, reading_limits=self.reading_limits, take_off_and_landing=self.take_off_and_landing
         )
 
     def get_groups(self) -> tuple[TuningGroup, ...]:

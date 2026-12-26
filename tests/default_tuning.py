@@ -26,7 +26,7 @@ READING_LIMITS = ReadingLimits()
 SAFETY_TUNING = SafetyTuning()
 TAKE_OFF_AND_LANDING_TUNING = TakeOffAndLandingTuning()
 DECISION_TUNING = DecisionTuning(
-    safety=SAFETY_TUNING, reading=READING_LIMITS, take_off_and_landing=TAKE_OFF_AND_LANDING_TUNING
+    safety=SAFETY_TUNING, reading_limits=READING_LIMITS, take_off_and_landing=TAKE_OFF_AND_LANDING_TUNING
 )
 LINK_TUNING = LinkTuning()
 LOG_PERIODS = LogPeriods()

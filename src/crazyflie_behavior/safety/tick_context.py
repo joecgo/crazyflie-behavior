@@ -20,4 +20,6 @@ class TickContext:
 
 def is_possibly_flying_this_tick(tick: TickContext) -> bool:
     """Whether the drone could be in the air, judged from the start of the tick (glossary: Possibly flying)."""
-    return is_possibly_flying(tick.flight_state, tick.snapshot, tick.tuning.reading, tick.tuning.take_off_and_landing)
+    return is_possibly_flying(
+        tick.flight_state, tick.snapshot, tick.tuning.reading_limits, tick.tuning.take_off_and_landing
+    )

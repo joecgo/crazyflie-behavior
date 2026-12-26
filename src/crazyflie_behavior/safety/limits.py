@@ -61,5 +61,5 @@ class DecisionTuning:
     every safety rule uses the same ones. TODO: the behaviors too, once they get the tick context (backlog #218)."""
 
     safety: SafetyTuning
-    reading: ReadingLimits
+    reading_limits: ReadingLimits
     take_off_and_landing: TakeOffAndLandingTuning

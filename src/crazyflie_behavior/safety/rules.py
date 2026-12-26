@@ -79,7 +79,7 @@ def _require_position_estimate(tick: TickContext) -> str | None:
         "position estimate",
         tick.snapshot.position_estimate,
         tick.snapshot.time,
-        tick.tuning.reading.stale_after,
+        tick.tuning.reading_limits.stale_after,
         unit="m",
     )
 
@@ -94,7 +94,7 @@ def _require_velocity_estimate(tick: TickContext) -> str | None:
         "velocity estimate",
         tick.snapshot.velocity_estimate,
         tick.snapshot.time,
-        tick.tuning.reading.stale_after,
+        tick.tuning.reading_limits.stale_after,
         unit="m/s",
     )
 
@@ -108,7 +108,7 @@ def _require_velocity_uncertainty(tick: TickContext) -> str | None:
         "velocity uncertainty",
         tick.snapshot.velocity_uncertainty,
         tick.snapshot.time,
-        tick.tuning.reading.stale_after,
+        tick.tuning.reading_limits.stale_after,
         unit="m/s",
     )
 
@@ -120,14 +120,18 @@ def _require_down_range(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "down range", tick.snapshot.range_readings.down, tick.snapshot.time, tick.tuning.reading.stale_after, unit="m"
+        "down range",
+        tick.snapshot.range_readings.down,
+        tick.snapshot.time,
+        tick.tuning.reading_limits.stale_after,
+        unit="m",
     )
 
 
 def _require_drone_status(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
-        "drone status", tick.snapshot.drone_status, tick.snapshot.time, tick.tuning.reading.stale_after
+        "drone status", tick.snapshot.drone_status, tick.snapshot.time, tick.tuning.reading_limits.stale_after
     )
 
 
@@ -183,10 +187,10 @@ def _require_flow_in_flight(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     uncertainty = tick.snapshot.velocity_uncertainty
-    if not is_value_usable(uncertainty, tick.snapshot.time, tick.tuning.reading.stale_after):
+    if not is_value_usable(uncertainty, tick.snapshot.time, tick.tuning.reading_limits.stale_after):
         return None
     height = _get_known_height(tick)
-    limit = compute_in_flight_velocity_uncertainty_limit(height, tick.tuning.safety, tick.tuning.reading)
+    limit = compute_in_flight_velocity_uncertainty_limit(height, tick.tuning.safety, tick.tuning.reading_limits)
     if uncertainty.value < limit:
         return None
     at_height = "an unknown height" if height is None else f"{height:.2f} m"
@@ -211,11 +215,15 @@ def compute_in_flight_velocity_uncertainty_limit(
 def _get_known_height(tick: TickContext) -> float | None:
     """Meters: the position estimate's height, or None if the estimate isn't usable."""
     position = tick.snapshot.position_estimate
-    return position.value.z if is_value_usable(position, tick.snapshot.time, tick.tuning.reading.stale_after) else None
+    return (
+        position.value.z
+        if is_value_usable(position, tick.snapshot.time, tick.tuning.reading_limits.stale_after)
+        else None
+    )
 
 
 def _require_not_flying(tick: TickContext) -> str | None:
-    """By the drone status, not by "possibly flying".
+    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying".
 
     Returns a message saying why this rule is broken, or None if it isn't.
     """
@@ -226,7 +234,7 @@ def _require_not_flying(tick: TickContext) -> str | None:
 
 
 def _require_no_reset_in_flight(tick: TickContext) -> str | None:
-    """By the drone status, not by "possibly flying".
+    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying".
 
     Returns a message saying why this rule is broken, or None if it isn't.
     """
@@ -269,7 +277,7 @@ def _require_on_the_floor(tick: TickContext) -> str | None:
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
         return "the down range doesn't read the floor: no distance"
     # False for NaN too, so a distance that isn't finite doesn't read the floor (ADR-0110).
-    limit = tick.tuning.reading.touchdown_down_range
+    limit = tick.tuning.reading_limits.touchdown_down_range
     if down.value.distance <= limit:
         return None
     return f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {limit:g})"
@@ -279,7 +287,7 @@ def _is_without_flow(tick: TickContext) -> bool:
     """Whether a take-off starts without flow. The two rules below look for wrong flow, so then they don't apply. The
     take-off goes ahead, and the initial climb checks the flow at the final descent height (ADR-0054, ADR-0077)."""
     uncertainty = tick.snapshot.velocity_uncertainty
-    return uncertainty is not None and uncertainty.value >= tick.tuning.reading.flow_velocity_uncertainty
+    return uncertainty is not None and uncertainty.value >= tick.tuning.reading_limits.flow_velocity_uncertainty
 
 
 def _require_still_estimate(tick: TickContext) -> str | None:
@@ -294,7 +302,7 @@ def _require_still_estimate(tick: TickContext) -> str | None:
     if velocity is None:
         return _require_velocity_estimate(tick)
     speed = math.hypot(velocity.value.x, velocity.value.y)
-    limit = tick.tuning.reading.floor_max_speed
+    limit = tick.tuning.reading_limits.floor_max_speed
     if speed < limit:  # false for NaN too
         return None
     return f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {limit:g}"
