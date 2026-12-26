@@ -410,7 +410,7 @@ def test_a_behavior_done_on_the_floor_ends_the_run_with_no_flight_end(sim_clock:
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
 
 
-def test_a_drone_that_may_still_be_flying_at_the_flight_ends_time_limit_is_an_error_one_tick_before_is_not(
+def test_a_drone_that_is_possibly_still_flying_at_the_flight_ends_time_limit_is_an_error_one_tick_before_is_not(
     sim_clock: SimClock,
 ) -> None:
     clock = sim_clock

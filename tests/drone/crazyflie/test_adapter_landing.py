@@ -1218,7 +1218,7 @@ def test_a_link_lost_after_the_ticks_snapshot_raises_at_the_next_snapshot_not_in
         adapter.take_snapshot(TICK)
 
 
-def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_the_drone_may_still_be_flying(
+def test_after_a_lost_link_in_flight_disconnect_closes_without_landing_and_says_the_drone_is_possibly_still_flying(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake_cflib.lose_the_link()

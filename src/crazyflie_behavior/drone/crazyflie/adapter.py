@@ -71,7 +71,7 @@ class CrazyflieAdapter(DroneInterface):
         is_take_off_log_enabled: bool = False,
     ) -> None:
         """The tuning groups are the run's (ADR-0115). The safety rules read the same `reading_limits` and
-        `take_off_and_landing_tuning`, from the tick context's limits.
+        `take_off_and_landing_tuning`, from the tick context's tuning.
 
         `take_over_flight`: only the rescue landing program sets this (ADR-0038). `connect()` then
         accepts a drone that is flying, skips the estimate reset and counts the drone as
@@ -356,7 +356,8 @@ class CrazyflieAdapter(DroneInterface):
     @after_first_snapshot
     def reset_estimate(self) -> None:
         snapshot = self._take_off_and_landing.get_snapshot_for_commands()
-        # Re-judged from the tick's snapshot, so a take-off sent earlier in the tick still counts (ADR-0104).
+        # Judged on the flight state as it is now, so a take-off sent earlier in this tick counts. The snapshot is from
+        # before it (ADR-0104).
         if self._take_off_and_landing.is_possibly_flying(snapshot):
             # Just after a take-off, the drone status still says not flying and the down
             # range still reads the floor, so the estimate reset's rules let it through (ADR-0039).

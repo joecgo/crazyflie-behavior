@@ -91,7 +91,7 @@ class FlightEndReason(Enum):
 
     PRE_CHECK_FAILED = "the safety pre-check failed"
     STOP_REQUEST = "a stop request"
-    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone is possibly flying"
+    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone was possibly flying"
 
 
 @dataclass(frozen=True, slots=True)

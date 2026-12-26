@@ -96,11 +96,11 @@ class FlightState:
     motor_stop_sent_at: float | None = None
     """When the latest motor stop was sent. None once a flight starts after it, and after an emergency stop."""
     latest_movement: SentMovement | None = None
-    """None until the first movement command after the last motor stop."""
+    """None until the first movement command after a flight starts or ends."""
     down_range_low_since: float | None = None
-    """When the down range's unbroken run of low readings began: on every tick a fresh distance, at or below
-    `touchdown_down_range`. A final descent starts the run over from the reading it was decided on, so readings from
-    before it never confirm touchdown."""
+    """Since when every tick has had a low reading: a fresh down range distance at or below the reading limits'
+    `touchdown_down_range`. None unless the latest tick had one. A final descent starts it over from the reading it was
+    decided on, so readings from before it never confirm touchdown."""
     down_block_started_at: float | None = None
     """When the first distance of the current down range block arrived (see `add_down_range`)."""
     highest_down_distance: float | None = None
@@ -168,8 +168,8 @@ def add_down_range(
     # The final descent's time limit needs the highest distance of the last `recent_down_range_window` (1 s). Instead of
     # a list of readings, we keep two numbers: the highest of the current 1 s block, and of the block before it. The
     # larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep arriving. So one
-    # false low reading can't make the time limit too short, even as the first of a new block, and one false high
-    # reading is soon forgotten.
+    # false low reading can't make the time limit too short, even as the first of a new block, unless it's the flight's
+    # very first. And one false high reading is soon forgotten.
     started_at = previous.down_block_started_at
     highest = previous.highest_down_distance
     previous_highest = previous.previous_highest_down_distance

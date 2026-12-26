@@ -71,7 +71,7 @@ class DroneProfile(TuningGroup):
     motor outputs."""
     velocity_cap: float = 0.5
     """Meters per second, written to the drone at connect. In a high-level move, the firmware asks for at most this
-    plus 10% on each axis, so a diagonal move can go faster (ADR-0126). Under 0.5, the vertical axis still gets 0.5.
+    plus 10% on each axis, so a diagonal move can go faster (ADR-0126). It counts a vertical cap under 0.5 as 0.5.
     VERIFY in flight."""
     low_light_image_quality: int = 60
     """The Flow deck's image quality (`motion.squal`) under which a take-off logs a low-light warning

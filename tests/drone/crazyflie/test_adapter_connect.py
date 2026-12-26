@@ -892,7 +892,7 @@ def test_disconnecting_after_taking_over_lands_the_drone_then_closes_the_link(
     fake_cflib.link.close_link.assert_called_once()
 
 
-def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_may_still_be_flying(
+def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_is_possibly_still_flying(
     taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """With no snapshot yet, "possibly flying" goes by our own flight state, and a taken-over drone is airborne

@@ -68,8 +68,8 @@ class DroneInterface(ABC):
         sends the last-resort landing, closes the link without stopping the
         motors, and raises the error again (ADR-0038, ADR-0084). After a lost
         link it closes without landing, raising `ConnectionError` unless a
-        snapshot already did. Unlike the other commands this may block,
-        because it's only used at shutdown.
+        snapshot already did. Unlike a command, this may block, because
+        it's only used at shutdown.
         """
 
     @abstractmethod

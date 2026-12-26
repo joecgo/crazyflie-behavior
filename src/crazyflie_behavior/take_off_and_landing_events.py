@@ -27,7 +27,7 @@ class TakeOffAndLandingEventKind(Enum):
     """The landing approach's backup time ended it before the down range did, so the final descent starts on the same
     tick (ADR-0068)."""
     FINAL_DESCENT_STARTED_LEVEL = auto()
-    """Level on the down range (ADR-0019, ADR-0048)."""
+    """Down on level setpoints, with a fresh down range distance (ADR-0019, ADR-0048)."""
     FINAL_DESCENT_STARTED_HIGH_LEVEL = auto()
     """One high-level move down, without a fresh down range distance (ADR-0099)."""
     TOUCHDOWN_CONFIRMED = auto()
@@ -35,9 +35,9 @@ class TakeOffAndLandingEventKind(Enum):
     FINAL_DESCENT_TIME_LIMIT_UP = auto()
     """Touchdown never confirmed: the final descent's time limit was up, so the motors stop."""
     LANDING_CANCELLED = auto()
-    """A new movement command cancelled the landing approach or the final descent."""
+    """A new movement command cancelled the landing approach. In the final descent, movement commands are ignored."""
     MOTOR_STOP_ENDED_PHASE = auto()
-    """A motor stop from outside take-off and landing ended the phase under way."""
+    """A motor stop ended the phase under way: a disarm, or a land on a drone that isn't flying."""
     EMERGENCY_STOP_ENDED_PHASE = auto()
     """An emergency stop ended the phase under way."""
 

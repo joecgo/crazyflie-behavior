@@ -188,7 +188,7 @@ class LinkLostAtTheHoverHeightMockAdapter(MockAdapterWithDefaults):
             self.lose_link()
 
 
-def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_may_still_be_flying(
+def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_is_possibly_still_flying(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)

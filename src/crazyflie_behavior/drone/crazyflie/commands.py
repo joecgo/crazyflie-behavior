@@ -92,8 +92,9 @@ class CrazyflieCommands:
             commander.go_to(position.x, position.y, position.z, MOVE_YAW_RAD, duration)
 
     def go_to_relative(self, offset: Vector3, duration: float, *, linear: bool = False) -> None:
-        """A high-level move by `offset` from the commander's own position, in `duration` seconds. `linear`
-        asks for a constant speed instead of the smooth curve that slows to a stop."""
+        """A high-level move by `offset`, in `duration` seconds. It starts from the high-level commander's own
+        setpoint, or from the drone's position estimate after a setpoint stream. `linear` asks for a constant
+        speed instead of the smooth curve that slows to a stop."""
         commander = self._current_crazyflie().high_level_commander
         with self._handing_over_to_high_level():
             commander.go_to(offset.x, offset.y, offset.z, MOVE_YAW_RAD, duration, relative=True, linear=linear)

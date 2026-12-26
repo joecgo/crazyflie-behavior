@@ -77,8 +77,8 @@ class BehaviorTickStep(TickStep):
         self._behavior_status = BehaviorStatus.RUNNING
         self._has_behavior_ticked = False
         self._flight_ended_at: float | None = None
-        """The snapshot time the flight end's time limit counts from: its first tick with the drone that is possibly
-        flying."""
+        """When the flight end's time limit started: the snapshot time of the first tick that had a flight end and a
+        drone that was possibly flying. None until then."""
 
     @property
     def behavior_status(self) -> BehaviorStatus:

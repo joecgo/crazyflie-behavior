@@ -68,7 +68,7 @@ class _FinalDescent:
     """Down through the bad-flow zone until touchdown. Its time limit comes from the flight state."""
 
     is_level: bool
-    """Level on the down range, or one high-level move down without a fresh down range distance."""
+    """Down on level setpoints, with a fresh down range distance. False: one high-level move down, without one."""
 
 
 type _Phase = _InitialClimb | _LandingApproach | _FinalDescent | None
@@ -306,8 +306,8 @@ class _State:
 class TakeOffAndLanding:
     """Take-off and landing, moved on by one tick at each `update`.
 
-    Keeps the flight state too, so every movement command and motor stop goes through here. Every command decides from
-    the snapshot the latest `update` handed over.
+    Keeps the flight state too, so every movement command and motor stop goes through here. Every command but the
+    emergency stop decides from the snapshot the latest `update` handed over.
     """
 
     def __init__(
@@ -388,7 +388,8 @@ class TakeOffAndLanding:
         """Take off to `height`, or move straight to it if the drone may already be flying. The adapter checks first
         that it isn't ignored (`log_if_ignored_while_crossing_the_bad_flow_zone`)."""
         inputs = self._make_inputs()
-        # A landing approach can end on the floor before its final descent: either way the take-off ends it.
+        # A landing approach may still be under way, with the drone in the air or already settled on the floor. The
+        # take-off ends it.
         self.cancel_landing()
         step = _start_climb(height, inputs)
         # Before the send: a take-off that may have gone out counts, even if the send raises.

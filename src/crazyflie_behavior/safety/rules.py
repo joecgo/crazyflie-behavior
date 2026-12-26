@@ -215,7 +215,10 @@ def _get_known_height(tick: TickContext) -> float | None:
 
 
 def _require_not_flying(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
+    """By the drone status, not by "possibly flying".
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     status = tick.snapshot.drone_status
     if status is None:
         return _require_drone_status(tick)
@@ -223,7 +226,10 @@ def _require_not_flying(tick: TickContext) -> str | None:
 
 
 def _require_no_reset_in_flight(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
+    """By the drone status, not by "possibly flying".
+
+    Returns a message saying why this rule is broken, or None if it isn't.
+    """
     status = tick.snapshot.drone_status
     if status is None:
         return _require_drone_status(tick)
