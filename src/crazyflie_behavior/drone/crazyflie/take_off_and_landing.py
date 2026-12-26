@@ -75,7 +75,7 @@ type _Phase = _InitialClimb | _LandingApproach | _FinalDescent | None
 """The take-off and landing phase. None: no initial climb or landing under way."""
 
 
-# --- Deciding: pure functions ---------------------------------------------
+# --- What a decision takes and returns ------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +104,9 @@ class _Inputs:
     """With the snapshot's down range already added."""
     reading_limits: ReadingLimits
     tuning: TakeOffAndLandingTuning
+
+
+# --- Deciding: pure functions ---------------------------------------------
 
 
 def _start_climb(height: float, inputs: _Inputs) -> _PhaseStep:

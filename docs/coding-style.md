@@ -146,6 +146,56 @@ durations, and commands that have no snapshot.
 - **One argument:** call the function directly:
   `is_in_initial_climb(tick.flight_state)`.
 
+## Grouping parameters into a frozen dataclass
+
+Group arguments into a frozen dataclass, such as `_TickStepRecord`, when they
+are one cohesive concept or cross a boundary together, not just to shorten a
+parameter list.
+
+- **Group them when:**
+  - **The bundle travels unchanged through two or more layers.** Adding or
+    removing a field then changes no signatures on the way.
+  - **It names a real domain concept.** Prefer a specific name
+    (`_TickStepRecord`: what happened during one tick step) over a generic
+    one such as `Inputs`. If no better name fits, check whether the fields
+    belong together.
+  - **It keeps a boundary's signature stable.** With a tick's read-only facts
+    in one frozen object, a `Protocol` or a top-level pure decision function
+    (`decide(state, inputs) -> Decision`) stays the same as its callers change.
+- **Leave them flat when:**
+  - **Callers or helpers use different parts.** If a dataclass has six fields
+    and each helper reads one or two, it hides what each depends on, and a
+    test has to build a dummy object to pass one value.
+  - **There's only one call site.** Four or five arguments passed once read
+    more easily flat than as a dataclass that's unpacked right away.
+- **Boundaries and leaf helpers.** Keep grouped objects at the top-level phase
+  and behavior boundaries, and as return and record types. Pass a leaf helper
+  only the fields it needs, so what it depends on is plain and easy to test.
+- **Exception: functions that share one signature.** When code calls a set of
+  functions the same way, such as looping over a list of them, they all take
+  the same grouped object, even if each reads only part of it. The rules in a
+  rule list are an example.
+
+## Strings in JSON encoding and decoding
+
+For a module that both encodes and decodes a JSON format, such as
+`recording/encoding.py`:
+
+- **Keep as string literals:**
+  - **Field names** (`"arrival_time"`). They match the dataclass's field
+    names, and as literals they show the JSON's shape where it's written.
+    `_get_fields` and the round-trip tests catch a mismatch.
+  - **Tags only that module uses:** a line's `"kind"` (`"header"`, `"tick"`)
+    and a command's `"type"` (`"take_off"`), covered by round-trip tests.
+- **Use a shared constant or mapping:**
+  - **The strings for floats that aren't finite** (`"nan"`, `"inf"`,
+    `"-inf"`), which encoding and decoding share.
+  - **Enum names in the format,** in a module-level dict such as
+    `_FLIGHT_END_REASONS`, so they don't change with the enum's own text.
+  - **A tag other code matches on.** Make it a constant only once code outside
+    the module, such as a converter or an analysis script, compares the raw
+    string instead of calling a `decode_` function.
+
 ## The cflib boundary
 
 - Only the Crazyflie adapter imports `cflib`

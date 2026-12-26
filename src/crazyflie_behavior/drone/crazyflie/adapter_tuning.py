@@ -1,4 +1,4 @@
-"""The Crazyflie adapter's tuning groups (ADR-0115): the link, the log periods and the drone profile."""
+"""The Crazyflie adapter's tuning groups: the link, the log periods and the drone profile."""
 
 from dataclasses import dataclass
 from typing import ClassVar

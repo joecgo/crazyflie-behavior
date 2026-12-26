@@ -123,7 +123,7 @@ class CrazyflieCommands:
     # --- Motors ---------------------------------------------------------------
 
     def stop_motors(self) -> None:
-        """Stop the motors, then release the setpoint priority (ADR-0058). Sends only: `TakeOffAndLanding`
+        """Stop the motors, then release the setpoint priority. Sends only: `TakeOffAndLanding`
         ends the flight and the phase under way.
 
         Without the release, the stopped high-level commander's motors-off setpoints are refused, and a

@@ -44,7 +44,7 @@ class TakeOffAndLandingEventKind(Enum):
 
 @dataclass(frozen=True, slots=True)
 class TakeOffAndLandingEvent:
-    """One take-off and landing event, with the numbers its log line has. A number its kind doesn't have is None."""
+    """One take-off and landing event, with the numbers that describe it. A number its kind doesn't have is None."""
 
     kind: TakeOffAndLandingEventKind
     down_distance: float | None = None

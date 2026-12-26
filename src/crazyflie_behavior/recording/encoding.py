@@ -49,7 +49,10 @@ FORMAT_VERSION = 5
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 """A value `json` writes and reads back as it was. Its floats are finite: `encode_float` turns the rest into strings."""
 
-_NON_FINITE_FLOATS = {"nan": math.nan, "inf": math.inf, "-inf": -math.inf}
+_NAN = "nan"
+_INFINITY = "inf"
+_MINUS_INFINITY = "-inf"
+_NON_FINITE_FLOATS = {_NAN: math.nan, _INFINITY: math.inf, _MINUS_INFINITY: -math.inf}
 
 _FLIGHT_END_REASONS = {
     FlightEndReason.PRE_CHECK_FAILED: "pre_check_failed",
@@ -181,9 +184,9 @@ class Recording:
 def encode_float(value: float) -> Json:
     """A float, or "nan", "inf" or "-inf" for one that isn't finite (ADR-0087)."""
     if math.isnan(value):
-        return "nan"
+        return _NAN
     if math.isinf(value):
-        return "inf" if value > 0.0 else "-inf"
+        return _INFINITY if value > 0.0 else _MINUS_INFINITY
     return value
 
 

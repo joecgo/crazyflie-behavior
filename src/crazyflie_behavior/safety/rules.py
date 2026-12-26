@@ -55,10 +55,10 @@ type _Rule = Callable[[TickContext], str | None]
 
 
 def _get_unusable_message(
-    name: str, stamped: Stamped[TelemetryValue] | None, tick: TickContext, stale_after: float, *, unit: str = ""
+    name: str, stamped: Stamped[TelemetryValue] | None, time: float, stale_after: float, *, unit: str = ""
 ) -> str | None:
     """Why no rule can decide on this value: it's missing, stale or not finite (ADR-0110). None if it's usable."""
-    match get_unusable_reason(stamped, tick.snapshot.time, stale_after):
+    match get_unusable_reason(stamped, time, stale_after):
         case None:
             return None
         case Missing():
@@ -76,7 +76,11 @@ def _get_unusable_message(
 def _require_position_estimate(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
-        "position estimate", tick.snapshot.position_estimate, tick, tick.tuning.reading.stale_after, unit="m"
+        "position estimate",
+        tick.snapshot.position_estimate,
+        tick.snapshot.time,
+        tick.tuning.reading.stale_after,
+        unit="m",
     )
 
 
@@ -87,7 +91,11 @@ def _require_velocity_estimate(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "velocity estimate", tick.snapshot.velocity_estimate, tick, tick.tuning.reading.stale_after, unit="m/s"
+        "velocity estimate",
+        tick.snapshot.velocity_estimate,
+        tick.snapshot.time,
+        tick.tuning.reading.stale_after,
+        unit="m/s",
     )
 
 
@@ -97,7 +105,11 @@ def _require_velocity_uncertainty(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "velocity uncertainty", tick.snapshot.velocity_uncertainty, tick, tick.tuning.reading.stale_after, unit="m/s"
+        "velocity uncertainty",
+        tick.snapshot.velocity_uncertainty,
+        tick.snapshot.time,
+        tick.tuning.reading.stale_after,
+        unit="m/s",
     )
 
 
@@ -108,19 +120,25 @@ def _require_down_range(tick: TickContext) -> str | None:
     Returns a message saying why this rule is broken, or None if it isn't.
     """
     return _get_unusable_message(
-        "down range", tick.snapshot.range_readings.down, tick, tick.tuning.reading.stale_after, unit="m"
+        "down range", tick.snapshot.range_readings.down, tick.snapshot.time, tick.tuning.reading.stale_after, unit="m"
     )
 
 
 def _require_drone_status(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
-    return _get_unusable_message("drone status", tick.snapshot.drone_status, tick, tick.tuning.reading.stale_after)
+    return _get_unusable_message(
+        "drone status", tick.snapshot.drone_status, tick.snapshot.time, tick.tuning.reading.stale_after
+    )
 
 
 def _require_battery_voltage(tick: TickContext) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
     return _get_unusable_message(
-        "battery voltage", tick.snapshot.battery_voltage, tick, tick.tuning.safety.battery_stale_after, unit="V"
+        "battery voltage",
+        tick.snapshot.battery_voltage,
+        tick.snapshot.time,
+        tick.tuning.safety.battery_stale_after,
+        unit="V",
     )
 
 

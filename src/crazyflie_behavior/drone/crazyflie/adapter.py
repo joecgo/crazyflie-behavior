@@ -317,7 +317,8 @@ class CrazyflieAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
         self._take_off_and_landing.cancel_landing()
-        self._take_off_and_landing.send(VelocitySetpoint(velocity, yaw_rate_rad_per_s))
+        setpoint = VelocitySetpoint(velocity, yaw_rate_rad_per_s)
+        self._take_off_and_landing.send(setpoint)
 
     @after_first_snapshot
     def move_to(self, position: Vector3, duration: float) -> None:
