@@ -127,7 +127,7 @@ def full_flight_state() -> FlightState:
             LevelSetpoint(-0.25), first_sent_at=11.0, last_sent_at=12.45, highest_down_distance=0.625
         ),
         down_range_low_since=12.4,
-        down_block_started_at=11.75,
+        down_window_started_at=11.75,
         highest_down_distance=0.75,
         previous_highest_down_distance=0.875,
         last_down_distance_at=12.49,
@@ -482,7 +482,7 @@ GOLDEN_FLIGHT_STATE = FlightState(
         highest_down_distance=0.625,
     ),
     down_range_low_since=31.0,
-    down_block_started_at=30.5,
+    down_window_started_at=30.5,
     highest_down_distance=0.75,
     previous_highest_down_distance=0.875,
     last_down_distance_at=31.24,

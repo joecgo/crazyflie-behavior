@@ -24,6 +24,7 @@ from crazyflie_behavior.flight_state import (
     is_in_initial_climb,
     is_possibly_flying,
     start_flight,
+    take_over_flight,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -253,7 +254,7 @@ def test_the_highest_distance_ignores_short_outliers() -> None:
     assert get_highest_down_distance(flying, 0.1, TUNING) == 0.9
 
 
-def test_a_low_outlier_that_starts_a_new_block_doesnt_hide_the_height() -> None:
+def test_a_low_outlier_that_starts_a_new_down_window_doesnt_hide_the_height() -> None:
     # The unsafe case: it can also start the final descent, and a short time limit stops the motors in the air.
     window = TUNING.recent_down_range_window
     flying = after(FLYING, down_reading_at(0.9, 0.0), down_reading_at(0.1, window))
@@ -264,7 +265,7 @@ def test_a_low_outlier_that_starts_a_new_block_doesnt_hide_the_height() -> None:
 def test_the_highest_distance_always_covers_the_window_and_never_much_over_twice_it() -> None:
     window = TUNING.recent_down_range_window
     tick = 0.05
-    # The high reading at every place in a block, looked back on after each later tick.
+    # The high reading at every place in a down window, looked back on after each later tick.
     for high_tick in range(45):
         flying = FLYING
         for tick_number in range(high_tick + 60):
@@ -276,6 +277,17 @@ def test_the_highest_distance_always_covers_the_window_and_never_much_over_twice
                 assert highest == 3.0
             elif age < 0.0 or age > 2 * window + 2 * tick:
                 assert highest == 0.5
+
+
+@pytest.mark.parametrize(
+    ("time", "is_known"), limit_cases_in_seconds(TUNING.recent_down_range_window, crossed_at_the_limit=True)
+)
+def test_after_a_take_over_the_height_is_unknown_until_the_first_down_window_is_over(
+    time: float, is_known: bool
+) -> None:
+    taken_over = after(take_over_flight(0.0), down_reading_at(0.9, 0.0), down_reading_at(0.8, time))
+
+    assert get_highest_down_distance(taken_over, time, TUNING) == (0.9 if is_known else None)
 
 
 @pytest.mark.parametrize(("time", "is_unknown"), limit_cases_in_seconds(TUNING.recent_down_range_window))

@@ -527,6 +527,24 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     assert clock.now() >= final_descent_starts + 0.9 / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
 
 
+@pytest.mark.parametrize("later_readings", ["right", "none"])
+def test_a_landing_on_a_falsely_low_first_down_range_after_taking_over_never_stops_the_motors_in_the_air(
+    clock: BoundedSimClock, fake_cflib: FakeCflib, later_readings: str
+) -> None:
+    # A rescue landing asks to land on its first tick, so the false reading starts the final descent too.
+    height = 1.5  # the highest a flight box can go
+    adapter = adapter_on_the_floor(clock, fake_cflib, take_over_flight=True)
+    send_state(fake_cflib, status=FLYING, position=Vector3(0.5, -0.25, height), velocity=Vector3.ZERO)
+    tick(adapter, clock, fake_cflib, 0.1)
+    adapter.land()
+
+    while height > TICK:
+        height -= TAKE_OFF_AND_LANDING_TUNING.final_descent_speed * TICK
+        tick(adapter, clock, fake_cflib, height if later_readings == "right" else OUT_OF_RANGE)
+
+        assert not motors_stopped(fake_cflib), f"stopped {height:.2f} m above the floor"
+
+
 def test_without_a_fresh_down_range_distance_the_final_descent_is_one_high_level_descent_at_the_final_descent_speed(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:

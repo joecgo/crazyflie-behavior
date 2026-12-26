@@ -101,12 +101,12 @@ class FlightState:
     """Since when every tick has had a low reading: a fresh down range distance at or below the reading limits'
     `touchdown_down_range`. None unless the latest tick had one. A final descent starts it over from the reading it was
     decided on, so readings from before it never confirm touchdown."""
-    down_block_started_at: float | None = None
-    """When the first distance of the current down range block arrived (see `add_down_range`)."""
+    down_window_started_at: float | None = None
+    """When the first distance of the current down window arrived (see `add_down_range`)."""
     highest_down_distance: float | None = None
-    """Meters: the highest fresh down range distance of the current block."""
+    """Meters: the highest fresh down range distance of the current down window."""
     previous_highest_down_distance: float | None = None
-    """Meters: the highest of the block before it. None in a flight's first block."""
+    """Meters: the highest of the down window before it. None in a flight's first."""
     last_down_distance_at: float | None = None
     """When the latest fresh down range distance of this flight arrived."""
 
@@ -166,11 +166,11 @@ def add_down_range(
         is_run_new = previous.down_range_low_since is None
         low_since = distance.arrival_time if is_run_new else previous.down_range_low_since
     # The final descent's time limit needs the highest distance of the last `recent_down_range_window` (1 s). Instead of
-    # a list of readings, we keep two numbers: the highest of the current 1 s block, and of the block before it. The
-    # larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep arriving. So one
-    # false low reading can't make the time limit too short, even as the first of a new block, unless it's the flight's
-    # very first. And one false high reading is soon forgotten.
-    started_at = previous.down_block_started_at
+    # a list of readings, we keep two numbers: the highest of the current down window, which lasts 1 s, and of the one
+    # before it. The larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep
+    # arriving. So one false low reading can't make the time limit too short, even as the first of a new down window,
+    # and one false high reading is soon forgotten. A flight's very first reading is up to `get_highest_down_distance`.
+    started_at = previous.down_window_started_at
     highest = previous.highest_down_distance
     previous_highest = previous.previous_highest_down_distance
     if started_at is None or highest is None:
@@ -182,7 +182,7 @@ def add_down_range(
     return replace(
         previous,
         down_range_low_since=low_since,
-        down_block_started_at=started_at,
+        down_window_started_at=started_at,
         highest_down_distance=highest,
         previous_highest_down_distance=previous_highest,
         last_down_distance_at=distance.arrival_time,
@@ -251,16 +251,20 @@ def compute_final_descent_time_limit(highest_down_distance: float | None, tuning
 
 
 def get_highest_down_distance(flight_state: FlightState, time: float, tuning: TakeOffAndLandingTuning) -> float | None:
-    """Meters: the highest the drone can be, by the down range: the higher of the last two blocks' highest (see
-    `add_down_range`). None once the latest distance is over `recent_down_range_window` old, since the drone may have
-    climbed after it."""
+    """Meters: the highest the drone can be, by the down range: the higher of the last two down windows' highest
+    (see `add_down_range`). None if the down range can't tell:
+
+    - The latest distance is over `recent_down_range_window` old, and the drone may have climbed after it.
+    - It's the first down window after a take-over. The drone can be at any height, and one falsely low distance may
+      be all there is: a rescue landing asks to land on its first tick.
+    """
     last_at = flight_state.last_down_distance_at
     if last_at is None or not time - last_at <= tuning.recent_down_range_window:
         return None
     highest = flight_state.highest_down_distance
     previous_highest = flight_state.previous_highest_down_distance
     if highest is None or previous_highest is None:
-        return highest
+        return None if flight_state.was_taken_over else highest
     return max(highest, previous_highest)
 
 
