@@ -32,4 +32,4 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-The next one is E77.
+The next one is E78.

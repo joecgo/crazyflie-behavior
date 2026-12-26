@@ -9,30 +9,27 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-26 (Pacific)
-- **Last commit:** `c9d0054`, the project review's wording fixes, then one
-  commit of records, all on `main`. Uncommitted: nothing.
+- **Last commit:** `a1e4e39`, a rescue landing's first second of down range, then
+  one commit of records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **Joe's review of pull request #90** (the flight state) is done, and the pull
-  request is closed. Its last change: a new flight no longer remembers the last
-  motor stop (`82566d7`), so `disconnect()` never waits for "not flying" after an
-  emergency stop.
-- **The project review of everything since pull request #90** (2026-12-26, level
-  high): 17 findings are fixed (`c9d0054`) and 8 are open. Each one is a comment
-  on pull request #91.
+- **Joe's review of pull request #91** is done, and the pull request is closed.
+- **A rescue landing no longer trusts its first second of down range**
+  (`a1e4e39`): one falsely low first reading can't stop the motors in the air.
+  Simulated, not flown. The code that has flown has this gap.
+- **Two renames** (Joe): `down_window_started_at`, with *Down window* in the
+  glossary, and `DecisionTuning.reading_limits`.
 
 ## In progress
 
-- **Joe's code review of pull request #91**, everything since pull request #90:
-  open, not started, and none of its code has flown. Its packet is
-  `drafts/review-packets/2026-12-26.md` (not in the repository).
-- **Two of its open findings come first:** the final descent's time limit can
-  stop the motors in the air, after a slide off a table, or in a rescue landing
-  whose first down range reading is falsely low. The code that has flown has
-  both gaps. Claude recommends one fix for both: a higher fresh distance during
-  the final descent extends the time limit.
+- **Joe's code review of pull request #92**, everything since pull request #91:
+  open, and none of its code has flown. Its packet is
+  `drafts/review-packets/2026-12-26-2.md` (not in the repository). Its 11
+  findings are all open, each one a comment there. The first matters most: a
+  rescue landing from above about 2.6 m can get too short a time limit
+  (`flight_state.py`, line 267).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -40,10 +37,11 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Joe's review of pull request #91: answer questions and comments, starting with
-   the two findings on the time limit, and fix on `main`. Then close it and add
-   its row to `REVIEW.md`'s log. Opus, high. A change to the time limit is
-   Crazyflie adapter code: Opus, Extra, then `/project-review`.
+1. Joe's review of pull request #92: settle its 11 open findings, starting with
+   the time limit above 2.6 m, and fix on `main`. Then one `/project-review`
+   before their commit, if one changes behavior. Then close it and add its row
+   to `REVIEW.md`'s log. It comes before the flights because it decides when a
+   rescue landing's motors stop. Opus, high.
 2. The next field-test session (`/field-session`), the first on the new safety
    rules and the flight state, so Failsafe low and Failsafe high come first
    (#212). Then the velocity cap's first flight: look at the speed on a take-off
@@ -99,7 +97,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Explain-backs waiting
 
-Each is in its packet in `drafts/review-packets/`: E75 and E76 in
+Each is in its packet in `drafts/review-packets/`: E77 in `2026-12-26-2.md`, E75 and E76 in
 `2026-12-26.md`, E65 and E69 in `2026-12-22.md`, E66 in `2026-12-18-pr-74.md`.
 
 Joe answers by number, such as "E76: ...", in any work session. Claude grades
@@ -110,7 +108,7 @@ from `drafts/explain-back-notes.md`; don't open it first.
 `0657caf`, pull request #54 and pull request #55, approved and closed
 2026-12-14. The next code review covers everything after it. Since then, pull
 request #74, pull request #82, pull request #83, pull request #84, pull
-request #85, pull request #86 and pull request #90 were reviewed one at a time
+request #85, pull request #86, pull request #90 and pull request #91 were reviewed one at a time
 (`REVIEW.md`'s log).
 
 Review queue: 0 decisions, 0 findings waiting (`docs/review-queue.md`).
