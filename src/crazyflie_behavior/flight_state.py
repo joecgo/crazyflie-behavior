@@ -94,7 +94,7 @@ class FlightState:
     was_taken_over: bool = False
     """The flight was taken over and our code has sent no take-off since, so there's no take-off grace to wait out."""
     motor_stop_sent_at: float | None = None
-    """When the latest motor stop was sent on this link."""
+    """When the latest motor stop was sent. None once a flight starts after it, and after an emergency stop."""
     latest_movement: SentMovement | None = None
     """None until the first movement command after the last motor stop."""
     down_range_low_since: float | None = None
@@ -114,12 +114,11 @@ class FlightState:
 def start_flight(
     previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
 ) -> FlightState:
-    """The flight state once a take-off is sent. From the floor it's a new flight, which remembers only when the last
-    motor stop was sent. If the drone may already be flying, the flight goes on and only the take-off grace starts
-    again."""
+    """The flight state once a take-off is sent. From the floor it's a new flight. If the drone may already be flying,
+    the flight goes on and only the take-off grace starts again."""
     if is_possibly_flying(previous, snapshot, reading_limits, tuning):
         return replace(previous, flight_started_at=snapshot.time, was_taken_over=False)
-    return FlightState(flight_started_at=snapshot.time, motor_stop_sent_at=previous.motor_stop_sent_at)
+    return FlightState(flight_started_at=snapshot.time)
 
 
 def take_over_flight(time: float) -> FlightState:
@@ -127,9 +126,9 @@ def take_over_flight(time: float) -> FlightState:
     return FlightState(flight_started_at=time, was_taken_over=True)
 
 
-def end_flight_with_emergency_stop(previous: FlightState) -> FlightState:
+def end_flight_with_emergency_stop() -> FlightState:
     """The flight state after an emergency stop. It keeps no time for it, since an emergency stop needs no snapshot."""
-    return FlightState(motor_stop_sent_at=previous.motor_stop_sent_at)
+    return FlightState()
 
 
 def end_flight_with_motor_stop(time: float) -> FlightState:

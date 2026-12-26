@@ -197,8 +197,8 @@ class CrazyflieAdapter(DroneInterface):
 
     def _land_silence_and_wait(self) -> None:
         """Disconnecting with the link up: land the drone if take-off and landing counts it as airborne, with the
-        last-resort landing if that fails (ADR-0084); silence the buzzer and keep the link open after it; then, if a
-        motor stop was sent on this link, wait for not flying (ADR-0058)."""
+        last-resort landing if that fails (ADR-0084); silence the buzzer and keep the link open after it; then, after a
+        motor stop with no take-off or emergency stop since, wait for not flying (ADR-0058)."""
         # cflib's close_link() sends a zero-thrust setpoint, which would drop a
         # flying drone. Land first and wait until the motors are stopped:
         # blocking is fine at shutdown.

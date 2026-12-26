@@ -335,7 +335,7 @@ class TakeOffAndLanding:
 
     @property
     def has_stopped_motors(self) -> bool:
-        """A motor stop was sent on this link, so closing the link waits for not flying."""
+        """A motor stop was sent, with no take-off or emergency stop since, so closing the link waits for not flying."""
         return self._state.flight_state.motor_stop_sent_at is not None
 
     @property
@@ -441,7 +441,7 @@ class TakeOffAndLanding:
         if self._state.phase is not None:
             self._add_event(TakeOffAndLandingEvent(TakeOffAndLandingEventKind.EMERGENCY_STOP_ENDED_PHASE))
         self._commands.emergency_stop()
-        flight_state = end_flight_with_emergency_stop(self._state.flight_state)
+        flight_state = end_flight_with_emergency_stop()
         self._state = replace(self._state, flight_state=flight_state, phase=None)
 
     def take_over_flight(self, snapshot: Snapshot) -> None:

@@ -1084,6 +1084,27 @@ def test_shutdown_without_a_motor_stop_does_not_wait_for_not_flying(
     assert closed_at == [started_at]
 
 
+@pytest.mark.parametrize("link_tuning", [NO_WAIT_AFTER_THE_SILENCE], ids=["no wait after the silence"])
+@pytest.mark.parametrize("takes_off_again", [False, True], ids=["with no new take-off", "after another take-off"])
+def test_shutdown_after_an_emergency_stop_does_not_wait_for_an_earlier_motor_stop(
+    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib, takes_off_again: bool
+) -> None:
+    # The wait keeps the link's close from locking the drone, and an emergency stop has already locked it. With no
+    # fresh status, a wait would run out its whole time limit.
+    land_until_the_motors_stop(adapter, clock, fake_cflib)
+    if takes_off_again:
+        adapter.take_off(1.0)
+    adapter.emergency_stop()
+    fake_cflib.muted_blocks.add("state")
+    clock.advance(READING_LIMITS.stale_after + TICK)
+    closed_at = record_link_close_time(clock, fake_cflib)
+    started_at = clock.now()
+
+    adapter.disconnect()
+
+    assert closed_at == [started_at]
+
+
 # --- Whether the drone is possibly flying (ADR-0039) ---------------------------------------
 
 
