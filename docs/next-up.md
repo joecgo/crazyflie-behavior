@@ -8,32 +8,31 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-25 (Pacific)
-- **Last commit:** `fbaeafb`, the changes from Joe's review of pull request #90,
-  then one commit of records, all on `main`. Uncommitted: nothing.
+- **Date:** 2026-12-26 (Pacific)
+- **Last commit:** `c9d0054`, the project review's wording fixes, then one
+  commit of records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **Changes from the first part of Joe's review of pull request #90**
-  (2026-12-25, `fbaeafb`), not flown, and with no project review yet:
-  - The final descent's time limit uses the highest down range of the last 1 to
-    2 s, not of the flight, so one false high reading is soon forgotten.
-    Recording format 5.
-  - `Limits` is `DecisionTuning` (`tick.tuning`), and `SharedTuning` is
-    `SharedFlightTuning`.
-  - `may_be_flying` is `is_possibly_flying`. The tick context holds only facts,
-    and `docs/coding-style.md` has the rule ("Questions about a frozen data
-    class").
-- **The three mistakes logs are deleted** (Joe, 2026-12-25).
-- **The flight state is built** (#215, `6243c80`: ADR-0125's steps 1 and 2), not
-  flown. Its project review's findings are on pull request #90.
+- **Joe's review of pull request #90** (the flight state) is done, and the pull
+  request is closed. Its last change: a new flight no longer remembers the last
+  motor stop (`82566d7`), so `disconnect()` never waits for "not flying" after an
+  emergency stop.
+- **The project review of everything since pull request #90** (2026-12-26, level
+  high): 17 findings are fixed (`c9d0054`) and 8 are open. Each one is a comment
+  on pull request #91.
 
 ## In progress
 
-- **Joe's code review of pull request #90**, the flight state: part done, and Joe
-  continues it. Its packet is `drafts/review-packets/2026-12-24.md` (not in the
-  repository). The pull request shows the code from before `fbaeafb`.
+- **Joe's code review of pull request #91**, everything since pull request #90:
+  open, not started, and none of its code has flown. Its packet is
+  `drafts/review-packets/2026-12-26.md` (not in the repository).
+- **Two of its open findings come first:** the final descent's time limit can
+  stop the motors in the air, after a slide off a table, or in a rescue landing
+  whose first down range reading is falsely low. The code that has flown has
+  both gaps. Claude recommends one fix for both: a higher fresh distance during
+  the final descent extends the time limit.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -41,16 +40,15 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The rest of Joe's review of pull request #90: answer questions and comments,
-   and fix on `main`. Then close it and add its row to `REVIEW.md`'s log. Opus,
-   high.
-2. `/project-review` of `fbaeafb` in a fresh session: it changes the final
-   descent's time limit. Opus, high. Then the next field-test session
-   (`/field-session`), the first on the new safety rules and the flight state, so
-   Failsafe low and Failsafe high come first (#212). Then the velocity cap's
-   first flight: look at the speed on a take-off to 1 m and its landing. The
-   pause at about 0.28 m will still be there (#217 waits). Opus, high for
-   `/debrief`.
+1. Joe's review of pull request #91: answer questions and comments, starting with
+   the two findings on the time limit, and fix on `main`. Then close it and add
+   its row to `REVIEW.md`'s log. Opus, high. A change to the time limit is
+   Crazyflie adapter code: Opus, Extra, then `/project-review`.
+2. The next field-test session (`/field-session`), the first on the new safety
+   rules and the flight state, so Failsafe low and Failsafe high come first
+   (#212). Then the velocity cap's first flight: look at the speed on a take-off
+   to 1 m and its landing. The pause at about 0.28 m will still be there (#217
+   waits). Opus, high for `/debrief`.
 3. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
    rename riding along. Read `docs/decision-backlog/030.md` first: it's the plan,
    with nothing left to settle. Then `/project-review`, and Failsafe low and high
@@ -64,7 +62,8 @@ enum, not a sentence. Joe decided (2026-12-23) that `read_hover_balance`
 returns None when the log never shows the hover ending, with a test: a hover
 log cut short by a stop request says "wait: can't check the hover". A TODO in
 `_require_touchdown_confirmed` marks where the enum goes. Small too: the older
-wording listed in pull request #90's review summary.
+wording listed in pull request #90's review summary, part of it fixed in
+`c9d0054`.
 
 ## Then, in order
 
@@ -98,12 +97,20 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 - **First:** ADR-0121's build (done 2026-12-18), then C8 (Joe, 2026-12-16; built 2026-12-17). Replay tests (#204)
   wait until Fetch turns out to need them.
 
+## Explain-backs waiting
+
+Each is in its packet in `drafts/review-packets/`: E75 and E76 in
+`2026-12-26.md`, E65 and E69 in `2026-12-22.md`, E66 in `2026-12-18-pr-74.md`.
+
+Joe answers by number, such as "E76: ...", in any work session. Claude grades
+from `drafts/explain-back-notes.md`; don't open it first.
+
 ## Last reviewed
 
 `0657caf`, pull request #54 and pull request #55, approved and closed
 2026-12-14. The next code review covers everything after it. Since then, pull
 request #74, pull request #82, pull request #83, pull request #84, pull
-request #85 and pull request #86 were reviewed one at a time (`REVIEW.md`'s log).
+request #85, pull request #86 and pull request #90 were reviewed one at a time
+(`REVIEW.md`'s log).
 
-Review queue: 5 decisions, 0 findings waiting (`docs/review-queue.md`). E73 and
-E74 are in pull request #90's packet.
+Review queue: 0 decisions, 0 findings waiting (`docs/review-queue.md`).
