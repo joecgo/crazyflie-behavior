@@ -103,7 +103,7 @@ class FlightState:
     decided on, so readings from before it never confirm touchdown."""
     down_window_started_at: float | None = None
     """When the first distance of the current down window arrived (see `add_down_range`)."""
-    highest_down_distance: float | None = None
+    current_highest_down_distance: float | None = None
     """Meters: the highest fresh down range distance of the current down window."""
     previous_highest_down_distance: float | None = None
     """Meters: the highest of the down window before it. None in a flight's first."""
@@ -171,7 +171,7 @@ def add_down_range(
     # arriving. So one false low reading can't make the time limit too short, even as the first of a new down window,
     # and one false high reading is soon forgotten. A flight's very first reading is up to `get_highest_down_distance`.
     started_at = previous.down_window_started_at
-    highest = previous.highest_down_distance
+    highest = previous.current_highest_down_distance
     previous_highest = previous.previous_highest_down_distance
     if started_at is None or highest is None:
         started_at, highest = distance.arrival_time, distance.value
@@ -183,7 +183,7 @@ def add_down_range(
         previous,
         down_range_low_since=low_since,
         down_window_started_at=started_at,
-        highest_down_distance=highest,
+        current_highest_down_distance=highest,
         previous_highest_down_distance=previous_highest,
         last_down_distance_at=distance.arrival_time,
     )
@@ -261,7 +261,7 @@ def get_highest_down_distance(flight_state: FlightState, time: float, tuning: Ta
     last_at = flight_state.last_down_distance_at
     if last_at is None or not time - last_at <= tuning.recent_down_range_window:
         return None
-    highest = flight_state.highest_down_distance
+    highest = flight_state.current_highest_down_distance
     previous_highest = flight_state.previous_highest_down_distance
     if highest is None or previous_highest is None:
         return None if flight_state.was_taken_over else highest

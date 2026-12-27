@@ -114,7 +114,7 @@ def test_a_take_off_from_the_floor_forgets_the_highest_down_range_and_one_in_fli
 
     started = start_flight(after(previous, snapshot), snapshot, READING_LIMITS, TUNING)
 
-    assert started.highest_down_distance == highest
+    assert started.current_highest_down_distance == highest
 
 
 @pytest.mark.parametrize(
