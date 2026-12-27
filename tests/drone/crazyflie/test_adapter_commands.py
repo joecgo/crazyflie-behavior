@@ -7,6 +7,7 @@ Each test checks what the adapter would send to a real drone.
 
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import call
 
@@ -88,8 +89,10 @@ def test_take_off_to_just_above_the_final_descent_height_starts_the_initial_clim
 
 
 def test_move_to_never_asks_for_a_move_shorter_than_the_minimum(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
+    fly_above_the_bad_flow_zone(adapter, clock, fake_cflib)
+
     adapter.move_to(Vector3(1.0, 0.0, 0.5), duration=0.1)
 
     assert fake_cflib.calls_since_mark("cf.high_level_commander.go_to") == [
@@ -123,15 +126,27 @@ def test_hover_is_a_relative_zero_go_to(
     ]
 
 
-def test_hover_on_the_floor_does_nothing(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
-    # A go_to at floor height would spin up an armed drone's motors (ADR-0039).
+def hover(adapter: CrazyflieAdapter) -> None:
     adapter.hover()
+
+
+def move(adapter: CrazyflieAdapter) -> None:
+    adapter.move_to(Vector3(1.0, 0.0, 0.5), duration=2.0)
+
+
+@pytest.mark.parametrize("command", [hover, move])
+def test_a_hover_or_a_move_on_the_floor_does_nothing(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, command: Callable[[CrazyflieAdapter], None]
+) -> None:
+    # A go_to on the floor would spin up an armed drone's motors (ADR-0039).
+    command(adapter)
 
     assert fake_cflib.call_names_since_mark() == []
 
 
-def test_hover_after_our_own_motor_stop_does_nothing_though_the_status_still_says_flying(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+@pytest.mark.parametrize("command", [hover, move])
+def test_a_hover_or_a_move_after_an_emergency_stop_does_nothing_though_the_status_still_says_flying(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, command: Callable[[CrazyflieAdapter], None]
 ) -> None:
     adapter.take_off(1.0)
     adapter.emergency_stop()
@@ -139,7 +154,7 @@ def test_hover_after_our_own_motor_stop_does_nothing_though_the_status_still_say
     send_state(fake_cflib, status=FLYING)  # the supervisor says flying for 2 s after the stop
     update_from_a_new_snapshot(adapter)
 
-    adapter.hover()
+    command(adapter)
 
     assert fake_cflib.call_names_since_mark() == []
 
@@ -176,18 +191,22 @@ def test_hover_right_after_the_initial_climb_still_flies_before_the_status_shows
     assert len(fake_cflib.calls_since_mark("cf.high_level_commander.go_to")) == 1
 
 
-def test_hover_on_the_floor_is_logged_once_per_streak_at_info_level(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(("command", "message"), [(hover, "Hover ignored"), (move, "Move-to ignored")])
+def test_a_hover_or_a_move_on_the_floor_is_logged_once_per_streak_at_info_level(
+    adapter: CrazyflieAdapter,
+    caplog: pytest.LogCaptureFixture,
+    command: Callable[[CrazyflieAdapter], None],
+    message: str,
 ) -> None:
     with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
-        adapter.hover()
-        adapter.hover()
-        adapter.hover()
+        command(adapter)
+        command(adapter)
+        command(adapter)
         adapter.take_off(1.0)  # flying: the streak is over
         adapter.emergency_stop()
-        adapter.hover()  # a new streak
+        command(adapter)  # a new streak
 
-    ignored = [record for record in caplog.records if "Hover ignored" in record.getMessage()]
+    ignored = [record for record in caplog.records if message in record.getMessage()]
     assert len(ignored) == 2
     assert {record.levelno for record in ignored} == {logging.INFO}
 

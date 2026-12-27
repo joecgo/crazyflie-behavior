@@ -10,7 +10,15 @@ from tests.limit_test_helpers import limit_cases_in_seconds
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import CommandRequest, Land, Verdict
+from crazyflie_behavior.safety.requests import (
+    Approved,
+    BrokenRule,
+    CommandRequest,
+    Land,
+    Refused,
+    SafetyRule,
+    Verdict,
+)
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 ON_THE_FLOOR = DroneStatus(
@@ -22,15 +30,15 @@ FLYING = replace(ON_THE_FLOOR, is_flying=True)
 class SafetyLayerStandIn:
     """Records every command request and approves it, unless told to refuse."""
 
-    def __init__(self, refuse_with: str | None = None) -> None:
+    def __init__(self, refuse_with: BrokenRule | None = None) -> None:
         self.requests: list[CommandRequest] = []
         self._refuse_with = refuse_with
 
     def __call__(self, command_request: CommandRequest) -> Verdict:
         self.requests.append(command_request)
         if self._refuse_with is not None:
-            return Verdict.refused(self._refuse_with)
-        return Verdict.approved()
+            return Refused((self._refuse_with,))
+        return Approved()
 
 
 def snapshot(time: float, status: DroneStatus) -> Snapshot:
@@ -74,7 +82,7 @@ def test_it_succeeds_once_the_drone_no_longer_reports_flying(caplog: pytest.LogC
 
 
 def test_a_refused_landing_ends_it_with_an_error_naming_the_message(caplog: pytest.LogCaptureFixture) -> None:
-    safety_layer = SafetyLayerStandIn(refuse_with="the flight is over")
+    safety_layer = SafetyLayerStandIn(refuse_with=BrokenRule(SafetyRule.FLIGHT_OVER, "the flight is over"))
     rescue_landing = RescueLanding(RESCUE_LANDING_TUNING)
 
     with caplog.at_level(logging.ERROR):

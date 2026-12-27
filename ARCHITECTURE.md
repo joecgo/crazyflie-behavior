@@ -60,7 +60,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | Module, under `src/crazyflie_behavior/` | Owns |
 |---|---|
 | `geometry.py`, `snapshot.py` | The values every layer shares: `Vector3`, `Stamped`, the range readings, `DroneStatus`, `Snapshot`, all frozen (ADR-0018). Also `get_unusable_reason` and `is_value_usable`, the one check for a missing, stale or non-finite value (ADR-0124). |
-| `flight_state.py` | `FlightState`: what our code remembers about the current flight beside the snapshot, facts only, and the movement commands as they were sent. Its functions work out the next flight state, and judge one with the snapshot and the tuning: possibly flying, in the initial climb, touched down, the final descent's time limit (ADR-0125, ADR-0132). |
+| `flight_state.py` | `FlightState`: what our code remembers about the current flight beside the snapshot, facts only, with the take-off and landing phase, and the movement commands as they were sent. Its functions work out the next flight state, and judge one with the snapshot and the tuning: possibly flying, in the initial climb, taking off, landing, touched down, the final descent's time limit (ADR-0125, ADR-0132). |
 | `reading_limits.py`, `take_off_and_landing_tuning.py` | The two tuning groups the safety layer and the drone package share: `ReadingLimits` and `TakeOffAndLandingTuning` (ADR-0115, ADR-0132). |
 | `timing/clock.py` | `Clock`, with the real clock and the sim clock: the only source of time (ADR-0009). |
 | `timing/tick_rate.py` | `TICK_RATE`, the ticks per second the tick loop runs at and the landing at disconnect passes at (ADR-0023, ADR-0105). |
@@ -73,7 +73,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion, every send, and take-off and landing. Take-off and landing decides in pure functions, keeps the flight state until backlog #216, and sends every movement command and motor stop, so the flight state counts each one. It reaches no cflib and keeps pyright's strict mode (ADR-0093). It never blocks and reads neither the clock nor the telemetry buffer: it decides from the snapshots it's given (ADR-0104). The adapter's tuning groups are in `adapter_tuning.py` (ADR-0115). Crazyflie-only concepts stop here (ADR-0006). |
 | `drone/fake_drone.py` | The mock adapter's fake drone, with the send methods `FlightCommands` lists: no physics, it follows each setpoint at once and flies each high-level move in a straight line, and models the firmware's setpoint timeout (ADR-0011, ADR-0118). |
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
-| `safety/requests.py` | The command request types and `Verdict`: all that a behavior may import from `safety/`. |
+| `safety/requests.py` | The command request types, `Verdict` and `SafetyRule`, the safety rules' names: all that a behavior may import from `safety/`. |
 | `safety/limits.py`, `safety/tick_context.py` | `DecisionTuning`: the three tuning groups a tick decides with, `SafetyTuning` and the two shared ones. `TickContext`: one tick's snapshot, flight state and decision tuning, frozen (ADR-0132). |
 | `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists. Each rule takes the tick context. It only decides: it sends, logs and keeps nothing (ADR-0124, ADR-0130). |
 | `safety/safety_layer.py` | Acts on the rules' answers: the command slots, the flight end and the sending of commands (ADR-0025, ADR-0030). |
@@ -106,7 +106,8 @@ of it:
    thread visible.
 4. **It has its own state and invariants.** If the rest of the file touches
    that state through only a few calls, it is already a separate thing. The
-   take-off and landing phase (`_Phase`) looks like this.
+   take-off and landing phase was like this until it moved into the flight
+   state.
 5. **It changes for a different reason.** A cflib or firmware update changes
    the link and log-block code, while a field test changes landing tuning.
 
@@ -117,7 +118,7 @@ mostly create wide interfaces. By review: no fitness function.
 
 | Boundary | Contract | Rules |
 |---|---|---|
-| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> BehaviorStatus` (running, succeeded or failed; the tick step sets interrupted when the flight end cuts it off; ADR-0122). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved or refused with a message, at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. The tick step keeps the last status for the program's exit code. |
+| Behavior to safety layer | `Behavior.tick(snapshot, ask) -> BehaviorStatus` (running, succeeded or failed; the tick step sets interrupted when the flight end cuts it off; ADR-0122). `ask(CommandRequest) -> Verdict`. | Requests are frozen records in SI units and the world frame. A verdict is approved, clamped (with the move as sent) or refused (with every broken rule's name and message), at once (ADR-0025). A behavior holds no drone, no clock and no safety layer. The tick step keeps the last status for the program's exit code. |
 | Safety layer to drone | `DroneInterface`: `arm`, `disarm`, `take_off`, `land`, `set_velocity`, `move_to`, `hover`, `emergency_stop`, `reset_estimate`, `chirp`, `play_tone`, `silence`. | A command starts an action and returns; what happened shows in later snapshots (ADR-0003, ADR-0008). Exceptions are for bugs and broken connections, never for a refusal: a lost link raises at the tick's next snapshot (ADR-0084, ADR-0086). |
 | Tick step to safety layer | `pre_check(TickContext) -> bool` (behaviors may run). `send()`. | One frozen tick context per tick, with the run's decision tuning. The pre-check and every request in the tick are judged on it (ADR-0132). |
 | Tick step to drone | `take_snapshot(dt) -> Snapshot`. `get_flight_state() -> FlightState`. `update_take_off_and_landing(snapshot)`. | The first only copies. The second is read before anything the tick sends, so the tick's decisions and its recording see the same one. The third moves a take-off or landing on by one tick (ADR-0055), and keeps the snapshot the tick's commands decide from: every command but the emergency stop raises before the first update after `connect()` (ADR-0104). |
@@ -150,7 +151,7 @@ layer, then the drone, then the shared values.
 | `drone/crazyflie/` | the rows above, its own modules, and cflib |
 | `drone/fake_drone.py` | `geometry` **[fitness]** |
 | `drone/mock_adapter.py` | the same rows, `drone.fake_drone`, and from `drone/crazyflie/` only `take_off_and_landing.py`, which it runs (ADR-0118). **[fitness]** |
-| `safety/limits.py` | `tuning`, `reading_limits`, `take_off_and_landing_tuning` |
+| `safety/limits.py` | `tuning`, `reading_limits`, `take_off_and_landing_tuning`, `geometry` |
 | `safety/tick_context.py` | `safety.limits`, `snapshot`, `flight_state` |
 | `safety/rules.py` | `safety.requests`, `safety.limits`, `safety.tick_context`, `snapshot`, `flight_state`, `geometry`, `reading_limits` **[fitness]** |
 | `safety/safety_layer.py` | `safety.requests`, `safety.rules`, `safety.tick_context`, `drone.interface` |

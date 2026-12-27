@@ -70,14 +70,13 @@ durations, and commands that have no snapshot.
 - **Reason, rule, or message.** A *reason* or *rule* is a
   machine-comparable value, such as an enum, code or ID, that says why
   something happened or which constraint fired: `FlightEndReason.STOP_REQUEST`,
-  or `SafetyRule.LOW_BATTERY` (not built yet, backlog #30). A *message* is
+  or `SafetyRule.LOW_BATTERY`. A *message* is
   text that tells a person what happened, such as a refused verdict's
   "the drone isn't armed". A value or function that holds or returns text
   is named for a message (or *detail* for developer-only context), and code
   doesn't branch on a message's text. A log or JSON key at a boundary
   follows this rule too: name the key `message`, or record the code under
-  `reason` beside the `message`. One exception until backlog #30's format
-  version: a recorded verdict's message is still under `reason`.
+  `reason` or `rule` beside the `message`.
 - **A function does one thing, and its name says what.** A function that
   does two things is split, each part named for its own. A query such as
   `take_snapshot` or `is_flying` returns an answer and changes nothing. A
@@ -91,7 +90,7 @@ durations, and commands that have no snapshot.
   in his code reviews. A name that already says its action, such as
   `take_snapshot`, `emergency_stop` or `connect`, keeps it. A property
   is read like a field, so it's named after what it holds; so is a
-  classmethod that builds its class's value, such as `Verdict.refused`,
+  classmethod that builds its class's value, such as `RangeReading.at_distance`,
   read with its class, and a clock's `now()`. A context manager or a
   decorator is read after `with` or `@`, so it's named after the state it
   holds, such as `quick_edit_off`. A method that overrides a library's
@@ -192,6 +191,8 @@ For a module that both encodes and decodes a JSON format, such as
     `"-inf"`), which encoding and decoding share.
   - **Enum names in the format,** in a module-level dict such as
     `_FLIGHT_END_REASONS`, so they don't change with the enum's own text.
+    `SafetyRule` is the exception: its values are the recorded names, so a
+    new rule needs no new format version (ADR-0131).
   - **A tag other code matches on.** Make it a constant only once code outside
     the module, such as a converter or an analysis script, compares the raw
     string instead of calling a `decode_` function.

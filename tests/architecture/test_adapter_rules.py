@@ -95,7 +95,7 @@ def test_the_fitness_function_finds_real_calls_to_take_off_and_landing() -> None
     """Guards the fitness function itself: if it silently found nothing, the rule above would pass for the
     wrong reason."""
     crazyflie = members_used_by_each_method(find_class(CRAZYFLIE_ADAPTER, "CrazyflieAdapter"))
-    assert {"cancel_landing", "log_if_ignored_while_crossing_the_bad_flow_zone"} <= crazyflie["move_to"]
+    assert {"cancel_phase", "log_if_ignored_while_crossing_the_bad_flow_zone"} <= crazyflie["move_to"]
     assert "take_over_flight" in crazyflie["connect"]  # through a private method
     assert "is_possibly_flying" in crazyflie["hover"]  # judged from a snapshot read, which isn't counted
     assert {"connect", "take_off", "land", "update_take_off_and_landing"} <= drone_interface_methods()

@@ -1,6 +1,7 @@
 """The tick step for flying (ADR-0026, ADR-0055, ADR-0083): its order, the flight end, and whole hover tests on
 the mock adapter."""
 
+import itertools
 from collections.abc import Callable
 from dataclasses import replace
 from typing import NamedTuple
@@ -15,6 +16,7 @@ from tests.default_tuning import (
     MockAdapterWithDefaults,
     tick_context_with_defaults,
 )
+from tests.safety.safety_test_helpers import get_refusing_rules
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTest
@@ -23,9 +25,21 @@ from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
-from crazyflie_behavior.recording.encoding import RequestAndVerdict
 from crazyflie_behavior.recording.recorder import Recorder
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, Hover, Land, SetVelocity, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import (
+    Approved,
+    Arm,
+    BrokenRule,
+    CommandRequest,
+    Hover,
+    Land,
+    MoveTo,
+    Refused,
+    SafetyRule,
+    SetVelocity,
+    TakeOff,
+    Verdict,
+)
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents, SafetyLayer
 from crazyflie_behavior.safety.tick_context import TickContext, is_possibly_flying_this_tick
 from crazyflie_behavior.snapshot import Snapshot
@@ -285,7 +299,7 @@ class DoneInFlight(Behavior):
         return BehaviorStatus.FAILED if self._is_done else BehaviorStatus.RUNNING
 
     def _ask(self, request: CommandRequest, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
-        assert ask_safety_layer(request).is_approved
+        assert ask_safety_layer(request) == Approved()
         self._requests.append(request)
 
 
@@ -325,7 +339,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
     assert drone.command_log == ["connect", "arm", "take_off", "land"]
     assert not is_possibly_flying_this_tick(tick_context_with_defaults(drone))
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
-    assert not safety_layer.has_pre_check_failed  # so it can't count as the failsafe program's pass
+    assert safety_layer.pre_check_failures == ()  # so it can't count as the failsafe program's pass
 
 
 def test_the_flight_end_marks_a_running_behavior_interrupted_on_the_next_tick(sim_clock: SimClock) -> None:
@@ -452,12 +466,12 @@ class FakeRecorder(Recorder):
     def __init__(self, events: list[str] | None = None) -> None:
         super().__init__("mock", ())
         self._events = events if events is not None else []
-        self.requests: list[RequestAndVerdict] = []
+        self.requests: list[tuple[CommandRequest, Verdict]] = []
         self.tick_step_records: list[TickStepRecord] = []
 
     def record_request(self, command_request: CommandRequest, verdict: Verdict) -> None:
         self._events.append("record request")
-        self.requests.append(RequestAndVerdict(command_request, verdict))
+        self.requests.append((command_request, verdict))
 
     def record_tick(
         self,
@@ -530,11 +544,8 @@ def test_each_request_is_recorded_with_the_verdict_the_behavior_got(sim_clock: S
         clock.now(), TICK_PERIOD
     )
 
-    assert recorder.requests == [
-        RequestAndVerdict(command_request, verdict)
-        for command_request, verdict in zip(behavior.requests, behavior.verdicts, strict=True)
-    ]
-    assert [verdict.is_approved for verdict in behavior.verdicts] == [True, False, True]
+    assert recorder.requests == list(zip(behavior.requests, behavior.verdicts, strict=True))
+    assert [isinstance(verdict, Refused) for verdict in behavior.verdicts] == [False, True, False]
 
 
 def test_the_tick_step_record_is_the_snapshot_and_flight_state_the_tick_started_with_and_its_events(
@@ -568,7 +579,9 @@ def test_a_failed_pre_checks_record_has_its_reasons_and_the_flight_end_reason(si
     )
 
     [record] = recorder.tick_step_records
-    assert record.events.pre_check_failures == ("battery at 3.00 V (land below 3.20 V)",)
+    assert record.events.pre_check_failures == (
+        BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.00 V (land below 3.20 V)"),
+    )
     assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
 
@@ -583,7 +596,7 @@ def test_a_tick_that_raised_after_its_snapshot_still_hands_its_record_over(sim_c
     with pytest.raises(RuntimeError, match="the behavior broke"):
         tick_step.run(clock.now(), TICK_PERIOD)
 
-    assert recorder.requests == [RequestAndVerdict(Hover(), Verdict.approved())]
+    assert recorder.requests == [(Hover(), Approved())]
     assert [record.snapshot for record in recorder.tick_step_records] == drone.snapshots
 
 
@@ -610,7 +623,7 @@ class ArmThenTakeOffBehavior(Behavior):
         if self.take_off_tick is None:
             if status is None or not status.value.is_armed:
                 ask_safety_layer(Arm())
-            elif ask_safety_layer(TakeOff(0.5)).is_approved:
+            elif ask_safety_layer(TakeOff(0.5)) == Approved():
                 self.take_off_tick = self.ticks
         self.ticks += 1
         return BehaviorStatus.RUNNING
@@ -669,3 +682,45 @@ def test_a_tick_that_raises_part_way_still_records_the_take_off_and_landing_even
     assert [event.kind for event in record.take_off_and_landing_events] == [
         TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL
     ]
+
+
+# --- Moves during a flight ----------------------------------------------------------
+
+
+class HoverTestThatAsksForMoves(HoverTest):
+    """The hover test, asking for a move to its hover on every tick too, and keeping what refused each one. It asks for
+    the move first, so its own requests replace it."""
+
+    def __init__(self) -> None:
+        super().__init__(replace(HOVER_TEST_TUNING, hover_duration=HOVER_DURATION))
+        self.refusing_rules: list[list[SafetyRule]] = []
+
+    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
+        verdict = ask_safety_layer(MoveTo(Vector3(0.0, 0.0, HOVER_TEST_TUNING.take_off_height)))
+        self.refusing_rules.append(get_refusing_rules(verdict))
+        return super().tick(snapshot, ask_safety_layer)
+
+
+def test_a_flights_moves_are_approved_only_between_the_take_off_and_the_landing(sim_clock: SimClock) -> None:
+    clock = sim_clock
+    drone = connected_mock(clock)
+    behavior = HoverTestThatAsksForMoves()
+    recorder = FakeRecorder()
+
+    fly(BehaviorTickStep(drone, SafetyLayer(drone), behavior, DECISION_TUNING, TICK_TUNING, recorder), clock)
+
+    assert [rules for rules, _ticks in itertools.groupby(behavior.refusing_rules)] == [
+        [SafetyRule.NOT_FLYING],
+        [SafetyRule.TAKING_OFF],
+        [],
+        [SafetyRule.LANDING],
+        [SafetyRule.NOT_FLYING],
+    ]
+    # The update stops the motors before the behavior runs. A move that reached the drone then would start them again,
+    # so the rule refuses it before the adapters' own check has to.
+    [touchdown] = [
+        tick_number
+        for tick_number, record in enumerate(recorder.tick_step_records)
+        if TakeOffAndLandingEvent(TakeOffAndLandingEventKind.TOUCHDOWN_CONFIRMED) in record.take_off_and_landing_events
+    ]
+    assert behavior.refusing_rules[touchdown] == [SafetyRule.LANDING]

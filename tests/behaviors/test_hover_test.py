@@ -11,7 +11,20 @@ from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, compute_note_pitch
 from crazyflie_behavior.drone.crazyflie.conversions import compute_move_duration
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import Arm, Chirp, CommandRequest, Land, Silence, TakeOff, Tone, Verdict
+from crazyflie_behavior.safety.requests import (
+    Approved,
+    Arm,
+    BrokenRule,
+    Chirp,
+    CommandRequest,
+    Land,
+    Refused,
+    SafetyRule,
+    Silence,
+    TakeOff,
+    Tone,
+    Verdict,
+)
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.tuning import get_override_range_for
 
@@ -27,15 +40,15 @@ FLYING = replace(ARMED, is_flying=True)
 class SafetyLayerStandIn:
     """Records every command request and approves it, unless told to refuse."""
 
-    def __init__(self, refuse_with: str | None = None) -> None:
+    def __init__(self, refuse_with: BrokenRule | None = None) -> None:
         self.requests: list[CommandRequest] = []
         self._refuse_with = refuse_with
 
     def __call__(self, command_request: CommandRequest) -> Verdict:
         self.requests.append(command_request)
         if self._refuse_with is not None:
-            return Verdict.refused(self._refuse_with)
-        return Verdict.approved()
+            return Refused((self._refuse_with,))
+        return Approved()
 
 
 def snapshot(time: float, status: DroneStatus, height: float = 0.0) -> Snapshot:
@@ -200,7 +213,7 @@ def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time(
 
 
 def test_a_refused_request_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
-    safety_layer = SafetyLayerStandIn(refuse_with="the drone is already flying")
+    safety_layer = SafetyLayerStandIn(refuse_with=BrokenRule(SafetyRule.ALREADY_FLYING, "the drone is already flying"))
 
     status = HoverTest(HOVER_TEST_TUNING).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 
@@ -455,7 +468,7 @@ def test_with_chirps_a_refused_request_after_landing_still_fails_the_test(caplog
     )  # landed, and the chirp after landing not yet due
     flight.run(until=after_landing)
 
-    flight.safety_layer = SafetyLayerStandIn(refuse_with="made-up message")
+    flight.safety_layer = SafetyLayerStandIn(refuse_with=BrokenRule(SafetyRule.FLIGHT_OVER, "made-up message"))
     flight.run(start=after_landing + TICK, until=60.0)
 
     assert flight.done_at is not None
@@ -499,7 +512,7 @@ def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_inst
 
 
 def test_a_refused_chirp_ends_the_hover_test(caplog: pytest.LogCaptureFixture) -> None:
-    safety_layer = SafetyLayerStandIn(refuse_with="made-up message")
+    safety_layer = SafetyLayerStandIn(refuse_with=BrokenRule(SafetyRule.FLIGHT_OVER, "made-up message"))
 
     status = HoverTest(HOVER_TEST_TUNING, should_chirp=True).tick(snapshot(0.0, ON_THE_FLOOR), safety_layer)
 

@@ -4,15 +4,16 @@ A behavior makes a command request; the safety layer answers it at once with
 a verdict (ADR-0025) and is the only code that sends commands (ADR-0008).
 Behaviors import this module, never the safety layer itself.
 
-The safety layer approves only arm, take off, hover and land (ADR-0030), and
-the buzzer requests: chirp, tone and silence (ADR-0053), and the estimate
-reset, on the floor (ADR-0054).
+The safety layer approves only arm, take off, hover and land (ADR-0030), a
+move inside the flight box (ADR-0123), the buzzer requests: chirp, tone and
+silence (ADR-0053), and the estimate reset, on the floor (ADR-0054).
 TODO: it refuses `SetVelocity` until steering mode has a speed envelope
-(backlog #211), and `MoveTo` until move-to mode has one (backlog #30).
+(backlog #211).
 """
 
 import math
 from dataclasses import dataclass
+from enum import Enum
 
 from crazyflie_behavior.geometry import Vector3
 
@@ -59,12 +60,13 @@ class SetVelocity:
 
 @dataclass(frozen=True, slots=True)
 class MoveTo:
-    """Move-to mode (ADR-0005, ADR-0123). TODO: always refused until it has a speed envelope (backlog #30)."""
+    """Move-to mode (ADR-0005, ADR-0123): fly to `position` and hold there. The safety layer sets how long it takes."""
 
     position: Vector3
-    """World frame, meters."""
-    duration: float
-    """Seconds."""
+    """World frame, meters. Inside the flight box."""
+    duration: float | None = None
+    """Seconds, for a slower move than the safety layer's own. A duration that's too short or isn't finite counts as
+    none (ADR-0126)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,30 +107,90 @@ type CommandRequest = MovementRequest | BuzzerRequest | ResetEstimate
 """What a behavior can ask the drone to do (glossary: Command request)."""
 
 
-@dataclass(frozen=True, slots=True)
-class Verdict:
-    """The safety layer's answer to a command request (glossary: Verdict).
+class SafetyRule(Enum):
+    """The safety rules' names (glossary: Safety rule). Each says what's wrong when the rule is broken.
 
-    Approved means the safety layer accepted the request, not that the drone
-    did it: what happens shows up in later snapshots (ADR-0025).
-    TODO: until backlog #30, nothing is clamped, and a refusal doesn't name the
-    broken rule (ADR-0131).
+    A recording holds a rule's value from here. So a value never changes, and one that goes out of use is never used
+    again (ADR-0131).
     """
 
-    is_approved: bool
+    # The safety pre-check. An unusable value is missing, stale or not finite; the message says which.
+    UNUSABLE_POSITION_ESTIMATE = "unusable_position_estimate"
+    UNUSABLE_DRONE_STATUS = "unusable_drone_status"
+    UNUSABLE_DOWN_RANGE = "unusable_down_range"
+    UNUSABLE_BATTERY_VOLTAGE = "unusable_battery_voltage"
+    UNUSABLE_VELOCITY_UNCERTAINTY = "unusable_velocity_uncertainty"
+    LOW_BATTERY = "low_battery"
+    CRASHED = "crashed"
+    TUMBLED = "tumbled"
+    NO_FLOW = "no_flow"
+
+    # Arming, a take-off and an estimate reset.
+    NOT_ARMED = "not_armed"
+    ALREADY_FLYING = "already_flying"
+    BATTERY_BELOW_TAKE_OFF_LIMIT = "battery_below_take_off_limit"
+    NO_FLOOR_READING = "no_floor_reading"
+    """The down range reads a longer distance than on the floor, or no distance at all."""
+    UNUSABLE_VELOCITY_ESTIMATE = "unusable_velocity_estimate"
+    ESTIMATE_MOVING = "estimate_moving"
+    ESTIMATE_OFF_RESET_POINT = "estimate_off_reset_point"
+
+    # A move.
+    NOT_FLYING = "not_flying"
+    TAKING_OFF = "taking_off"
+    LANDING = "landing"
+    OUTSIDE_FLIGHT_BOX = "outside_flight_box"
+    TARGET_NOT_FINITE = "target_not_finite"
+
+    # Refusals that come from no rule list.
+    FLIGHT_OVER = "flight_over"
+    STEERING_MODE_UNAVAILABLE = "steering_mode_unavailable"
+    """TODO: goes out of use once steering mode has a speed envelope (backlog #211)."""
+
+
+@dataclass(frozen=True, slots=True)
+class BrokenRule:
+    """A safety rule that's broken, and why."""
+
+    rule: SafetyRule
+    """For code to compare."""
     message: str
-    """Why the request was refused, for a person to read. Empty when approved."""
+    """For a person to read."""
+
+
+def format_broken_rules(broken_rules: tuple[BrokenRule, ...]) -> str:
+    """Every broken rule's message, for a log line."""
+    return "; ".join(broken_rule.message for broken_rule in broken_rules)
+
+
+@dataclass(frozen=True, slots=True)
+class Approved:
+    """The request is sent as it was asked, unless a later one in the same tick replaces it (ADR-0025)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Clamped:
+    """The move is approved, with the duration the safety layer gives it."""
+
+    as_sent: MoveTo
+    """The move with that duration."""
+
+
+@dataclass(frozen=True, slots=True)
+class Refused:
+    """The request isn't sent."""
+
+    broken_rules: tuple[BrokenRule, ...]
+    """Every rule the request breaks, each once. Never empty."""
 
     def __post_init__(self) -> None:
-        if not self.is_approved and not self.message:
-            raise ValueError("A refused verdict needs a message")
-        if self.is_approved and self.message:
-            raise ValueError(f"An approved verdict has no message: {self.message}")
+        if not self.broken_rules:
+            raise ValueError("A refusal needs a broken rule")
 
-    @classmethod
-    def approved(cls) -> "Verdict":
-        return cls(is_approved=True, message="")
 
-    @classmethod
-    def refused(cls, message: str) -> "Verdict":
-        return cls(is_approved=False, message=message)
+type Verdict = Approved | Clamped | Refused
+"""The safety layer's answer to a command request (glossary: Verdict).
+
+Approved or clamped means the safety layer accepted the request, not that the drone did it: what happens shows up in
+later snapshots (ADR-0025).
+"""

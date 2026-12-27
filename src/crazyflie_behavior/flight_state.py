@@ -1,7 +1,7 @@
 """The flight state: what our code remembers about the current flight, beside the snapshot (glossary: Flight state).
 
 It holds facts only. The functions here work out the next flight state, and judge one together with a snapshot and the
-tuning: whether the drone is possibly flying, is in the initial climb or has touched down. They send nothing and keep
+tuning: whether the drone is possibly flying, is taking off or landing, or has touched down. They send nothing and keep
 nothing, so everyone who asks gets the same answer.
 """
 
@@ -80,6 +80,46 @@ class SentMovement:
     the down range couldn't tell."""
 
 
+# --- The take-off and landing phase ---------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class InitialClimb:
+    """Level through the bad-flow zone at the start of a take-off."""
+
+    take_off_height: float
+    """Meters: the take-off's target, climbed to once the initial climb ends."""
+
+
+@dataclass(frozen=True, slots=True)
+class HighLevelClimb:
+    """One high-level move to the take-off height: after the hand-over, or the whole of a take-off in flight."""
+
+    ends_at: float
+    """When the move's time is up, which ends the take-off. The drone trails the move, so it may still be a little
+    short of the height."""
+
+
+@dataclass(frozen=True, slots=True)
+class LandingApproach:
+    """A high-level move down, aimed just below the final descent height."""
+
+    ends_at: float
+    """When the landing approach's backup time ends it, if the down range hasn't ended it first."""
+
+
+@dataclass(frozen=True, slots=True)
+class FinalDescent:
+    """Down through the bad-flow zone until touchdown. Its time limit comes from the latest movement."""
+
+    is_level: bool
+    """Down on level setpoints, with a fresh down range distance. False: one high-level move down, without one."""
+
+
+type TakeOffAndLandingPhase = InitialClimb | HighLevelClimb | LandingApproach | FinalDescent | None
+"""Where take-off and landing is. None: no take-off or landing under way."""
+
+
 # --- The flight state -----------------------------------------------------
 
 
@@ -95,6 +135,11 @@ class FlightState:
     """The flight was taken over and our code has sent no take-off since, so there's no take-off grace to wait out."""
     motor_stop_sent_at: float | None = None
     """When the latest motor stop was sent. None once a flight starts after it, and after an emergency stop."""
+    phase: TakeOffAndLandingPhase = None
+    """A phase begins once its command's send has returned. The latest movement counts from before the send. So after a
+    send that raised, the two can disagree, and the next update goes by the phase. With one under way, it sends the
+    command again. With none, as at the start of a take-off, it sends nothing. A new command that cancels a phase ends
+    it before its own send."""
     latest_movement: SentMovement | None = None
     """None until the first movement command after a flight starts or ends."""
     down_range_low_since: float | None = None
@@ -217,10 +262,25 @@ def is_possibly_flying(
 
 def is_in_initial_climb(flight_state: FlightState) -> bool:
     """Whether the drone climbs level through the bad-flow zone, at the start of a take-off."""
-    movement = flight_state.latest_movement
-    if movement is None or not isinstance(movement.command, LevelSetpoint):
-        return False
-    return movement.command.vertical_speed > 0.0
+    return isinstance(flight_state.phase, InitialClimb)
+
+
+def is_taking_off(flight_state: FlightState) -> bool:
+    """Whether a take-off is under way. Pyright reports a phase without a case."""
+    match flight_state.phase:
+        case InitialClimb() | HighLevelClimb():
+            return True
+        case LandingApproach() | FinalDescent() | None:
+            return False
+
+
+def is_landing(flight_state: FlightState) -> bool:
+    """Whether a landing is under way. Pyright reports a phase without a case."""
+    match flight_state.phase:
+        case LandingApproach() | FinalDescent():
+            return True
+        case InitialClimb() | HighLevelClimb() | None:
+            return False
 
 
 def has_touched_down(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:

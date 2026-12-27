@@ -14,6 +14,8 @@ from cflib.crazyflie.supervisor import (
 from tests.fake_cflib import FakeCflib
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TakeOffAndLanding
+from crazyflie_behavior.flight_state import LandingApproach
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
@@ -22,6 +24,13 @@ def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
     """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it, and
     need one after `connect()` (ADR-0104)."""
     adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
+
+
+def get_landing_approach_end(take_off_and_landing: TakeOffAndLanding) -> float:
+    """When the backup time ends the landing approach under way."""
+    phase = take_off_and_landing.flight_state.phase
+    assert isinstance(phase, LandingApproach)
+    return phase.ends_at
 
 
 def status_flags(status: DroneStatus) -> float:

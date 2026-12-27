@@ -1,12 +1,14 @@
-"""Hand-built snapshots, flight states and tick contexts for the safety rules' and the safety layer's tests."""
+"""Hand-built snapshots, flight states and tick contexts for the safety rules' and the safety layer's tests, and the
+rules in a verdict."""
 
 from dataclasses import replace
 
-from tests.default_tuning import DECISION_TUNING, TAKE_OFF_AND_LANDING_TUNING
+from tests.default_tuning import DECISION_TUNING
 
-from crazyflie_behavior.flight_state import FlightState, LevelSetpoint, SentMovement
+from crazyflie_behavior.flight_state import FinalDescent, FlightState, HighLevelClimb, InitialClimb, LandingApproach
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.limits import DecisionTuning
+from crazyflie_behavior.safety.requests import BrokenRule, Refused, SafetyRule, Verdict
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import (
     DroneStatus,
@@ -31,10 +33,11 @@ NO_FLIGHT = FlightState()
 """Before the first take-off, or after a motor stop: the drone isn't flying, whatever its status says."""
 JUST_TOOK_OFF = FlightState(flight_started_at=NOW)
 """In the take-off grace: the drone is possibly flying, whatever its status says."""
-IN_THE_INITIAL_CLIMB = replace(
-    JUST_TOOK_OFF,
-    latest_movement=SentMovement(LevelSetpoint(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed), NOW, NOW, None),
-)
+IN_THE_INITIAL_CLIMB = replace(JUST_TOOK_OFF, phase=InitialClimb(take_off_height=0.5))
+IN_THE_HIGH_LEVEL_CLIMB = replace(IN_FLIGHT, phase=HighLevelClimb(ends_at=NOW + 1.0))
+IN_THE_LANDING_APPROACH = replace(IN_FLIGHT, phase=LandingApproach(ends_at=NOW + 1.0))
+IN_THE_FINAL_DESCENT = replace(IN_FLIGHT, phase=FinalDescent(is_level=True))
+"""Also the flight state on the tick of the touchdown, whose update stops the motors after it was read."""
 
 
 def stamped[T](value: T, age: float) -> Stamped[T]:
@@ -86,3 +89,13 @@ def tick_context(
     """The tick context for a hand-built snapshot. By default, whether the drone is possibly flying follows its
     status."""
     return TickContext(snapshot, flight_state, tuning)
+
+
+def get_rules(broken_rules: tuple[BrokenRule, ...]) -> list[SafetyRule]:
+    """The broken rules' names, in the order they're reported."""
+    return [broken_rule.rule for broken_rule in broken_rules]
+
+
+def get_refusing_rules(verdict: Verdict) -> list[SafetyRule]:
+    """The names of the rules that refused a request. Empty if it wasn't refused."""
+    return get_rules(verdict.broken_rules) if isinstance(verdict, Refused) else []

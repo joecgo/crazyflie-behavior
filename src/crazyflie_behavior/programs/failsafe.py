@@ -15,23 +15,25 @@ It uses the mock adapter unless it's run with --crazyflie:
 If the fault never takes effect, the failsafe test fails at a time limit and
 the flight end lands the drone normally; a fault that fires during that
 landing doesn't make it pass (ADR-0122). The exit code is 0 only if the fault was
-injected, the safety pre-check failed, the test didn't fail by its own
-rules, and the run ended without an error: the failsafe's landing runs inside
-the tick loop (ADR-0083), and a lost link or a landing that raises makes the
-exit code 1 (ADR-0084). ADR-0036 says a program exits nonzero when the
-failsafe ends the flight; for this program that is the pass (ADR-0041 amends
-the rule).
+injected, the safety pre-check failed on the low battery and nothing else, the
+test didn't fail by its own rules, and the run ended without an error. So a
+second fault on that tick, such as a crash the drone reports, makes it 1
+(ADR-0131). The log ends by saying whether the test passed, and why if it didn't.
+The failsafe's landing runs inside the tick loop (ADR-0083), and a lost link or
+a landing that raises makes the exit code 1 (ADR-0084). ADR-0036 says a program
+exits nonzero when the failsafe ends the flight; for this program that is the
+pass (ADR-0041 amends the rule).
 
 Exit code 0 doesn't say whether touchdown was confirmed or the final descent
 ran out its time limit. The operator's test log records that, from what they
-saw and the warnings in the log file. A pytest test checks that the pre-check
-failed because of the battery.
+saw and the warnings in the log file.
 
 The interrupt signal makes a stop request: before the fault, the drone lands
 and the test hasn't passed.
 """
 
 import argparse
+import logging
 import sys
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
@@ -43,8 +45,6 @@ from crazyflie_behavior.programs.faults.forged_low_battery import (
     ForgedLowBatteryTuning,
 )
 from crazyflie_behavior.programs.start_up import (
-    EXIT_ERROR,
-    EXIT_OK,
     add_set_option,
     add_take_off_log_option,
     build_tuning_for_run,
@@ -53,9 +53,13 @@ from crazyflie_behavior.programs.start_up import (
     make_recorder,
     run_program,
 )
+from crazyflie_behavior.safety.requests import SafetyRule
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
 from crazyflie_behavior.tuning import TuningGroup
+
+# Not __name__, which is __main__ when this runs as a program: that's outside the project's loggers.
+logger = logging.getLogger("crazyflie_behavior.programs.failsafe")
 
 OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = (FailsafeTestTuning(), ForgedLowBatteryTuning())
 """The failsafe program's own tuning groups, with their defaults (ADR-0115): the failsafe test's and the forged low
@@ -68,7 +72,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     parser = argparse.ArgumentParser(
         prog="failsafe",
         description=(
-            "Take off, hover, forge a low battery so the failsafe lands the drone "
+            "Take off, and forge a low battery during the climb or a hover, so the failsafe lands the drone "
             "(the Failsafe low and Failsafe high field tests)."
         ),
     )
@@ -111,17 +115,43 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     description = f"Failsafe program, {adapter_name}, {test_name} ({failsafe_test_tuning.take_off_height:g} m)"
     if is_take_off_log_enabled:
         description += get_take_off_log_description(use_crazyflie)
-    exit_code = run_program("failsafe", description, drone, tick_step, clock, tuning, recorder)
-    if exit_code != EXIT_OK:
-        return exit_code
-    # The run ended without an error (`disconnect()` returned). It passed if the fault was injected, the
-    # safety pre-check failed, and the flight end interrupted the test: it didn't end by its own rules (ADR-0122).
+    return run_program(
+        "failsafe",
+        description,
+        drone,
+        tick_step,
+        clock,
+        tuning,
+        recorder,
+        lambda: _judge_run(test_name, drone, safety_layer, tick_step),
+    )
+
+
+def _judge_run(
+    test_name: str, drone: ForgedLowBatteryDrone, safety_layer: SafetyLayer, tick_step: BehaviorTickStep
+) -> bool:
+    """Log whether the test passed, and why if it didn't. Only for a run that ended without an error.
+
+    It passed if the fault was injected, the low battery is the only rule the safety pre-check failed on, and the
+    flight end interrupted the test: it didn't end by its own rules (ADR-0122, ADR-0131).
+    """
+    broken_rules = [failure.rule for failure in safety_layer.pre_check_failures]
     has_test_passed = (
         drone.has_forged_battery_voltage
-        and safety_layer.has_pre_check_failed
+        and broken_rules == [SafetyRule.LOW_BATTERY]
         and tick_step.behavior_status is BehaviorStatus.INTERRUPTED
     )
-    return EXIT_OK if has_test_passed else EXIT_ERROR
+    if has_test_passed:
+        logger.info("%s passed", test_name)
+    elif not broken_rules:  # a stop request, or the test failed by its own rules: an earlier line says which
+        logger.error("%s didn't pass: the failsafe didn't end the test", test_name)
+    elif not drone.has_forged_battery_voltage:
+        logger.error("%s didn't pass: the safety pre-check failed before the battery voltage was forged", test_name)
+    else:
+        logger.error(
+            "%s didn't pass: the safety pre-check failed on something besides the forged low battery", test_name
+        )
+    return has_test_passed
 
 
 if __name__ == "__main__":

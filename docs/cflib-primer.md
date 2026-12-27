@@ -192,7 +192,8 @@ firmware plans a smooth trajectory and flies it. Things to know:
 - The source warns: **don't send overlapping `go_to` commands**, or the drone
   may take unexpected paths. Wait for one to finish (or call `stop()`) before
   sending the next.
-- `supervisor.hl_traj_finished` tells you when the trajectory is done.
+- `supervisor.hl_traj_finished` tells you when the trajectory's time is up,
+  not that the drone has arrived.
 
 This is the best match for "MoveTo(target)" actions in a behavior tree.
 

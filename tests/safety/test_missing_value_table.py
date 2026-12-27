@@ -17,7 +17,7 @@ from tests.default_tuning import (
 from tests.safety.safety_test_helpers import tick_context
 
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import TakeOff
+from crazyflie_behavior.safety.requests import Refused, TakeOff
 from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -186,5 +186,5 @@ def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: 
     assert (
         "fails" if get_safety_pre_check_failures(tick_context(on_the_floor)) else "passes",
         "fails" if get_safety_pre_check_failures(tick_context(in_flight)) else "passes",
-        "approved" if take_off.is_approved else "refused",
+        "refused" if isinstance(take_off, Refused) else "approved",
     ) == (row.pre_check_on_the_floor, row.pre_check_in_flight, row.take_off)

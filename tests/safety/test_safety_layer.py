@@ -1,19 +1,35 @@
 """The safety layer (ADR-0030): its command slots, what it sends, the failsafe, the flight end and the tick's events."""
 
 import logging
+import math
 from dataclasses import replace
 
 import pytest
 from tests.default_tuning import MockAdapterWithDefaults
-from tests.safety.safety_test_helpers import ARMED, FLYING, ON_THE_FLOOR, snapshot, tick_context
+from tests.safety.safety_test_helpers import (
+    ARMED,
+    FLYING,
+    ON_THE_FLOOR,
+    get_refusing_rules,
+    get_rules,
+    snapshot,
+    tick_context,
+)
 
+from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
+    Approved,
     Arm,
+    BrokenRule,
     Chirp,
+    Clamped,
     CommandRequest,
     Hover,
     Land,
+    MoveTo,
+    Refused,
     ResetEstimate,
+    SafetyRule,
     Silence,
     TakeOff,
     Tone,
@@ -26,17 +42,22 @@ SAFETY_LOGGER = "crazyflie_behavior.safety.safety_layer"
 
 
 class CallNotingDrone(MockAdapterWithDefaults):
-    """The mock adapter, also noting each take-off height it's sent. Updated once, so it takes commands
+    """The mock adapter, also noting each take-off height and each move it's sent. Updated once, so it takes commands
     (ADR-0104)."""
 
     def __init__(self) -> None:
         super().__init__(SimClock())
         self.update_take_off_and_landing(self.take_snapshot(0.0))
         self.take_off_heights: list[float] = []
+        self.moves: list[tuple[Vector3, float]] = []
 
     def take_off(self, height: float) -> None:
         self.take_off_heights.append(height)
         super().take_off(height)
+
+    def move_to(self, position: Vector3, duration: float) -> None:
+        self.moves.append((position, duration))
+        super().move_to(position, duration)
 
 
 def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -51,7 +72,7 @@ def test_an_approved_request_is_sent_at_the_end_of_the_tick() -> None:
     safety_layer = SafetyLayer(drone)
     safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
-    assert safety_layer.request(Arm()).is_approved
+    assert safety_layer.request(Arm()) == Approved()
     assert drone.command_log == []
     safety_layer.send()
 
@@ -67,6 +88,36 @@ def test_a_take_off_is_sent_with_its_height() -> None:
     safety_layer.send()
 
     assert drone.take_off_heights == [0.75]
+
+
+TARGET = Vector3(1.0, 0.5, 0.75)
+"""Inside the flight box."""
+
+
+def test_a_move_is_sent_with_the_duration_in_its_verdict() -> None:
+    drone = CallNotingDrone()
+    safety_layer = SafetyLayer(drone)
+    safety_layer.pre_check(tick_context(snapshot(FLYING)))
+
+    verdict = safety_layer.request(MoveTo(TARGET, duration=0.1))  # far too short
+    safety_layer.send()
+
+    [(position, duration)] = drone.moves
+    assert verdict == Clamped(MoveTo(position, duration))
+    assert position == TARGET
+    assert duration > 1.0
+
+
+def test_a_moves_duration_that_isnt_finite_is_warned_about_once_per_streak(caplog: pytest.LogCaptureFixture) -> None:
+    """It's a behavior's bug, and the move still goes ahead, so nothing in the flight shows it."""
+    safety_layer = SafetyLayer(CallNotingDrone())
+
+    for duration in (math.nan, math.inf, None, math.nan):  # a streak of two, one that's fine, then a new streak
+        safety_layer.pre_check(tick_context(snapshot(FLYING)))
+        safety_layer.request(MoveTo(TARGET, duration))
+        safety_layer.send()
+
+    assert [message.split(":")[0] for message in warnings_in(caplog)] == ["A move's duration isn't finite (nan)"] * 2
 
 
 @pytest.mark.parametrize(("command_request", "command"), [(Hover(), "hover"), (Land(), "land")])
@@ -99,14 +150,15 @@ def test_a_refused_request_sends_nothing() -> None:
     safety_layer = SafetyLayer(drone)
     safety_layer.pre_check(tick_context(snapshot(ON_THE_FLOOR)))
 
-    assert not safety_layer.request(TakeOff(0.5)).is_approved  # not armed
+    assert get_refusing_rules(safety_layer.request(TakeOff(0.5))) == [SafetyRule.NOT_ARMED]
     safety_layer.send()
 
     assert drone.command_log == []
 
 
-def test_a_request_before_any_pre_check_is_refused() -> None:
-    assert not SafetyLayer(CallNotingDrone()).request(Arm()).is_approved
+def test_a_request_before_any_pre_check_is_a_bug() -> None:
+    with pytest.raises(RuntimeError, match="before the first safety pre-check"):
+        SafetyLayer(CallNotingDrone()).request(Arm())
 
 
 # --- The movement slot -----------------------------------------------------------
@@ -188,7 +240,7 @@ def test_a_buzzer_request_is_sent_at_the_end_of_the_tick(command_request: Comman
     safety_layer = SafetyLayer(drone)
     safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
-    assert safety_layer.request(command_request).is_approved
+    assert safety_layer.request(command_request) == Approved()
     assert drone.commands == []
     safety_layer.send()
 
@@ -248,6 +300,12 @@ def test_each_slot_has_its_own_replacement_streak(caplog: pytest.LogCaptureFixtu
     ]
 
 
+FLIGHT_OVER_AFTER_THE_FAILSAFE = Refused(
+    (BrokenRule(SafetyRule.FLIGHT_OVER, "the flight is over: the safety pre-check failed"),)
+)
+"""The verdict on every request once the failsafe has fired."""
+
+
 def test_after_the_failsafe_buzzer_requests_are_refused_too() -> None:
     drone = BuzzerCallNotingDrone()
     safety_layer = SafetyLayer(drone)
@@ -258,7 +316,7 @@ def test_after_the_failsafe_buzzer_requests_are_refused_too() -> None:
     verdict = safety_layer.request(Chirp())
     safety_layer.send()
 
-    assert verdict.message == "the flight is over: the safety pre-check failed"
+    assert verdict == FLIGHT_OVER_AFTER_THE_FAILSAFE
     assert drone.commands == ["land"]
 
 
@@ -271,14 +329,16 @@ def test_a_failed_pre_check_lands_a_flying_drone_and_skips_behaviors(
     drone = CallNotingDrone()
     safety_layer = SafetyLayer(drone)
 
-    behaviors_may_run = safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1)))
+    behaviors_may_run = safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1, status_age=1.0)))
     safety_layer.send()
 
     assert not behaviors_may_run
     assert drone.command_log == ["land"]
-    assert safety_layer.has_pre_check_failed
     assert safety_layer.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
-    assert warnings_in(caplog) == ["Safety pre-check failed: battery at 3.10 V (land below 3.20 V). Landing."]
+    assert warnings_in(caplog) == [
+        "Safety pre-check failed: drone status is 1.00 s old (stale after 0.25 s); "
+        "battery at 3.10 V (land below 3.20 V). Landing."
+    ]
 
 
 def test_the_failsafe_lands_on_a_stale_drone_status_that_says_flying() -> None:
@@ -303,7 +363,7 @@ def test_the_failsafe_always_lands_and_leaves_whether_the_drone_is_possibly_flyi
     safety_layer.send()
 
     assert drone.command_log == ["land"]
-    assert safety_layer.has_pre_check_failed
+    assert get_rules(safety_layer.pre_check_failures) == [SafetyRule.UNUSABLE_POSITION_ESTIMATE]
     assert warnings_in(caplog) == [
         "Safety pre-check failed: position estimate is 1.00 s old (stale after 0.25 s). Landing."
     ]
@@ -330,7 +390,7 @@ def test_after_the_failsafe_the_flight_never_resumes() -> None:
     safety_layer.send()
 
     assert not behaviors_may_run
-    assert verdict.message == "the flight is over: the safety pre-check failed"
+    assert verdict == FLIGHT_OVER_AFTER_THE_FAILSAFE
     assert drone.command_log == ["land"]  # the failsafe's landing, sent once
 
 
@@ -355,7 +415,7 @@ def test_a_flight_end_lands_once_skips_behaviors_and_refuses_every_later_request
     safety_layer.send()
 
     assert not behaviors_may_run
-    assert verdict.message == f"the flight is over: {flight_end_reason.value}"
+    assert verdict == Refused((BrokenRule(SafetyRule.FLIGHT_OVER, f"the flight is over: {flight_end_reason.value}"),))
     assert drone.command_log == ["land"]
     assert safety_layer.flight_end_reason is flight_end_reason
 
@@ -367,7 +427,7 @@ def test_after_a_stop_request_the_pre_check_never_fails_so_it_cant_count_as_the_
     safety_layer.end_flight(FlightEndReason.STOP_REQUEST)
     safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1, previous_battery_voltage=3.1)))
 
-    assert not safety_layer.has_pre_check_failed
+    assert safety_layer.pre_check_failures == ()
     assert safety_layer.flight_end_reason is FlightEndReason.STOP_REQUEST
 
 
@@ -432,7 +492,7 @@ def test_a_refused_estimate_reset_is_not_sent() -> None:
     safety_layer = SafetyLayer(drone)
     safety_layer.pre_check(tick_context(snapshot(FLYING)))
 
-    assert not safety_layer.request(ResetEstimate()).is_approved
+    assert SafetyRule.ALREADY_FLYING in get_refusing_rules(safety_layer.request(ResetEstimate()))
     safety_layer.send()
 
     assert "reset_estimate" not in drone.command_log
@@ -466,8 +526,9 @@ def test_a_tick_with_a_passing_pre_check_and_one_request_per_slot_has_no_events(
     assert safety_layer.events_this_tick == NO_EVENTS
 
 
-def test_a_failed_pre_checks_messages_are_events_on_its_tick_only() -> None:
-    """After the flight end the pre-check doesn't run, so it has no messages either."""
+def test_a_failed_pre_checks_broken_rules_are_events_on_its_tick_only_but_kept_for_the_run() -> None:
+    """After the flight end the pre-check doesn't run, so no later tick has any. The failsafe program reads the kept
+    ones after the landing (ADR-0131)."""
     safety_layer = SafetyLayer(CallNotingDrone())
 
     safety_layer.pre_check(tick_context(snapshot(FLYING, position_age=1.0, battery_voltage=3.1)))
@@ -475,14 +536,13 @@ def test_a_failed_pre_checks_messages_are_events_on_its_tick_only() -> None:
     safety_layer.send()
     safety_layer.pre_check(tick_context(snapshot(FLYING, battery_voltage=3.1)))
 
-    assert failing_tick == SafetyEvents(
-        pre_check_failures=(
-            "position estimate is 1.00 s old (stale after 0.25 s)",
-            "battery at 3.10 V (land below 3.20 V)",
-        ),
-        replaced_requests=(),
+    failures = (
+        BrokenRule(SafetyRule.UNUSABLE_POSITION_ESTIMATE, "position estimate is 1.00 s old (stale after 0.25 s)"),
+        BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.10 V (land below 3.20 V)"),
     )
+    assert failing_tick == SafetyEvents(pre_check_failures=failures, replaced_requests=())
     assert safety_layer.events_this_tick == NO_EVENTS
+    assert safety_layer.pre_check_failures == failures
 
 
 def test_each_replaced_request_is_an_event_with_its_command_slot() -> None:

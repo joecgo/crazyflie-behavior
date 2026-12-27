@@ -1,5 +1,6 @@
 import itertools
 import math
+from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
@@ -12,7 +13,7 @@ from tests.default_tuning import (
 
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT, SETPOINT_CUT_MOTORS_AFTER, SETPOINT_LEVEL_OUT_AFTER
 from crazyflie_behavior.drone.mock_adapter import FLOOR_DOWN_RANGE, TAKEN_OVER_HEIGHT, MockAdapter
-from crazyflie_behavior.flight_state import is_in_initial_climb
+from crazyflie_behavior.flight_state import is_in_initial_climb, is_taking_off
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.safety.tick_context import is_possibly_flying_this_tick
@@ -390,7 +391,7 @@ def test_connecting_again_to_a_drone_still_in_the_air_raises_as_the_crazyflie_ad
         drone.connect()
 
 
-# --- Steering mode, fast mode, hover -----------------------------------------------
+# --- Steering mode, move-to mode, hover --------------------------------------------
 
 
 def test_set_velocity_moves_the_drone_by_velocity_times_dt() -> None:
@@ -585,22 +586,45 @@ def test_a_high_level_move_reaches_its_target_at_the_end_of_its_duration_and_hol
     assert xyz(position_of(snapshot_now(drone))) == pytest.approx((1.0, 0.0, 0.5))
 
 
-@pytest.mark.parametrize("is_armed", [True, False])
-def test_a_move_on_the_floor_starts_the_motors_only_of_an_armed_drone_as_on_the_drone(is_armed: bool) -> None:
-    # The firmware's go_to spins up an armed drone's motors on the floor (ADR-0039); a disarmed one stays put.
+def test_a_move_on_the_floor_is_ignored_even_by_an_armed_drone() -> None:
     clock = SimClock()
-    drone = MockAdapterWithDefaults(clock)
-    drone.connect()
-    update_from_a_new_snapshot(drone)
-    if is_armed:
-        drone.arm()
+    drone = armed_drone(clock)
 
     drone.move_to(Vector3(0.0, 0.0, 0.5), duration=1.0)
     tick(drone, clock, 2.0)
 
     snapshot = snapshot_now(drone)
-    assert status_of(snapshot).is_flying == is_armed
-    assert position_of(snapshot).z == pytest.approx(0.5 if is_armed else FLOOR_HEIGHT)
+    assert not status_of(snapshot).is_flying
+    assert position_of(snapshot).z == FLOOR_HEIGHT
+
+
+def hover(drone: MockAdapter) -> None:
+    drone.hover()
+
+
+def steer(drone: MockAdapter) -> None:
+    drone.set_velocity(Vector3(0.2, 0.0, 0.0))
+
+
+def move(drone: MockAdapter) -> None:
+    drone.move_to(Vector3(1.0, 0.0, 0.5), duration=2.0)
+
+
+@pytest.mark.parametrize("command", [hover, steer, move])
+def test_a_new_movement_command_during_the_high_level_climb_ends_the_take_off(
+    command: Callable[[MockAdapter], None],
+) -> None:
+    """It replaces the climb's move, so waiting out that move's time would refuse moves for no reason."""
+    clock = SimClock()
+    drone = armed_drone(clock)
+    drone.take_off(1.0)
+    climb(drone, clock)  # to the hand-over
+    is_taking_off_before = is_taking_off(drone.get_flight_state())
+
+    command(drone)
+
+    assert is_taking_off_before
+    assert not is_taking_off(drone.get_flight_state())
 
 
 def test_move_to_rejects_a_non_positive_duration_as_a_bug() -> None:

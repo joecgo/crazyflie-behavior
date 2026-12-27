@@ -50,6 +50,7 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "behaviors/hover_test.py::_CHARGE_NOTE_STARTS": "derived from the Charge melody's notes",
     "safety/requests.py::MIN_TONE_PITCH": "the audible range",
     "safety/requests.py::MAX_TONE_PITCH": "the audible range",
+    "safety/rules.py::MOVE_PEAK_SPEED_FACTOR": "the shape of the firmware's go_to curve, rounded up",
     "timing/tick_rate.py::TICK_RATE": "every timing in the project rests on it",
     "programs/bench.py::SUMMARY_PERIOD": "plumbing: the bench program's console summary",
     "programs/console_output.py::EXIT_TIME_LIMIT": "plumbing: the console's exit wait",

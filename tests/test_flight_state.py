@@ -9,11 +9,14 @@ from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.flight_state import (
+    FinalDescent,
     FlightState,
+    HighLevelClimb,
     HighLevelDescent,
+    InitialClimb,
+    LandingApproach,
     LevelSetpoint,
-    MovementCommand,
-    VelocitySetpoint,
+    TakeOffAndLandingPhase,
     add_down_range,
     add_movement,
     compute_final_descent_time_limit,
@@ -22,7 +25,9 @@ from crazyflie_behavior.flight_state import (
     has_touched_down,
     is_final_descent_time_limit_up,
     is_in_initial_climb,
+    is_landing,
     is_possibly_flying,
+    is_taking_off,
     start_flight,
     take_over_flight,
 )
@@ -118,16 +123,22 @@ def test_a_take_off_from_the_floor_forgets_the_highest_down_range_and_one_in_fli
 
 
 @pytest.mark.parametrize(
-    ("command", "is_climbing"),
+    ("phase", "answers"),
     [
-        (LevelSetpoint(TUNING.initial_climb_speed), True),
-        (LEVEL_DESCENT, False),
-        (VelocitySetpoint(Vector3(0.0, 0.0, 0.5), yaw_rate_rad_per_s=0.0), False),
+        (InitialClimb(take_off_height=0.5), (True, True, False)),
+        (HighLevelClimb(ends_at=NOW), (False, True, False)),
+        (LandingApproach(ends_at=NOW), (False, False, True)),
+        (FinalDescent(is_level=True), (False, False, True)),
+        (None, (False, False, False)),
     ],
-    ids=["level, up", "level, down", "a velocity setpoint up"],
+    ids=["initial climb", "high-level climb", "landing approach", "final descent", "none"],
 )
-def test_only_a_level_setpoint_up_is_the_initial_climb(command: MovementCommand, is_climbing: bool) -> None:
-    assert is_in_initial_climb(add_movement(FLYING, command, 0.0, TUNING)) == is_climbing
+def test_each_phase_is_part_of_a_take_off_a_landing_or_neither(
+    phase: TakeOffAndLandingPhase, answers: tuple[bool, bool, bool]
+) -> None:
+    in_the_phase = replace(FLYING, phase=phase)
+
+    assert (is_in_initial_climb(in_the_phase), is_taking_off(in_the_phase), is_landing(in_the_phase)) == answers
 
 
 # --- The down range ---------------------------------------------------------------------

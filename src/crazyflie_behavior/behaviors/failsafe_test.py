@@ -27,7 +27,14 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import (
+    Arm,
+    CommandRequest,
+    Refused,
+    TakeOff,
+    Verdict,
+    format_broken_rules,
+)
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
 
@@ -179,9 +186,10 @@ class FailsafeTest(Behavior):
     ) -> bool:
         """Make a command request; returns whether it was approved. A refused one ends the test."""
         verdict = ask_safety_layer(command_request)
-        if not verdict.is_approved:
-            self._fail(f"{command_request} was refused: {verdict.message}")
-        return verdict.is_approved
+        if isinstance(verdict, Refused):
+            self._fail(f"{command_request} was refused: {format_broken_rules(verdict.broken_rules)}")
+            return False
+        return True
 
     def _fail(self, message: str) -> None:
         logger.error("Failsafe test failed: %s", message)

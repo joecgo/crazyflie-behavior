@@ -13,6 +13,7 @@ import itertools
 import logging
 import math
 import struct
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 from unittest.mock import call
@@ -26,6 +27,7 @@ from tests.default_tuning import (
     tick_context_with_defaults,
 )
 from tests.drone.crazyflie.adapter_test_helpers import (
+    get_landing_approach_end,
     send_down_range,
     send_state,
     status_flags,
@@ -226,9 +228,7 @@ def go_to_duration(fake_cflib: FakeCflib) -> float:
 
 def land_and_wait_for_the_landing_approach(adapter: CrazyflieAdapter, clock: BoundedSimClock) -> None:
     adapter.land()
-    ends_at = adapter._take_off_and_landing.landing_approach_ends_at
-    assert ends_at is not None
-    clock.sleep_until(ends_at)
+    clock.sleep_until(get_landing_approach_end(adapter._take_off_and_landing))
 
 
 # --- The landing approach -------------------------------------------------------------
@@ -240,27 +240,6 @@ def test_the_landing_approach_logs_its_start(adapter: CrazyflieAdapter, caplog: 
         adapter.land()
 
     assert "Landing approach: down to" in caplog.text
-
-
-def test_a_hover_during_the_landing_approach_cancels_the_landing_and_logs_it(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
-) -> None:
-    adapter.land()
-
-    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
-        adapter.hover()
-
-    assert not adapter._take_off_and_landing.is_landing
-    assert "Landing cancelled" in caplog.text
-
-
-def test_a_hover_with_no_landing_under_way_logs_no_cancel(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
-) -> None:
-    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
-        adapter.hover()
-
-    assert "Landing cancelled" not in caplog.text
 
 
 def test_the_landing_approach_is_a_go_to_aimed_below_the_final_descent_height_not_the_firmware_landing(
@@ -427,11 +406,30 @@ def test_the_motors_keep_running_when_the_landing_approach_ends_without_touchdow
     assert level_setpoints(fake_cflib) == [pytest.approx(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)]
 
 
+def hover(adapter: CrazyflieAdapter) -> None:
+    adapter.hover()
+
+
+def steer(adapter: CrazyflieAdapter) -> None:
+    adapter.set_velocity(Vector3(0.2, 0.0, 0.0))
+
+
+def move(adapter: CrazyflieAdapter) -> None:
+    adapter.move_to(Vector3(1.0, 0.0, 1.0), duration=2.0)
+
+
+@pytest.mark.parametrize("command", [hover, steer, move])
 def test_a_new_command_cancels_the_landing_approach(
-    adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
+    adapter: CrazyflieAdapter,
+    clock: BoundedSimClock,
+    fake_cflib: FakeCflib,
+    caplog: pytest.LogCaptureFixture,
+    command: Callable[[CrazyflieAdapter], None],
 ) -> None:
     land_and_wait_for_the_landing_approach(adapter, clock)
-    adapter.hover()
+    with caplog.at_level(logging.INFO, logger=adapter_module.__package__):
+        command(adapter)
+    assert "Landing cancelled" in caplog.text
 
     tick_for(adapter, clock, fake_cflib, TAKE_OFF_AND_LANDING_TUNING.touchdown_hold + TICK, 0.02)
 
@@ -515,8 +513,7 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     adapter: CrazyflieAdapter, clock: BoundedSimClock, fake_cflib: FakeCflib
 ) -> None:
     adapter.land()
-    approach_ends_at = adapter._take_off_and_landing.landing_approach_ends_at
-    assert approach_ends_at is not None
+    approach_ends_at = get_landing_approach_end(adapter._take_off_and_landing)
     tick_for(adapter, clock, fake_cflib, approach_ends_at - clock.now() - TICK, 0.9)
     tick(adapter, clock, fake_cflib, 0.1)  # an outlier, as the final descent starts
     final_descent_starts = clock.now()

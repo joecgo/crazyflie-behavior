@@ -9,10 +9,12 @@ from unittest.mock import Mock
 
 import pytest
 from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
+from tests.drone.crazyflie.adapter_test_helpers import get_landing_approach_end
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import take_off_and_landing as take_off_and_landing_module
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import FlightCommands, TakeOffAndLanding
+from crazyflie_behavior.flight_state import is_taking_off
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
@@ -130,6 +132,37 @@ def test_a_climb_with_no_velocity_uncertainty_at_the_final_descent_height_lands_
     commands.go_to.assert_not_called()
     assert "No flow at the end of the initial climb" in caplog.text
     assert "velocity uncertainty missing" in caplog.text
+
+
+# --- The end of the take-off ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("is_in_flight", [False, True], ids=["after the hand-over", "a take-off in flight"])
+@pytest.mark.parametrize(
+    ("time_past_the_limit", "is_past_the_limit"), limit_cases_in_seconds(0.0, crossed_at_the_limit=True)
+)
+def test_a_take_off_ends_when_its_high_level_moves_time_is_up(
+    commands: Mock, is_in_flight: bool, time_past_the_limit: float, is_past_the_limit: bool
+) -> None:
+    """The safety layer refuses every move until then, so a take-off that never ended would refuse them all."""
+    take_off_and_landing = on_the_floor(commands)
+    climb_starts_at = START + TICK
+    height = 1.0 if is_in_flight else TAKE_OFF_AND_LANDING_TUNING.final_descent_height
+    at_the_start = snapshot_at(climb_starts_at, down=height, velocity_uncertainty=Stamped(FLOW, climb_starts_at, None))
+    if is_in_flight:
+        take_off_and_landing.take_over_flight(at_the_start)
+        take_off_and_landing.update(at_the_start)
+        take_off_and_landing.take_off(1.5)
+    else:
+        take_off_and_landing.take_off(1.5)
+        take_off_and_landing.update(at_the_start)
+    [_target, duration] = commands.go_to.call_args.args
+    time = climb_starts_at + duration + time_past_the_limit
+
+    take_off_and_landing.update(snapshot_at(time, down=1.4, velocity_uncertainty=Stamped(FLOW, time, None)))
+
+    assert is_taking_off(take_off_and_landing.flight_state) == (not is_past_the_limit)
+    commands.go_to.assert_called_once()  # the drone holds at the move's end by itself
 
 
 # --- The landing approach without a position estimate ---------------------------------
@@ -264,8 +297,7 @@ def test_a_high_level_final_descent_whose_send_raises_is_sent_again_with_a_new_t
         )
 
     flying_without_an_estimate.land()
-    first_try = flying_without_an_estimate.landing_approach_ends_at
-    assert first_try is not None
+    first_try = get_landing_approach_end(flying_without_an_estimate)
     commands.go_to_relative.side_effect = SEND_ERROR
     with pytest.raises(ConnectionError):
         update_with_no_down_range(first_try)
@@ -283,15 +315,21 @@ def test_a_high_level_final_descent_whose_send_raises_is_sent_again_with_a_new_t
     commands.stop_motors.assert_called_once()
 
 
-def test_cancelling_a_landing_keeps_an_initial_climb(take_off_and_landing: TakeOffAndLanding) -> None:
-    # The adapter ignores its commands during the initial climb before any cancels a landing, so only this test
+def test_cancelling_a_phase_keeps_an_initial_climb(take_off_and_landing: TakeOffAndLanding) -> None:
+    # The adapter ignores its commands during the initial climb before any cancels a phase, so only this test
     # reaches it (ADR-0117).
-    take_off_and_landing.cancel_landing()
+    take_off_and_landing.cancel_phase()
 
     assert take_off_and_landing.is_in_initial_climb
 
 
-def test_outside_a_landing_approach_it_has_no_landing_approach_end_time(
-    take_off_and_landing: TakeOffAndLanding,
-) -> None:
-    assert take_off_and_landing.landing_approach_ends_at is None  # in the initial climb
+def test_cancelling_a_phase_ends_a_high_level_climb(take_off_and_landing: TakeOffAndLanding) -> None:
+    now = START + TICK
+    height = TAKE_OFF_AND_LANDING_TUNING.final_descent_height
+    take_off_and_landing.update(snapshot_at(now, down=height, velocity_uncertainty=Stamped(FLOW, now, None)))
+    is_taking_off_before = is_taking_off(take_off_and_landing.flight_state)
+
+    take_off_and_landing.cancel_phase()
+
+    assert is_taking_off_before
+    assert not is_taking_off(take_off_and_landing.flight_state)

@@ -18,7 +18,9 @@ from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     Json,
     LastLine,
+    RecordedBrokenRule,
     RecordedError,
+    RecordedRefused,
     RecordedTick,
     RecordingHeader,
     RequestAndVerdict,
@@ -26,7 +28,16 @@ from crazyflie_behavior.recording.encoding import (
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder, make_code_version_from_git_status, read_code_version
-from crazyflie_behavior.safety.requests import Arm, Hover, Land, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import (
+    Approved,
+    Arm,
+    BrokenRule,
+    Hover,
+    Land,
+    Refused,
+    SafetyRule,
+    TakeOff,
+)
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
 from crazyflie_behavior.snapshot import RangeReading, RangeReadings, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
@@ -77,7 +88,7 @@ def started_recorder(path: Path) -> Recorder:
 def record_ticks(recorder: Recorder, count: int) -> None:
     """Hand over and write `count` ticks, each with one request, as the tick step and the tick loop do."""
     for tick_number in range(count):
-        recorder.record_request(Hover(), Verdict.approved())
+        recorder.record_request(Hover(), Approved())
         recorder.record_tick(snapshot_at(tick_number * 0.05), FLIGHT_STATE, NO_EVENTS, (), None)
         recorder.write_tick(0.0, 0.002)
 
@@ -93,10 +104,13 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
     path = tmp_path / "recordings" / "run.jsonl"
     recorder = started_recorder(path)
     replaced = SafetyEvents(pre_check_failures=(), replaced_requests=(ReplacedRequest("movement", Hover(), Land()),))
-    pre_check_failed = SafetyEvents(pre_check_failures=("battery at 3.10 V (land below 3.20 V)",), replaced_requests=())
+    low_battery = "battery at 3.10 V (land below 3.20 V)"
+    pre_check_failed = SafetyEvents(
+        pre_check_failures=(BrokenRule(SafetyRule.LOW_BATTERY, low_battery),), replaced_requests=()
+    )
 
-    recorder.record_request(Hover(), Verdict.approved())
-    recorder.record_request(Land(), Verdict.approved())
+    recorder.record_request(Hover(), Approved())
+    recorder.record_request(Land(), Approved())
     recorder.record_tick(snapshot_at(0.0), FLIGHT_STATE, replaced, LANDING_EVENTS, None)
     recorder.write_tick(0.001, 0.002)
     recorder.record_tick(snapshot_at(0.05), FLIGHT_STATE, pre_check_failed, (), FlightEndReason.PRE_CHECK_FAILED)
@@ -112,7 +126,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             tick_number=0,
             snapshot=snapshot_at(0.0),
             flight_state=FLIGHT_STATE,
-            requests=(RequestAndVerdict(Hover(), Verdict.approved()), RequestAndVerdict(Land(), Verdict.approved())),
+            requests=(RequestAndVerdict(Hover(), Approved()), RequestAndVerdict(Land(), Approved())),
             pre_check_failures=(),
             replaced_requests=replaced.replaced_requests,
             take_off_and_landing_events=LANDING_EVENTS,
@@ -125,7 +139,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             snapshot=snapshot_at(0.05),
             flight_state=FLIGHT_STATE,
             requests=(),
-            pre_check_failures=pre_check_failed.pre_check_failures,
+            pre_check_failures=(RecordedBrokenRule("low_battery", low_battery),),
             replaced_requests=(),
             take_off_and_landing_events=(),
             flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
@@ -137,20 +151,36 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
     assert not recorder.is_recording
 
 
-def test_a_refused_request_is_recorded_with_its_message(tmp_path: Path) -> None:
+def test_a_refused_request_is_recorded_with_every_rule_it_breaks(tmp_path: Path) -> None:
     path = tmp_path / "run.jsonl"
     recorder = started_recorder(path)
 
-    recorder.record_request(Arm(), Verdict.approved())
-    recorder.record_request(TakeOff(0.4), Verdict.refused("the drone isn't armed"))
+    recorder.record_request(Arm(), Approved())
+    recorder.record_request(
+        TakeOff(0.4),
+        Refused(
+            (
+                BrokenRule(SafetyRule.NOT_ARMED, "the drone isn't armed"),
+                BrokenRule(SafetyRule.NO_FLOOR_READING, "the down range doesn't read the floor: no distance"),
+            )
+        ),
+    )
     recorder.record_tick(snapshot_at(0.0), FLIGHT_STATE, NO_EVENTS, (), None)
     recorder.write_tick(0.0, 0.002)
     recorder.finish(None)
 
     [tick] = read_recording(path).ticks
     assert tick.requests == (
-        RequestAndVerdict(Arm(), Verdict.approved()),
-        RequestAndVerdict(TakeOff(0.4), Verdict.refused("the drone isn't armed")),
+        RequestAndVerdict(Arm(), Approved()),
+        RequestAndVerdict(
+            TakeOff(0.4),
+            RecordedRefused(
+                (
+                    RecordedBrokenRule("not_armed", "the drone isn't armed"),
+                    RecordedBrokenRule("no_floor_reading", "the down range doesn't read the floor: no distance"),
+                )
+            ),
+        ),
     )
 
 

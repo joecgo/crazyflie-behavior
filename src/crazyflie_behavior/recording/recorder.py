@@ -23,8 +23,11 @@ from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     Json,
     LastLine,
+    RecordedBrokenRule,
     RecordedError,
+    RecordedRefused,
     RecordedTick,
+    RecordedVerdict,
     RecordingHeader,
     RequestAndVerdict,
     TuningGroupRecord,
@@ -32,7 +35,7 @@ from crazyflie_behavior.recording.encoding import (
     encode_last_line,
     encode_tick,
 )
-from crazyflie_behavior.safety.requests import CommandRequest, Verdict
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, Refused, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyEvents
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
@@ -86,6 +89,16 @@ def make_code_version_from_git_status(status: str) -> CodeVersion:
 def _open_new_file(path: Path) -> TextIO:
     """A new file only, so a second run in the same second can't write into the first one's recording."""
     return path.open("x", encoding="utf-8", newline="\n")
+
+
+def _make_recorded_broken_rules(broken_rules: tuple[BrokenRule, ...]) -> tuple[RecordedBrokenRule, ...]:
+    return tuple(RecordedBrokenRule(broken_rule.rule.value, broken_rule.message) for broken_rule in broken_rules)
+
+
+def _make_recorded_verdict(verdict: Verdict) -> RecordedVerdict:
+    return (
+        RecordedRefused(_make_recorded_broken_rules(verdict.broken_rules)) if isinstance(verdict, Refused) else verdict
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +163,7 @@ class Recorder:
         if self._file is None:
             return
         try:
-            self._requests.append(RequestAndVerdict(command_request, verdict))
+            self._requests.append(RequestAndVerdict(command_request, _make_recorded_verdict(verdict)))
         except Exception:
             logger.exception("Couldn't record a command request. Recording stopped; the flight goes on.")
             self._stop()
@@ -200,7 +213,9 @@ class Recorder:
                 snapshot=None if record is None else record.snapshot,
                 flight_state=None if record is None else record.flight_state,
                 requests=requests,
-                pre_check_failures=() if record is None else record.events.pre_check_failures,
+                pre_check_failures=(
+                    () if record is None else _make_recorded_broken_rules(record.events.pre_check_failures)
+                ),
                 replaced_requests=() if record is None else record.events.replaced_requests,
                 take_off_and_landing_events=() if record is None else record.take_off_and_landing_events,
                 flight_end_reason=flight_end_reason,

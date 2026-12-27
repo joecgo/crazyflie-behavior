@@ -1,9 +1,9 @@
 """A recording's format: each record type to and from JSON, and reading a recording back (ADR-0034, ADR-0087).
 
 A recording is a header line, one line per tick and a last line. Each line's JSON keys are its record's field
-names, plus `kind`, which says which line it is. A movement command or a command request also has `type`, which says
-which one it is, and a verdict's `message` has the key `reason`. A float that isn't finite is the string "nan", "inf"
-or "-inf", never null, which means missing (ADR-0087). The file holds standard JSON only.
+names, plus `kind`, which says which line it is. A movement command, a take-off and landing phase, a command request
+or a verdict also has `type`, which says which one it is. A float that isn't finite is the string "nan", "inf" or
+"-inf", never null, which means missing (ADR-0087). The file holds standard JSON only.
 """
 
 import gzip
@@ -16,19 +16,26 @@ from pathlib import Path
 from typing import cast
 
 from crazyflie_behavior.flight_state import (
+    FinalDescent,
     FlightState,
+    HighLevelClimb,
     HighLevelDescent,
     HighLevelMove,
+    InitialClimb,
+    LandingApproach,
     LevelSetpoint,
     MovementCommand,
     RelativeHighLevelMove,
     SentMovement,
+    TakeOffAndLandingPhase,
     VelocitySetpoint,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
+    Approved,
     Arm,
     Chirp,
+    Clamped,
     CommandRequest,
     Hover,
     Land,
@@ -38,13 +45,12 @@ from crazyflie_behavior.safety.requests import (
     Silence,
     TakeOff,
     Tone,
-    Verdict,
 )
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 6
+FORMAT_VERSION = 7
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -122,11 +128,33 @@ class RecordingHeader:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedBrokenRule:
+    """A broken safety rule. Its name is plain text, so a recording that names a rule this code doesn't know still
+    reads back (ADR-0131)."""
+
+    rule: str
+    """Such as "low_battery"."""
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedRefused:
+    """A refused verdict."""
+
+    broken_rules: tuple[RecordedBrokenRule, ...]
+
+
+type RecordedVerdict = Approved | Clamped | RecordedRefused
+
+
+@dataclass(frozen=True, slots=True)
 class RequestAndVerdict:
     """A behavior's command request, and the safety layer's verdict on it."""
 
     request: CommandRequest
-    verdict: Verdict
+    """As the behavior asked for it. A clamped verdict holds the move with the duration the safety layer gave it. A
+    request that was approved but replaced before the send is also in the tick's `replaced_requests`."""
+    verdict: RecordedVerdict
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +169,7 @@ class RecordedTick:
     flight_state: FlightState | None
     """As it was at the start of the tick, without this snapshot's down range. None when there's no snapshot."""
     requests: tuple[RequestAndVerdict, ...]
-    pre_check_failures: tuple[str, ...]
+    pre_check_failures: tuple[RecordedBrokenRule, ...]
     """Why the safety pre-check failed, on the tick it failed."""
     replaced_requests: tuple[ReplacedRequest, ...]
     take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
@@ -384,6 +412,7 @@ def encode_flight_state(flight_state: FlightState) -> dict[str, Json]:
         "flight_started_at": _encode_optional_float(flight_state.flight_started_at),
         "was_taken_over": flight_state.was_taken_over,
         "motor_stop_sent_at": _encode_optional_float(flight_state.motor_stop_sent_at),
+        "phase": _encode_phase(flight_state.phase),
         "latest_movement": None if movement is None else _encode_sent_movement(movement),
         "down_range_low_since": _encode_optional_float(flight_state.down_range_low_since),
         "down_window_started_at": _encode_optional_float(flight_state.down_window_started_at),
@@ -399,6 +428,7 @@ def decode_flight_state(value: object) -> FlightState:
         "flight_started_at",
         "was_taken_over",
         "motor_stop_sent_at",
+        "phase",
         "latest_movement",
         "down_range_low_since",
         "down_window_started_at",
@@ -411,6 +441,7 @@ def decode_flight_state(value: object) -> FlightState:
         flight_started_at=_decode_optional_float(fields["flight_started_at"]),
         was_taken_over=_decode_bool(fields["was_taken_over"]),
         motor_stop_sent_at=_decode_optional_float(fields["motor_stop_sent_at"]),
+        phase=_decode_phase(fields["phase"]),
         latest_movement=None if movement is None else _decode_sent_movement(movement),
         down_range_low_since=_decode_optional_float(fields["down_range_low_since"]),
         down_window_started_at=_decode_optional_float(fields["down_window_started_at"]),
@@ -418,6 +449,37 @@ def decode_flight_state(value: object) -> FlightState:
         previous_highest_down_distance=_decode_optional_float(fields["previous_highest_down_distance"]),
         last_down_distance_at=_decode_optional_float(fields["last_down_distance_at"]),
     )
+
+
+def _encode_phase(phase: TakeOffAndLandingPhase) -> Json:
+    """A take-off and landing phase, with its type's name in `type`. Null for none."""
+    match phase:
+        case None:
+            return None
+        case InitialClimb(take_off_height=take_off_height):
+            return {"type": "initial_climb", "take_off_height": encode_float(take_off_height)}
+        case HighLevelClimb(ends_at=ends_at):
+            return {"type": "high_level_climb", "ends_at": encode_float(ends_at)}
+        case LandingApproach(ends_at=ends_at):
+            return {"type": "landing_approach", "ends_at": encode_float(ends_at)}
+        case FinalDescent(is_level=is_level):
+            return {"type": "final_descent", "is_level": is_level}
+
+
+def _decode_phase(value: object) -> TakeOffAndLandingPhase:
+    if value is None:
+        return None
+    match _get_object(value).get("type"):
+        case "initial_climb":
+            return InitialClimb(decode_float(_get_fields(value, "type", "take_off_height")["take_off_height"]))
+        case "high_level_climb":
+            return HighLevelClimb(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
+        case "landing_approach":
+            return LandingApproach(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
+        case "final_descent":
+            return FinalDescent(_decode_bool(_get_fields(value, "type", "is_level")["is_level"]))
+        case _:
+            raise ValueError(f"Not a take-off and landing phase: {value!r}")
 
 
 def _encode_sent_movement(movement: SentMovement) -> Json:
@@ -503,7 +565,11 @@ def encode_request(command_request: CommandRequest) -> dict[str, Json]:
         case SetVelocity(velocity=velocity):
             return {"type": "set_velocity", "velocity": encode_vector3(velocity)}
         case MoveTo(position=position, duration=duration):
-            return {"type": "move_to", "position": encode_vector3(position), "duration": encode_float(duration)}
+            return {
+                "type": "move_to",
+                "position": encode_vector3(position),
+                "duration": _encode_optional_float(duration),
+            }
         case Chirp():
             return {"type": "chirp"}
         case Tone(pitch=pitch):
@@ -531,7 +597,7 @@ def decode_request(value: object) -> CommandRequest:
             return SetVelocity(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
         case "move_to":
             fields = _get_fields(value, "type", "position", "duration")
-            return MoveTo(decode_vector3(fields["position"]), decode_float(fields["duration"]))
+            return MoveTo(decode_vector3(fields["position"]), _decode_optional_float(fields["duration"]))
         case "chirp":
             _get_fields(value, "type")
             return Chirp()
@@ -547,22 +613,53 @@ def decode_request(value: object) -> CommandRequest:
             raise ValueError(f"Not a command request: {value!r}")
 
 
+def _encode_broken_rule(broken_rule: RecordedBrokenRule) -> Json:
+    return {"rule": broken_rule.rule, "message": broken_rule.message}
+
+
+def _decode_broken_rule(value: object) -> RecordedBrokenRule:
+    fields = _get_fields(value, "rule", "message")
+    return RecordedBrokenRule(_decode_str(fields["rule"]), _decode_str(fields["message"]))
+
+
+def _encode_verdict(verdict: RecordedVerdict) -> Json:
+    """A verdict, with its type's name in `type`."""
+    match verdict:
+        case Approved():
+            return {"type": "approved"}
+        case Clamped(as_sent=as_sent):
+            return {"type": "clamped", "as_sent": encode_request(as_sent)}
+        case RecordedRefused(broken_rules=broken_rules):
+            return {
+                "type": "refused",
+                "broken_rules": [_encode_broken_rule(broken_rule) for broken_rule in broken_rules],
+            }
+
+
+def _decode_verdict(value: object) -> RecordedVerdict:
+    match _get_object(value).get("type"):
+        case "approved":
+            _get_fields(value, "type")
+            return Approved()
+        case "clamped":
+            as_sent = decode_request(_get_fields(value, "type", "as_sent")["as_sent"])
+            if not isinstance(as_sent, MoveTo):
+                raise ValueError(f"Not a clamped move: {value!r}")
+            return Clamped(as_sent)
+        case "refused":
+            broken_rules = _decode_list(_get_fields(value, "type", "broken_rules")["broken_rules"])
+            return RecordedRefused(tuple(_decode_broken_rule(broken_rule) for broken_rule in broken_rules))
+        case _:
+            raise ValueError(f"Not a verdict: {value!r}")
+
+
 def _encode_request_and_verdict(answered: RequestAndVerdict) -> Json:
-    verdict = answered.verdict
-    # TODO: the file says "reason" until #30's format version renames it to "message".
-    return {
-        "request": encode_request(answered.request),
-        "verdict": {"is_approved": verdict.is_approved, "reason": verdict.message},
-    }
+    return {"request": encode_request(answered.request), "verdict": _encode_verdict(answered.verdict)}
 
 
 def _decode_request_and_verdict(value: object) -> RequestAndVerdict:
     fields = _get_fields(value, "request", "verdict")
-    verdict = _get_fields(fields["verdict"], "is_approved", "reason")
-    return RequestAndVerdict(
-        decode_request(fields["request"]),
-        Verdict(_decode_bool(verdict["is_approved"]), _decode_str(verdict["reason"])),
-    )
+    return RequestAndVerdict(decode_request(fields["request"]), _decode_verdict(fields["verdict"]))
 
 
 def _encode_replaced_request(replaced_request: ReplacedRequest) -> Json:
@@ -699,7 +796,7 @@ def encode_tick(tick: RecordedTick) -> dict[str, Json]:
         "snapshot": None if tick.snapshot is None else encode_snapshot(tick.snapshot),
         "flight_state": None if tick.flight_state is None else encode_flight_state(tick.flight_state),
         "requests": [_encode_request_and_verdict(answered) for answered in tick.requests],
-        "pre_check_failures": [failure for failure in tick.pre_check_failures],
+        "pre_check_failures": [_encode_broken_rule(failure) for failure in tick.pre_check_failures],
         "replaced_requests": [_encode_replaced_request(replaced) for replaced in tick.replaced_requests],
         "take_off_and_landing_events": [
             _encode_take_off_and_landing_event(event) for event in tick.take_off_and_landing_events
@@ -732,7 +829,9 @@ def decode_tick(value: object) -> RecordedTick:
         snapshot=None if snapshot is None else decode_snapshot(snapshot),
         flight_state=None if flight_state is None else decode_flight_state(flight_state),
         requests=tuple(_decode_request_and_verdict(answered) for answered in _decode_list(fields["requests"])),
-        pre_check_failures=tuple(_decode_str(failure) for failure in _decode_list(fields["pre_check_failures"])),
+        pre_check_failures=tuple(
+            _decode_broken_rule(failure) for failure in _decode_list(fields["pre_check_failures"])
+        ),
         replaced_requests=tuple(
             _decode_replaced_request(replaced) for replaced in _decode_list(fields["replaced_requests"])
         ),

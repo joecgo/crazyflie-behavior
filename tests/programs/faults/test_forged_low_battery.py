@@ -5,12 +5,13 @@ from dataclasses import replace
 
 import pytest
 from tests.default_tuning import FAILSAFE_TEST_TUNING, FORGED_LOW_BATTERY_TUNING, SAFETY_TUNING
-from tests.safety.safety_test_helpers import tick_context
+from tests.safety.safety_test_helpers import get_rules, tick_context
 
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.programs.faults.forged_low_battery import FaultTrigger, ForgedLowBatteryDrone
+from crazyflie_behavior.safety.requests import SafetyRule
 from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
 from crazyflie_behavior.snapshot import (
     DroneStatus,
@@ -189,18 +190,6 @@ def test_after_the_hover_duration_both_battery_readings_are_forged_and_nothing_e
     assert real.previous_battery_voltage.value == 3.95
 
 
-def test_the_forged_snapshot_fails_the_real_safety_pre_check_for_the_battery_only() -> None:
-    stand_in, forged_drone = hovered_drone()
-    time = 1.0 + FORGED_LOW_BATTERY_TUNING.hover_duration_before_fault
-
-    real_failures = get_safety_pre_check_failures(tick_context(snapshot_at(time, stand_in)))
-    forged_failures = get_safety_pre_check_failures(tick_context(snapshot_at(time, stand_in, forged_drone)))
-
-    assert real_failures == []
-    assert len(forged_failures) == 1
-    assert forged_failures[0].startswith("battery at 3.00 V")
-
-
 def test_it_logs_one_warning_when_the_fault_is_injected_not_one_per_snapshot(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -313,7 +302,7 @@ def test_a_missing_previous_battery_reading_is_left_missing_and_the_forged_one_f
 
     assert snapshot.previous_battery_voltage is None
     assert forged(snapshot)
-    assert get_safety_pre_check_failures(tick_context(snapshot))[0].startswith("battery at 3.00 V")
+    assert get_rules(get_safety_pre_check_failures(tick_context(snapshot))) == [SafetyRule.LOW_BATTERY]
 
 
 def test_every_command_goes_to_the_real_drone_unchanged() -> None:

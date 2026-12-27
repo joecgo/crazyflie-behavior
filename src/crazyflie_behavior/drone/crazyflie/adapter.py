@@ -13,8 +13,8 @@ How the interface maps onto cflib:
 - Steering mode (set_velocity): low-level world-frame velocity setpoints.
 - Take-off and landing cross the bad-flow zone level, on low-level altHold
   setpoints that update_take_off_and_landing sends each tick (ADR-0048, ADR-0055).
-- Fast mode, hover, and the rest of take-off and landing: the high-level
-  commander, which plans and flies trajectories on the drone.
+- Move-to mode (move_to), hover, and the rest of take-off and landing: the
+  high-level commander, which plans and flies trajectories on the drone.
 """
 
 import logging
@@ -101,7 +101,7 @@ class CrazyflieAdapter(DroneInterface):
         """Build fresh parts and end the adapter's streaks (ADR-0093, ADR-0111). `_is_drone_state_unknown`
         isn't here: `connect()` sets it True, and `__init__` False."""
         self._commands = CrazyflieCommands(lambda: self._link.crazyflie, reading_limits=self._reading_limits)
-        """The commands sent to the drone (ADR-0093), with no setpoint stream."""
+        """The commands sent to the drone (ADR-0093). No setpoint stream has started yet."""
         self._take_off_and_landing = TakeOffAndLanding(
             self._commands, reading_limits=self._reading_limits, tuning=self._take_off_and_landing_tuning
         )
@@ -126,8 +126,8 @@ class CrazyflieAdapter(DroneInterface):
             drone_profile=self._drone_profile,
         )
         """The radio link (ADR-0093), with no lost link, and no thrust base or velocity cap confirmed yet."""
-        self._ignored_hover_streak = Streak()
-        """Hovers ignored while `is_possibly_flying` is false: the log line comes once per streak."""
+        self._ignored_on_the_floor_streak = Streak()
+        """Hovers and moves ignored while `is_possibly_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
         """Estimate resets ignored because the drone is possibly flying: the warning comes once per streak."""
 
@@ -300,9 +300,9 @@ class CrazyflieAdapter(DroneInterface):
         if not self._take_off_and_landing.is_possibly_flying(snapshot):
             # Before the first command, so a send that hangs can't lose them.
             self._log_take_off_warnings(snapshot)
-            # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
-            # already flying ends neither.
-            self._ignored_hover_streak.end()
+            # A new flight from the floor: a hover, move or reset ignored after it is a new streak. A take-off while
+            # already flying ends neither streak.
+            self._ignored_on_the_floor_streak.end()
             self._ignored_estimate_reset_streak.end()
         self._take_off_and_landing.take_off(height)
         # After the take-off's own commands (ADR-0065).
@@ -316,7 +316,7 @@ class CrazyflieAdapter(DroneInterface):
     def set_velocity(self, velocity: Vector3, yaw_rate_rad_per_s: float = 0.0) -> None:
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
-        self._take_off_and_landing.cancel_landing()
+        self._take_off_and_landing.cancel_phase()
         setpoint = VelocitySetpoint(velocity, yaw_rate_rad_per_s)
         self._take_off_and_landing.send(setpoint)
 
@@ -326,23 +326,19 @@ class CrazyflieAdapter(DroneInterface):
             raise ValueError(f"Move duration must be positive: {duration}")
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Move-to"):
             return
-        self._take_off_and_landing.cancel_landing()
+        if self._log_if_ignored_on_the_floor("Move-to"):
+            return
+        self._take_off_and_landing.cancel_phase()
         move = HighLevelMove(position, max(duration, self._take_off_and_landing_tuning.min_move_duration))
         self._take_off_and_landing.send(move)
 
     @after_first_snapshot
     def hover(self) -> None:
-        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
-        if not self._take_off_and_landing.is_possibly_flying(snapshot):
-            # Ignored on the floor: a hover is a go_to, and on the floor that would spin up
-            # an armed drone's motors (ADR-0039).
-            if self._ignored_hover_streak.start():
-                logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
+        if self._log_if_ignored_on_the_floor("Hover"):
             return
-        self._ignored_hover_streak.end()  # this hover goes through
-        self._take_off_and_landing.cancel_landing()
+        self._take_off_and_landing.cancel_phase()
         # The drone holds at the high-level commander's own setpoint, or at its own position estimate after a
         # setpoint stream: both are on board, so no telemetry delay goes into it. It keeps the yaw (ADR-0103).
         hover = RelativeHighLevelMove(Vector3.ZERO, self._take_off_and_landing_tuning.hover_settle_duration)
@@ -350,7 +346,7 @@ class CrazyflieAdapter(DroneInterface):
 
     def emergency_stop(self) -> None:
         """Needs no snapshot, so it can go out at any time (ADR-0104). Not safe from another thread: the tick that's
-        running can undo its change to the flight state and the phase."""
+        running can undo its change to the flight state."""
         self._take_off_and_landing.emergency_stop()
 
     @after_first_snapshot
@@ -398,6 +394,20 @@ class CrazyflieAdapter(DroneInterface):
         return self._take_off_and_landing.drain_events()
 
     # --- Internals ----------------------------------------------------------
+
+    def _log_if_ignored_on_the_floor(self, command: str) -> bool:
+        """Whether a hover or a move is ignored: it is unless the drone is possibly flying. Each is a high-level move,
+        and on the floor one would spin up an armed drone's motors (ADR-0039).
+
+        Logs an ignored command once per streak, so it updates the streak.
+        """
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
+        if self._take_off_and_landing.is_possibly_flying(snapshot):
+            self._ignored_on_the_floor_streak.end()  # this command goes through
+            return False
+        if self._ignored_on_the_floor_streak.start():
+            logger.info("%s ignored: the drone isn't flying. Logged once per streak.", command)
+        return True
 
     def _close_link(self) -> None:
         """Only the radio link while the drone is airborne or its state is unknown: cflib's close_link() would drop a

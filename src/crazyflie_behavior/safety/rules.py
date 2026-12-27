@@ -8,18 +8,23 @@ keeps state: `safety_layer.py` acts on the answers.
 import math
 from collections.abc import Callable
 
-from crazyflie_behavior.flight_state import is_in_initial_climb
+from crazyflie_behavior.flight_state import is_in_initial_climb, is_landing, is_taking_off
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.safety.limits import SafetyTuning
+from crazyflie_behavior.safety.limits import DecisionTuning, SafetyTuning
 from crazyflie_behavior.safety.requests import (
+    Approved,
     Arm,
+    BrokenRule,
     Chirp,
+    Clamped,
     CommandRequest,
     Hover,
     Land,
     MoveTo,
+    Refused,
     ResetEstimate,
+    SafetyRule,
     SetVelocity,
     Silence,
     TakeOff,
@@ -39,43 +44,60 @@ from crazyflie_behavior.snapshot import (
     is_value_usable,
 )
 
+MOVE_PEAK_SPEED_FACTOR = 2.5
+"""A move's top speed may be up to this many times its average speed. From rest, the firmware's curve peaks at 2.19
+times the average, so this leaves some room (ADR-0126)."""
+
 # --- Safety rules (ADR-0124) ----------------------------------------------
-# A rule is a small function: the tick context in; why the tick breaks the rule, or None, out. It
-# stores nothing, and its answer doesn't depend on the rules before it.
+# A rule is a small function: the tick context in; the broken rule with its message, or None, out. It stores nothing,
+# and its answer doesn't depend on the rules before it.
 #
-# The pre-check reports every broken rule. A missing value is reported once, by the rule that requires it: with no
-# drone status, `_require_drone_status` returns a message, but `_require_no_crash` and `_require_no_tumble` don't.
-# The one exception is a missing height: `_require_flow_in_flight` still checks the flow then, against the lowest
-# limit (ADR-0064), and can return a message too.
+# The pre-check and a refusal report every broken rule, each once. A rule that needs a value hands an unusable one to
+# the rule that requires it, so the value is reported as unusable and not as something else too: a velocity estimate
+# that isn't finite isn't also "moving". With no drone status, only `_require_drone_status` is broken, not
+# `_require_no_crash` and `_require_no_tumble` too.
+# In three cases another rule can be broken too:
+# - With a missing height, `_require_flow_in_flight` still checks the flow, against the lowest limit (ADR-0064).
+# - A stale drone status that says crashed or tumbled still counts as crashed or tumbled.
+# - With a missing velocity uncertainty, a take-off's estimate is still checked, as if flow were arriving.
 # A request is judged only on a snapshot that passed the pre-check, so its rules don't check again that the drone
-# status, the down range and the position estimate are fresh.
+# status and the down range are fresh.
 
 
-type _Rule = Callable[[TickContext], str | None]
+type _Rule = Callable[[TickContext], BrokenRule | None]
 
 
-def _get_unusable_message(
-    name: str, stamped: Stamped[TelemetryValue] | None, time: float, stale_after: float, *, unit: str = ""
-) -> str | None:
-    """Why no rule can decide on this value: it's missing, stale or not finite (ADR-0110). None if it's usable."""
+def _require_usable(
+    rule: SafetyRule,
+    name: str,
+    stamped: Stamped[TelemetryValue] | None,
+    time: float,
+    stale_after: float,
+    *,
+    unit: str = "",
+) -> BrokenRule | None:
+    """`rule` is broken when nothing can be decided on this value: it's missing, stale or not finite (ADR-0110). `name`
+    and `unit` are the value's, for the message."""
     match get_unusable_reason(stamped, time, stale_after):
         case None:
             return None
         case Missing():
-            return f"no {name} yet"
+            message = f"no {name} yet"
         case Stale(age=age):
-            return f"{name} is {age:.2f} s old (stale after {stale_after:g} s)"
+            message = f"{name} is {age:.2f} s old (stale after {stale_after:g} s)"
         case NotFinite(value=RangeReading(distance=distance)):
-            return f"{name} distance isn't finite: {distance} {unit}"
+            message = f"{name} distance isn't finite: {distance} {unit}"
         case NotFinite(value=Vector3(x=x, y=y, z=z)):
-            return f"{name} isn't finite: ({x:.2f}, {y:.2f}, {z:.2f}) {unit}"
+            message = f"{name} isn't finite: ({x:.2f}, {y:.2f}, {z:.2f}) {unit}"
         case NotFinite(value=value):
-            return f"{name} isn't finite: {value} {unit}"
+            message = f"{name} isn't finite: {value} {unit}"
+    return BrokenRule(rule, message)
 
 
-def _require_position_estimate(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
-    return _get_unusable_message(
+def _require_position_estimate(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
+    return _require_usable(
+        SafetyRule.UNUSABLE_POSITION_ESTIMATE,
         "position estimate",
         tick.snapshot.position_estimate,
         tick.snapshot.time,
@@ -84,13 +106,14 @@ def _require_position_estimate(tick: TickContext) -> str | None:
     )
 
 
-def _require_velocity_estimate(tick: TickContext) -> str | None:
+def _require_velocity_estimate(tick: TickContext) -> BrokenRule | None:
     """For a take-off only: the safety pre-check doesn't check the velocity estimate, which can go stale while the
     position estimate stays fresh (ADR-0101).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
-    return _get_unusable_message(
+    return _require_usable(
+        SafetyRule.UNUSABLE_VELOCITY_ESTIMATE,
         "velocity estimate",
         tick.snapshot.velocity_estimate,
         tick.snapshot.time,
@@ -99,12 +122,13 @@ def _require_velocity_estimate(tick: TickContext) -> str | None:
     )
 
 
-def _require_velocity_uncertainty(tick: TickContext) -> str | None:
+def _require_velocity_uncertainty(tick: TickContext) -> BrokenRule | None:
     """Not finite counts as missing (ADR-0110). A take-off would otherwise read +inf as no flow, and -inf as flow.
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
-    return _get_unusable_message(
+    return _require_usable(
+        SafetyRule.UNUSABLE_VELOCITY_UNCERTAINTY,
         "velocity uncertainty",
         tick.snapshot.velocity_uncertainty,
         tick.snapshot.time,
@@ -113,13 +137,14 @@ def _require_velocity_uncertainty(tick: TickContext) -> str | None:
     )
 
 
-def _require_down_range(tick: TickContext) -> str | None:
-    """The latest down range reading must have arrived and be fresh. An out-of-range or invalid one passes: only
-    `_require_on_the_floor` needs a distance.
+def _require_down_range(tick: TickContext) -> BrokenRule | None:
+    """The latest down range reading must have arrived and be fresh, and a distance in it must be finite. An
+    out-of-range or invalid one passes: only `_require_on_the_floor` needs a distance.
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
-    return _get_unusable_message(
+    return _require_usable(
+        SafetyRule.UNUSABLE_DOWN_RANGE,
         "down range",
         tick.snapshot.range_readings.down,
         tick.snapshot.time,
@@ -128,16 +153,21 @@ def _require_down_range(tick: TickContext) -> str | None:
     )
 
 
-def _require_drone_status(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
-    return _get_unusable_message(
-        "drone status", tick.snapshot.drone_status, tick.snapshot.time, tick.tuning.reading_limits.stale_after
+def _require_drone_status(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
+    return _require_usable(
+        SafetyRule.UNUSABLE_DRONE_STATUS,
+        "drone status",
+        tick.snapshot.drone_status,
+        tick.snapshot.time,
+        tick.tuning.reading_limits.stale_after,
     )
 
 
-def _require_battery_voltage(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
-    return _get_unusable_message(
+def _require_battery_voltage(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
+    return _require_usable(
+        SafetyRule.UNUSABLE_BATTERY_VOLTAGE,
         "battery voltage",
         tick.snapshot.battery_voltage,
         tick.snapshot.time,
@@ -146,10 +176,10 @@ def _require_battery_voltage(tick: TickContext) -> str | None:
     )
 
 
-def _require_no_low_battery(tick: TickContext) -> str | None:
+def _require_no_low_battery(tick: TickContext) -> BrokenRule | None:
     """Two readings in a row below the low-battery limit break it (ADR-0069).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     battery = tick.snapshot.battery_voltage
     limit = tick.tuning.safety.low_battery_voltage
@@ -158,7 +188,7 @@ def _require_no_low_battery(tick: TickContext) -> str | None:
         and battery.value < limit
         and _was_previous_battery_reading_low(tick.snapshot.previous_battery_voltage, tick.tuning.safety)
     ):
-        return f"battery at {battery.value:.2f} V (land below {limit:.2f} V)"
+        return BrokenRule(SafetyRule.LOW_BATTERY, f"battery at {battery.value:.2f} V (land below {limit:.2f} V)")
     return None
 
 
@@ -168,23 +198,27 @@ def _was_previous_battery_reading_low(previous: Stamped[float] | None, safety: S
     return previous is None or not math.isfinite(previous.value) or previous.value < safety.low_battery_voltage
 
 
-def _require_no_crash(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
+def _require_no_crash(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
     status = tick.snapshot.drone_status
-    return "the drone reports a crash" if status is not None and status.value.is_crashed else None
+    if status is None or not status.value.is_crashed:
+        return None
+    return BrokenRule(SafetyRule.CRASHED, "the drone reports a crash")
 
 
-def _require_no_tumble(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
+def _require_no_tumble(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
     status = tick.snapshot.drone_status
-    return "the drone reports it has tumbled" if status is not None and status.value.is_tumbled else None
+    if status is None or not status.value.is_tumbled:
+        return None
+    return BrokenRule(SafetyRule.TUMBLED, "the drone reports it has tumbled")
 
 
-def _require_flow_in_flight(tick: TickContext) -> str | None:
+def _require_flow_in_flight(tick: TickContext) -> BrokenRule | None:
     """The velocity uncertainty must be under its limit at this height, or under the lowest limit if the height isn't
     known (ADR-0064).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     uncertainty = tick.snapshot.velocity_uncertainty
     if not is_value_usable(uncertainty, tick.snapshot.time, tick.tuning.reading_limits.stale_after):
@@ -194,8 +228,9 @@ def _require_flow_in_flight(tick: TickContext) -> str | None:
     if uncertainty.value < limit:
         return None
     at_height = "an unknown height" if height is None else f"{height:.2f} m"
-    return (
-        f"velocity uncertainty {uncertainty.value:.3f} m/s in flight, must be under {limit:g} at {at_height}: no flow"
+    return BrokenRule(
+        SafetyRule.NO_FLOW,
+        f"velocity uncertainty {uncertainty.value:.3f} m/s in flight, must be under {limit:g} at {at_height}: no flow",
     )
 
 
@@ -222,67 +257,60 @@ def _get_known_height(tick: TickContext) -> float | None:
     )
 
 
-def _require_not_flying(tick: TickContext) -> str | None:
+def _require_not_flying(tick: TickContext) -> BrokenRule | None:
     """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying", which is false
     before our code starts a flight, even if the drone is in the air.
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     status = tick.snapshot.drone_status
     if status is None:
         return _require_drone_status(tick)
-    return "the drone is already flying" if status.value.is_flying else None
+    return BrokenRule(SafetyRule.ALREADY_FLYING, "the drone is already flying") if status.value.is_flying else None
 
 
-def _require_no_reset_in_flight(tick: TickContext) -> str | None:
-    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying", which is false
-    before our code starts a flight, even if the drone is in the air.
-
-    Returns a message saying why this rule is broken, or None if it isn't.
-    """
+def _require_armed(tick: TickContext) -> BrokenRule | None:
+    """Returns the broken rule with its message, or None if it isn't broken."""
     status = tick.snapshot.drone_status
     if status is None:
         return _require_drone_status(tick)
-    return "an estimate reset is never sent in flight" if status.value.is_flying else None
+    return None if status.value.is_armed else BrokenRule(SafetyRule.NOT_ARMED, "the drone isn't armed")
 
 
-def _require_armed(tick: TickContext) -> str | None:
-    """Returns a message saying why this rule is broken, or None if it isn't."""
-    status = tick.snapshot.drone_status
-    if status is None:
-        return _require_drone_status(tick)
-    return None if status.value.is_armed else "the drone isn't armed"
-
-
-def _require_take_off_battery(tick: TickContext) -> str | None:
+def _require_take_off_battery(tick: TickContext) -> BrokenRule | None:
     """At or above the take-off limit (ADR-0051). Checked on a take-off request, before the motors cause any sag.
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     # The pre-check doesn't check this limit on the floor too: just after a take-off the drone status still says "not
     # flying" but the voltage already sags, so every flight would fail the pre-check and land.
     battery = tick.snapshot.battery_voltage
-    if battery is None:
+    if not is_value_usable(battery, tick.snapshot.time, tick.tuning.safety.battery_stale_after):
         return _require_battery_voltage(tick)
     limit = tick.tuning.safety.take_off_battery_voltage
     if battery.value >= limit:
         return None
-    return f"battery at {battery.value:.2f} V (take off from {limit:.2f} V)"
+    return BrokenRule(
+        SafetyRule.BATTERY_BELOW_TAKE_OFF_LIMIT, f"battery at {battery.value:.2f} V (take off from {limit:.2f} V)"
+    )
 
 
-def _require_on_the_floor(tick: TickContext) -> str | None:
+def _require_on_the_floor(tick: TickContext) -> BrokenRule | None:
     """The down range must read the floor (ADR-0054).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     down = tick.snapshot.range_readings.down
     if down is None or down.value.status is not RangeStatus.DISTANCE or down.value.distance is None:
-        return "the down range doesn't read the floor: no distance"
+        return BrokenRule(SafetyRule.NO_FLOOR_READING, "the down range doesn't read the floor: no distance")
     # False for NaN too, so a distance that isn't finite doesn't read the floor (ADR-0110).
     limit = tick.tuning.reading_limits.touchdown_down_range
     if down.value.distance <= limit:
         return None
-    return f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {limit:g})"
+    return BrokenRule(
+        SafetyRule.NO_FLOOR_READING,
+        f"the down range doesn't read the floor: {down.value.distance:.3f} m (floor up to {limit:g})",
+    )
 
 
 def _is_without_flow(tick: TickContext) -> bool:
@@ -292,39 +320,91 @@ def _is_without_flow(tick: TickContext) -> bool:
     return uncertainty is not None and uncertainty.value >= tick.tuning.reading_limits.flow_velocity_uncertainty
 
 
-def _require_still_estimate(tick: TickContext) -> str | None:
+def _require_still_estimate(tick: TickContext) -> BrokenRule | None:
     """With flow arriving, the estimated horizontal speed must be a still drone's: under `floor_max_speed` (ADR-0054,
     ADR-0060).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     if _is_without_flow(tick):
         return None
     velocity = tick.snapshot.velocity_estimate
-    if velocity is None:
+    if not is_value_usable(velocity, tick.snapshot.time, tick.tuning.reading_limits.stale_after):
         return _require_velocity_estimate(tick)
     speed = math.hypot(velocity.value.x, velocity.value.y)
     limit = tick.tuning.reading_limits.floor_max_speed
-    if speed < limit:  # false for NaN too
+    if speed < limit:
         return None
-    return f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {limit:g}"
+    return BrokenRule(
+        SafetyRule.ESTIMATE_MOVING, f"the estimate is moving on the floor: {speed:.3f} m/s, must be under {limit:g}"
+    )
 
 
-def _require_estimate_at_the_reset_point(tick: TickContext) -> str | None:
+def _require_estimate_at_the_reset_point(tick: TickContext) -> BrokenRule | None:
     """With flow arriving, the position estimate must show the drone at the reset point (ADR-0054).
 
-    Returns a message saying why this rule is broken, or None if it isn't.
+    Returns the broken rule with its message, or None if it isn't broken.
     """
     if _is_without_flow(tick):
         return None
     position = tick.snapshot.position_estimate
-    if position is None:
+    if not is_value_usable(position, tick.snapshot.time, tick.tuning.reading_limits.stale_after):
         return _require_position_estimate(tick)
     distance = math.hypot(position.value.x, position.value.y)
     limit = tick.tuning.safety.take_off_max_distance_from_reset_point
-    if distance <= limit:  # false for NaN too
+    if distance <= limit:
         return None
-    return f"the estimate is {distance:.3f} m from the reset point, must be within {limit:g}: request an estimate reset"
+    return BrokenRule(
+        SafetyRule.ESTIMATE_OFF_RESET_POINT,
+        f"the estimate is {distance:.3f} m from the reset point, must be within {limit:g}: request an estimate reset",
+    )
+
+
+def _require_flying(tick: TickContext) -> BrokenRule | None:
+    """The drone must be possibly flying: on the floor, a move would spin up an armed drone's motors. This rule doesn't
+    use the drone status alone, which goes on saying flying for 2 s after the motors stop.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    if is_possibly_flying_this_tick(tick):
+        return None
+    return BrokenRule(SafetyRule.NOT_FLYING, "the drone isn't flying")
+
+
+def _require_no_take_off(tick: TickContext) -> BrokenRule | None:
+    """No take-off may be under way: a move would cut it short.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    return BrokenRule(SafetyRule.TAKING_OFF, "the drone is taking off") if is_taking_off(tick.flight_state) else None
+
+
+def _require_no_landing(tick: TickContext) -> BrokenRule | None:
+    """No landing may be under way: a move would end it. This also covers the tick of the touchdown, when the motors
+    stop before the behavior runs, but the tick context still says landing.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    return BrokenRule(SafetyRule.LANDING, "the drone is landing") if is_landing(tick.flight_state) else None
+
+
+def _require_target_in_flight_box(target: Vector3, safety: SafetyTuning) -> BrokenRule | None:
+    """A move's target must be finite and inside the flight box (ADR-0123).
+
+    Returns the broken rule with its message, or None if neither is broken.
+    """
+    at = f"({target.x:.3f}, {target.y:.3f}, {target.z:.3f}) m"
+    if not target.is_finite():
+        return BrokenRule(SafetyRule.TARGET_NOT_FINITE, f"the move's target isn't finite: {at}")
+    if safety.is_in_flight_box(target):
+        return None
+    return BrokenRule(
+        SafetyRule.OUTSIDE_FLIGHT_BOX,
+        f"the move's target is outside the flight box: {at}, must be within "
+        f"x {safety.flight_box_min_x:g} to {safety.flight_box_max_x:g}, "
+        f"y {safety.flight_box_min_y:g} to {safety.flight_box_max_y:g}, "
+        f"height {safety.flight_box_min_height:g} to {safety.flight_box_max_height:g}",
+    )
 
 
 # --- Rule lists (ADR-0124) ------------------------------------------------
@@ -346,8 +426,7 @@ _IN_FLIGHT_PRE_CHECK_RULES: tuple[_Rule, ...] = (
 )
 """Added in flight, outside the initial climb."""
 
-# A request is refused with the first rule the snapshot breaks, so the order here decides the message, never whether
-# it's refused.
+# A refusal gives every rule the tick breaks, so the order here decides only the order they're reported in.
 
 _ARM_RULES: tuple[_Rule, ...] = (_require_not_flying,)
 
@@ -364,21 +443,33 @@ _TAKE_OFF_RULES: tuple[_Rule, ...] = (
 )
 
 _RESET_ESTIMATE_RULES: tuple[_Rule, ...] = (
-    _require_no_reset_in_flight,
+    _require_not_flying,
     _require_on_the_floor,
 )
 
+_MOVE_TO_RULES: tuple[_Rule, ...] = (
+    _require_position_estimate,  # the move's duration comes from it
+    _require_flying,
+    _require_no_take_off,
+    _require_no_landing,
+)
+"""A move's target has its own rules, in `_require_target_in_flight_box`."""
 
-def _get_broken_rule_messages(rules: tuple[_Rule, ...], tick: TickContext) -> list[str]:
-    """Why each broken rule is broken, in the list's order."""
-    messages = [rule(tick) for rule in rules]
-    return [message for message in messages if message is not None]
+
+def _get_broken_rules(rules: tuple[_Rule, ...], tick: TickContext) -> tuple[BrokenRule, ...]:
+    """Every rule the tick breaks, each once, in the list's order."""
+    broken_rules: dict[SafetyRule, BrokenRule] = {}
+    for rule in rules:
+        broken_rule = rule(tick)
+        if broken_rule is not None:
+            broken_rules.setdefault(broken_rule.rule, broken_rule)
+    return tuple(broken_rules.values())
 
 
-def get_safety_pre_check_failures(tick: TickContext) -> list[str]:
-    """The safety pre-check (ADR-0025): why it isn't safe to fly on this tick's snapshot.
+def get_safety_pre_check_failures(tick: TickContext) -> tuple[BrokenRule, ...]:
+    """The safety pre-check (ADR-0025): the rules that say it isn't safe to fly on this tick's snapshot.
 
-    An empty list means it passed. Ages count from the snapshot's time (ADR-0046).
+    None broken means it passed. Ages count from the snapshot's time (ADR-0046).
     """
     rules = _PRE_CHECK_RULES
     # Only in flight: a drone that landed in the dark has no flow, and a failed pre-check ends the flight for good.
@@ -386,7 +477,7 @@ def get_safety_pre_check_failures(tick: TickContext) -> list[str]:
     # The initial climb checks the flow itself, at its end (ADR-0054, ADR-0060, ADR-0077).
     if is_possibly_flying_this_tick(tick) and not is_in_initial_climb(tick.flight_state):
         rules = _PRE_CHECK_RULES + _IN_FLIGHT_PRE_CHECK_RULES
-    return _get_broken_rule_messages(rules, tick)
+    return _get_broken_rules(rules, tick)
 
 
 def judge(command_request: CommandRequest, tick: TickContext) -> Verdict:
@@ -394,29 +485,57 @@ def judge(command_request: CommandRequest, tick: TickContext) -> Verdict:
     that passed the safety pre-check: the rules here leave some stale values to it.
 
     Hover and land are always approved, and the adapter decides whether to act on them (ADR-0039). Buzzer requests
-    are always approved. TODO: `SetVelocity` and `MoveTo` are refused until their control modes have a speed
-    envelope (backlog #211 and #30).
+    are always approved. A move that isn't refused is clamped: it gets its duration here (ADR-0126).
+    TODO: `SetVelocity` is refused until steering mode has a speed envelope (backlog #211).
     """
     match command_request:
         case Hover() | Land():
             # The drone status lags: it says "not flying" just after a take-off, and
             # "flying" for a while after the motors stop. So the adapter, which knows
             # what it sent, decides whether to act (ADR-0039).
-            return Verdict.approved()
+            return Approved()
         case Chirp() | Tone() | Silence():
             # Nothing in the buzzer path moves the drone (ADR-0053).
-            return Verdict.approved()
+            return Approved()
         case SetVelocity():
             # TODO: refused until steering mode has a speed envelope (backlog #211).
-            return Verdict.refused("steering mode waits for its speed envelope (backlog #211)")
+            message = "steering mode waits for its speed envelope (backlog #211)"
+            return Refused((BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, message),))
         case MoveTo():
-            # TODO: refused until move-to mode has a speed envelope (backlog #30).
-            return Verdict.refused("move-to mode waits for its speed envelope (backlog #30)")
+            return _judge_move(command_request, tick)
         case Arm():
             rules = _ARM_RULES
         case TakeOff():
             rules = _TAKE_OFF_RULES
         case ResetEstimate():
             rules = _RESET_ESTIMATE_RULES
-    messages = _get_broken_rule_messages(rules, tick)
-    return Verdict.refused(messages[0]) if messages else Verdict.approved()
+    broken_rules = _get_broken_rules(rules, tick)
+    return Refused(broken_rules) if broken_rules else Approved()
+
+
+def _judge_move(move: MoveTo, tick: TickContext) -> Verdict:
+    """Refuse a move, or give it the duration it's sent with."""
+    broken_rules = _get_broken_rules(_MOVE_TO_RULES, tick)
+    broken_target_rule = _require_target_in_flight_box(move.position, tick.tuning.safety)
+    if broken_target_rule is not None:
+        broken_rules = (*broken_rules, broken_target_rule)
+    position = tick.snapshot.position_estimate
+    if broken_rules or position is None:  # a missing estimate has broken a rule above
+        return Refused(broken_rules)
+    return Clamped(MoveTo(move.position, _compute_move_duration(move, position.value, tick.tuning)))
+
+
+def _compute_move_duration(move: MoveTo, start: Vector3, tuning: DecisionTuning) -> float:
+    """Seconds: how long a move from `start` takes, from its distance, or the longer duration the behavior asks for
+    (ADR-0126). A bad duration is never an error: one that's too short or isn't finite counts as none.
+    """
+    offset = move.position - start
+    distance = math.hypot(offset.x, offset.y, offset.z)
+    shortest = max(
+        tuning.take_off_and_landing.min_move_duration,
+        MOVE_PEAK_SPEED_FACTOR * distance / tuning.safety.move_max_average_speed,
+    )
+    # Not finite is checked first: Python's `max` can return NaN.
+    if move.duration is None or not math.isfinite(move.duration):
+        return shortest
+    return max(shortest, move.duration)

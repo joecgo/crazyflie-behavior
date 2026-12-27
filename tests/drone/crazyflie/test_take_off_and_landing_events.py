@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
+from tests.drone.crazyflie.adapter_test_helpers import get_landing_approach_end
 
 from crazyflie_behavior.drone.crazyflie.take_off_and_landing import FlightCommands, TakeOffAndLanding
 from crazyflie_behavior.geometry import Vector3
@@ -80,6 +81,17 @@ def climbing(commands: Mock) -> TakeOffAndLanding:
     return drained(take_off_and_landing)
 
 
+def climbing_to_height(commands: Mock) -> TakeOffAndLanding:
+    """In the high-level climb, handed over at the final descent height at START + TICK."""
+    take_off_and_landing = climbing(commands)
+    now = START + TICK
+    take_off_and_landing.update(
+        snapshot_at(now, down=TUNING.final_descent_height, velocity_uncertainty=Stamped(FLOW, now, None))
+    )
+    commands.go_to.reset_mock()  # so a case finds only its own move
+    return drained(take_off_and_landing)
+
+
 def flying(commands: Mock, *, has_position: bool = True) -> TakeOffAndLanding:
     """Flying at FLYING_HEIGHT past the initial climb, after an update at START: no phase under way."""
     take_off_and_landing = TakeOffAndLanding(commands, reading_limits=READING_LIMITS, tuning=TUNING)
@@ -103,12 +115,6 @@ def descending(commands: Mock) -> TakeOffAndLanding:
     take_off_and_landing = approaching(commands)
     take_off_and_landing.update(snapshot_at(START + TICK, down=TUNING.final_descent_height))
     return drained(take_off_and_landing)
-
-
-def approach_ends_at(take_off_and_landing: TakeOffAndLanding) -> float:
-    ends_at = take_off_and_landing.landing_approach_ends_at
-    assert ends_at is not None
-    return ends_at
 
 
 def event(kind: TakeOffAndLandingEventKind, **numbers: float | None) -> TakeOffAndLandingEvent:
@@ -203,6 +209,29 @@ def approach_starts(commands: Mock) -> EventsAndExpected:
     ]
 
 
+def land_during_the_high_level_climb(commands: Mock) -> EventsAndExpected:
+    take_off_and_landing = climbing_to_height(commands)
+    take_off_and_landing.update(snapshot_at(START + 2 * TICK, down=0.5))
+    take_off_and_landing.land()
+    [target, duration] = commands.go_to.call_args.args
+    return take_off_and_landing.drain_events(), [
+        event(Kind.LANDING_APPROACH_STARTED, height=target.z, duration=duration)
+    ]
+
+
+def high_level_climb_ends(commands: Mock) -> EventsAndExpected:
+    take_off_and_landing = climbing_to_height(commands)
+    take_off_and_landing.update(snapshot_at(START + 60.0, down=FLYING_HEIGHT))
+    take_off_and_landing.cancel_phase()  # no phase is left to cancel
+    return take_off_and_landing.drain_events(), []
+
+
+def a_new_command_during_the_high_level_climb(commands: Mock) -> EventsAndExpected:
+    take_off_and_landing = climbing_to_height(commands)
+    take_off_and_landing.cancel_phase()
+    return take_off_and_landing.drain_events(), []
+
+
 def approach_starts_without_a_position_estimate(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = flying(commands, has_position=False)
     take_off_and_landing.land()
@@ -229,7 +258,7 @@ def approach_reaches_the_final_descent_height(commands: Mock) -> EventsAndExpect
 
 def approach_backup_time_up(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = approaching(commands)
-    take_off_and_landing.update(snapshot_at(approach_ends_at(take_off_and_landing), down=FLYING_HEIGHT))
+    take_off_and_landing.update(snapshot_at(get_landing_approach_end(take_off_and_landing), down=FLYING_HEIGHT))
     return take_off_and_landing.drain_events(), [
         event(Kind.LANDING_APPROACH_BACKUP_TIME_UP),
         event(Kind.FINAL_DESCENT_STARTED_LEVEL, down_distance=FLYING_HEIGHT),
@@ -238,7 +267,7 @@ def approach_backup_time_up(commands: Mock) -> EventsAndExpected:
 
 def approach_backup_time_up_with_no_down_range(commands: Mock) -> EventsAndExpected:
     take_off_and_landing = approaching(commands)
-    take_off_and_landing.update(snapshot_at(approach_ends_at(take_off_and_landing), down=None))
+    take_off_and_landing.update(snapshot_at(get_landing_approach_end(take_off_and_landing), down=None))
     [_offset, duration] = commands.go_to_relative.call_args.args
     return take_off_and_landing.drain_events(), [
         event(Kind.LANDING_APPROACH_BACKUP_TIME_UP),
@@ -296,6 +325,9 @@ PATHS: list[Callable[[Mock], EventsAndExpected]] = [
     climb_ends_with_no_flow,
     climb_ends_with_no_velocity_uncertainty,
     climb_ends_with_a_stale_velocity_uncertainty,
+    land_during_the_high_level_climb,
+    high_level_climb_ends,
+    a_new_command_during_the_high_level_climb,
     approach_starts,
     approach_starts_without_a_position_estimate,
     land_at_the_final_descent_height_skips_the_approach,
@@ -323,6 +355,7 @@ def test_each_take_off_and_landing_path_reports_its_events_once_in_order(
 
 STATES: dict[str, Callable[[Mock], TakeOffAndLanding]] = {
     "climbing": climbing,
+    "climbing to height": climbing_to_height,
     "approaching": approaching,
     "descending": descending,
     "no phase": flying,
@@ -341,7 +374,7 @@ def test_a_stop_ends_the_phase_under_way_with_one_event_and_reports_nothing_with
 ) -> None:
     take_off_and_landing = STATES[state_name](Mock(spec=FlightCommands))
     stop, kind = STOPS[stop_name]
-    is_in_a_phase = state_name in ("climbing", "approaching", "descending")
+    is_in_a_phase = state_name in ("climbing", "climbing to height", "approaching", "descending")
 
     stop(take_off_and_landing)
 

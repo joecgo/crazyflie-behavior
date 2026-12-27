@@ -4,7 +4,14 @@ import math
 
 import pytest
 
-from crazyflie_behavior.safety.requests import MAX_TONE_PITCH, MIN_TONE_PITCH, TakeOff, Tone, Verdict
+from crazyflie_behavior.safety.requests import (
+    MAX_TONE_PITCH,
+    MIN_TONE_PITCH,
+    Refused,
+    SafetyRule,
+    TakeOff,
+    Tone,
+)
 
 
 @pytest.mark.parametrize("height", [0.0, -0.5, math.nan, math.inf])
@@ -24,18 +31,39 @@ def test_a_tone_pitch_people_cant_hear_is_a_bug(pitch: float) -> None:
         Tone(pitch)
 
 
-def test_an_approved_verdict_has_no_message() -> None:
-    assert Verdict.approved() == Verdict(is_approved=True, message="")
+def test_a_refusal_with_no_broken_rule_is_a_bug() -> None:
+    with pytest.raises(ValueError, match="needs a broken rule"):
+        Refused(())
 
 
-def test_a_refused_verdict_says_why() -> None:
-    verdict = Verdict.refused("the drone isn't armed")
+RECORDED_RULE_NAMES = {
+    "unusable_position_estimate",
+    "unusable_drone_status",
+    "unusable_down_range",
+    "unusable_battery_voltage",
+    "unusable_velocity_uncertainty",
+    "low_battery",
+    "crashed",
+    "tumbled",
+    "no_flow",
+    "not_armed",
+    "already_flying",
+    "battery_below_take_off_limit",
+    "no_floor_reading",
+    "unusable_velocity_estimate",
+    "estimate_moving",
+    "estimate_off_reset_point",
+    "not_flying",
+    "taking_off",
+    "landing",
+    "outside_flight_box",
+    "target_not_finite",
+    "flight_over",
+    "steering_mode_unavailable",
+}
+"""Every name a recording may hold. Only add to it: committed recordings hold these (ADR-0131)."""
 
-    assert not verdict.is_approved
-    assert verdict.message == "the drone isn't armed"
 
-
-@pytest.mark.parametrize(("is_approved", "message"), [(False, ""), (True, "the drone isn't armed")])
-def test_a_refusal_without_a_message_or_an_approval_with_one_is_a_bug(is_approved: bool, message: str) -> None:
-    with pytest.raises(ValueError, match="message"):
-        Verdict(is_approved=is_approved, message=message)
+def test_every_safety_rule_keeps_its_recorded_name() -> None:
+    assert {rule.value for rule in SafetyRule} == RECORDED_RULE_NAMES
+    assert [rule.value for rule in SafetyRule] == [rule.name.lower() for rule in SafetyRule]

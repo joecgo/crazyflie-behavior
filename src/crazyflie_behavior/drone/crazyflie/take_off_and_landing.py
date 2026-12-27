@@ -1,9 +1,10 @@
-"""Take-off and landing, for both adapters: the initial climb, the landing approach and the final descent.
+"""Take-off and landing, for both adapters: the initial climb, the high-level climb, the landing approach and the final
+descent.
 
-What to do next is decided by pure functions: the phase, the flight state and the snapshot in, a `_PhaseStep` out.
-`TakeOffAndLanding` does the rest. It keeps the phase and the flight state, logs each step's events and sends its
-command through `FlightCommands`, so it never imports cflib. It reads no clock and no telemetry buffer, and never
-blocks: it decides from the snapshots `update()` hands it.
+What to do next is decided by pure functions: the flight state, with its phase, and the snapshot in, a `_PhaseStep`
+out. `TakeOffAndLanding` does the rest. It keeps the flight state, logs each step's events and sends its command
+through `FlightCommands`, so it never imports cflib. It reads no clock and no telemetry buffer, and never blocks: it
+decides from the snapshots `update()` hands it.
 """
 
 import logging
@@ -14,12 +15,17 @@ from crazyflie_behavior.drone.crazyflie.conversions import compute_move_duration
 from crazyflie_behavior.drone.crazyflie.flow import has_fresh_flow
 from crazyflie_behavior.drone.first_snapshot import NO_SNAPSHOT_MESSAGE
 from crazyflie_behavior.flight_state import (
+    FinalDescent,
     FlightState,
+    HighLevelClimb,
     HighLevelDescent,
     HighLevelMove,
+    InitialClimb,
+    LandingApproach,
     LevelSetpoint,
     MovementCommand,
     RelativeHighLevelMove,
+    TakeOffAndLandingPhase,
     VelocitySetpoint,
     add_down_range,
     add_movement,
@@ -31,6 +37,7 @@ from crazyflie_behavior.flight_state import (
     has_touched_down,
     is_final_descent_time_limit_up,
     is_in_initial_climb,
+    is_landing,
     is_possibly_flying,
     start_flight,
     take_over_flight,
@@ -49,37 +56,6 @@ TOUCHDOWN_CONFIRMED_TEXT = "Touchdown confirmed; stopping the motors."
 TOUCHDOWN_NEVER_CONFIRMED_TEXT = "Touchdown never confirmed by the down range"
 """How the log line for a final descent whose time limit is up begins. The log file check finds the landing by it."""
 
-# --- The phases -----------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class _InitialClimb:
-    """Level through the bad-flow zone at the start of a take-off."""
-
-    take_off_height: float
-    """Meters: the take-off's target, climbed to once the initial climb ends."""
-
-
-@dataclass(frozen=True, slots=True)
-class _LandingApproach:
-    """A high-level move down, aimed just below the final descent height."""
-
-    ends_at: float
-    """When the landing approach's backup time ends it, if the down range hasn't ended it first."""
-
-
-@dataclass(frozen=True, slots=True)
-class _FinalDescent:
-    """Down through the bad-flow zone until touchdown. Its time limit comes from the flight state."""
-
-    is_level: bool
-    """Down on level setpoints, with a fresh down range distance. False: one high-level move down, without one."""
-
-
-type _Phase = _InitialClimb | _LandingApproach | _FinalDescent | None
-"""The take-off and landing phase. None: no initial climb or landing under way."""
-
-
 # --- What a decision takes and returns ------------------------------------
 
 
@@ -92,7 +68,7 @@ class _MotorStop:
 class _PhaseStep:
     """What take-off and landing does next."""
 
-    phase: _Phase
+    phase: TakeOffAndLandingPhase
     """The phase once the command is sent."""
     command: MovementCommand | _MotorStop | None
     """None: nothing to send, since the drone goes on with the high-level move it has."""
@@ -118,15 +94,15 @@ def _start_climb(height: float, inputs: _Inputs) -> _PhaseStep:
     """Start climbing level through the bad-flow zone, or move straight to `height` if the drone may already be
     flying."""
     if is_possibly_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
-        return _PhaseStep(None, _make_move_to_height(height, inputs))
+        return _start_high_level_climb(height, inputs)
     return _PhaseStep(
-        _InitialClimb(take_off_height=height),
+        InitialClimb(take_off_height=height),
         LevelSetpoint(inputs.tuning.initial_climb_speed),
         (TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED),),
     )
 
 
-def _continue_climb(climb: _InitialClimb, inputs: _Inputs) -> _PhaseStep:
+def _continue_initial_climb(climb: InitialClimb, inputs: _Inputs) -> _PhaseStep:
     """Climb on until the final descent height. There, go on to the take-off height with flow, or land without it."""
     snapshot = inputs.snapshot
     tuning = inputs.tuning
@@ -144,7 +120,7 @@ def _continue_climb(climb: _InitialClimb, inputs: _Inputs) -> _PhaseStep:
         down_distance=down_distance.value,
         height=climb.take_off_height,
     )
-    return _PhaseStep(None, _make_move_to_height(climb.take_off_height, inputs), (event,))
+    return replace(_start_high_level_climb(climb.take_off_height, inputs), events=(event,))
 
 
 def _make_no_flow_event(down_distance: float, inputs: _Inputs) -> TakeOffAndLandingEvent:
@@ -171,30 +147,39 @@ def _land_from_the_climb(event: TakeOffAndLandingEvent, inputs: _Inputs) -> _Pha
     return replace(descent, events=(event, *descent.events))
 
 
-def _make_move_to_height(height: float, inputs: _Inputs) -> MovementCommand:
-    """A high-level move straight up or down to `height`, at the estimated x and y."""
+def _start_high_level_climb(height: float, inputs: _Inputs) -> _PhaseStep:
+    """One high-level move straight up or down to `height`, at the estimated x and y."""
     tuning = inputs.tuning
     position_estimate = inputs.snapshot.position_estimate
     if position_estimate is None:
         # No estimate yet, which connect() rules out: hold where it is.
-        return RelativeHighLevelMove(Vector3.ZERO, tuning.hover_settle_duration)
-    here = position_estimate.value
-    duration = compute_move_duration(height - here.z, tuning.take_off_height_speed, tuning.min_move_duration)
-    return HighLevelMove(Vector3(here.x, here.y, height), duration)
+        duration = tuning.hover_settle_duration
+        move: MovementCommand = RelativeHighLevelMove(Vector3.ZERO, duration)
+    else:
+        here = position_estimate.value
+        duration = compute_move_duration(height - here.z, tuning.take_off_height_speed, tuning.min_move_duration)
+        move = HighLevelMove(Vector3(here.x, here.y, height), duration)
+    return _PhaseStep(HighLevelClimb(ends_at=inputs.snapshot.time + duration), move)
 
 
-def _start_landing(phase: _Phase, inputs: _Inputs) -> _PhaseStep:
+def _continue_high_level_climb(climb: HighLevelClimb, inputs: _Inputs) -> _PhaseStep:
+    """Wait for the move's time to be up. The drone then holds at the take-off height by itself."""
+    return _PhaseStep(climb if inputs.snapshot.time < climb.ends_at else None, None)
+
+
+def _start_landing(inputs: _Inputs) -> _PhaseStep:
     """Start a landing, or only stop the motors of a drone that isn't flying."""
+    phase = inputs.flight_state.phase
     if not is_possibly_flying(inputs.flight_state, inputs.snapshot, inputs.reading_limits, inputs.tuning):
         # On the floor, a move down would spin an armed drone's motors up, so just make sure they're stopped.
         event = TakeOffAndLandingEvent(TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE)
         return _PhaseStep(None, _MotorStop(), () if phase is None else (event,))
     match phase:
-        case None:
+        case None | HighLevelClimb():
             return _start_landing_approach(inputs)
-        case _InitialClimb():
+        case InitialClimb():
             return _start_final_descent(inputs)
-        case _LandingApproach() | _FinalDescent():
+        case LandingApproach() | FinalDescent():
             return _PhaseStep(phase, None)  # already landing: a new landing approach could climb back up
 
 
@@ -220,7 +205,7 @@ def _start_landing_approach(inputs: _Inputs) -> _PhaseStep:
         move = HighLevelMove(Vector3(here.x, here.y, height), duration)
     # The drone trails the `go_to`, so the down range, not the `go_to`'s end, should start the final descent.
     return _PhaseStep(
-        _LandingApproach(ends_at=inputs.snapshot.time + duration + tuning.landing_approach_backup_time),
+        LandingApproach(ends_at=inputs.snapshot.time + duration + tuning.landing_approach_backup_time),
         move,
         (
             TakeOffAndLandingEvent(
@@ -230,7 +215,7 @@ def _start_landing_approach(inputs: _Inputs) -> _PhaseStep:
     )
 
 
-def _continue_landing_approach(approach: _LandingApproach, inputs: _Inputs) -> _PhaseStep:
+def _continue_landing_approach(approach: LandingApproach, inputs: _Inputs) -> _PhaseStep:
     # Never a motor stop just because the landing approach's time is up: it may have used a stale height.
     if _is_at_final_descent_height(inputs):
         return _start_final_descent(inputs)
@@ -255,17 +240,17 @@ def _start_final_descent(inputs: _Inputs) -> _PhaseStep:
         event = TakeOffAndLandingEvent(
             TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=down_distance.value
         )
-        return _PhaseStep(_FinalDescent(is_level=True), LevelSetpoint(-tuning.final_descent_speed), (event,))
+        return _PhaseStep(FinalDescent(is_level=True), LevelSetpoint(-tuning.final_descent_speed), (event,))
     # Straight down until the time limit, past the floor if need be. Unlike streamed setpoints, it keeps going if
     # ticks stop.
     highest = get_highest_down_distance(inputs.flight_state, inputs.snapshot.time, tuning)
     duration = compute_final_descent_time_limit(highest, tuning)
     event = TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_HIGH_LEVEL, duration=duration)
     descent = HighLevelDescent(distance=tuning.final_descent_speed * duration, duration=duration)
-    return _PhaseStep(_FinalDescent(is_level=False), descent, (event,))
+    return _PhaseStep(FinalDescent(is_level=False), descent, (event,))
 
 
-def _continue_final_descent(descent: _FinalDescent, inputs: _Inputs) -> _PhaseStep:
+def _continue_final_descent(descent: FinalDescent, inputs: _Inputs) -> _PhaseStep:
     """Stop the motors only once touchdown is confirmed, or at the final descent's time limit."""
     if has_touched_down(inputs.flight_state, inputs.snapshot, inputs.tuning):
         event = TakeOffAndLandingEvent(TakeOffAndLandingEventKind.TOUCHDOWN_CONFIRMED)
@@ -303,7 +288,6 @@ class _State:
     snapshot: Snapshot | None = None
     """The snapshot the latest `update()` handed over."""
     flight_state: FlightState = field(default_factory=FlightState)
-    phase: _Phase = None
     events: tuple[TakeOffAndLandingEvent, ...] = ()
     """The take-off and landing events since the last `drain_events()`."""
 
@@ -345,19 +329,13 @@ class TakeOffAndLanding:
 
     @property
     def is_in_initial_climb(self) -> bool:
-        """In the initial climb: level through the bad-flow zone, at the start of a take-off. Only tests read it."""
+        """In the initial climb: level through the bad-flow zone, at the start of a take-off."""
         return is_in_initial_climb(self._state.flight_state)
 
     @property
     def is_landing(self) -> bool:
         """A landing is under way: the landing approach or the final descent."""
-        return isinstance(self._state.phase, _LandingApproach | _FinalDescent)
-
-    @property
-    def landing_approach_ends_at(self) -> float | None:
-        """When the landing approach's backup time ends it, or None outside a landing approach. Only tests read it."""
-        phase = self._state.phase
-        return phase.ends_at if isinstance(phase, _LandingApproach) else None
+        return is_landing(self._state.flight_state)
 
     @property
     def snapshot(self) -> Snapshot | None:
@@ -392,10 +370,10 @@ class TakeOffAndLanding:
     def take_off(self, height: float) -> None:
         """Take off to `height`, or move straight to it if the drone may already be flying. The adapter checks first
         that it isn't ignored (`log_if_ignored_while_crossing_the_bad_flow_zone`)."""
-        inputs = self._make_inputs()
         # A landing approach may still be under way, with the drone in the air or already settled on the floor. The
         # take-off ends it.
-        self.cancel_landing()
+        self.cancel_phase()
+        inputs = self._make_inputs()
         step = _start_climb(height, inputs)
         # Before the send: a take-off that may have gone out counts, even if the send raises.
         self._set_flight_state(start_flight(inputs.flight_state, inputs.snapshot, self._reading_limits, self._tuning))
@@ -403,18 +381,20 @@ class TakeOffAndLanding:
 
     def land(self) -> None:
         """Start a landing, or only stop the motors of a drone that isn't flying."""
-        self._execute_step(_start_landing(self._state.phase, self._make_inputs()))
+        self._execute_step(_start_landing(self._make_inputs()))
 
     def update(self, snapshot: Snapshot) -> None:
         """Keep `snapshot` for the commands that follow it, then move a take-off or landing under way on by one tick."""
         flight_state = add_down_range(self._state.flight_state, snapshot, self._reading_limits, self._tuning)
         self._state = replace(self._state, snapshot=snapshot, flight_state=flight_state)
-        match self._state.phase:
-            case _InitialClimb() as climb:
-                self._execute_step(_continue_climb(climb, self._make_inputs()))
-            case _LandingApproach() as approach:
+        match flight_state.phase:
+            case InitialClimb() as climb:
+                self._execute_step(_continue_initial_climb(climb, self._make_inputs()))
+            case HighLevelClimb() as climb:
+                self._execute_step(_continue_high_level_climb(climb, self._make_inputs()))
+            case LandingApproach() as approach:
                 self._execute_step(_continue_landing_approach(approach, self._make_inputs()))
-            case _FinalDescent() as descent:
+            case FinalDescent() as descent:
                 self._execute_step(_continue_final_descent(descent, self._make_inputs()))
             case None:
                 pass
@@ -439,37 +419,39 @@ class TakeOffAndLanding:
     def stop_motors(self) -> None:
         """Stop the motors, which ends the flight and any phase under way."""
         event = TakeOffAndLandingEvent(TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE)
-        self._execute_step(_PhaseStep(None, _MotorStop(), () if self._state.phase is None else (event,)))
+        is_phase_under_way = self._state.flight_state.phase is not None
+        self._execute_step(_PhaseStep(None, _MotorStop(), (event,) if is_phase_under_way else ()))
 
     def emergency_stop(self) -> None:
         """Cut the motors at once, which ends the flight and any phase under way. It isn't a motor stop: disconnect
         waits for not flying only after one, and the emergency stop locks the drone on purpose. Needs no snapshot."""
-        if self._state.phase is not None:
+        if self._state.flight_state.phase is not None:
             self._add_event(TakeOffAndLandingEvent(TakeOffAndLandingEventKind.EMERGENCY_STOP_ENDED_PHASE))
         self._commands.emergency_stop()
-        flight_state = end_flight_with_emergency_stop()
-        self._state = replace(self._state, flight_state=flight_state, phase=None)
+        self._set_flight_state(end_flight_with_emergency_stop())
 
     def take_over_flight(self, snapshot: Snapshot) -> None:
         """Count the drone as airborne, as after a take-off, but with no take-off grace: the take-off wasn't ours, so
         its status can be trusted at once."""
         self._set_flight_state(take_over_flight(snapshot.time))
 
-    def cancel_landing(self) -> None:
-        """Forget any landing under way; it sends nothing. An initial climb stays."""
+    def cancel_phase(self) -> None:
+        """Forget a high-level climb or a landing under way, since a new movement command replaces its move. It sends
+        nothing. An initial climb stays."""
         if self.is_landing:
             self._add_event(TakeOffAndLandingEvent(TakeOffAndLandingEventKind.LANDING_CANCELLED))
-            self._state = replace(self._state, phase=None)
+        if not self.is_in_initial_climb:
+            self._set_flight_state(replace(self._state.flight_state, phase=None))
 
     def log_if_ignored_while_crossing_the_bad_flow_zone(self, command: str) -> bool:
         """Whether a command is ignored: it is during the initial climb and the final descent.
 
         Logs an ignored command once per streak, so it updates the streak.
         """
-        match self._state.phase:
-            case _InitialClimb():
+        match self._state.flight_state.phase:
+            case InitialClimb():
                 part = "initial climb"
-            case _FinalDescent():
+            case FinalDescent():
                 part = "final descent"
             case _:
                 self._ignored_command_streak.end()  # not ignored for the bad-flow zone
@@ -492,7 +474,7 @@ class TakeOffAndLanding:
         The phase changes only once the send has returned. If it raises, the next update or landing decides again, so a
         descent that may not have gone out is sent again instead of being waited for.
         """
-        previous_phase = self._state.phase
+        previous_phase = self._state.flight_state.phase
         for event in step.events:
             self._add_event(event)
         match step.command:
@@ -505,8 +487,8 @@ class TakeOffAndLanding:
                 self._set_flight_state(end_flight_with_motor_stop(time))
             case command:
                 self.send(command)
-        self._state = replace(self._state, phase=step.phase)
-        if isinstance(step.phase, _InitialClimb | _FinalDescent) and type(step.phase) is not type(previous_phase):
+        self._set_flight_state(replace(self._state.flight_state, phase=step.phase))
+        if isinstance(step.phase, InitialClimb | FinalDescent) and type(step.phase) is not type(previous_phase):
             self._ignored_command_streak.end()  # a new crossing: a new streak
 
     def _add_event(self, event: TakeOffAndLandingEvent) -> None:
@@ -521,7 +503,7 @@ class TakeOffAndLanding:
             kinds.FINAL_DESCENT_STARTED_LEVEL,
             kinds.FINAL_DESCENT_STARTED_HIGH_LEVEL,
         )
-        if is_final_descent_start and isinstance(self._state.phase, _InitialClimb):
+        if is_final_descent_start and self.is_in_initial_climb:
             logger.info("Landing during the initial climb: no landing approach.")
         match event.kind:
             case kinds.INITIAL_CLIMB_STARTED:

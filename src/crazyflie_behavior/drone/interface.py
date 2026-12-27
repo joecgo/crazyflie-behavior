@@ -98,10 +98,11 @@ class DroneInterface(ABC):
 
     @abstractmethod
     def move_to(self, position: Vector3, duration: float) -> None:
-        """Fast mode (ADR-0005): fly a smooth trajectory to `position` in `duration` seconds.
+        """Move-to mode (ADR-0005, ADR-0123): fly a smooth trajectory to `position` in `duration` seconds.
 
         The drone plans and flies the trajectory itself, so radio latency
-        isn't in the loop.
+        isn't in the loop. Like a hover, does nothing unless the drone is
+        possibly flying: on the floor, it would spin up an armed drone's motors.
         """
 
     @abstractmethod

@@ -31,7 +31,7 @@ changed or removed to match either.
   0.3` is false. `==` is fine for a value passed through unchanged, or for
   whole numbers, halves and quarters.
 - **Assert a bool or a comparison**, not an object that's always true (a
-  `Verdict` instead of its `is_approved`).
+  `Verdict`, even a refused one).
 - **A test that compares a log line exactly** holds fixed every optional part
   the line can carry, such as a warning or a timing.
 - **A fitness function gets a test that it reads real files,** so it can't pass

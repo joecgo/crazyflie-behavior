@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
-from crazyflie_behavior.safety.requests import CommandRequest, Land, Verdict
+from crazyflie_behavior.safety.requests import CommandRequest, Land, Refused, Verdict, format_broken_rules
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import TuningGroup
 
@@ -47,8 +47,8 @@ class RescueLanding(Behavior):
         now = snapshot.time
         if self._landing_requested_at is None:
             verdict = ask_safety_layer(Land())
-            if not verdict.is_approved:
-                logger.error("Rescue landing failed: Land() was refused: %s", verdict.message)
+            if isinstance(verdict, Refused):
+                logger.error("Rescue landing failed: Land() was refused: %s", format_broken_rules(verdict.broken_rules))
                 return BehaviorStatus.FAILED
             logger.info("Rescue landing: landing")
             self._landing_requested_at = now

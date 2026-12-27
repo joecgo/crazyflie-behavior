@@ -36,8 +36,8 @@ motors again.
 
 The room is empty: every range reading but the down one is out of range (clear) unless a test sets it with
 `set_range_reading`. The floor is flat, and the drone's height on it is `FLOOR_HEIGHT`, where a descent stops. The
-down range reads the drone's height, never less than its reading on the floor (ADR-0052). Like a real drone, it
-streams every value again each tick, until a test makes it go quiet with `stop_telemetry`.
+down range reads the drone's height, never less than its reading on the floor (ADR-0052). The mock streams every value
+again each tick, until a test makes it go quiet with `stop_telemetry`.
 
 `disconnect()` lands at once a drone that take-off and landing counts as airborne, where the Crazyflie adapter lands it
 from snapshots of its own (ADR-0118). `connect()` refuses a drone still in the air unless it takes over the flight, as
@@ -137,8 +137,8 @@ class MockAdapter(DroneInterface):
         )
         """Take-off and landing (ADR-0118), with no flight under way and no snapshot, so every drone interface command
         but the emergency stop raises until the first tick (ADR-0104)."""
-        self._ignored_hover_streak = Streak()
-        """Hovers ignored while `is_possibly_flying` is false: the log line comes once per streak."""
+        self._ignored_on_the_floor_streak = Streak()
+        """Hovers and moves ignored while `is_possibly_flying` is false: the log line comes once per streak."""
         self._ignored_estimate_reset_streak = Streak()
         """Estimate resets ignored because the drone is possibly flying: the warning comes once per streak."""
 
@@ -254,9 +254,9 @@ class MockAdapter(DroneInterface):
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Take-off"):
             return
         if not self._take_off_and_landing.is_possibly_flying(self._take_off_and_landing.get_snapshot_for_commands()):
-            # A new flight from the floor: a hover or reset ignored after it is a new streak. A take-off while
-            # already flying ends neither.
-            self._ignored_hover_streak.end()
+            # A new flight from the floor: a hover, move or reset ignored after it is a new streak. A take-off while
+            # already flying ends neither streak.
+            self._ignored_on_the_floor_streak.end()
             self._ignored_estimate_reset_streak.end()
         self._take_off_and_landing.take_off(height)
 
@@ -270,7 +270,7 @@ class MockAdapter(DroneInterface):
         self.command_log.append("set_velocity")
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Set-velocity"):
             return
-        self._take_off_and_landing.cancel_landing()
+        self._take_off_and_landing.cancel_phase()
         self._take_off_and_landing.send(VelocitySetpoint(velocity, yaw_rate_rad_per_s))
 
     @after_first_snapshot
@@ -280,22 +280,19 @@ class MockAdapter(DroneInterface):
             raise ValueError(f"Move duration must be positive: {duration}")
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Move-to"):
             return
-        self._take_off_and_landing.cancel_landing()
+        if self._log_if_ignored_on_the_floor("Move-to"):
+            return
+        self._take_off_and_landing.cancel_phase()
         self._take_off_and_landing.send(HighLevelMove(position, max(duration, self._tuning.min_move_duration)))
 
     @after_first_snapshot
     def hover(self) -> None:
         self.command_log.append("hover")
-        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
         if self._take_off_and_landing.log_if_ignored_while_crossing_the_bad_flow_zone("Hover"):
             return
-        if not self._take_off_and_landing.is_possibly_flying(snapshot):
-            # Ignored on the floor, as in the Crazyflie adapter (ADR-0039).
-            if self._ignored_hover_streak.start():
-                logger.info("Hover ignored: the drone isn't flying. Logged once per streak.")
+        if self._log_if_ignored_on_the_floor("Hover"):
             return
-        self._ignored_hover_streak.end()  # this hover goes through
-        self._take_off_and_landing.cancel_landing()
+        self._take_off_and_landing.cancel_phase()
         self._take_off_and_landing.send(RelativeHighLevelMove(Vector3.ZERO, self._tuning.hover_settle_duration))
 
     def emergency_stop(self) -> None:
@@ -355,6 +352,16 @@ class MockAdapter(DroneInterface):
         return self._take_off_and_landing.drain_events()
 
     # --- Internals --------------------------------------------------------------
+
+    def _log_if_ignored_on_the_floor(self, command: str) -> bool:
+        """Whether a hover or a move is ignored, as in the Crazyflie adapter (ADR-0039)."""
+        snapshot = self._take_off_and_landing.get_snapshot_for_commands()
+        if self._take_off_and_landing.is_possibly_flying(snapshot):
+            self._ignored_on_the_floor_streak.end()  # this command goes through
+            return False
+        if self._ignored_on_the_floor_streak.start():
+            logger.info("%s ignored: the drone isn't flying. Logged once per streak.", command)
+        return True
 
     def _raise_if_the_link_is_lost(self) -> None:
         if self._is_link_lost:

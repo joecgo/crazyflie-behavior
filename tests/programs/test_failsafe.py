@@ -2,6 +2,7 @@
 
 import signal
 import xml.etree.ElementTree as ElementTree
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,9 +10,11 @@ from tests.default_tuning import (
     FAILSAFE_TEST_TUNING,
     FORGED_LOW_BATTERY_TUNING,
     HOVER_TEST_TUNING,
+    SAFETY_TUNING,
     MockAdapterWithDefaults,
 )
 
+from crazyflie_behavior.behaviors.failsafe_test import is_at_take_off_height
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
@@ -51,6 +54,42 @@ class StopRequestAtTheHoverHeightMockAdapter(MockAdapterWithDefaults):
         ):
             self._has_sent_the_signal = True
             signal.raise_signal(signal.SIGINT)
+
+
+class SecondFaultMockAdapter(MockAdapterWithDefaults):
+    """A mock drone with a fault of its own from the first snapshot at the take-off height. With no hover before the
+    forged fault, both come on the same tick."""
+
+    def take_snapshot(self, dt: float) -> Snapshot:
+        snapshot = super().take_snapshot(dt)
+        position = snapshot.position_estimate
+        if position is None or not is_at_take_off_height(
+            position.value.z, FAILSAFE_TEST_TUNING.take_off_height, FAILSAFE_TEST_TUNING.height_tolerance
+        ):
+            return snapshot
+        return self.add_the_fault(snapshot)
+
+    def add_the_fault(self, snapshot: Snapshot) -> Snapshot:
+        raise NotImplementedError
+
+
+class CrashingMockAdapter(SecondFaultMockAdapter):
+    """Reports a crash."""
+
+    def add_the_fault(self, snapshot: Snapshot) -> Snapshot:
+        status = snapshot.drone_status
+        assert status is not None
+        return replace(snapshot, drone_status=replace(status, value=replace(status.value, is_crashed=True)))
+
+
+class StaleBatteryMockAdapter(SecondFaultMockAdapter):
+    """Its battery readings stopped arriving a while ago."""
+
+    def add_the_fault(self, snapshot: Snapshot) -> Snapshot:
+        battery = snapshot.battery_voltage
+        assert battery is not None
+        arrival_time = snapshot.time - SAFETY_TUNING.battery_stale_after - 0.5
+        return replace(snapshot, battery_voltage=replace(battery, arrival_time=arrival_time))
 
 
 class MockAdapterMaker:
@@ -130,26 +169,16 @@ def test_the_failsafe_lands_the_drone_after_the_forged_low_battery(
     assert f"Failsafe program, the mock adapter, {test_name} (0.5 m)" in log_text
     assert "Sending TakeOff(height=0.5)" in log_text
     assert log_text.count("FAULT INJECTED: battery voltage forged") == 1
+    assert log_text.count("Safety pre-check failed") == 1
     assert "Safety pre-check failed: battery at 3.00 V (land below 3.20 V). Landing." in log_text
     assert "Sending Land()" in log_text
     assert "Failsafe test failed" not in log_text
+    assert f"{test_name} passed" in log_text
+    assert "didn't pass" not in log_text
     # The failsafe's landing runs inside the tick loop: none in disconnect() (ADR-0083).
     assert mock_adapter_maker.adapter.command_log[-2:] == ["land", "disconnect"]
     assert mock_adapter_maker.adapter.command_log.count("land") == 1
     assert_landed_with_the_motors_off(mock_adapter_maker.adapter)
-
-
-def test_the_failsafe_is_the_real_one_so_the_forged_battery_is_the_only_thing_that_fails(
-    mock_adapter_maker: MockAdapterMaker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    main(["--fault-at", "hover"], clock=sim_clock)
-
-    log_text = the_log_file_text(tmp_path / "logs")
-    pre_check_lines = [line for line in log_text.splitlines() if "Safety pre-check failed" in line]
-    assert len(pre_check_lines) == 1
-    assert "; " not in pre_check_lines[0]  # one failure, not several
 
 
 def test_a_fault_that_never_takes_effect_lands_normally_and_fails_the_test(
@@ -170,6 +199,7 @@ def test_a_fault_that_never_takes_effect_lands_normally_and_fails_the_test(
         f"within {FAILSAFE_TEST_TUNING.hover_time_limit:g} s of hovering"
     ) in log_text
     assert "Sending Land()" in log_text  # the normal landing
+    assert "Failsafe high didn't pass: the failsafe didn't end the test" in log_text
     assert "Safety pre-check failed" not in log_text
     assert_landed_with_the_motors_off(mock_adapter_maker.adapter)
 
@@ -247,6 +277,7 @@ def test_a_stop_request_before_the_fault_never_passes_the_test_though_the_fault_
     assert "The flight is over: a stop request. Landing." in log_text
     assert "FAULT INJECTED: battery voltage forged" in log_text
     assert "Safety pre-check failed" not in log_text
+    assert "Failsafe high didn't pass: the failsafe didn't end the test" in log_text
     assert mock_adapter_maker.adapter.command_log[-2:] == ["land", "disconnect"]
 
 
@@ -262,7 +293,41 @@ def test_a_real_fault_before_the_forged_one_does_not_pass_the_test(
     assert exit_code == 1
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Safety pre-check failed: battery at 3.10 V" in log_text
+    assert "Failsafe high didn't pass: the safety pre-check failed before the battery voltage was forged" in log_text
     assert "FAULT INJECTED" not in log_text
+
+
+@pytest.mark.parametrize(
+    ("adapter_class", "failures"),
+    [
+        (CrashingMockAdapter, "battery at 3.00 V (land below 3.20 V); the drone reports a crash"),
+        (StaleBatteryMockAdapter, "battery voltage is 3.50 s old (stale after 3 s)"),
+    ],
+    ids=["a crash too", "a stale battery reading instead"],
+)
+def test_a_pre_check_that_fails_on_more_or_other_than_the_forged_battery_fails_the_test(
+    adapter_class: type[SecondFaultMockAdapter],
+    failures: str,
+    mock_adapter_maker: MockAdapterMaker,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sim_clock: SimClock,
+) -> None:
+    """The fault went in on that tick, but the failsafe would have fired without it (ADR-0131)."""
+    monkeypatch.chdir(tmp_path)
+    mock_adapter_maker.adapter_class = adapter_class
+
+    exit_code = main(
+        ["--fault-at", "hover", "--set", "forged_low_battery.hover_duration_before_fault=0"], clock=sim_clock
+    )
+
+    assert exit_code == 1
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert "FAULT INJECTED: battery voltage forged" in log_text
+    assert f"Safety pre-check failed: {failures}. Landing." in log_text
+    assert (
+        "Failsafe high didn't pass: the safety pre-check failed on something besides the forged low battery" in log_text
+    )
 
 
 def test_a_battery_below_the_take_off_voltage_is_refused_on_the_floor_and_fails_the_test(

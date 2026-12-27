@@ -20,9 +20,11 @@ from tests.default_tuning import (
 )
 from tests.drone.crazyflie.adapter_test_helpers import send_down_range, send_state, update_from_a_new_snapshot
 from tests.fake_cflib import FakeCflib, StreamingSimClock
+from tests.safety.safety_test_helpers import get_rules
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.safety.requests import SafetyRule
 from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.snapshot import DroneStatus
 from crazyflie_behavior.timing.clock import SimClock
@@ -94,7 +96,7 @@ def test_the_failsafe_lands_during_the_take_off_grace_period_though_the_status_s
 
     safety_layer = fail_the_pre_check_and_send(adapter, clock)
 
-    assert safety_layer.has_pre_check_failed
+    assert get_rules(safety_layer.pre_check_failures) == [SafetyRule.LOW_BATTERY]
     # The climb's setpoints, from the take-off and the update, then the final descent's.
     assert level_setpoints(fake_cflib) == [
         pytest.approx(TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed),

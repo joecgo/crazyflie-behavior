@@ -9,7 +9,16 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING, HOVER_TEST_TUNING
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, is_at_take_off_height
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import Arm, CommandRequest, TakeOff, Verdict
+from crazyflie_behavior.safety.requests import (
+    Approved,
+    Arm,
+    BrokenRule,
+    CommandRequest,
+    Refused,
+    SafetyRule,
+    TakeOff,
+    Verdict,
+)
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 HEIGHT = 0.5
@@ -24,15 +33,15 @@ FLYING = replace(ARMED, is_flying=True)
 class SafetyLayerStandIn:
     """Records every command request and approves it, unless told to refuse."""
 
-    def __init__(self, refuse_with: str | None = None) -> None:
+    def __init__(self, refuse_with: BrokenRule | None = None) -> None:
         self.requests: list[CommandRequest] = []
         self._refuse_with = refuse_with
 
     def __call__(self, command_request: CommandRequest) -> Verdict:
         self.requests.append(command_request)
         if self._refuse_with is not None:
-            return Verdict.refused(self._refuse_with)
-        return Verdict.approved()
+            return Refused((self._refuse_with,))
+        return Approved()
 
 
 def snapshot(time: float, status: DroneStatus, height: float = 0.0) -> Snapshot:
@@ -162,7 +171,7 @@ def test_once_failed_it_stays_failed_and_asks_for_nothing() -> None:
 
 
 def test_a_refused_request_ends_the_test_with_an_error_naming_the_message(caplog: pytest.LogCaptureFixture) -> None:
-    safety_layer = SafetyLayerStandIn(refuse_with="the drone is already flying")
+    safety_layer = SafetyLayerStandIn(refuse_with=BrokenRule(SafetyRule.ALREADY_FLYING, "the drone is already flying"))
 
     with caplog.at_level(logging.ERROR):
         status = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT)).tick(
