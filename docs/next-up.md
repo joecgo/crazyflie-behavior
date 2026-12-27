@@ -9,9 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `86bcd87`, the findings settled before the `MoveTo` build's
-  review, then this page, on `main`. Uncommitted: the review queue, *Drone
-  interface* in the glossary, and `judge_run` renamed to `report_run_result`.
+- **Last commit:** `40932ee`, the review queue cleared, then #221's backlog
+  row and this page, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -83,14 +82,13 @@ request #90's review summary, part of it fixed in `c9d0054`.
 5. `/decide #217`, then build it: the climb's pause at the hand-over, and the
     landing. Read `docs/decision-backlog/217.md` first. Then
     `/project-review`. Opus, Extra.
-6. `/decide` item 221 of #216's plan, then build what it changes: which of the base classes left
+6. `/decide #221`, then build what it changes: which of the base classes left
     after #216 go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
     becomes a function, becomes a frozen dataclass of functions, or stays.
     Before the tour rebuild, since the tour shows some of them (Joe,
-    2026-12-27). Its backlog row comes with #216's plan; until then it's in
-    `drafts/216-record-edits.md`. Opus, high.
+    2026-12-27). Opus, high.
 7. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
-    flown, and item 221 is settled with its changes in: the overview, chapters 1 to
+    flown, and #221 is settled with its changes in: the overview, chapters 1 to
     3 and the Flight Viewer, on a newer commit. Not earlier: #218 and #216
     change the tick, the safety layer and the adapter's parts, and #217 changes
     the climb and the landing that chapter 1 shows. Opus, high.
