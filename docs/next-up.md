@@ -9,8 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `4791b5a`, #30 doesn't wait for #212's flights, then one
-  commit of records, all on `main`. Uncommitted: nothing.
+- **Last commit:** `4791b5a`, #30 doesn't wait for #212's flights, then the
+  records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -32,8 +32,11 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The project review's open findings** are in `docs/review-queue.md`, for Joe
-  to settle or leave to the next code review.
+- **Joe's code review of pull request #93** (`a1e4e39..e295fac`): the fixes from
+  pull request #92's review, the log file check's cleanup and #30's plan. The
+  packet is `drafts/review-packets/2026-12-27.md`. Nine findings are open, as
+  comments there or in its summary. When Joe is done, close it and add its row to
+  `REVIEW.md`'s log.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -88,7 +91,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Explain-backs waiting
 
-None. New ones come in the next review packet, in `drafts/review-packets/`.
+E78 and E79, in `drafts/review-packets/2026-12-27.md`.
 
 Joe answers by number, such as "E76: ...", in any work session. Claude grades
 from `drafts/explain-back-notes.md`; don't open it first.
@@ -101,4 +104,4 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91 and pull
 request #92 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 7 decisions, 10 findings waiting (`docs/review-queue.md`).
+Review queue: 0 decisions, 0 findings waiting (`docs/review-queue.md`).
