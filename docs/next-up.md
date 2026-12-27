@@ -9,9 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `a2dbeb8`, the review tiers are gone, then one commit of
-  records, all on `main`. Uncommitted: another work session's log file check
-  (see "In progress").
+- **Last commit:** `4791b5a`, #30 doesn't wait for #212's flights, then one
+  commit of records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -26,13 +25,13 @@ move the item, renumber the list, and update "Last commit" and
   `current_highest_down_distance`. A golden file is never edited in place, even
   before a recording uses its version (Joe).
 - **The review tiers are gone** from `REVIEW.md` (`a2dbeb8`).
+- **The log file check waits on a hover cut short** (`8524d3e`, finding 1 of pull
+  request #84's simplicity review). It also shares the log lines' texts with the
+  modules that log them, and the landing is a `Landing` enum.
+- **#30 no longer waits for #212's flights** (`4791b5a`, Joe).
 
 ## In progress
 
-- **The log file check's constants, its `Landing` enum and the hover cut short**
-  (finding 1 of pull request #84's simplicity review): another work session was
-  editing it on 2026-12-27, in `hover_test.py`, `take_off_and_landing.py`,
-  `log_file_check.py` and its test, with an edit to #30's plan. Not committed.
 - **The project review's open findings** are in `docs/review-queue.md`, for Joe
   to settle or leave to the next code review.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
@@ -42,16 +41,15 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The next field-test session (`/field-session`), the first on the new safety
-   rules and the flight state, so Failsafe low and Failsafe high come first
-   (#212). Then the velocity cap's first flight: look at the speed on a take-off
-   to 1 m and its landing. The pause at about 0.28 m will still be there (#217
-   waits). Opus, high for `/debrief`.
-2. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
+1. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
    rename riding along. Read `docs/decision-backlog/030.md` first: it's the plan,
-   with nothing left to settle. Then `/project-review`, and Failsafe low and high
-   flown. Opus, Extra.
-
+   with nothing left to settle. It doesn't wait for #212's flights (Joe,
+   2026-12-27). Then `/project-review`. Opus, Extra.
+2. The next field-test session (`/field-session`), the first on the new safety
+   rules, the flight state and #30, so Failsafe low and Failsafe high come first,
+   for #212 and #30 together. Then the velocity cap's first flight: look at the
+   speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
+   still be there (#217 waits). Opus, high for `/debrief`.
 3. #216: build ADR-0125's step 3 with ADR-0132's part (the tick step holds the
    flight state, and "battery low since" replaces the previous reading), then
    `/project-review`, and Hover, Failsafe low and Failsafe high flown. Before
@@ -103,4 +101,4 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91 and pull
 request #92 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 4 decisions, 10 findings waiting (`docs/review-queue.md`).
+Review queue: 7 decisions, 10 findings waiting (`docs/review-queue.md`).

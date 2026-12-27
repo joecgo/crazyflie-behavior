@@ -27,6 +27,14 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-27, no backlog number: if a taken-over drone already rests on something and touchdown is never confirmed, its
   motors run up to 8.67 s into the final descent. Accepted: they stop late, not in the air (my call).
 
+- 2026-12-27, no backlog number, `src/crazyflie_behavior/programs/log_file_check.py`, `read_hover_balance`: a hover
+  log that never shows the hover ending says "wait: can't check the hover" (my call, 2026-12-23).
+- 2026-12-27, no backlog number, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py`,
+  `TOUCHDOWN_CONFIRMED_TEXT`: the module that logs a line owns its text, so the touchdown texts are here and only the
+  hover texts are in `hover_test.py`. The drone package can't import from `behaviors/` (Claude's detail).
+- 2026-12-27, #30: it doesn't wait for #212's flights. Accepted: two safety changes fly for the first time together (my
+  call).
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it
