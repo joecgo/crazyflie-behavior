@@ -14,6 +14,9 @@ One line each: date, backlog number, `file:line` where it shows in the code
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-27, `src/crazyflie_behavior/flight_state.py:168`: the final descent's time limit stays as it is (my call).
+  It can still be too short when every recent down range reading is falsely low. The comment there now says when.
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it
@@ -24,6 +27,9 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 
 One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
+
+- 2026-12-27, `src/crazyflie_behavior/safety/rules.py:281`: not a finding after all. `RangeReading` refuses a negative
+  distance, so `-inf` never reaches the rule and its comment is true.
 
 ## Explain-backs
 

@@ -9,12 +9,16 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `4791b5a`, #30 doesn't wait for #212's flights, then the
-  records, all on `main`. Uncommitted: nothing.
+- **Last commit:** `3cbfca9`, docstrings corrected after pull request #93, then
+  the records, all on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **Pull request #93 is closed**, approved by Joe with no comments. The
+  docstrings its project review found wrong are corrected (`3cbfca9`). The final
+  descent's time limit stays as it is (Joe): it can still be too short when every
+  recent down range reading is falsely low.
 - **Pull request #92 is closed**, and its fixes are committed after a project
   review (high, with the fresh-context read). None of it has flown.
 - **After a take-over, a first reading above 2.0 m counts at once** (`d63ede3`),
@@ -32,11 +36,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **Joe's code review of pull request #93** (`a1e4e39..e295fac`): the fixes from
-  pull request #92's review, the log file check's cleanup and #30's plan. The
-  packet is `drafts/review-packets/2026-12-27.md`. Nine findings are open, as
-  comments there or in its summary. When Joe is done, close it and add its row to
-  `REVIEW.md`'s log.
+- **Three of pull request #93's findings are still open**, in its comments: the
+  accepted 8.67 s of motors running on the floor can be 15.3 s after one falsely
+  high first reading of 4 m, two glossary rows hold the same list of tuning
+  groups, and a landing test compares meters with seconds.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -91,7 +94,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Explain-backs waiting
 
-E78 and E79, in `drafts/review-packets/2026-12-27.md`.
+None. New ones come in the next review packet, in `drafts/review-packets/`.
 
 Joe answers by number, such as "E76: ...", in any work session. Claude grades
 from `drafts/explain-back-notes.md`; don't open it first.
@@ -101,7 +104,7 @@ from `drafts/explain-back-notes.md`; don't open it first.
 `0657caf`, pull request #54 and pull request #55, approved and closed
 2026-12-14. The next code review covers everything after it. Since then, pull
 request #74, pull request #82, pull request #83, pull request #84, pull
-request #85, pull request #86, pull request #90, pull request #91 and pull
-request #92 were reviewed one at a time (`REVIEW.md`'s log).
+request #85, pull request #86, pull request #90, pull request #91, pull request
+#92 and pull request #93 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 0 decisions, 0 findings waiting (`docs/review-queue.md`).
+Review queue: 1 decision, 1 finding waiting (`docs/review-queue.md`).
