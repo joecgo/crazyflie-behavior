@@ -9,8 +9,9 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `ebbd4b9`, the `MoveTo` build, then the records, all on `main`.
-  Uncommitted: nothing.
+- **Last commit:** `86bcd87`, the findings settled before the `MoveTo` build's
+  review, then this page, on `main`. Uncommitted: the review queue, *Drone
+  interface* in the glossary, and `judge_run` renamed to `report_run_result`.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -46,8 +47,7 @@ move the item, renumber the list, and update "Last commit" and
   in `drafts/216-plan.md`. It goes in once the `MoveTo` build's pull request is closed (Joe).
 - **A landing asked for in the middle of a move will hover for 1 s first** (Joe,
   2026-12-27), so it doesn't slide sideways into the final descent. It's in
-  `drafts/216-plan.md` and built with #216. Three names are still to settle
-  there: the landing step's request, its phase and its rule.
+  `drafts/216-plan.md` and built with #216.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -55,7 +55,7 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The `MoveTo` build's review pull request, open for Joe to read. Its project
+1. Pull request #94, the `MoveTo` build, open for Joe to read. Its project
    review is done, and none of its open findings stands in the way of the
    Failsafe flights. Once it's closed, copy #216's plan into the docs,
    following `drafts/216-record-edits.md` (docs only, no build; it also changes
@@ -83,9 +83,20 @@ request #90's review summary, part of it fixed in `c9d0054`.
 5. `/decide #217`, then build it: the climb's pause at the hand-over, and the
     landing. Read `docs/decision-backlog/217.md` first. Then
     `/project-review`. Opus, Extra.
-6. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+6. `/decide` item 221 of #216's plan, then build what it changes: which of the base classes left
+    after #216 go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
+    becomes a function, becomes a frozen dataclass of functions, or stays.
+    Before the tour rebuild, since the tour shows some of them (Joe,
+    2026-12-27). Its backlog row comes with #216's plan; until then it's in
+    `drafts/216-record-edits.md`. Opus, high.
+7. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
+    flown, and item 221 is settled with its changes in: the overview, chapters 1 to
+    3 and the Flight Viewer, on a newer commit. Not earlier: #218 and #216
+    change the tick, the safety layer and the adapter's parts, and #217 changes
+    the climb and the landing that chapter 1 shows. Opus, high.
+8. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
-7. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+9. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
@@ -101,13 +112,6 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 - **First:** ADR-0121's build (done 2026-12-18), then C8 (Joe, 2026-12-16; built 2026-12-17). Replay tests (#204)
   wait until Fetch turns out to need them.
 
-## Explain-backs waiting
-
-None. New ones come in the next review packet, in `drafts/review-packets/`.
-
-Joe answers by number, such as "E76: ...", in any work session. Claude grades
-from `drafts/explain-back-notes.md`; don't open it first.
-
 ## Last reviewed
 
 `0657caf`, pull request #54 and pull request #55, approved and closed
@@ -116,5 +120,5 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91, pull request
 #92 and pull request #93 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 15 decisions, 28 findings and 3 explain-backs waiting
+Review queue: 2 findings, both settled
 (`docs/review-queue.md`).
