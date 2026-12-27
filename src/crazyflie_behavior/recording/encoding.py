@@ -1,8 +1,9 @@
 """A recording's format: each record type to and from JSON, and reading a recording back (ADR-0034, ADR-0087).
 
 A recording is a header line, one line per tick and a last line. Each line's JSON keys are its record's field
-names, plus `kind`, which says which line it is. A float that isn't finite is the string "nan", "inf" or
-"-inf", never null, which means missing (ADR-0087). The file holds standard JSON only.
+names, plus `kind`, which says which line it is. A movement command or a command request also has `type`, which says
+which one it is, and a verdict's `message` has the key `reason`. A float that isn't finite is the string "nan", "inf"
+or "-inf", never null, which means missing (ADR-0087). The file holds standard JSON only.
 """
 
 import gzip
@@ -115,9 +116,9 @@ class RecordingHeader:
     tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
     converted_from: str | None
-    """What the recording was converted from, such as "format version 2", or None for one written during its run. A
-    converted recording has no take-off and landing events because its old format had none, not because none
-    happened (ADR-0121)."""
+    """What the recording was converted from, such as "format version 2", or None for one written during its run. The
+    formats before version 3 had no take-off and landing events, so a recording converted from one has none, even if
+    some happened (ADR-0121)."""
 
 
 @dataclass(frozen=True, slots=True)

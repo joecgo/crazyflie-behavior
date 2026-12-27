@@ -53,8 +53,8 @@ class TakeOffAndLandingTuning(TuningGroup):
     final_descent_time_margin: float = 2.0
     """Seconds added to the final descent's time limit."""
     height_if_unknown: float = 2.0
-    """Meters. The most the drone could be above the floor (about the ceiling),
-    assumed when its height is unknown."""
+    """Meters. How high the drone is assumed to be when its height is unknown: about the ceiling. A down range
+    distance can still show it's higher."""
 
     last_resort_landing_speed: float = 0.3
     """Meters per second: sets the last-resort landing's fixed time, the time to come down from the highest

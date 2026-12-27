@@ -115,7 +115,7 @@ def start_flight(
     previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
 ) -> FlightState:
     """The flight state once a take-off is sent. From the floor it's a new flight. If the drone may already be flying,
-    the flight goes on and only the take-off grace starts again."""
+    the flight goes on: the take-off grace starts again, and the flight no longer counts as taken over."""
     if is_possibly_flying(previous, snapshot, reading_limits, tuning):
         return replace(previous, flight_started_at=snapshot.time, was_taken_over=False)
     return FlightState(flight_started_at=snapshot.time)
@@ -168,9 +168,10 @@ def add_down_range(
     # The final descent's time limit needs the highest distance of the last `recent_down_range_window` (1 s). Instead of
     # a list of readings, we keep two numbers: the highest of the current down window, which lasts 1 s, and of the one
     # before it. The larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep
-    # arriving. So one false low reading can't make the time limit too short, even as the first of a new down window,
-    # and one false high reading is soon forgotten. Only a flight's very first reading can still be a false low one:
-    # after a take-over, `get_highest_down_distance` doesn't trust it.
+    # arriving. So one false low reading among correct ones can't make the time limit too short, even as the first of a
+    # new down window, and one false high reading is soon forgotten. The limit can still be too short if every recent
+    # reading is falsely low: the first one after a climb with no distances, or all of them in the first second after a
+    # take-over (see `get_highest_down_distance`).
     started_at = previous.down_window_started_at
     highest = previous.current_highest_down_distance
     previous_highest = previous.previous_highest_down_distance
