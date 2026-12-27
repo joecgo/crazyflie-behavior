@@ -48,8 +48,8 @@ class TakeOffAndLandingTuning(TuningGroup):
     touchdown, so one noisy reading can't."""
     recent_down_range_window: float = 1.0
     """Seconds a down window lasts: how far back, at least, the final descent's time limit looks for the highest down
-    range distance. If the latest one is older than this, or it's the first down window after a take-over, the time
-    limit assumes `height_if_unknown`."""
+    range distance. If the latest one is older than this, the time limit assumes `height_if_unknown`. In the first down
+    window after a take-over, it assumes at least that."""
     final_descent_time_margin: float = 2.0
     """Seconds added to the final descent's time limit."""
     height_if_unknown: float = 2.0

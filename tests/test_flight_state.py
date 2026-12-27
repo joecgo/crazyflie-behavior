@@ -280,14 +280,23 @@ def test_the_highest_distance_always_covers_the_window_and_never_much_over_twice
 
 
 @pytest.mark.parametrize(
-    ("time", "is_known"), limit_cases_in_seconds(TUNING.recent_down_range_window, crossed_at_the_limit=True)
+    ("time", "is_window_over"), limit_cases_in_seconds(TUNING.recent_down_range_window, crossed_at_the_limit=True)
 )
-def test_after_a_take_over_the_height_is_unknown_until_the_first_down_window_is_over(
-    time: float, is_known: bool
+def test_after_a_take_over_a_low_height_isnt_trusted_until_the_first_down_window_is_over(
+    time: float, is_window_over: bool
 ) -> None:
     taken_over = after(take_over_flight(0.0), down_reading_at(0.9, 0.0), down_reading_at(0.8, time))
 
-    assert get_highest_down_distance(taken_over, time, TUNING) == (0.9 if is_known else None)
+    expected = 0.9 if is_window_over else TUNING.height_if_unknown
+    assert get_highest_down_distance(taken_over, time, TUNING) == expected
+
+
+def test_after_a_take_over_a_reading_above_the_unknown_height_counts_at_once() -> None:
+    # The unsafe case: the low outlier can start the final descent, and the time limit has to cover the real height.
+    height = TUNING.height_if_unknown + 0.7
+    taken_over = after(take_over_flight(0.0), down_reading_at(height, 0.0), down_reading_at(0.1, 0.05))
+
+    assert get_highest_down_distance(taken_over, 0.05, TUNING) == height
 
 
 @pytest.mark.parametrize(("time", "is_unknown"), limit_cases_in_seconds(TUNING.recent_down_range_window))

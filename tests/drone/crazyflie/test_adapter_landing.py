@@ -527,7 +527,7 @@ def test_a_short_outlier_does_not_shorten_the_time_limit(
     assert clock.now() >= final_descent_starts + 0.9 / TAKE_OFF_AND_LANDING_TUNING.final_descent_speed
 
 
-@pytest.mark.parametrize("later_readings", ["right", "none"])
+@pytest.mark.parametrize("later_readings", ["correct", "none"])
 def test_a_landing_on_a_falsely_low_first_down_range_after_taking_over_never_stops_the_motors_in_the_air(
     clock: BoundedSimClock, fake_cflib: FakeCflib, later_readings: str
 ) -> None:
@@ -540,7 +540,7 @@ def test_a_landing_on_a_falsely_low_first_down_range_after_taking_over_never_sto
 
     while height > TICK:
         height -= TAKE_OFF_AND_LANDING_TUNING.final_descent_speed * TICK
-        tick(adapter, clock, fake_cflib, height if later_readings == "right" else OUT_OF_RANGE)
+        tick(adapter, clock, fake_cflib, height if later_readings == "correct" else OUT_OF_RANGE)
 
         assert not motors_stopped(fake_cflib), f"stopped {height:.2f} m above the floor"
 

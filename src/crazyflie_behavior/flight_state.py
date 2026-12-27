@@ -169,7 +169,8 @@ def add_down_range(
     # a list of readings, we keep two numbers: the highest of the current down window, which lasts 1 s, and of the one
     # before it. The larger of the two always covers at least the last 1 s, and at most about 2 s while readings keep
     # arriving. So one false low reading can't make the time limit too short, even as the first of a new down window,
-    # and one false high reading is soon forgotten. A flight's very first reading is up to `get_highest_down_distance`.
+    # and one false high reading is soon forgotten. Only a flight's very first reading can still be a false low one:
+    # after a take-over, `get_highest_down_distance` doesn't trust it.
     started_at = previous.down_window_started_at
     highest = previous.current_highest_down_distance
     previous_highest = previous.previous_highest_down_distance
@@ -252,19 +253,21 @@ def compute_final_descent_time_limit(highest_down_distance: float | None, tuning
 
 def get_highest_down_distance(flight_state: FlightState, time: float, tuning: TakeOffAndLandingTuning) -> float | None:
     """Meters: the highest the drone can be, by the down range: the higher of the last two down windows' highest
-    (see `add_down_range`). None if the down range can't tell:
+    (see `add_down_range`). None if the latest distance is over `recent_down_range_window` old, since the drone may
+    have climbed after it.
 
-    - The latest distance is over `recent_down_range_window` old, and the drone may have climbed after it.
-    - It's the first down window after a take-over. The drone can be at any height, and one falsely low distance may
-      be all there is: a rescue landing asks to land on its first tick.
+    In the first down window after a take-over, it's at least `height_if_unknown`. The drone can be at any height, and
+    one falsely low distance may be all there is: a rescue landing asks to land on its first tick.
     """
     last_at = flight_state.last_down_distance_at
     if last_at is None or not time - last_at <= tuning.recent_down_range_window:
         return None
     highest = flight_state.current_highest_down_distance
     previous_highest = flight_state.previous_highest_down_distance
-    if highest is None or previous_highest is None:
-        return None if flight_state.was_taken_over else highest
+    if highest is None:
+        return None
+    if previous_highest is None:
+        return max(highest, tuning.height_if_unknown) if flight_state.was_taken_over else highest
     return max(highest, previous_highest)
 
 
