@@ -56,17 +56,7 @@ ARCHITECTURE.md open.
 
 ## My reviews
 
-Each review covers only what's new since the one before. A path's review
-tier says which review Claude runs on it:
-
-| Tier | Paths | Claude's review |
-|---|---|---|
-| 1 | `safety/`, `loop/`, `drone/crazyflie/`, `drone/interface.py`, `drone/telemetry_buffer.py`, `snapshot.py`, `flight_state.py`, `reading_limits.py`, `take_off_and_landing_tuning.py`, `programs/start_up.py`, `tools/emergency_stop.py` | `/project-review` at the level CLAUDE.md asks for, with `fresh` |
-| 2 | `behaviors/`, the other programs, `drone/mock_adapter.py`, `timing/`, `geometry.py`, `log_helpers.py`, the other scripts in `tools/` | `/project-review` at high |
-| 3 | tests (test fakes included), docs | test fakes: `/project-review` at high; the rest: the 12 questions |
-
-For a `.py` file outside `tests/` in no row, Claude asks me which tier it
-goes in.
+Each review covers only what's new since the one before.
 
 **Each review is a pull request**, read in PyCharm. A second review on one
 day adds `-2` to its `<date>`, a third `-3`, in the branch names and the

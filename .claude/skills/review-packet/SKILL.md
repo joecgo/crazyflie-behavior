@@ -68,8 +68,8 @@ the packet: say so, as step 1 does, and let the user choose.
       ("two comments", "one option removed", "its initial climb
       rewritten"). Every row names its change: when it repeats another
       file's, "the same change as `hover.py`", never a bare "the same". No
-      tier and no instruction on how to read it. A file comes after the
-      project files it imports.
+      instruction on how to read it. A file comes after the project files it
+      imports.
    2. **What changed.** Two plain lines per file in the reading order, and why,
       under the same rule against a bare "the same". Then one line for each new
       class or module-level object: whether it stays in its module by

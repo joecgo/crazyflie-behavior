@@ -16,9 +16,9 @@ order:
 
 - **level:** low, medium, high, xhigh or max, passed to `/code-review`.
   Default high, which CLAUDE.md asks for on safety code.
-- **fresh:** also run the fresh-context read (step 7). On when a touched path
-  is in review tier 1 (`REVIEW.md`, "My reviews"); otherwise off unless
-  asked, because it starts a separate agent and costs more.
+- **fresh:** also run the fresh-context read (step 7). On when the changes
+  can affect how the drone flies, lands or stops, or what the safety layer
+  decides; otherwise off unless asked, because it starts a separate agent and costs more.
 - **target:** a commit, a range or a path, passed to `/code-review`. Default:
   the uncommitted changes, since reviews here run before committing.
 - **budget N:** the most steps the review takes, where a step is one round
