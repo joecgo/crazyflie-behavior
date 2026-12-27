@@ -9,12 +9,19 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `3cbfca9`, docstrings corrected after pull request #93, then
-  the records, all on `main`. Uncommitted: nothing.
+- **Last commit:** `ebbd4b9`, #30's build, then the records, all on `main`.
+  Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **#30 is built** (`ebbd4b9`, 2026-12-27): `MoveTo`, the safety rules' names,
+  the three verdict types, recording format 7, and the take-off and landing phase
+  in the flight state. A move is refused during the whole take-off and landing
+  (Joe). Tests pass and each new one is proven by bug planting
+  (`drafts/030-plants/plants.py`). Eight older tests it made unnecessary are gone.
+  #210 is closed: the name stays. Not flown. Its project review found nothing
+  that stands in the way of the Failsafe flights, and its fixes are in.
 - **Pull request #93 is closed**, approved by Joe with no comments. The
   docstrings its project review found wrong are corrected (`3cbfca9`). The final
   descent's time limit stays as it is (Joe): it can still be too short when every
@@ -32,10 +39,11 @@ move the item, renumber the list, and update "Last commit" and
 - **The log file check waits on a hover cut short** (`8524d3e`, finding 1 of pull
   request #84's simplicity review). It also shares the log lines' texts with the
   modules that log them, and the landing is a `Landing` enum.
-- **#30 no longer waits for #212's flights** (`4791b5a`, Joe).
 
 ## In progress
 
+- **#216 is decided** (Joe, 2026-12-27), but its plan isn't in the docs yet: it's
+  in `drafts/216-plan.md`. It goes in once #30's pull request is closed (Joe).
 - **Three of pull request #93's findings are still open**, in its comments: the
   accepted 8.67 s of motors running on the floor can be 15.3 s after one falsely
   high first reading of 4 m, two glossary rows hold the same list of tuning
@@ -47,13 +55,15 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. #30: the `MoveTo` rule and the safety rules' names, with #210's wording and
-   rename riding along. Read `docs/decision-backlog/030.md` first: it's the plan,
-   with nothing left to settle. It doesn't wait for #212's flights (Joe,
-   2026-12-27). Then `/project-review`. Opus, Extra.
+1. #30's review pull request, for Joe to read (`ebbd4b9`): `/review-packet`, then
+   the pull request, once Joe says so. Its project review is done; what's still
+   open from it is in `docs/review-queue.md`, and none of it stands in the way of
+   the Failsafe flights. Once it's closed, copy #216's plan into the docs,
+   following `drafts/216-record-edits.md` (docs only, no build; it also changes
+   this page's order: #218 is built before #216). Opus, high.
 2. The next field-test session (`/field-session`), the first on the new safety
-   rules, the flight state and #30, so Failsafe low and Failsafe high come first,
-   for #212 and #30 together. Then the velocity cap's first flight: look at the
+   rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
+   high come first (#212). Then the velocity cap's first flight: look at the
    speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
    still be there (#217 waits). Opus, high for `/debrief`.
 3. #216: build ADR-0125's step 3 with ADR-0132's part (the tick step holds the
@@ -107,4 +117,5 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91, pull request
 #92 and pull request #93 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 1 decision, 1 finding waiting (`docs/review-queue.md`).
+Review queue: 12 decisions, 25 findings and 1 explain-back waiting
+(`docs/review-queue.md`).
