@@ -104,7 +104,7 @@ only an example: "For example, about 43,300 for this drone".
 
 | Term | Definition | ADR |
 |---|---|---|
-| **Drone interface** | The abstraction behavior code uses to sense and command a drone, with no knowledge of cflib. | [0002](decisions/0002-behavior-depends-only-on-drone-interface.md) |
+| **Drone interface** | The abstraction the safety layer, the tick step and the programs use to sense and command a drone, with no knowledge of cflib. | [0002](decisions/0002-behavior-depends-only-on-drone-interface.md) |
 | **Adapter** | An implementation of the drone interface for one backend. | [0002](decisions/0002-behavior-depends-only-on-drone-interface.md) |
 | **Crazyflie adapter** | Adapter that talks to a physical Crazyflie through cflib: the `drone/crazyflie/` package, the only code in `src/` allowed to import cflib. Inside it, only its adapter, link, log-block and command modules do; a fitness function checks it. | [0002](decisions/0002-behavior-depends-only-on-drone-interface.md), [0093](decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md) |
 | **Part** | An object a class builds and owns to do one of its jobs, made from a class in a module of its own. The Crazyflie adapter has four: the link, the log blocks, the commands, and take-off and landing (ADR-0093). `connect()` builds each one afresh, so none carries state from an earlier link. | [0093](decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md) |
