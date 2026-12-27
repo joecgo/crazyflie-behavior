@@ -155,7 +155,7 @@ def run_program(
     clock: Clock,
     tuning: FlightTuning,
     recorder: Recorder | None = None,
-    judge_run: Callable[[], bool] | None = None,
+    report_run_result: Callable[[], bool] | None = None,
 ) -> int:
     """Run a program: its log and its recording, then the tick loop between connecting and disconnecting.
 
@@ -166,8 +166,8 @@ def run_program(
     The recording, if `recorder` is given, has its log file's name (ADR-0088). Before connecting, the log gets
     the code version, the Python and cflib versions and the `tuning` values, which the recording keeps too
     (ADR-0115). The hang watchdog takes its time limit from `tuning`'s tick group.
-    `judge_run`, if given, is called after a run that ended without an error, while the log is still open. It logs
-    whether the run passed; if it didn't, the exit code is 1.
+    `report_run_result`, if given, is called after a run that ended without an error, while the log is still
+    open. It logs whether the run passed, and returns True if it did. If it didn't, the exit code is 1.
     """
     with logging_for_run(program_name) as log_file, quick_edit_off():
         try:
@@ -183,7 +183,7 @@ def run_program(
                     tuning.shared.tick.hang_timeout,
                     None if recorder is None else recorder.write_tick,
                 )
-            if judge_run is not None and not judge_run():
+            if report_run_result is not None and not report_run_result():
                 return EXIT_ERROR
         except KeyboardInterrupt as interrupt:
             if interrupt.__context__ is not None:

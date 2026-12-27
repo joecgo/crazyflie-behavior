@@ -123,17 +123,18 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         clock,
         tuning,
         recorder,
-        lambda: _judge_run(test_name, drone, safety_layer, tick_step),
+        lambda: _report_run_result(test_name, drone, safety_layer, tick_step),
     )
 
 
-def _judge_run(
+def _report_run_result(
     test_name: str, drone: ForgedLowBatteryDrone, safety_layer: SafetyLayer, tick_step: BehaviorTickStep
 ) -> bool:
-    """Log whether the test passed, and why if it didn't. Only for a run that ended without an error.
+    """Log whether the test passed, and why if it didn't. Returns True if it passed.
 
-    It passed if the fault was injected, the low battery is the only rule the safety pre-check failed on, and the
-    flight end interrupted the test: it didn't end by its own rules (ADR-0122, ADR-0131).
+    Only for a run that ended without an error. It passed if the fault was injected, the low battery
+    is the only rule the safety pre-check failed on, and the flight end interrupted the test: it didn't end by its
+    own rules (ADR-0122, ADR-0131).
     """
     broken_rules = [failure.rule for failure in safety_layer.pre_check_failures]
     has_test_passed = (
