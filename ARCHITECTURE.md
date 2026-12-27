@@ -75,7 +75,7 @@ request through the safety layer to the drone. Nothing skips a step.
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer, running the Crazyflie adapter's take-off and landing. It has no physics: it follows each setpoint at once and flies each high-level move in a straight line (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
 | `safety/requests.py` | The command request types, `Verdict` and `SafetyRule`, the safety rules' names: all that a behavior may import from `safety/`. |
 | `safety/limits.py`, `safety/tick_context.py` | `DecisionTuning`: the three tuning groups a tick decides with, `SafetyTuning` and the two shared ones. `TickContext`: one tick's snapshot, flight state and decision tuning, frozen (ADR-0132). |
-| `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists. Each rule takes the tick context. It only decides: it sends, logs and keeps nothing (ADR-0124, ADR-0130). |
+| `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists. Each rule takes the tick context, except the flight box rule, which takes the move's target and the safety tuning. It only decides: it sends, logs and keeps nothing (ADR-0124, ADR-0130). |
 | `safety/safety_layer.py` | Acts on the rules' answers: the command slots, the flight end and the sending of commands (ADR-0025, ADR-0030). |
 | `behaviors/` | Decisions: a snapshot in, command requests out. Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |

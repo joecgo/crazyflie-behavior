@@ -9,7 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `ebbd4b9`, #30's build, then the records, all on `main`.
+- **Last commit:** `ebbd4b9`, the `MoveTo` build, then the records, all on `main`.
   Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
@@ -43,11 +43,11 @@ move the item, renumber the list, and update "Last commit" and
 ## In progress
 
 - **#216 is decided** (Joe, 2026-12-27), but its plan isn't in the docs yet: it's
-  in `drafts/216-plan.md`. It goes in once #30's pull request is closed (Joe).
-- **Three of pull request #93's findings are still open**, in its comments: the
-  accepted 8.67 s of motors running on the floor can be 15.3 s after one falsely
-  high first reading of 4 m, two glossary rows hold the same list of tuning
-  groups, and a landing test compares meters with seconds.
+  in `drafts/216-plan.md`. It goes in once the `MoveTo` build's pull request is closed (Joe).
+- **A landing asked for in the middle of a move will hover for 1 s first** (Joe,
+  2026-12-27), so it doesn't slide sideways into the final descent. It's in
+  `drafts/216-plan.md` and built with #216. Three names are still to settle
+  there: the landing step's request, its phase and its rule.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -55,10 +55,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. #30's review pull request, for Joe to read (`ebbd4b9`): `/review-packet`, then
-   the pull request, once Joe says so. Its project review is done; what's still
-   open from it is in `docs/review-queue.md`, and none of it stands in the way of
-   the Failsafe flights. Once it's closed, copy #216's plan into the docs,
+1. The `MoveTo` build's review pull request, open for Joe to read. Its project
+   review is done, and none of its open findings stands in the way of the
+   Failsafe flights. Once it's closed, copy #216's plan into the docs,
    following `drafts/216-record-edits.md` (docs only, no build; it also changes
    this page's order: #218 is built before #216). Opus, high.
 2. The next field-test session (`/field-session`), the first on the new safety
@@ -117,5 +116,5 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91, pull request
 #92 and pull request #93 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 12 decisions, 25 findings and 1 explain-back waiting
+Review queue: 15 decisions, 28 findings and 3 explain-backs waiting
 (`docs/review-queue.md`).

@@ -40,6 +40,14 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-27, `src/crazyflie_behavior/programs/start_up.py:158`: `run_program` has the program judge its run just before
   the log file closes (`judge_run`). So the failsafe program's log ends by saying whether the test passed, and why if it
   didn't (my call).
+- 2026-12-27, #216, no code yet: a landing asked for in the middle of a move hovers for 1 s first, then starts its
+  landing approach (my call). Accepted: 1 s more, also on a low battery, and a hang in that second leaves the drone
+  hovering at height. Built with #216, since it rewrites the landing.
+- 2026-12-27, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:218`: the landing approach's unfed setpoint
+  stream waits for #216 (my call). Accepted for the Failsafe flights: it takes two failures on one tick.
+- 2026-12-27, `src/crazyflie_behavior/flight_state.py:308`: after a take-over, one falsely high first reading of 4 m can
+  keep the motors running on the floor for up to 15.3 s if touchdown is never confirmed, not 8.67 s. Accepted (my call):
+  they stop late, not in the air.
 
 ## Project reviews
 
@@ -62,7 +70,7 @@ One line each: date, `file:line`, the finding in a few words, its outcome
   middle of a move aims straight down while the drone still moves sideways. In a simple model (halfway through a 1 m
   move; `drafts/030-review/`, not in the repository), the level final descent then starts at 0.16-0.30 m/s sideways;
   after a 1 s hover first, at 0.02-0.03 m/s. ADR-0073's flights had at most 0.10 m/s there. No program asks for a move
-  yet. Open, my call before the first flight with a move.
+  yet. Settled, not built: #216 adds a hover first (my call).
 - 2026-12-27, #30, `src/crazyflie_behavior/programs/failsafe.py:130`: when another rule breaks on the tick of the forged
   voltage, the program only exits with code 1. No log line says that the test failed, or why. Fixed (`ebbd4b9`).
 - 2026-12-27, #30, `src/crazyflie_behavior/safety/rules.py:59`: the comment gives one exception to "reported as unusable
@@ -78,8 +86,8 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-27, #30, `tests/drone/crazyflie/test_adapter_commands.py:148`: the test's name says a motor stop, but it sends
   an emergency stop. Fixed (`ebbd4b9`).
 - 2026-12-27, #30, `src/crazyflie_behavior/safety/rules.py:391`: `_require_target_in_flight_box` takes the target and
-  the tuning, and is in no rule list. `ARCHITECTURE.md` says each rule takes the tick context. #216's plan has new
-  wording for that line. Open, my call.
+  the tuning, and is in no rule list. `ARCHITECTURE.md` says each rule takes the tick context. Fixed: that line
+  names the exception. #216 changes it again.
 - 2026-12-27, #30, `src/crazyflie_behavior/safety/safety_layer.py:143`: two loose true-or-false fields, and a streak
   counted by hand though `Streak` exists. Open; it goes with #216, which removes the class.
 - 2026-12-27, #30, `src/crazyflie_behavior/drone/crazyflie/adapter.py:398`: `_log_if_ignored_on_the_floor` is the same
@@ -112,8 +120,17 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 - 2026-12-27, #30, `src/crazyflie_behavior/drone/crazyflie/adapter.py:104`: older than this build. "With no setpoint
   stream" reads as if it can't send one. It means that none has started. Fixed (`ebbd4b9`).
 - 2026-12-27, #30, `docs/glossary.md:120`: older than this build. *Decision*, *Refusal*, *Attempt*, *Attempt limit*,
-  *Tick logger* read as built, but they come with #218. And *Drone interface* says behavior code uses it, which it
-  doesn't. Open, my call.
+  *Tick logger* read as built, but they come with #218. Fixed: each row says what
+  isn't built yet. *Drone interface* still says behavior code uses it, which it doesn't; #216's plan has its new text.
+- 2026-12-27, `src/crazyflie_behavior/drone/crazyflie/take_off_and_landing.py:218`: older than this build. The landing
+  approach can leave a setpoint stream unfed. It takes two failures on one tick: a falsely low down range reading early
+  in the approach, and a descent's setpoint that raises after it went out. On the fake drone, the motors were then cut
+  at 0.37 m in a landing from 1 m. Nothing was found that raises that late. Open until #216, whose `land` sends the
+  descent again.
+- 2026-12-27, from #93, `docs/glossary.md:157`: *Tick context* and *Decision tuning* held the same list of tuning
+  groups. Fixed: only *Decision tuning* lists them.
+- 2026-12-27, from #93, `tests/drone/crazyflie/test_adapter_landing.py:541`: the test compared meters with seconds.
+  Fixed.
 - 2026-12-27, #30, `tests/programs/test_failsafe.py:284`: older than this build. A planted bug showed that no test
   notices if the failsafe program counts a real low battery in flight, before the forged one, as a pass. No test added
   (my call).
@@ -138,4 +155,21 @@ under the same number. I can answer by number in any work session.
   )
   ```
 
-The next one is E81.
+- **E81. Every broken rule (2026-12-27).** A behavior asks for a move to a point outside the flight box while the drone is
+  still taking off. The refusal used to give only the first broken rule. Now it gives both, `taking_off` and
+  `outside_flight_box`:
+
+  ```python
+  for rule in rules:
+      broken_rule = rule(tick)          # None if the rule isn't broken
+      if broken_rule is not None:
+          broken_rules.setdefault(broken_rule.rule, broken_rule)   # goes on to the next rule
+  ```
+
+  What could the behavior do wrong if it heard only `taking_off`?
+
+- **E82. Hovering before a landing (2026-12-27).** A landing asked for in the middle of a move will hover for 1 s first, and
+  the landing code does that by itself. A behavior could instead ask for a hover, wait 1 s, then ask to land. For which
+  landing would that not work, and why?
+
+The next one is E83.

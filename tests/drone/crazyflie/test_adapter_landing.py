@@ -529,13 +529,14 @@ def test_a_landing_on_a_falsely_low_first_down_range_after_taking_over_never_sto
     clock: BoundedSimClock, fake_cflib: FakeCflib, later_readings: str
 ) -> None:
     # A rescue landing asks to land on its first tick, so the false reading starts the final descent too.
-    height = 1.5  # the highest a flight box can go
+    height = 1.5  # meters: the highest a flight box can go
     adapter = adapter_on_the_floor(clock, fake_cflib, take_over_flight=True)
+    # The helper's drone starts on the floor. This state puts it in the air, where the taken-over flight is.
     send_state(fake_cflib, status=FLYING, position=Vector3(0.5, -0.25, height), velocity=Vector3.ZERO)
     tick(adapter, clock, fake_cflib, 0.1)
     adapter.land()
 
-    while height > TICK:
+    while height > 0.05:  # meters: down to just above the floor
         height -= TAKE_OFF_AND_LANDING_TUNING.final_descent_speed * TICK
         tick(adapter, clock, fake_cflib, height if later_readings == "correct" else OUT_OF_RANGE)
 
