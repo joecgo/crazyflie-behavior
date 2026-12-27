@@ -17,7 +17,14 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
+
+from crazyflie_behavior.behaviors.hover_test import HOVER_END_TEXT, HOVER_START_TEXT
+from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
+    TOUCHDOWN_CONFIRMED_TEXT,
+    TOUCHDOWN_NEVER_CONFIRMED_TEXT,
+)
 
 LOG_DIRECTORY = Path("logs")
 """Where the programs write their log files: the same folder as `start_up.LOG_DIRECTORY`, written out again because
@@ -38,11 +45,15 @@ _THRUST_MAX_N = 0.12
 """Each motor's thrust at a thrust command of 65,535."""
 _FULL_SCALE = 65_535
 
-_HOVER_START = "Hover test: at "
-_HOVER_END = "Hover test: hovered "
-_TOUCHDOWN_CONFIRMED = "Touchdown confirmed; stopping the motors."
-_DESCENT_TIMED_OUT = "Touchdown never confirmed by the down range"
 _DIAGNOSTIC = re.compile(r"Diagnostic: .*motors=\[(\d+), (\d+), (\d+), (\d+)\].*battery_voltage=([0-9.]+)")
+
+
+class Landing(Enum):
+    """How a flight ended, by its log. Each value is the text the check prints."""
+
+    TOUCHDOWN_CONFIRMED = "touchdown confirmed"
+    DESCENT_TIMED_OUT = "descent timed out"
+    NOT_IN_LOG = "no landing in the log"
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,14 +84,17 @@ def find_newest_flight_log(log_directory: Path) -> Path | None:
 
 
 def read_hover_balance(lines: Sequence[str]) -> HoverBalance | None:
-    """Means over the diagnostic lines between the hover's start and end; None with no hover or no readings."""
+    """Means over the diagnostic lines between the hover's start and end. None with no hover, no readings, or a hover
+    cut short: without its end, the landing's readings would be averaged in too."""
     in_hover = False
+    has_hover_ended = False
     thrusts: list[float] = []
     m1_over_m3: list[float] = []
     for line in lines:
-        if _HOVER_START in line:
+        if HOVER_START_TEXT in line:
             in_hover = True
-        elif _HOVER_END in line:
+        elif HOVER_END_TEXT in line:
+            has_hover_ended = True
             break
         elif in_hover and (match := _DIAGNOSTIC.search(line)):
             *outputs, battery_voltage_text = match.groups()
@@ -90,21 +104,19 @@ def read_hover_balance(lines: Sequence[str]) -> HoverBalance | None:
                 continue
             thrusts.append(sum(commands) / len(commands))
             m1_over_m3.append((commands[0] / commands[2] - 1) * 100)
-    # TODO: a hover cut short by a stop request never logs its end, so its landing is averaged in too. Once pull request
-    # #85 is merged, return None when the log doesn't show the hover's end.
-    if not thrusts:
+    if not thrusts or not has_hover_ended:
         return None
     return HoverBalance(sum(thrusts) / len(thrusts), sum(m1_over_m3) / len(m1_over_m3), len(thrusts))
 
 
-def read_landing_message(lines: Sequence[str]) -> str:
+def read_landing(lines: Sequence[str]) -> Landing:
     """How the flight ended, by the last landing line in the log."""
     for line in reversed(lines):
-        if _TOUCHDOWN_CONFIRMED in line:
-            return "touchdown confirmed"
-        if _DESCENT_TIMED_OUT in line:
-            return "descent timed out"
-    return "no landing in the log"
+        if TOUCHDOWN_CONFIRMED_TEXT in line:
+            return Landing.TOUCHDOWN_CONFIRMED
+        if TOUCHDOWN_NEVER_CONFIRMED_TEXT in line:
+            return Landing.DESCENT_TIMED_OUT
+    return Landing.NOT_IN_LOG
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,15 +126,14 @@ class _FlightLog:
     is_hover_log: bool
     """Whether the hover program wrote the log, by its file name."""
     hover_balance: HoverBalance | None
-    """None with no hover or no readings."""
-    landing_message: str
-    """How the flight ended, from `read_landing_message`."""
+    """None if `read_hover_balance` found no full hover with readings."""
+    landing: Landing
 
 
 def _read_flight_log(log_path: Path) -> _FlightLog:
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
     is_hover_log = log_path.stem.endswith("_hover")
-    return _FlightLog(is_hover_log, read_hover_balance(lines) if is_hover_log else None, read_landing_message(lines))
+    return _FlightLog(is_hover_log, read_hover_balance(lines) if is_hover_log else None, read_landing(lines))
 
 
 # --- Rule lists (ADR-0124) ------------------------------------------------
@@ -155,8 +166,7 @@ def _require_m1_and_m3_close(log: _FlightLog) -> str | None:
 
 def _require_touchdown_confirmed(log: _FlightLog) -> str | None:
     """Returns a message saying why this rule is broken, or None if it isn't."""
-    # TODO: this compares a message's text. The landing becomes an enum once pull request #85 is merged.
-    return None if log.landing_message == "touchdown confirmed" else log.landing_message
+    return None if log.landing is Landing.TOUCHDOWN_CONFIRMED else log.landing.value
 
 
 type _Rule = Callable[[_FlightLog], str | None]
@@ -177,13 +187,13 @@ def _get_broken_rule_messages(rules: tuple[_Rule, ...], log: _FlightLog) -> list
 def _format_flight_log(log: _FlightLog) -> str:
     """What the log says, whatever the check decides: a hover's thrust and balance, and any flight's landing."""
     if not log.is_hover_log:
-        return log.landing_message
+        return log.landing.value
     if log.hover_balance is None:
-        return f"no hover readings; {log.landing_message}"
+        return f"no hover average; {log.landing.value}"
     return (
         f"hover thrust {log.hover_balance.hover_thrust:,.0f} (limit {HOVER_THRUST_LIMIT:,}); "
         f"M1 vs M3 {log.hover_balance.m1_over_m3_percent:+.1f}% "
-        f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%); {log.landing_message}"
+        f"(warning {M1_M3_WARNING_PERCENT:g}%, limit {M1_M3_LIMIT_PERCENT:g}%); {log.landing.value}"
     )
 
 

@@ -44,6 +44,11 @@ from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuni
 
 logger = logging.getLogger(__name__)
 
+TOUCHDOWN_CONFIRMED_TEXT = "Touchdown confirmed; stopping the motors."
+"""The log line for a confirmed touchdown. The log file check finds the landing by it."""
+TOUCHDOWN_NEVER_CONFIRMED_TEXT = "Touchdown never confirmed by the down range"
+"""How the log line for a final descent whose time limit is up begins. The log file check finds the landing by it."""
+
 # --- The phases -----------------------------------------------------------
 
 
@@ -564,11 +569,11 @@ class TakeOffAndLanding:
             case kinds.FINAL_DESCENT_STARTED_HIGH_LEVEL:
                 logger.warning("Final descent without a fresh down range distance: one high-level move down.")
             case kinds.TOUCHDOWN_CONFIRMED:
-                logger.info("Touchdown confirmed; stopping the motors.")
+                logger.info(TOUCHDOWN_CONFIRMED_TEXT)
             case kinds.FINAL_DESCENT_TIME_LIMIT_UP:
                 logger.warning(
-                    "Touchdown never confirmed by the down range; the final descent's "
-                    "time limit is up, so the drone must be on the floor. Stopping the motors."
+                    "%s; the final descent's time limit is up, so the drone must be on the floor. Stopping the motors.",
+                    TOUCHDOWN_NEVER_CONFIRMED_TEXT,
                 )
             case kinds.LANDING_CANCELLED:
                 logger.info("Landing cancelled by a new movement command.")

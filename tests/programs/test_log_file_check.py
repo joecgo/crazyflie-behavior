@@ -50,14 +50,19 @@ def diagnostic(m1: float, m2: float, m3: float, m4: float, battery_voltage: floa
     )
 
 
-def hover_log(*hover_diagnostics: str, landing: str = "Touchdown confirmed; stopping the motors.") -> str:
-    """A hover log: an outlier before and after the hover window, the hover's own readings, then the landing."""
+def hover_log(
+    *hover_diagnostics: str, landing: str = "Touchdown confirmed; stopping the motors.", is_cut_short: bool = False
+) -> str:
+    """A hover log: an outlier before and after the hover window, the hover's own readings, then the landing.
+
+    `is_cut_short`: a stop request landed the drone during the hover, so the hover's end is never logged.
+    """
     lines = [
         log_line("programs.hover", "The hover program starts"),
         diagnostic(60_000, 30_000, 30_000, 60_000),  # the climb: outside the hover
         log_line("behaviors.hover_test", "Hover test: at 0.50 m. Hovering for 5 s"),
         *hover_diagnostics,
-        log_line("behaviors.hover_test", "Hover test: hovered 5 s. Landing."),
+        *([] if is_cut_short else [log_line("behaviors.hover_test", "Hover test: hovered 5 s. Landing.")]),
         diagnostic(20_000, 20_000, 20_000, 20_000),  # the landing: outside the hover
     ]
     if landing:
@@ -145,8 +150,17 @@ def test_a_hover_with_no_readings_waits(tmp_path: Path) -> None:
     path = write_log(tmp_path, "a_hover.log", hover_log())
     line, exit_code = check_log_file(path)
     assert exit_code == 1
-    assert "no hover readings" in line
+    assert "no hover average" in line
     assert line.endswith("wait: can't check the hover")
+
+
+def test_a_hover_cut_short_waits(tmp_path: Path) -> None:
+    # Its readings alone would go on, but the landing's are among them.
+    text = hover_log(diagnostic(43_000, 43_000, 43_000, 43_000), is_cut_short=True)
+    path = write_log(tmp_path, "a_hover.log", text)
+    line, exit_code = check_log_file(path)
+    assert exit_code == 1
+    assert line == "a_hover.log: no hover average; touchdown confirmed. wait: can't check the hover"
 
 
 @pytest.mark.parametrize(

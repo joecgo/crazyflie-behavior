@@ -35,6 +35,11 @@ from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
 logger = logging.getLogger(__name__)
 
+HOVER_START_TEXT = "Hover test: at "
+"""How the log line for the hover's start begins. The log file check finds the hover by it."""
+HOVER_END_TEXT = "Hover test: hovered "
+"""How the log line for the hover's end begins. A hover cut short never logs it."""
+
 
 @dataclass(frozen=True, slots=True)
 class HoverTestTuning(TuningGroup):
@@ -254,7 +259,7 @@ class HoverTest(Behavior):
                     self._fail(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff() as taking_off:
                 if abs(height - tuning.take_off_height) <= tuning.height_tolerance:
-                    logger.info("Hover test: at %.2f m. Hovering for %g s", height, tuning.hover_duration)
+                    logger.info("%s%.2f m. Hovering for %g s", HOVER_START_TEXT, height, tuning.hover_duration)
                     self._state = _Hovering(ends_at=now + tuning.hover_duration, next_chirp_at=taking_off.next_chirp_at)
                 elif now > taking_off.deadline:
                     self._log_failure(
@@ -264,7 +269,7 @@ class HoverTest(Behavior):
                     self._start_landing(ask_safety_layer, taking_off, has_failed=True)
             case _Hovering() as hovering:
                 if now >= hovering.ends_at:
-                    logger.info("Hover test: hovered %g s. Landing.", tuning.hover_duration)
+                    logger.info("%s%g s. Landing.", HOVER_END_TEXT, tuning.hover_duration)
                     self._start_landing(ask_safety_layer, hovering, has_failed=False)
             case _Landing() as landing:
                 if not status.value.is_flying:
