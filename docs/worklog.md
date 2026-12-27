@@ -43,6 +43,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-27 | ~1.0 | Fetch | **Finished reviewing pull request #92**, now closed: after a take-over, a first reading above 2.0 m counts at once in the final descent's time limit (simulated, not flown). A renamed flight state field makes the recording format version 6. The review tiers are gone. A project review of it all, with a fresh-context read. |
 | 2026-12-26 | ~2.5 | Fetch | **Finished reviewing pull request #90** (the flight state), now closed. Decided how #216 writes the phase transitions: one `match`, apart from the functions that build each step. Two coding-style rules: when to group parameters into a frozen dataclass, and which JSON strings become constants. A new flight no longer remembers the last motor stop. **Reviewed and closed pull request #91**: a rescue landing no longer trusts its first second of down range, so one falsely low reading can't stop the motors in the air (simulated, not flown). Pull request #92 is open for my next review, with 11 open findings as comments. Two explain-backs answered. |
 | 2026-12-25 | ~2.0 | Fetch | **Reviewing pull request #90** (the flight state), not finished. The final descent's time limit now uses the highest down range of the last 1 to 2 s, not of the flight (recording format 5). `Limits` is now `DecisionTuning`, and `may_be_flying` is `is_possibly_flying`. The tick context holds only facts, with a coding-style rule for it. The mistakes logs are deleted. |
 | 2026-12-24 | ~2.0 | Fetch | Built the flight state (#215, ADR-0125's steps 1 and 2): the safety rules decide from a tick context, and the climb and the descent are pure functions. Its project review's findings fixed; pull request #90 opened for my review. Planned `MoveTo` and the safety rules' names (#30). |
@@ -230,5 +231,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 |---|---|
 | First flight | ~79.75 |
 | Airworthy | ~93.25 |
-| Fetch | ~22 |
-| **Total** | **~195** |
+| Fetch | ~23 |
+| **Total** | **~196** |
