@@ -223,7 +223,8 @@ def _get_known_height(tick: TickContext) -> float | None:
 
 
 def _require_not_flying(tick: TickContext) -> str | None:
-    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying".
+    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying", which is false
+    before our code starts a flight, even if the drone is in the air.
 
     Returns a message saying why this rule is broken, or None if it isn't.
     """
@@ -234,7 +235,8 @@ def _require_not_flying(tick: TickContext) -> str | None:
 
 
 def _require_no_reset_in_flight(tick: TickContext) -> str | None:
-    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying".
+    """The drone status must say the drone isn't flying. This rule doesn't use "possibly flying", which is false
+    before our code starts a flight, even if the drone is in the air.
 
     Returns a message saying why this rule is broken, or None if it isn't.
     """
