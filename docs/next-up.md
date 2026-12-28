@@ -9,7 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-28 (Pacific)
-- **Last commit:** #216's plan and today's records, on `main`. Uncommitted: nothing.
+- **Last commit:** `f1ba797`, #216's plan and the records, then the emptied review
+  queue and this page, on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -57,8 +58,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The review pull request for the changes since pull request #94, for Joe to
-   read: a rename, docstrings and #216's plan. No project review needed (it's
+1. Pull request #95, the changes since pull request #94, open for Joe to read:
+   a rename, docstrings and #216's plan. No project review needed (it's
    wording, renames and docs).
 2. The next field-test session (`/field-session`), the first on the new safety
    rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
@@ -111,6 +112,11 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 - **First:** ADR-0121's build (done 2026-12-18), then C8 (Joe, 2026-12-16; built 2026-12-17). Replay tests (#204)
   wait until Fetch turns out to need them.
 
+## Explain-backs waiting
+
+E83, in `drafts/review-packets/2026-12-28.md`. Joe answers by number, in any work
+session. Claude grades from `drafts/explain-back-notes.md`; don't open it first.
+
 ## Last reviewed
 
 `0657caf`, pull request #54 and pull request #55, approved and closed
@@ -119,5 +125,5 @@ request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91, pull request
 #92, pull request #93 and pull request #94 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 17 decisions, 4 findings and 1 explain-back waiting
+Review queue: empty
 (`docs/review-queue.md`).
