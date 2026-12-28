@@ -8,13 +8,21 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-27 (Pacific)
-- **Last commit:** `40932ee`, the review queue cleared, then #221's backlog
-  row and this page, all on `main`. Uncommitted: nothing.
+- **Date:** 2026-12-28 (Pacific)
+- **Last commit:** #216's plan and today's records, on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **Pull request #94 is closed** (the `MoveTo` build). Joe's one
+  comment is acted on: the list of exceptions above the safety rules is gone, and
+  each rule's docstring says its own. Its findings are settled: fixed, or waiting
+  for #216.
+- **#216 is decided, not built** (2026-12-27). The plan is
+  `docs/decision-backlog/216.md`. It answers #219, and #218 comes first (Joe).
+  Added on 2026-12-28: the phase type becomes `FlightPhase`, with a `Cruise`
+  phase between the climb and the landing, and the code that's still the same in
+  both adapters gets shared.
 - **#30 is built** (`ebbd4b9`, 2026-12-27): `MoveTo`, the safety rules' names,
   the three verdict types, recording format 7, and the take-off and landing phase
   in the flight state. A move is refused during the whole take-off and landing
@@ -42,11 +50,6 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **#216 is decided** (Joe, 2026-12-27), but its plan isn't in the docs yet: it's
-  in `drafts/216-plan.md`. It goes in once the `MoveTo` build's pull request is closed (Joe).
-- **A landing asked for in the middle of a move will hover for 1 s first** (Joe,
-  2026-12-27), so it doesn't slide sideways into the final descent. It's in
-  `drafts/216-plan.md` and built with #216.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -54,31 +57,29 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Pull request #94, the `MoveTo` build, open for Joe to read. Its project
-   review is done, and none of its open findings stands in the way of the
-   Failsafe flights. Once it's closed, copy #216's plan into the docs,
-   following `drafts/216-record-edits.md` (docs only, no build; it also changes
-   this page's order: #218 is built before #216). Opus, high.
+1. The review pull request for the changes since pull request #94, for Joe to
+   read: a rename, docstrings and #216's plan. No project review needed (it's
+   wording, renames and docs).
 2. The next field-test session (`/field-session`), the first on the new safety
    rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
    high come first (#212). Then the velocity cap's first flight: look at the
    speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
    still be there (#217 waits). Opus, high for `/debrief`.
-3. #216: build ADR-0125's step 3 with ADR-0132's part (the tick step holds the
-   flight state, and "battery low since" replaces the previous reading), then
-   `/project-review`, and Hover, Failsafe low and Failsafe high flown. Before
-   Fetch's first flight (Joe, 2026-12-20). Opus, Extra.
+3. #218: build ADR-0128, ADR-0129 and ADR-0133, behaviors as pure decide
+   functions and the tick logger, in its own pull request, before #216 (Joe,
+   2026-12-27). Read `docs/decision-backlog/218.md` first: its text for
+   `ARCHITECTURE.md` needs Joe's OK. Then `/project-review`. Before Fetch's first
+   flight. Opus, Extra.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. #218: build ADR-0128, ADR-0129 and ADR-0133, behaviors as pure decide
-    functions and the tick logger, with #216, in its own pull request.
-    Its open questions are settled. Read
-    `docs/decision-backlog/218.md` first. Then `/project-review`. Before
-    Fetch's first flight. Opus, Extra.
+4. #216: build `docs/decision-backlog/216.md`. Where the code shared by both
+    adapters goes is still Joe's to choose. Then `/project-review`, and Hover,
+    Failsafe low and Failsafe high flown. Before Fetch's first flight (Joe,
+    2026-12-20). Opus, Extra.
 5. `/decide #217`, then build it: the climb's pause at the hand-over, and the
     landing. Read `docs/decision-backlog/217.md` first. Then
     `/project-review`. Opus, Extra.
@@ -116,7 +117,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 2026-12-14. The next code review covers everything after it. Since then, pull
 request #74, pull request #82, pull request #83, pull request #84, pull
 request #85, pull request #86, pull request #90, pull request #91, pull request
-#92 and pull request #93 were reviewed one at a time (`REVIEW.md`'s log).
+#92, pull request #93 and pull request #94 were reviewed one at a time (`REVIEW.md`'s log).
 
-Review queue: 2 findings, both settled
+Review queue: 17 decisions, 4 findings and 1 explain-back waiting
 (`docs/review-queue.md`).

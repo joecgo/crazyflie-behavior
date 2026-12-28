@@ -43,6 +43,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2026-12-28 | ~1 | Fetch | **Finished reviewing pull request #94** (the `MoveTo` build), now closed, with its findings settled. #216's plan is in the docs, with two additions: a flight phase for the part between the climb and the landing (`FlightPhase`, `Cruise`), and the code that's still the same in both adapters. Clearer docstrings on a move's duration. |
 | 2026-12-27 | ~4.25 | Fetch | **Finished reviewing pull request #92**, now closed: after a take-over, a first reading above 2.0 m counts at once in the final descent's time limit (simulated, not flown). A renamed flight state field makes the recording format version 6. The review tiers are gone. A project review of it all, with a fresh-context read. The log file check now waits on a hover cut short, and #30 no longer waits for #212's flights. **Reviewed and closed pull request #93**: approved, with docstrings corrected after it. **Built #30**: moves to a point (`MoveTo`), a name for each safety rule, and the take-off and landing phase in the flight state (recording format 7), then its project review and fixes. Not flown. Decided #216's plan. |
 | 2026-12-26 | ~2.5 | Fetch | **Finished reviewing pull request #90** (the flight state), now closed. Decided how #216 writes the phase transitions: one `match`, apart from the functions that build each step. Two coding-style rules: when to group parameters into a frozen dataclass, and which JSON strings become constants. A new flight no longer remembers the last motor stop. **Reviewed and closed pull request #91**: a rescue landing no longer trusts its first second of down range, so one falsely low reading can't stop the motors in the air (simulated, not flown). Pull request #92 is open for my next review, with 11 open findings as comments. Two explain-backs answered. |
 | 2026-12-25 | ~2.0 | Fetch | **Reviewing pull request #90** (the flight state), not finished. The final descent's time limit now uses the highest down range of the last 1 to 2 s, not of the flight (recording format 5). `Limits` is now `DecisionTuning`, and `may_be_flying` is `is_possibly_flying`. The tick context holds only facts, with a coding-style rule for it. The mistakes logs are deleted. |
@@ -231,5 +232,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 |---|---|
 | First flight | ~79.75 |
 | Airworthy | ~93.25 |
-| Fetch | ~26.25 |
-| **Total** | **~199.25** |
+| Fetch | ~27.25 |
+| **Total** | **~200.25** |
