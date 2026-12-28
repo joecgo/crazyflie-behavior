@@ -14,6 +14,19 @@ One line each: date, backlog number, `file:line` where it shows in the code
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
+- 2026-12-28, #218, `loop/decision_loop.py` (not built yet): the decision loop is one
+  pure function in a module of its own, which can't import the drone, `logging` or the
+  recorder.
+- 2026-12-28, #218, `safety/safety_layer.py` (not built yet): `send(judged_requests)`
+  replaces `request()` and the command slots, for less state before #216 removes the class.
+  It trusts the loop, and a fitness function checks that only the loop calls this code.
+- 2026-12-28, #218, `safety/rules.py` (not built yet): `judge` doesn't get the flight end
+  reason until #216, since a behavior never runs after a flight end.
+- 2026-12-28, #218, `recording/recorder.py` (not built yet): one `record_tick` call a tick,
+  with every attempt's judged requests.
+- 2026-12-28, #218, `tests/`: 45 tests go. Their code goes, another test catches the same
+  bugs, or a new test takes over.
+
 ## Project reviews
 
 One line for each project review, even one that found nothing: date, what it
