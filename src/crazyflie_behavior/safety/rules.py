@@ -56,10 +56,7 @@ times the average, so this leaves some room (ADR-0126)."""
 # the rule that requires it, so the value is reported as unusable and not as something else too: a velocity estimate
 # that isn't finite isn't also "moving". With no drone status, only `_require_drone_status` is broken, not
 # `_require_no_crash` and `_require_no_tumble` too.
-# In three cases another rule can be broken too:
-# - With a missing height, `_require_flow_in_flight` still checks the flow, against the lowest limit (ADR-0064).
-# - A stale drone status that says crashed or tumbled still counts as crashed or tumbled.
-# - With a missing velocity uncertainty, a take-off's estimate is still checked, as if flow were arriving.
+# A rule that still checks something without a usable value says so in its docstring.
 # A request is judged only on a snapshot that passed the pre-check, so its rules don't check again that the drone
 # status and the down range are fresh.
 
@@ -199,7 +196,10 @@ def _was_previous_battery_reading_low(previous: Stamped[float] | None, safety: S
 
 
 def _require_no_crash(tick: TickContext) -> BrokenRule | None:
-    """Returns the broken rule with its message, or None if it isn't broken."""
+    """A stale status that says crashed still counts: a stale "yes" is no reason to think it's over.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
     status = tick.snapshot.drone_status
     if status is None or not status.value.is_crashed:
         return None
@@ -207,7 +207,10 @@ def _require_no_crash(tick: TickContext) -> BrokenRule | None:
 
 
 def _require_no_tumble(tick: TickContext) -> BrokenRule | None:
-    """Returns the broken rule with its message, or None if it isn't broken."""
+    """A stale status that says tumbled still counts: a stale "yes" is no reason to think it's over.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
     status = tick.snapshot.drone_status
     if status is None or not status.value.is_tumbled:
         return None
@@ -315,7 +318,8 @@ def _require_on_the_floor(tick: TickContext) -> BrokenRule | None:
 
 def _is_without_flow(tick: TickContext) -> bool:
     """Whether a take-off starts without flow. The two rules below look for wrong flow, so then they don't apply. The
-    take-off goes ahead, and the initial climb checks the flow at the final descent height (ADR-0054, ADR-0077)."""
+    take-off goes ahead, and the initial climb checks the flow at the final descent height (ADR-0054, ADR-0077).
+    With a missing velocity uncertainty it's False, so the two rules still check the estimate."""
     uncertainty = tick.snapshot.velocity_uncertainty
     return uncertainty is not None and uncertainty.value >= tick.tuning.reading_limits.flow_velocity_uncertainty
 
@@ -526,8 +530,9 @@ def _judge_move(move: MoveTo, tick: TickContext) -> Verdict:
 
 
 def _compute_move_duration(move: MoveTo, start: Vector3, tuning: DecisionTuning) -> float:
-    """Seconds: how long a move from `start` takes, from its distance, or the longer duration the behavior asks for
-    (ADR-0126). A bad duration is never an error: one that's too short or isn't finite counts as none.
+    """Seconds: how long a move from `start` takes (ADR-0126). It's the shortest duration allowed for the distance, or
+    the longer one the behavior asks for. One that's too short is clamped to the shortest, and one that isn't finite is
+    ignored.
     """
     offset = move.position - start
     distance = math.hypot(offset.x, offset.y, offset.z)

@@ -65,8 +65,8 @@ class MoveTo:
     position: Vector3
     """World frame, meters. Inside the flight box."""
     duration: float | None = None
-    """Seconds, for a slower move than the safety layer's own. A duration that's too short or isn't finite counts as
-    none (ADR-0126)."""
+    """Seconds, for a slower move than the safety layer's own. One that's too short is clamped to the shortest
+    allowed, and one that isn't finite is ignored (ADR-0126)."""
 
 
 @dataclass(frozen=True, slots=True)
