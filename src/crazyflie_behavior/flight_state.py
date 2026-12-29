@@ -355,8 +355,8 @@ def _get_final_descent(flight_state: FlightState) -> SentMovement | None:
 
 def _is_final_descent(command: MovementCommand) -> bool:
     match command:
-        case LevelSetpoint(vertical_speed=vertical_speed):
-            return vertical_speed < 0.0
+        case LevelSetpoint():
+            return command.vertical_speed < 0.0
         case HighLevelDescent():
             return True
         case VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove():

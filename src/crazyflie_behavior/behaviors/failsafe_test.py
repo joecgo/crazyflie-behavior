@@ -143,7 +143,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                     movement=Arm(),
                     log_messages=(LogMessage.info("Failsafe test: arming"),),
                 )
-            case _Arming(deadline=deadline):
+            case _Arming():
                 if status.value.is_armed:
                     message = LogMessage.info(f"Failsafe test: armed. Taking off to {tuning.take_off_height:.2f} m")
                     return Decision(
@@ -152,23 +152,23 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                         movement=TakeOff(tuning.take_off_height),
                         log_messages=(message,),
                     )
-                if now > deadline:
+                if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
-            case _TakingOff(deadline=deadline):
+            case _TakingOff():
                 if is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
                     return Decision(
                         BehaviorStatus.RUNNING,
                         _Hovering(deadline=now + tuning.hover_time_limit),
                         log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
                     )
-                if now > deadline:
+                if now > state.deadline:
                     return _fail(
                         state,
                         f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                         f"(at {height:.2f} m)",
                     )
-            case _Hovering(deadline=deadline):
-                if now > deadline:
+            case _Hovering():
+                if now > state.deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.
                     return _fail(
                         state, f"the failsafe didn't land the drone within {tuning.hover_time_limit:g} s of hovering"

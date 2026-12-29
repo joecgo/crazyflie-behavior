@@ -405,16 +405,16 @@ class TakeOffAndLanding:
         time = self.get_snapshot_for_commands().time
         self._set_flight_state(add_movement(self._state.flight_state, command, time, self._tuning))
         match command:
-            case LevelSetpoint(vertical_speed=vertical_speed):
-                self._commands.send_level_setpoint(vertical_speed)
-            case VelocitySetpoint(velocity=velocity, yaw_rate_rad_per_s=yaw_rate_rad_per_s):
-                self._commands.send_velocity_setpoint(velocity, yaw_rate_rad_per_s)
-            case HighLevelMove(position=position, duration=duration):
-                self._commands.go_to(position, duration)
-            case RelativeHighLevelMove(offset=offset, duration=duration):
-                self._commands.go_to_relative(offset, duration)
-            case HighLevelDescent(distance=distance, duration=duration):
-                self._commands.go_to_relative(Vector3(0.0, 0.0, -distance), duration, linear=True)
+            case LevelSetpoint():
+                self._commands.send_level_setpoint(command.vertical_speed)
+            case VelocitySetpoint():
+                self._commands.send_velocity_setpoint(command.velocity, command.yaw_rate_rad_per_s)
+            case HighLevelMove():
+                self._commands.go_to(command.position, command.duration)
+            case RelativeHighLevelMove():
+                self._commands.go_to_relative(command.offset, command.duration)
+            case HighLevelDescent():
+                self._commands.go_to_relative(Vector3(0.0, 0.0, -command.distance), command.duration, linear=True)
 
     def stop_motors(self) -> None:
         """Stop the motors, which ends the flight and any phase under way."""

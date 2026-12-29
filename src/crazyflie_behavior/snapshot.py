@@ -103,8 +103,8 @@ def _is_finite(value: TelemetryValue) -> bool:
             return math.isfinite(value)
         case Vector3():
             return value.is_finite()
-        case RangeReading(distance=distance):
-            return distance is None or math.isfinite(distance)
+        case RangeReading():
+            return value.distance is None or math.isfinite(value.distance)
         case DroneStatus():
             return True  # flags, never a number
 

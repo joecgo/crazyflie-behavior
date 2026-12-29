@@ -75,19 +75,20 @@ def _require_usable(
 ) -> BrokenRule | None:
     """`rule` is broken when nothing can be decided on this value: it's missing, stale or not finite (ADR-0110). `name`
     and `unit` are the value's, for the message."""
-    match get_unusable_reason(stamped, time, stale_after):
+    reason = get_unusable_reason(stamped, time, stale_after)
+    match reason:
         case None:
             return None
         case Missing():
             message = f"no {name} yet"
-        case Stale(age=age):
-            message = f"{name} is {age:.2f} s old (stale after {stale_after:g} s)"
+        case Stale():
+            message = f"{name} is {reason.age:.2f} s old (stale after {stale_after:g} s)"
         case NotFinite(value=RangeReading(distance=distance)):
             message = f"{name} distance isn't finite: {distance} {unit}"
         case NotFinite(value=Vector3(x=x, y=y, z=z)):
             message = f"{name} isn't finite: ({x:.2f}, {y:.2f}, {z:.2f}) {unit}"
-        case NotFinite(value=value):
-            message = f"{name} isn't finite: {value} {unit}"
+        case NotFinite():
+            message = f"{name} isn't finite: {reason.value} {unit}"
     return BrokenRule(rule, message)
 
 

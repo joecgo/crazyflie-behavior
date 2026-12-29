@@ -176,24 +176,24 @@ class SafetyLayer:
         match command:
             case Arm():
                 self._drone.arm()
-            case TakeOff(height=height):
-                self._drone.take_off(height)
+            case TakeOff():
+                self._drone.take_off(command.height)
             case Hover():
                 self._drone.hover()
             case Land():
                 self._drone.land()
-            case MoveTo(position=position, duration=duration):
-                if duration is None:
+            case MoveTo():
+                if command.duration is None:
                     # judge() gives every move it doesn't refuse a duration: a bug if it ever happens.
                     raise RuntimeError(f"{command} reached the send without a duration")
-                self._drone.move_to(position, duration)
+                self._drone.move_to(command.position, command.duration)
             case SetVelocity():
                 # judge() never approves it: a bug if it ever happens.
                 raise RuntimeError(f"{command} reached the send before the speed envelope")
             case Chirp():
                 self._drone.chirp()
-            case Tone(pitch=pitch):
-                self._drone.play_tone(pitch)
+            case Tone():
+                self._drone.play_tone(command.pitch)
             case Silence():
                 self._drone.silence()
             case ResetEstimate():

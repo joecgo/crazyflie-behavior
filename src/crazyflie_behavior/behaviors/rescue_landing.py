@@ -69,12 +69,12 @@ class RescueLanding(Behavior[_RescueLandingState]):
                     movement=Land(),
                     log_messages=(LogMessage.info("Rescue landing: landing"),),
                 )
-            case _Landing(requested_at=requested_at):
+            case _Landing():
                 if not status.value.is_flying:
                     message = LogMessage.info("Rescue landing: the drone reports it's no longer flying. Done.")
                     return Decision(BehaviorStatus.SUCCEEDED, state, log_messages=(message,))
                 time_limit = self.tuning.landing_time_limit
-                if now - requested_at > time_limit:
+                if now - state.requested_at > time_limit:
                     return _fail(
                         state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
                     )

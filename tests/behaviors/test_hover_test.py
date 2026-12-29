@@ -209,9 +209,9 @@ class ScriptedFlight:
             match command_request:
                 case Arm():
                     self._status = ARMED
-                case TakeOff(height=height):
+                case TakeOff():
                     self._status = FLYING
-                    self._height = height
+                    self._height = command_request.height
                 case Land():
                     self._height = 0.0
                     self._land_requested_at = time + TICK

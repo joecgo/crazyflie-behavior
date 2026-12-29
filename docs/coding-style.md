@@ -23,8 +23,7 @@ types are checked by **pyright** in strict mode. Both run in continuous integrat
 - **In a `match`, check the type and read the fields from the object:**
   `case Refused():`, then `verdict.broken_rules`, not
   `case Refused(broken_rules=broken_rules):`. Only take a field out in the
-  pattern to check what's inside it. For new code; older code changes when it's
-  next rewritten.
+  pattern to check what's inside it.
 
 ## Units
 

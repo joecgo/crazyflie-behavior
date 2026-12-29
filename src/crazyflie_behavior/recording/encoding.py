@@ -460,14 +460,14 @@ def _encode_phase(phase: TakeOffAndLandingPhase) -> Json:
     match phase:
         case None:
             return None
-        case InitialClimb(take_off_height=take_off_height):
-            return {"type": "initial_climb", "take_off_height": encode_float(take_off_height)}
-        case HighLevelClimb(ends_at=ends_at):
-            return {"type": "high_level_climb", "ends_at": encode_float(ends_at)}
-        case LandingApproach(ends_at=ends_at):
-            return {"type": "landing_approach", "ends_at": encode_float(ends_at)}
-        case FinalDescent(is_level=is_level):
-            return {"type": "final_descent", "is_level": is_level}
+        case InitialClimb():
+            return {"type": "initial_climb", "take_off_height": encode_float(phase.take_off_height)}
+        case HighLevelClimb():
+            return {"type": "high_level_climb", "ends_at": encode_float(phase.ends_at)}
+        case LandingApproach():
+            return {"type": "landing_approach", "ends_at": encode_float(phase.ends_at)}
+        case FinalDescent():
+            return {"type": "final_descent", "is_level": phase.is_level}
 
 
 def _decode_phase(value: object) -> TakeOffAndLandingPhase:
@@ -508,27 +508,31 @@ def _decode_sent_movement(value: object) -> SentMovement:
 def _encode_movement_command(command: MovementCommand) -> Json:
     """A movement command, with its type's name in `type`."""
     match command:
-        case LevelSetpoint(vertical_speed=vertical_speed):
-            return {"type": "level_setpoint", "vertical_speed": encode_float(vertical_speed)}
-        case VelocitySetpoint(velocity=velocity, yaw_rate_rad_per_s=yaw_rate_rad_per_s):
+        case LevelSetpoint():
+            return {"type": "level_setpoint", "vertical_speed": encode_float(command.vertical_speed)}
+        case VelocitySetpoint():
             return {
                 "type": "velocity_setpoint",
-                "velocity": encode_vector3(velocity),
-                "yaw_rate_rad_per_s": encode_float(yaw_rate_rad_per_s),
+                "velocity": encode_vector3(command.velocity),
+                "yaw_rate_rad_per_s": encode_float(command.yaw_rate_rad_per_s),
             }
-        case HighLevelMove(position=position, duration=duration):
-            return {"type": "high_level_move", "position": encode_vector3(position), "duration": encode_float(duration)}
-        case RelativeHighLevelMove(offset=offset, duration=duration):
+        case HighLevelMove():
+            return {
+                "type": "high_level_move",
+                "position": encode_vector3(command.position),
+                "duration": encode_float(command.duration),
+            }
+        case RelativeHighLevelMove():
             return {
                 "type": "relative_high_level_move",
-                "offset": encode_vector3(offset),
-                "duration": encode_float(duration),
+                "offset": encode_vector3(command.offset),
+                "duration": encode_float(command.duration),
             }
-        case HighLevelDescent(distance=distance, duration=duration):
+        case HighLevelDescent():
             return {
                 "type": "high_level_descent",
-                "distance": encode_float(distance),
-                "duration": encode_float(duration),
+                "distance": encode_float(command.distance),
+                "duration": encode_float(command.duration),
             }
 
 
@@ -560,24 +564,24 @@ def encode_request(command_request: CommandRequest) -> dict[str, Json]:
     match command_request:
         case Arm():
             return {"type": "arm"}
-        case TakeOff(height=height):
-            return {"type": "take_off", "height": encode_float(height)}
+        case TakeOff():
+            return {"type": "take_off", "height": encode_float(command_request.height)}
         case Hover():
             return {"type": "hover"}
         case Land():
             return {"type": "land"}
-        case SetVelocity(velocity=velocity):
-            return {"type": "set_velocity", "velocity": encode_vector3(velocity)}
-        case MoveTo(position=position, duration=duration):
+        case SetVelocity():
+            return {"type": "set_velocity", "velocity": encode_vector3(command_request.velocity)}
+        case MoveTo():
             return {
                 "type": "move_to",
-                "position": encode_vector3(position),
-                "duration": _encode_optional_float(duration),
+                "position": encode_vector3(command_request.position),
+                "duration": _encode_optional_float(command_request.duration),
             }
         case Chirp():
             return {"type": "chirp"}
-        case Tone(pitch=pitch):
-            return {"type": "tone", "pitch": encode_float(pitch)}
+        case Tone():
+            return {"type": "tone", "pitch": encode_float(command_request.pitch)}
         case Silence():
             return {"type": "silence"}
         case ResetEstimate():
