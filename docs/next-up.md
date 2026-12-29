@@ -9,18 +9,19 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-29 (Pacific)
-- **Last commit:** `115a372`. Uncommitted, until Joe says to commit: the decision loop's
-  build with its review fixes, and #216's two newest decisions (see "In progress").
+- **Last commit:** `b514e7e`, the decision loop's build, then #216's two newest decisions, all on
+  `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#218 is built** (2026-12-28), and checked against the code before it: behaviors are
+- **#218 is built** (`b514e7e`, 2026-12-28), and checked against the code before it: behaviors are
   pure decide functions, the decision loop lets one decide again after a refusal, and the
   tick logger writes a tick's messages. Recording format 8. 970 test functions, 32 fewer.
   Its project review found no bug, and its fixes are in (2026-12-29).
-- **#216's plan has two more decisions** (Joe, 2026-12-28): what both adapters answer the
-  same way goes in `drone/connection_helpers.py`, and the adapters check no command's numbers.
+- **#216's plan has two more decisions** (Joe, 2026-12-28 and 2026-12-29): what both
+  adapters answer the same way goes in `drone/connection_helpers.py`, and the adapters
+  check no command's numbers, a tone's pitch included.
 - **Pull requests #94 and #95 are closed**: the `MoveTo` build, then a rename,
   docstrings and #216's plan. Their findings are fixed, or wait for #216.
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
@@ -32,10 +33,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The decision loop's build isn't committed yet.** Seven of its project review's 8
+- **The decision loop's build waits for Joe's review.** Seven of its project review's 8
   findings are fixed. The other one, a warning about a move that was never sent, waits
-  for #216. The commit message is drafted in `drafts/218/commit-message.md` (not in the
-  repository).
+  for #216.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -43,9 +43,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Commit the decision loop's build, push it, and open its review pull request
-   (`/review-packet`), each once Joe says so. No second project review: the fixes are
-   wording and one test. Sonnet, medium.
+1. The review pull request of everything after `f1ba797`, with its packet
+   (`/review-packet`): the decision loop's build, and #216's two newest decisions.
+   Sonnet, medium.
 2. The next field-test session (`/field-session`), the first on the new safety
    rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
    high come first (#212). Then the velocity cap's first flight: look at the
@@ -97,4 +97,4 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 `f1ba797`, 2026-12-28 (pull request #95): the last row of `REVIEW.md`'s review log.
 The next code review covers everything after it.
 
-Review queue: 14 decisions, 8 findings and 2 explain-backs waiting (`docs/review-queue.md`).
+Review queue: 15 decisions, 8 findings and 2 explain-backs waiting (`docs/review-queue.md`).
