@@ -354,7 +354,7 @@ def test_the_decoder_refuses_a_command_request_that_isnt_one(value: object, mess
 
 def test_the_decoder_refuses_a_clamped_verdict_that_holds_no_move() -> None:
     tick = encode_tick(full_tick())
-    clamped = {"type": "clamped", "as_sent": {"type": "hover"}}
+    clamped = {"type": "clamped", "move": {"type": "hover"}}
     not_a_move = {**tick, "attempts": [[{"request": {"type": "hover"}, "verdict": clamped}]]}
 
     with pytest.raises(ValueError, match="Not a clamped move"):

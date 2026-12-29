@@ -20,6 +20,11 @@ types are checked by **pyright** in strict mode. Both run in continuous integrat
     as one frozen object and replaces it ("Patterns to avoid", below).
 - **Modern syntax** (Python 3.12): `list[str]`, `int | None`, not `List[str]`
   or `Optional[int]`.
+- **In a `match`, check the type and read the fields from the object:**
+  `case Refused():`, then `verdict.broken_rules`, not
+  `case Refused(broken_rules=broken_rules):`. Only take a field out in the
+  pattern to check what's inside it. For new code; older code changes when it's
+  next rewritten.
 
 ## Units
 

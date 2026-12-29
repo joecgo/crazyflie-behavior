@@ -173,7 +173,7 @@ class Approved:
 class Clamped:
     """The move is approved, with the duration the safety layer gives it."""
 
-    as_sent: MoveTo
+    move: MoveTo
     """The move with that duration."""
 
 

@@ -202,13 +202,15 @@ class SafetyLayer:
 
 def _get_command(judged_request: JudgedRequest) -> CommandRequest:
     """The command an approved or clamped request is sent as. Raises for a refused one."""
-    match judged_request.verdict:
-        case Refused(broken_rules=broken_rules):
+    verdict = judged_request.verdict
+    match verdict:
+        case Refused():
             raise RuntimeError(
-                f"{judged_request.request} was refused but reached the send: {format_broken_rules(broken_rules)}"
+                f"{judged_request.request} was refused but reached the send: "
+                f"{format_broken_rules(verdict.broken_rules)}"
             )
-        case Clamped(as_sent=as_sent):
-            return as_sent
+        case Clamped():
+            return verdict.move
         case Approved():
             return judged_request.request
 

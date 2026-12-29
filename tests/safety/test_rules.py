@@ -451,8 +451,8 @@ def test_a_move_gets_the_safety_layers_own_duration_unless_it_asks_for_a_longer_
     verdict = judge(MoveTo(target, asked), tick_context(snapshot(FLYING)))
 
     assert isinstance(verdict, Clamped)
-    assert verdict.as_sent.position == target
-    assert verdict.as_sent.duration == pytest.approx(sent)
+    assert verdict.move.position == target
+    assert verdict.move.duration == pytest.approx(sent)
 
 
 # --- Judging buzzer requests (ADR-0053) ------------------------------------------------

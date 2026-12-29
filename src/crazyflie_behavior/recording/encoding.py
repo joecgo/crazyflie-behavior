@@ -50,7 +50,7 @@ from crazyflie_behavior.safety.safety_layer import FlightEndReason
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 8
+FORMAT_VERSION = 9
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -631,12 +631,12 @@ def _encode_verdict(verdict: RecordedVerdict) -> Json:
     match verdict:
         case Approved():
             return {"type": "approved"}
-        case Clamped(as_sent=as_sent):
-            return {"type": "clamped", "as_sent": encode_request(as_sent)}
-        case RecordedRefused(broken_rules=broken_rules):
+        case Clamped():
+            return {"type": "clamped", "move": encode_request(verdict.move)}
+        case RecordedRefused():
             return {
                 "type": "refused",
-                "broken_rules": [_encode_broken_rule(broken_rule) for broken_rule in broken_rules],
+                "broken_rules": [_encode_broken_rule(broken_rule) for broken_rule in verdict.broken_rules],
             }
 
 
@@ -646,10 +646,10 @@ def _decode_verdict(value: object) -> RecordedVerdict:
             _get_fields(value, "type")
             return Approved()
         case "clamped":
-            as_sent = decode_request(_get_fields(value, "type", "as_sent")["as_sent"])
-            if not isinstance(as_sent, MoveTo):
+            move = decode_request(_get_fields(value, "type", "move")["move"])
+            if not isinstance(move, MoveTo):
                 raise ValueError(f"Not a clamped move: {value!r}")
-            return Clamped(as_sent)
+            return Clamped(move)
         case "refused":
             broken_rules = _decode_list(_get_fields(value, "type", "broken_rules")["broken_rules"])
             return RecordedRefused(tuple(_decode_broken_rule(broken_rule) for broken_rule in broken_rules))
