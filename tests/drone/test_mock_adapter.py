@@ -1174,7 +1174,7 @@ def test_a_flow_cut_in_flight_fails_the_pre_check_so_the_failsafe_lands() -> Non
     tick(drone, clock)
 
     assert not safety_layer.pre_check(tick_context_with_defaults(drone))
-    safety_layer.send()
+    safety_layer.send(())
     assert drone.command_log[-1] == "land"
 
 

@@ -1,8 +1,8 @@
 """Command requests and verdicts: how behaviors ask the safety layer to command the drone.
 
-A behavior makes a command request; the safety layer answers it at once with
-a verdict (ADR-0025) and is the only code that sends commands (ADR-0008).
-Behaviors import this module, never the safety layer itself.
+A behavior makes command requests; the safety rules answer each with a verdict
+in the same tick (ADR-0128), and the safety layer is the only code that sends
+commands (ADR-0008). Behaviors import this module, never the safety layer itself.
 
 The safety layer approves only arm, take off, hover and land (ADR-0030), a
 move inside the flight box (ADR-0123), the buzzer requests: chirp, tone and
@@ -144,6 +144,7 @@ class SafetyRule(Enum):
 
     # Refusals that come from no rule list.
     FLIGHT_OVER = "flight_over"
+    """TODO: nothing refuses with it until behaviors run the landing after a flight end (backlog #216)."""
     STEERING_MODE_UNAVAILABLE = "steering_mode_unavailable"
     """TODO: goes out of use once steering mode has a speed envelope (backlog #211)."""
 
@@ -165,7 +166,7 @@ def format_broken_rules(broken_rules: tuple[BrokenRule, ...]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Approved:
-    """The request is sent as it was asked, unless a later one in the same tick replaces it (ADR-0025)."""
+    """The request may be sent as it was asked."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,3 +195,44 @@ type Verdict = Approved | Clamped | Refused
 Approved or clamped means the safety layer accepted the request, not that the drone did it: what happens shows up in
 later snapshots (ADR-0025).
 """
+
+
+@dataclass(frozen=True, slots=True)
+class JudgedRequest:
+    """A command request with its verdict (glossary: Judged request)."""
+
+    request: CommandRequest
+    verdict: Verdict
+
+
+@dataclass(frozen=True, slots=True)
+class Refusal:
+    """A command request the safety layer refused (glossary: Refusal). It lasts one tick."""
+
+    request: CommandRequest
+    """The whole request: a refused move to one point says nothing about another."""
+    broken_rules: tuple[BrokenRule, ...]
+    """Every rule the request breaks. They tell a behavior whether asking for something else can help."""
+
+
+def format_refusals(refusals: tuple[Refusal, ...]) -> str:
+    """Every refused request with its broken rules' messages, for a log line."""
+    return "; ".join(
+        f"{refusal.request} was refused: {format_broken_rules(refusal.broken_rules)}" for refusal in refusals
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Attempt:
+    """One pass of a behavior deciding and the safety rules judging (glossary: Attempt)."""
+
+    judged_requests: tuple[JudgedRequest, ...]
+    """In the order they'd be sent: movement, buzzer, estimate reset."""
+
+    @property
+    def refusals(self) -> tuple[Refusal, ...]:
+        return tuple(
+            Refusal(judged.request, judged.verdict.broken_rules)
+            for judged in self.judged_requests
+            if isinstance(judged.verdict, Refused)
+        )

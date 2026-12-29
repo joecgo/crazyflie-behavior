@@ -20,12 +20,22 @@ from crazyflie_behavior.tuning import make_overridable_field
         (["hover_test.height=0.8"], "hover_test has no tuning value named height"),
         (["hover_test.height_tolerance=0.1"], "hover_test.height_tolerance has no override range"),
         (["hover_test.take_off_height=high"], "hover_test.take_off_height must be a number: high"),
+        (["tick.attempt_limit=2.5"], "tick.attempt_limit must be a whole number: 2.5"),
         (
             ["hover_test.take_off_height=0.8", "hover_test.take_off_height=0.6"],
             "hover_test.take_off_height is set twice",
         ),
     ],
-    ids=["no value", "no group", "unknown group", "unknown value", "no override range", "not a number", "set twice"],
+    ids=[
+        "no value",
+        "no group",
+        "unknown group",
+        "unknown value",
+        "no override range",
+        "not a number",
+        "not a whole number",
+        "set twice",
+    ],
 )
 def test_a_set_argument_is_refused_with_its_message(arguments: list[str], message: str) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):

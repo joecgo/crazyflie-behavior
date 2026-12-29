@@ -60,9 +60,9 @@ def hover_log(
     lines = [
         log_line("programs.hover", "The hover program starts"),
         diagnostic(60_000, 30_000, 30_000, 60_000),  # the climb: outside the hover
-        log_line("behaviors.hover_test", "Hover test: at 0.50 m. Hovering for 5 s"),
+        log_line("loop.tick_logger", "Hover test: at 0.50 m. Hovering for 5 s"),
         *hover_diagnostics,
-        *([] if is_cut_short else [log_line("behaviors.hover_test", "Hover test: hovered 5 s. Landing.")]),
+        *([] if is_cut_short else [log_line("loop.tick_logger", "Hover test: hovered 5 s. Landing.")]),
         diagnostic(20_000, 20_000, 20_000, 20_000),  # the landing: outside the hover
     ]
     if landing:

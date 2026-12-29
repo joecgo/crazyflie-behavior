@@ -84,7 +84,7 @@ def fail_the_pre_check_and_send(adapter: CrazyflieAdapter, clock: SimClock) -> S
     adapter.update_take_off_and_landing(tick.snapshot)
     is_in_initial_climb = adapter._take_off_and_landing.is_in_initial_climb
     assert is_in_initial_climb, "the update ended the initial climb before the failsafe could"
-    safety_layer.send()
+    safety_layer.send(())
     return safety_layer
 
 

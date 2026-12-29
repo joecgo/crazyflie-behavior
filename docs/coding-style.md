@@ -365,7 +365,7 @@ it was found.
   that uses the list only loops over it. Keep `if` or `match` where a list
   wouldn't pull the two apart: the order of the checks matters, a check
   needs the answer of the one before, what a check means depends on the
-  state (a behavior's `tick`), or there are only one or two checks. Found
+  state (a behavior's `decide`), or there are only one or two checks. Found
   in the safety pre-check and `judge`
   ([ADR-0124](decisions/0124-the-safety-layers-rules-become-rule-lists-and-one-shared-check-finds-a-missing-stale-or-non-finite-value.md),
   Joe, 2026-12-19).

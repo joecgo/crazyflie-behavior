@@ -63,8 +63,39 @@ def test_dataclasses_are_frozen_with_slots() -> None:
     assert offenders == []
 
 
+def get_base_names(class_definition: ast.ClassDef) -> set[str]:
+    """The names of a class's bases, without their type arguments: `Behavior` for `Behavior[_State]`."""
+    bases = [base.value if isinstance(base, ast.Subscript) else base for base in class_definition.bases]
+    return {base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "") for base in bases}
+
+
+def find_behavior_classes() -> set[str]:
+    """Every class derived from `Behavior`, also through another behavior, as "path::ClassName"."""
+    base_names = {
+        f"{path.relative_to(REPO_ROOT).as_posix()}::{node.name}": get_base_names(node)
+        for path in PACKAGE_ROOT.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ClassDef)
+    }
+    found: set[str] = set()
+    names = {"Behavior"}
+    while new := {name for name, bases in base_names.items() if bases & names} - found:
+        found |= new
+        names |= {name.split("::")[1] for name in new}
+    return found
+
+
+def test_every_behavior_is_a_dataclass() -> None:
+    """ADR-0128: with the rule above, no behavior can change its own fields. A list in one could still grow, which
+    `BehaviorRunner` notices only once it changes a decision."""
+    behaviors = find_behavior_classes()
+
+    assert "src/crazyflie_behavior/behaviors/hover_test.py::HoverTest" in behaviors  # the scan finds real ones
+    assert behaviors - set(all_dataclasses()) == set()
+
+
 def test_the_dataclass_scanner_sees_real_dataclasses() -> None:
-    """Guards the rule above: if the scanner found nothing, it would pass for the wrong reason."""
+    """If the scanner found nothing, the rule that every dataclass is frozen would pass for the wrong reason."""
     found = all_dataclasses()
 
     assert found["src/crazyflie_behavior/geometry.py::Vector3"] == REQUIRED_OPTIONS

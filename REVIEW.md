@@ -40,7 +40,7 @@ ARCHITECTURE.md open.
   `safety/`, `behaviors/` or `loop/` from `drone/`; `tools/` from `src/`?
   Does a rule the phase adds have a fitness function?
 - **Boundaries.** Did a signature at a boundary change (`DroneInterface`,
-  `Snapshot`, the request types, `Verdict`, `Behavior.tick`, `TickStep.run`,
+  `Snapshot`, the request types, `Verdict`, `Behavior.decide`, `TickStep.run`,
   `Clock`)? Was that the phase's stated job? Does a cflib object, a raw
   `dict` or an untyped value now cross one?
 - **The tick.** Is its order unchanged, with the safety pre-check before

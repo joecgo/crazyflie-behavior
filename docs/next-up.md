@@ -8,16 +8,19 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-28 (Pacific)
-- **Last commit:** `9fe714d`, before this wrap-up's own. Uncommitted on purpose:
-  `ARCHITECTURE.md`, `CLAUDE.md` and `docs/glossary.md` (see "In progress").
+- **Date:** 2026-12-29 (Pacific)
+- **Last commit:** `115a372`. Uncommitted, until Joe says to commit: the decision loop's
+  build with its review fixes, and #216's two newest decisions (see "In progress").
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#218's design is settled** (Joe, 2026-12-28): the decision loop is one pure
-  function, `send(judged_requests)` replaces the command slots, and the recorder gets
-  every attempt. Its test list is approved: 13 new tests, 45 old ones to remove.
+- **#218 is built** (2026-12-28), and checked against the code before it: behaviors are
+  pure decide functions, the decision loop lets one decide again after a refusal, and the
+  tick logger writes a tick's messages. Recording format 8. 970 test functions, 32 fewer.
+  Its project review found no bug, and its fixes are in (2026-12-29).
+- **#216's plan has two more decisions** (Joe, 2026-12-28): what both adapters answer the
+  same way goes in `drone/connection_helpers.py`, and the adapters check no command's numbers.
 - **Pull requests #94 and #95 are closed**: the `MoveTo` build, then a rename,
   docstrings and #216's plan. Their findings are fixed, or wait for #216.
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
@@ -29,10 +32,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **#218: no code yet.** Its plan and approved tests are in
-  `docs/decision-backlog/218.md`. The approved text in `ARCHITECTURE.md`,
-  `CLAUDE.md` and the glossary's *Decision loop* row stays uncommitted until the
-  build, because the code doesn't work that way yet. Don't commit or undo it.
+- **The decision loop's build isn't committed yet.** Seven of its project review's 8
+  findings are fixed. The other one, a warning about a move that was never sent, waits
+  for #216. The commit message is drafted in `drafts/218/commit-message.md` (not in the
+  repository).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -40,19 +43,16 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. #218: behaviors as pure decide functions, and the tick logger. Joe started it
-   before the flights. First show him the eight glossary rows at the end of
-   `docs/decision-backlog/218.md`, then build it in small steps, with code or a small
-   example for each question. In its own pull request, then `/project-review` in a
-   fresh session. Opus, Extra.
+1. Commit the decision loop's build, push it, and open its review pull request
+   (`/review-packet`), each once Joe says so. No second project review: the fixes are
+   wording and one test. Sonnet, medium.
 2. The next field-test session (`/field-session`), the first on the new safety
    rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
    high come first (#212). Then the velocity cap's first flight: look at the
    speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
-   still be there (#217 waits). Before #218 is reviewed, fly a commit without its
-   code. Opus, high for `/debrief`.
-3. #216: build `docs/decision-backlog/216.md`. Where the code shared by both
-   adapters goes is still Joe's to choose. Then `/project-review`, and Hover,
+   still be there (#217 waits). Until Joe has reviewed the decision loop's
+   build, fly a commit without it. Opus, high for `/debrief`.
+3. #216: build `docs/decision-backlog/216.md`. Then `/project-review`, and Hover,
    Failsafe low and Failsafe high flown. Before Fetch's first flight (Joe,
    2026-12-20). Opus, Extra.
 
@@ -71,8 +71,8 @@ request #90's review summary, part of it fixed in `c9d0054`.
     2026-12-27). Opus, high.
 6. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
     flown, and #221 is settled with its changes in: the overview, chapters 1 to
-    3 and the Flight Viewer, on a newer commit. Not earlier: #218 and #216
-    change the tick, the safety layer and the adapter's parts, and #217 changes
+    3 and the Flight Viewer, on a newer commit. Not earlier: #216
+    changes the tick, the safety layer and the adapter's parts, and #217 changes
     the climb and the landing that chapter 1 shows. Opus, high.
 7. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
@@ -97,4 +97,4 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 `f1ba797`, 2026-12-28 (pull request #95): the last row of `REVIEW.md`'s review log.
 The next code review covers everything after it.
 
-Review queue: 5 decisions, 0 findings waiting (`docs/review-queue.md`).
+Review queue: 14 decisions, 8 findings and 2 explain-backs waiting (`docs/review-queue.md`).

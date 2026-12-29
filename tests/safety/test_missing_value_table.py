@@ -10,18 +10,13 @@ from dataclasses import fields, replace
 from typing import Literal, NamedTuple, cast
 
 import pytest
-from tests.default_tuning import (
-    SAFETY_TUNING,
-    MockAdapterWithDefaults,
-)
+from tests.default_tuning import SAFETY_TUNING
 from tests.safety.safety_test_helpers import tick_context
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import Refused, TakeOff
-from crazyflie_behavior.safety.rules import get_safety_pre_check_failures
-from crazyflie_behavior.safety.safety_layer import SafetyLayer
+from crazyflie_behavior.safety.rules import get_safety_pre_check_failures, judge
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
-from crazyflie_behavior.timing.clock import SimClock
 
 NOW = 10.0
 """The tick's time in every snapshot here."""
@@ -179,12 +174,14 @@ def test_every_snapshot_value_is_in_the_missing_value_table() -> None:
 def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: Row) -> None:
     on_the_floor = with_one_value_changed(good_snapshot(is_flying=False, battery_voltage=row.battery_voltage), row)
     in_flight = with_one_value_changed(good_snapshot(is_flying=True, battery_voltage=row.battery_voltage), row)
-    safety_layer = SafetyLayer(MockAdapterWithDefaults(SimClock()))
-    safety_layer.pre_check(tick_context(on_the_floor))
-    take_off = safety_layer.request(TakeOff(1.0))
+    does_pre_check_pass = not get_safety_pre_check_failures(tick_context(on_the_floor))
+    # After a failed pre-check no behavior runs, so a take-off that `judge` alone would approve can't happen either.
+    is_take_off_possible = does_pre_check_pass and not isinstance(
+        judge(TakeOff(1.0), tick_context(on_the_floor)), Refused
+    )
 
     assert (
-        "fails" if get_safety_pre_check_failures(tick_context(on_the_floor)) else "passes",
+        "passes" if does_pre_check_pass else "fails",
         "fails" if get_safety_pre_check_failures(tick_context(in_flight)) else "passes",
-        "refused" if isinstance(take_off, Refused) else "approved",
+        "approved" if is_take_off_possible else "refused",
     ) == (row.pre_check_on_the_floor, row.pre_check_in_flight, row.take_off)

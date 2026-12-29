@@ -8,6 +8,7 @@ import typing
 from pathlib import Path
 
 import pytest
+from tests.type_alias_helpers import classes_in
 
 from crazyflie_behavior.flight_state import (
     FinalDescent,
@@ -30,14 +31,15 @@ from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     Json,
     LastLine,
+    RecordedAttempt,
     RecordedBrokenRule,
     RecordedError,
+    RecordedJudgedRequest,
     RecordedRefused,
     RecordedTick,
     RecordedVerdict,
     Recording,
     RecordingHeader,
-    RequestAndVerdict,
     TuningGroupRecord,
     decode_float,
     decode_header,
@@ -57,11 +59,13 @@ from crazyflie_behavior.recording.recorder import Recorder
 from crazyflie_behavior.safety.requests import (
     Approved,
     Arm,
+    Attempt,
     BrokenRule,
     Chirp,
     Clamped,
     CommandRequest,
     Hover,
+    JudgedRequest,
     Land,
     MoveTo,
     Refused,
@@ -73,7 +77,7 @@ from crazyflie_behavior.safety.requests import (
     Tone,
     Verdict,
 )
-from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest, SafetyEvents
+from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyEvents
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
@@ -154,16 +158,17 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
         tick_number=7,
         snapshot=full_snapshot(),
         flight_state=full_flight_state(),
-        requests=(
-            RequestAndVerdict(Hover(), Approved()),
-            RequestAndVerdict(
-                SetVelocity(Vector3(0.5, 0.0, 0.0)),
-                RecordedRefused((RecordedBrokenRule("steering_mode_unavailable", "no speed envelope yet"),)),
+        attempts=(
+            (
+                RecordedJudgedRequest(
+                    SetVelocity(Vector3(0.5, 0.0, 0.0)),
+                    RecordedRefused((RecordedBrokenRule("steering_mode_unavailable", "no speed envelope yet"),)),
+                ),
+                RecordedJudgedRequest(Chirp(), Approved()),
             ),
-            RequestAndVerdict(MoveTo(Vector3(1.5, 0.5, 0.4)), Clamped(MoveTo(Vector3(1.5, 0.5, 0.4), 2.5))),
+            (RecordedJudgedRequest(MoveTo(Vector3(1.5, 0.5, 0.4)), Clamped(MoveTo(Vector3(1.5, 0.5, 0.4), 2.5))),),
         ),
         pre_check_failures=(RecordedBrokenRule("low_battery", "battery at 3.10 V (land below 3.20 V)"),),
-        replaced_requests=(ReplacedRequest("movement", Hover(), Land()),),
         take_off_and_landing_events=(
             TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW, down_distance=0.42),
             TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=0.42),
@@ -172,20 +177,6 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
         lateness=0.0005,
         work_time=0.0021,
     )
-
-
-def classes_in(alias: object) -> set[type]:
-    """Every class in a type alias's union, through the aliases inside it."""
-    if isinstance(alias, typing.TypeAliasType):
-        return classes_in(alias.__value__)
-    arguments = typing.get_args(alias)
-    if not arguments:
-        assert isinstance(alias, type)
-        return {alias}
-    classes: set[type] = set()
-    for argument in arguments:
-        classes |= classes_in(argument)
-    return classes
 
 
 def keys_that_arent_field_names(record: object, encoded: object, where: str) -> list[str]:
@@ -281,8 +272,8 @@ def test_each_command_request_comes_back_the_same(command_request: CommandReques
 def test_a_broken_rule_whose_name_this_code_doesnt_know_reads_back() -> None:
     """So a recording made after a new rule was added needs no new format version (ADR-0131)."""
     new_rule = RecordedBrokenRule("a_rule_added_later", "too close to the ceiling")
-    refused = RequestAndVerdict(Hover(), RecordedRefused((new_rule,)))
-    tick = dataclasses.replace(full_tick(), requests=(refused,), pre_check_failures=(new_rule,))
+    refused = RecordedJudgedRequest(Hover(), RecordedRefused((new_rule,)))
+    tick = dataclasses.replace(full_tick(), attempts=((refused,),), pre_check_failures=(new_rule,))
 
     assert decode_tick(through_json(encode_tick(tick))) == tick
 
@@ -364,7 +355,7 @@ def test_the_decoder_refuses_a_command_request_that_isnt_one(value: object, mess
 def test_the_decoder_refuses_a_clamped_verdict_that_holds_no_move() -> None:
     tick = encode_tick(full_tick())
     clamped = {"type": "clamped", "as_sent": {"type": "hover"}}
-    not_a_move = {**tick, "requests": [{"request": {"type": "hover"}, "verdict": clamped}]}
+    not_a_move = {**tick, "attempts": [[{"request": {"type": "hover"}, "verdict": clamped}]]}
 
     with pytest.raises(ValueError, match="Not a clamped move"):
         decode_tick(not_a_move)
@@ -533,9 +524,8 @@ GOLDEN_TICKS = (
         tick_number=0,
         snapshot=None,
         flight_state=None,
-        requests=(),
+        attempts=(),
         pre_check_failures=(),
-        replaced_requests=(),
         take_off_and_landing_events=(),
         flight_end_reason=None,
         lateness=0.0,
@@ -545,35 +535,42 @@ GOLDEN_TICKS = (
         tick_number=1,
         snapshot=GOLDEN_SNAPSHOT,
         flight_state=GOLDEN_FLIGHT_STATE,
-        requests=(
-            RequestAndVerdict(Arm(), Approved()),
-            RequestAndVerdict(TakeOff(0.5), Approved()),
-            RequestAndVerdict(Hover(), Approved()),
-            RequestAndVerdict(
-                SetVelocity(Vector3(0.25, 0.0, -0.125)), refused("steering_mode_unavailable", "no speed envelope yet")
+        attempts=(
+            (
+                RecordedJudgedRequest(
+                    SetVelocity(Vector3(0.25, 0.0, -0.125)),
+                    refused("steering_mode_unavailable", "no speed envelope yet"),
+                ),
+                RecordedJudgedRequest(Chirp(), Approved()),
             ),
-            RequestAndVerdict(MoveTo(Vector3(1.0, 0.5, 0.5)), Clamped(MoveTo(Vector3(1.0, 0.5, 0.5), 2.5))),
-            RequestAndVerdict(MoveTo(Vector3(1.0, 0.5, 0.5), math.nan), Clamped(MoveTo(Vector3(1.0, 0.5, 0.5), 2.5))),
-            RequestAndVerdict(
-                MoveTo(Vector3(1.0, -0.5, 0.5), 4.0),
-                RecordedRefused(
-                    (
-                        RecordedBrokenRule("taking_off", "the drone is taking off"),
-                        RecordedBrokenRule("outside_flight_box", "the target is outside the flight box"),
-                    )
+            (
+                RecordedJudgedRequest(
+                    MoveTo(Vector3(1.0, -0.5, 0.5), 4.0),
+                    RecordedRefused(
+                        (
+                            RecordedBrokenRule("taking_off", "the drone is taking off"),
+                            RecordedBrokenRule("outside_flight_box", "the target is outside the flight box"),
+                        )
+                    ),
+                ),
+                RecordedJudgedRequest(Tone(523.25), Approved()),
+            ),
+            (
+                RecordedJudgedRequest(Arm(), Approved()),
+                RecordedJudgedRequest(Silence(), Approved()),
+                RecordedJudgedRequest(ResetEstimate(), refused("already_flying", "may be flying: tilted 35°")),
+            ),
+            (RecordedJudgedRequest(TakeOff(0.5), Approved()),),
+            (RecordedJudgedRequest(Hover(), Approved()),),
+            (RecordedJudgedRequest(MoveTo(Vector3(1.0, 0.5, 0.5)), Clamped(MoveTo(Vector3(1.0, 0.5, 0.5), 2.5))),),
+            (
+                RecordedJudgedRequest(
+                    MoveTo(Vector3(1.0, 0.5, 0.5), math.nan), Clamped(MoveTo(Vector3(1.0, 0.5, 0.5), 2.5))
                 ),
             ),
-            RequestAndVerdict(Land(), Approved()),
-            RequestAndVerdict(Chirp(), Approved()),
-            RequestAndVerdict(Tone(523.25), Approved()),
-            RequestAndVerdict(Silence(), Approved()),
-            RequestAndVerdict(ResetEstimate(), refused("already_flying", "may be flying: tilted 35°")),
+            (RecordedJudgedRequest(Land(), Approved()),),
         ),
         pre_check_failures=(),
-        replaced_requests=(
-            ReplacedRequest("movement", Hover(), MoveTo(Vector3(1.0, 0.5, 0.5), 2.5)),
-            ReplacedRequest("buzzer", Chirp(), Tone(523.25)),
-        ),
         take_off_and_landing_events=(
             TakeOffAndLandingEvent(TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED),
             TakeOffAndLandingEvent(
@@ -599,12 +596,11 @@ GOLDEN_TICKS = (
         tick_number=2,
         snapshot=GOLDEN_SNAPSHOT_MISSING_OR_NON_FINITE,
         flight_state=golden_flight_state_after(LevelSetpoint(-0.25), FinalDescent(is_level=True)),
-        requests=(),
+        attempts=(),
         pre_check_failures=(
             RecordedBrokenRule("unusable_drone_status", "no drone status yet"),
             RecordedBrokenRule("unusable_position_estimate", "the position estimate isn't finite"),
         ),
-        replaced_requests=(ReplacedRequest("movement", Hover(), Land()),),
         take_off_and_landing_events=(
             TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL, down_distance=0.3125),
             TakeOffAndLandingEvent(TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_HIGH_LEVEL, duration=4.75),
@@ -627,7 +623,6 @@ GOLDEN_TICKS = (
         (),
         (),
         (),
-        (),
         FlightEndReason.STOP_REQUEST,
         lateness=0.0,
         work_time=0.0022,
@@ -638,7 +633,6 @@ GOLDEN_TICKS = (
         golden_flight_state_after(
             RelativeHighLevelMove(Vector3(0.0, 0.0, -0.5), duration=1.5), LandingApproach(ends_at=32.5)
         ),
-        (),
         (),
         (),
         (),
@@ -653,15 +647,14 @@ GOLDEN_TICKS = (
         (),
         (),
         (),
-        (),
         None,
         lateness=0.0,
         work_time=0.0023,
     ),
-    RecordedTick(6, GOLDEN_SNAPSHOT, FlightState(), (), (), (), (), None, lateness=0.0, work_time=0.0021),
+    RecordedTick(6, GOLDEN_SNAPSHOT, FlightState(), ((),), (), (), None, lateness=0.0, work_time=0.0021),
 )
 """Every kind of tick line. Not a real run: a run records one flight end reason, and this holds each one. A phase may
-stand beside a movement command it never sends."""
+stand beside a movement command it never sends, and an attempt may follow one with nothing refused."""
 
 GOLDEN_LAST_LINE = LastLine(RecordedError("ConnectionError", "the link is lost"))
 
@@ -722,7 +715,12 @@ def test_todays_code_writes_the_golden_files_data_byte_for_byte() -> None:
     assert golden_lines() == golden_text().split("\n")
 
 
-def as_the_safety_layer_gives_it(verdict: RecordedVerdict) -> Verdict:
+def as_the_decision_loop_gives_it(recorded: RecordedAttempt) -> Attempt:
+    """The attempt a recorded one came from."""
+    return Attempt(tuple(JudgedRequest(judged.request, as_judged(judged.verdict)) for judged in recorded))
+
+
+def as_judged(verdict: RecordedVerdict) -> Verdict:
     """The verdict a recorded one came from."""
     if isinstance(verdict, RecordedRefused):
         return Refused(as_broken_rules(verdict.broken_rules))
@@ -739,12 +737,14 @@ def test_the_recorder_writes_the_golden_files_lines_byte_for_byte(tmp_path: Path
     recorder = Recorder(GOLDEN_HEADER.adapter, GOLDEN_HEADER.arguments)
     recorder.start(path, GOLDEN_HEADER.program, GOLDEN_HEADER.code_version, GOLDEN_HEADER.tuning)
     for tick in GOLDEN_TICKS[:3]:
-        for answered in tick.requests:
-            recorder.record_request(answered.request, as_the_safety_layer_gives_it(answered.verdict))
         if tick.snapshot is not None and tick.flight_state is not None:
-            events = SafetyEvents(as_broken_rules(tick.pre_check_failures), tick.replaced_requests)
             recorder.record_tick(
-                tick.snapshot, tick.flight_state, events, tick.take_off_and_landing_events, tick.flight_end_reason
+                tick.snapshot,
+                tick.flight_state,
+                tuple(as_the_decision_loop_gives_it(attempt) for attempt in tick.attempts),
+                SafetyEvents(as_broken_rules(tick.pre_check_failures)),
+                tick.take_off_and_landing_events,
+                tick.flight_end_reason,
             )
         recorder.write_tick(tick.lateness, tick.work_time)
     recorder.finish(ConnectionError("the link is lost"))
@@ -764,11 +764,11 @@ def test_the_golden_files_data_has_one_of_every_kind_a_recording_can_hold() -> N
         if reading is not None
     }
 
-    answered_requests = [answered for tick in GOLDEN_TICKS for answered in tick.requests]
+    judged_requests = [judged for tick in GOLDEN_TICKS for attempt in tick.attempts for judged in attempt]
     flight_states = [tick.flight_state for tick in GOLDEN_TICKS if tick.flight_state is not None]
 
-    assert {type(answered.request) for answered in answered_requests} == classes_in(CommandRequest)
-    assert {type(answered.verdict) for answered in answered_requests} == classes_in(RecordedVerdict)
+    assert {type(judged.request) for judged in judged_requests} == classes_in(CommandRequest)
+    assert {type(judged.verdict) for judged in judged_requests} == classes_in(RecordedVerdict)
     assert {type(flight_state.phase) for flight_state in flight_states} == classes_in(TakeOffAndLandingPhase)
     assert {
         type(flight_state.latest_movement.command)

@@ -188,7 +188,7 @@ class DroneStatus:
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
-    """Everything a behavior knows about the drone for one tick.
+    """What the drone reported, for one tick.
 
     Telemetry fields are None until their first value arrives.
     """

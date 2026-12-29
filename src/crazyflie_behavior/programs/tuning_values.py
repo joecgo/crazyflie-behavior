@@ -34,8 +34,8 @@ class SharedFlightTuning:
 
     @property
     def decision(self) -> DecisionTuning:
-        """The groups the safety rules decide with, for the tick step. The adapter gets the same `reading_limits` and
-        `take_off_and_landing`."""
+        """The groups the behavior and the safety rules decide with, for the tick step. The adapter gets the same
+        `reading_limits` and `take_off_and_landing`."""
         return DecisionTuning(
             safety=self.safety, reading_limits=self.reading_limits, take_off_and_landing=self.take_off_and_landing
         )
@@ -102,7 +102,8 @@ def build_flight_tuning(
     """Returns a new FlightTuning: `shared` and `own` with each `--set GROUP.NAME=VALUE` applied (ADR-0116).
 
     Raises ValueError with the reason for the first one refused: no such group or value, no override range,
-    a value that isn't a finite number or is outside the range, or the same value set twice.
+    a value that isn't a finite number, isn't whole when it has to be or is outside the range, or the same
+    value set twice.
     """
     groups = (*shared.get_groups(), *own)
     groups_by_name = {group.NAME: group for group in groups}
@@ -142,10 +143,12 @@ def _parse_tuning_override(argument: str, groups_by_name: dict[str, TuningGroup]
     if value_range is None:
         raise ValueError(f"{group_name}.{name} has no override range, so it can't be set for one run")
     default: float | int = getattr(group, name)
+    is_whole_number = isinstance(default, int)
     try:
-        value = int(value_text) if isinstance(default, int) else float(value_text)
+        value = int(value_text) if is_whole_number else float(value_text)
     except ValueError:
-        raise ValueError(f"{group_name}.{name} must be a number: {value_text}") from None
+        kind = "a whole number" if is_whole_number else "a number"
+        raise ValueError(f"{group_name}.{name} must be {kind}: {value_text}") from None
     if not math.isfinite(value):
         raise ValueError(f"{group_name}.{name} must be finite: {value_text}")
     if value not in value_range:

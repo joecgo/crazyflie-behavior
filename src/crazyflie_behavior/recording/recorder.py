@@ -1,9 +1,8 @@
 """The recorder: writes one run's recording (ADR-0034, ADR-0087, ADR-0088).
 
-The program starts it and has it write the last line. The tick step hands it each tick's command requests
-with their verdicts, then the snapshot, the flight state, the safety layer's events and the take-off and landing
-events. The tick loop's `on_tick_measured` makes it write the tick's line with the tick's timing. Everything runs on
-the tick's thread, one write and a flush per line.
+The program starts it and has it write the last line. The tick step hands it each tick's snapshot, flight state,
+attempts, safety layer's events and take-off and landing events in one call. The tick loop's `on_tick_measured` makes
+it write the tick's line with the tick's timing. Everything runs on the tick's thread, one write and a flush per line.
 
 It never raises: its first error is logged with the stack trace, recording stops, and the flight goes on
 (ADR-0020, ADR-0088).
@@ -23,19 +22,20 @@ from crazyflie_behavior.recording.encoding import (
     CodeVersion,
     Json,
     LastLine,
+    RecordedAttempt,
     RecordedBrokenRule,
     RecordedError,
+    RecordedJudgedRequest,
     RecordedRefused,
     RecordedTick,
     RecordedVerdict,
     RecordingHeader,
-    RequestAndVerdict,
     TuningGroupRecord,
     encode_header,
     encode_last_line,
     encode_tick,
 )
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, Refused, Verdict
+from crazyflie_behavior.safety.requests import Attempt, BrokenRule, Refused, Verdict
 from crazyflie_behavior.safety.safety_layer import FlightEndReason, SafetyEvents
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent
@@ -101,13 +101,21 @@ def _make_recorded_verdict(verdict: Verdict) -> RecordedVerdict:
     )
 
 
+def _make_recorded_attempt(attempt: Attempt) -> RecordedAttempt:
+    return tuple(
+        RecordedJudgedRequest(judged.request, _make_recorded_verdict(judged.verdict))
+        for judged in attempt.judged_requests
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class _TickStepRecord:
-    """What the tick step hands over once its tick is done: the line's snapshot, flight state, events and flight end
-    reason."""
+    """What the tick step hands over once its tick is done: the line's snapshot, flight state, attempts, events and
+    flight end reason."""
 
     snapshot: Snapshot
     flight_state: FlightState
+    attempts: tuple[Attempt, ...]
     events: SafetyEvents
     take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
     flight_end_reason: FlightEndReason | None
@@ -125,7 +133,6 @@ class Recorder:
         self._arguments = tuple(arguments)
         self._file: TextIO | None = None
         self._tick_number = 0
-        self._requests: list[RequestAndVerdict] = []
         self._tick_step_record: _TickStepRecord | None = None
         self._is_flight_end_recorded = False
 
@@ -158,31 +165,22 @@ class Recorder:
             return
         logger.info("Recording to %s", path)
 
-    def record_request(self, command_request: CommandRequest, verdict: Verdict) -> None:
-        """Keep a command request and its verdict for this tick's line."""
-        if self._file is None:
-            return
-        try:
-            self._requests.append(RequestAndVerdict(command_request, _make_recorded_verdict(verdict)))
-        except Exception:
-            logger.exception("Couldn't record a command request. Recording stopped; the flight goes on.")
-            self._stop()
-
     def record_tick(
         self,
         snapshot: Snapshot,
         flight_state: FlightState,
+        attempts: tuple[Attempt, ...],
         events: SafetyEvents,
         take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...],
         flight_end_reason: FlightEndReason | None,
     ) -> None:
-        """Keep the tick step's record of this tick's line: its snapshot, the flight state it started with, and its
-        events once it's done."""
+        """Keep what the tick step hands over once its tick is done, until `write_tick` writes the tick's line: the
+        snapshot, the flight state the tick started with, every attempt, the events and the flight end reason."""
         if self._file is None:
             return
         try:
             self._tick_step_record = _TickStepRecord(
-                snapshot, flight_state, events, take_off_and_landing_events, flight_end_reason
+                snapshot, flight_state, attempts, events, take_off_and_landing_events, flight_end_reason
             )
         except Exception:
             logger.exception("Couldn't record a tick. Recording stopped; the flight goes on.")
@@ -196,8 +194,6 @@ class Recorder:
         """
         record = self._tick_step_record
         self._tick_step_record = None
-        requests = tuple(self._requests)
-        self._requests = []
         tick_number = self._tick_number
         self._tick_number += 1
         if self._file is None:
@@ -212,11 +208,12 @@ class Recorder:
                 tick_number=tick_number,
                 snapshot=None if record is None else record.snapshot,
                 flight_state=None if record is None else record.flight_state,
-                requests=requests,
+                attempts=(
+                    () if record is None else tuple(_make_recorded_attempt(attempt) for attempt in record.attempts)
+                ),
                 pre_check_failures=(
                     () if record is None else _make_recorded_broken_rules(record.events.pre_check_failures)
                 ),
-                replaced_requests=() if record is None else record.events.replaced_requests,
                 take_off_and_landing_events=() if record is None else record.take_off_and_landing_events,
                 flight_end_reason=flight_end_reason,
                 lateness=lateness,

@@ -127,8 +127,8 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     )
 
 
-def _report_run_result(
-    test_name: str, drone: ForgedLowBatteryDrone, safety_layer: SafetyLayer, tick_step: BehaviorTickStep
+def _report_run_result[StateT](
+    test_name: str, drone: ForgedLowBatteryDrone, safety_layer: SafetyLayer, tick_step: BehaviorTickStep[StateT]
 ) -> bool:
     """Log whether the test passed, and why if it didn't. Returns True if it passed.
 

@@ -61,8 +61,8 @@ pillars, the layers, the boundaries between them and the rules they keep.
 
 - Import cflib outside `drone/crazyflie/` and `tools/`, or `tools/` or
   `analysis/` from `src/`.
-- Let a behavior import the drone package, a clock, or anything in `safety/`
-  but `requests.py`.
+- Let a behavior import the drone package, a clock, `logging`, or anything in
+  `safety/` but `requests.py`, `limits.py` and `tick_context.py`.
 - Send a command to the drone from outside the safety layer and the drone
   package.
 - Add a wait, a sleep or a blocking read to a tick, a command or a cflib

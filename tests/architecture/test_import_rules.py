@@ -49,6 +49,8 @@ SAFETY_ROOT = PACKAGE_ROOT / "safety"
 DRONE_ROOT = PACKAGE_ROOT / "drone"
 TICK_LOOP = PACKAGE_ROOT / "loop" / "tick_loop.py"
 TICK_STEP = PACKAGE_ROOT / "loop" / "tick_step.py"
+DECISION_LOOP = PACKAGE_ROOT / "loop" / "decision_loop.py"
+TICK_LOGGER = PACKAGE_ROOT / "loop" / "tick_logger.py"
 RECORDING_ROOT = PACKAGE_ROOT / "recording"
 RECORDING_PACKAGE = "crazyflie_behavior.recording"
 PROGRAMS_ROOT = PACKAGE_ROOT / "programs"
@@ -338,38 +340,30 @@ def test_analysis_scripts_never_import_cflib() -> None:
     assert relative_paths(offenders) == []
 
 
-def test_behaviors_never_import_the_drone_package() -> None:
-    """ADR-0008: behaviors send command requests to the safety layer instead."""
-    offenders = [path for path in python_files(BEHAVIORS_ROOT) if imports_any(path, ["crazyflie_behavior.drone"])]
+BEHAVIOR_IMPORTS = {
+    "abc",
+    "bisect",
+    "dataclasses",
+    "enum",
+    "itertools",
+    "typing",
+    "crazyflie_behavior.behaviors.behavior",
+    "crazyflie_behavior.behaviors.hover_test",
+    "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.safety.tick_context",
+    "crazyflie_behavior.snapshot",
+    "crazyflie_behavior.tuning",
+}
+"""All that the behaviors import, together. Not the drone package or the rest of the safety layer (ADR-0008, ADR-0132),
+a clock (ADR-0009), or the take-off and landing events (ADR-0121)."""
 
-    assert relative_paths(offenders) == []
 
+def test_behaviors_import_only_what_deciding_needs() -> None:
+    """A behavior only decides, so it can't reach the drone, the time or the log. A new import changes the list, so it
+    shows in review."""
+    imported = {name for path in python_files(BEHAVIORS_ROOT) for name in imported_modules(path)}
 
-def test_behaviors_never_import_the_take_off_and_landing_events() -> None:
-    """ADR-0121: only the tick step reads the take-off and landing events, for the recording; behaviors never see
-    them."""
-    offenders = [
-        path
-        for path in python_files(BEHAVIORS_ROOT)
-        if imports_any_in_any_form(path, ["crazyflie_behavior.take_off_and_landing_events"])
-    ]
-
-    assert relative_paths(offenders) == []
-
-
-def test_behaviors_use_only_the_request_types_from_the_safety_package() -> None:
-    """ADR-0008: behaviors make command requests. They never hold the safety layer,
-    which holds the drone."""
-    offenders = [
-        path
-        for path in python_files(BEHAVIORS_ROOT)
-        if any(
-            imports_any_of(name, ["crazyflie_behavior.safety"]) and name != "crazyflie_behavior.safety.requests"
-            for name in imported_modules(path)
-        )
-    ]
-
-    assert relative_paths(offenders) == []
+    assert imported == BEHAVIOR_IMPORTS
 
 
 def imports_any_in_any_form(path: Path, module_names: list[str]) -> bool:
@@ -424,13 +418,51 @@ SAFETY_RULES_IMPORTS = {
 commands checks that it sends none."""
 
 
-def test_the_safety_rules_import_only_what_deciding_needs() -> None:
-    """ADR-0130: `rules.py` only decides. A new import changes the list, so it shows in review."""
-    assert imported_modules(SAFETY_ROOT / "rules.py") == SAFETY_RULES_IMPORTS
+DECISION_LOOP_IMPORTS = {
+    "dataclasses",
+    "crazyflie_behavior.behaviors.behavior",
+    "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.safety.rules",
+    "crazyflie_behavior.safety.tick_context",
+}
+"""All that `loop/decision_loop.py` imports: not the drone, `logging` or the recorder (ADR-0128)."""
+
+
+@pytest.mark.parametrize(
+    ("module", "allowed"),
+    [
+        pytest.param(SAFETY_ROOT / "rules.py", SAFETY_RULES_IMPORTS, id="safety rules"),
+        pytest.param(DECISION_LOOP, DECISION_LOOP_IMPORTS, id="decision loop"),
+    ],
+)
+def test_the_modules_that_only_decide_import_only_what_deciding_needs(module: Path, allowed: set[str]) -> None:
+    """ADR-0128, ADR-0130: a new import changes the list, so it shows in review."""
+    assert imported_modules(module) == allowed
+
+
+def files_that_name(name: str) -> set[Path]:
+    """The source files that use or import `name`. Defining it doesn't count."""
+    return {
+        path
+        for path in python_files(PACKAGE_ROOT)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if (isinstance(node, ast.Name) and node.id == name)
+        or (isinstance(node, ast.Attribute) and node.attr == name)
+        or (isinstance(node, ast.ImportFrom) and any(alias.name == name for alias in node.names))
+    }
+
+
+def test_only_the_decision_loop_judges_and_only_the_tick_step_sends() -> None:
+    """ADR-0128: the safety layer trusts what it's given to send. So only the decision loop, which has every request
+    judged, decides what that is. The drone package's own `send` is another one."""
+    senders = {path for path in files_that_name("send") if not path.is_relative_to(DRONE_ROOT)}
+
+    assert files_that_name("judge") == {DECISION_LOOP}
+    assert senders == {TICK_STEP}
 
 
 def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
-    """ADR-0008, ADR-0030: everything else asks, the safety rules included (ADR-0130). The drone package
+    """ADR-0008, ADR-0030: nothing else does, not even the safety rules (ADR-0130). The drone package
     implements the commands.
 
     One exemption: fault drones, in `programs/faults/`, are drones that pass
@@ -459,13 +491,6 @@ def test_every_drone_interface_method_is_listed_as_a_command_or_not_one() -> Non
     methods = {node.name for node in interface.body if isinstance(node, ast.FunctionDef)}
 
     assert {name for name in methods if not name.startswith("_")} == DRONE_COMMANDS | OTHER_DRONE_METHODS
-
-
-def test_behaviors_never_read_a_clock() -> None:
-    """ADR-0009: behaviors receive the tick's time in the snapshot."""
-    offenders = [path for path in python_files(BEHAVIORS_ROOT) if imports_any(path, CLOCK_MODULES)]
-
-    assert relative_paths(offenders) == []
 
 
 def test_the_drone_package_reads_the_time_only_from_the_clock() -> None:
@@ -540,8 +565,8 @@ def test_only_the_listed_programs_import_the_faults_package() -> None:
 def test_only_the_rescue_landing_program_asks_to_take_over_a_flight() -> None:
     """ADR-0038: behaviors and game programs have no way to ask for take-over.
 
-    `start_up.make_drone` only passes the setting on to the adapter it builds, and
-    the Crazyflie adapter only passes it on to its log-block part (ADR-0093).
+    `start_up.make_drone` only passes the setting on to the adapter it builds. The
+    Crazyflie adapter acts on it and passes it to two of its parts (ADR-0093).
     """
     askers = [path for path in python_files(PACKAGE_ROOT) if passes_keyword(path, TAKE_OVER_SETTING)]
 
@@ -550,14 +575,22 @@ def test_only_the_rescue_landing_program_asks_to_take_over_a_flight() -> None:
     )
 
 
-def test_only_the_tick_steps_and_the_programs_import_the_recording_package() -> None:
-    """ADR-0088: the programs make the recorder and the tick steps hand it each tick. The safety layer, the
-    behaviors, the drone package and the tick loop never hold it."""
+@pytest.mark.parametrize(
+    ("module", "own_files"),
+    [
+        pytest.param(RECORDING_PACKAGE, RECORDING_ROOT, id="recorder"),
+        pytest.param("crazyflie_behavior.loop.tick_logger", TICK_LOGGER, id="tick logger"),
+    ],
+)
+def test_only_the_tick_steps_and_the_programs_import_what_writes_a_tick_down(module: str, own_files: Path) -> None:
+    """ADR-0088, ADR-0129: the tick steps hand each tick to the recorder and the tick logger, and the programs make the
+    recorder. The safety layer, the behaviors, the drone package, the decision loop and the tick loop never hold
+    either."""
     importers = [
         path
         for path in python_files(PACKAGE_ROOT)
-        if not path.is_relative_to(RECORDING_ROOT)
-        and (imports_any(path, [RECORDING_PACKAGE]) or imports_module_in_any_form(path, RECORDING_PACKAGE))
+        if not path.is_relative_to(own_files)
+        and (imports_any(path, [module]) or imports_module_in_any_form(path, module))
     ]
 
     offenders = [path for path in importers if path != TICK_STEP and not path.is_relative_to(PROGRAMS_ROOT)]

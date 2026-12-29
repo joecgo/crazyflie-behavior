@@ -29,7 +29,7 @@ def the_recording(tmp_path: Path) -> Recording:
     ],
     ids=["hover", "failsafe", "rescue landing"],
 )
-def test_each_flying_program_records_its_run_with_every_snapshot_and_request(
+def test_each_flying_program_records_its_run_with_every_snapshot_and_its_attempts(
     main: Callable[..., int],
     arguments: list[str],
     program_name: str,
@@ -49,7 +49,7 @@ def test_each_flying_program_records_its_run_with_every_snapshot_and_request(
     assert [group.name for group in recording.header.tuning] == [*SHARED_GROUP_NAMES, *own_groups]
     assert recording.ticks
     assert all(tick.snapshot is not None for tick in recording.ticks)
-    assert any(tick.requests for tick in recording.ticks)
+    assert any(attempt for tick in recording.ticks for attempt in tick.attempts)
     assert recording.last_line is not None
 
 
@@ -66,7 +66,7 @@ def test_the_hover_program_records_the_take_off_height_it_flew(
 
 
 @pytest.mark.usefixtures("bench_interrupted_on_its_third_tick")
-def test_the_bench_program_records_its_run_with_every_snapshot_and_no_requests(
+def test_the_bench_program_records_its_run_with_every_snapshot_and_no_attempts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -79,5 +79,5 @@ def test_the_bench_program_records_its_run_with_every_snapshot_and_no_requests(
     assert recording.header.arguments == ()
     assert [group.name for group in recording.header.tuning] == SHARED_GROUP_NAMES
     assert len(recording.ticks) == 4  # the stop request ends the run on the next tick
-    assert all(tick.snapshot is not None and tick.requests == () for tick in recording.ticks)
+    assert all(tick.snapshot is not None and tick.attempts == () for tick in recording.ticks)
     assert recording.last_line is not None

@@ -10,7 +10,7 @@ from crazyflie_behavior.snapshot import Snapshot
 @dataclass(frozen=True, slots=True)
 class TickContext:
     """The snapshot, the flight state and the decision tuning of one tick. The tick step builds it at the start of the
-    tick, and the safety pre-check and every safety rule decide from the same one."""
+    tick, and the safety pre-check, the behavior and every safety rule decide from the same one."""
 
     snapshot: Snapshot
     flight_state: FlightState

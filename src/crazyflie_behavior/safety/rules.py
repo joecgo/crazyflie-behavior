@@ -2,7 +2,7 @@
 approved.
 
 Everything here only decides, from the tick context it's given. Nothing sends a command, logs, waits or
-keeps state: `safety_layer.py` acts on the answers.
+keeps state: `safety_layer.py` acts on a failed pre-check, and the decision loop on each verdict.
 """
 
 import math

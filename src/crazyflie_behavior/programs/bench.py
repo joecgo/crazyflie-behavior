@@ -8,8 +8,9 @@ adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.bench --crazyflie --take-off-log
 
 Each snapshot goes to the recording (ADR-0034); the console and the log file get a summary every second.
-With --take-off-log, the take-off block runs for its time at connect, which
-shows its radio load on the data ages (ADR-0063, ADR-0065).
+With --take-off-log, the take-off block runs from connect until just after the
+first tick (glossary: Take-off block), so the data ages show what its radio load
+does (ADR-0063, ADR-0065).
 """
 
 import argparse
@@ -49,7 +50,7 @@ class BenchTickStep(TickStep):
     """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
     It still updates take-off and landing each tick (ADR-0055), as every tick step does.
-    With a recorder, each snapshot and flight state is recorded, with no requests or events (ADR-0088).
+    With a recorder, each snapshot and flight state is recorded, with no attempts or events (ADR-0088).
     """
 
     def __init__(self, drone: DroneInterface, recorder: Recorder | None = None) -> None:
@@ -65,10 +66,10 @@ class BenchTickStep(TickStep):
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
         if self._recorder is not None:
-            no_events = SafetyEvents(pre_check_failures=(), replaced_requests=())
-            self._recorder.record_tick(snapshot, self._drone.get_flight_state(), no_events, (), None)
+            no_events = SafetyEvents(pre_check_failures=())
+            self._recorder.record_tick(snapshot, self._drone.get_flight_state(), (), no_events, (), None)
         self._drone.update_take_off_and_landing(snapshot)
-        # The bench sends no command, so there are none, but no tick step reads them here: dropped (ADR-0121).
+        # Drops the take-off and landing events. There should be none, since the bench sends no command (ADR-0121).
         self._drone.drain_events()
         if self._next_summary_time is None or time >= self._next_summary_time:
             logger.info("%s", format_snapshot_summary(snapshot))

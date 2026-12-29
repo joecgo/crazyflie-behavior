@@ -46,11 +46,11 @@ from crazyflie_behavior.safety.requests import (
     TakeOff,
     Tone,
 )
-from crazyflie_behavior.safety.safety_layer import FlightEndReason, ReplacedRequest
+from crazyflie_behavior.safety.safety_layer import FlightEndReason
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 7
+FORMAT_VERSION = 8
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -148,19 +148,21 @@ type RecordedVerdict = Approved | Clamped | RecordedRefused
 
 
 @dataclass(frozen=True, slots=True)
-class RequestAndVerdict:
-    """A behavior's command request, and the safety layer's verdict on it."""
+class RecordedJudgedRequest:
+    """A behavior's command request, and the verdict on it."""
 
     request: CommandRequest
-    """As the behavior asked for it. A clamped verdict holds the move with the duration the safety layer gave it. A
-    request that was approved but replaced before the send is also in the tick's `replaced_requests`."""
+    """As the behavior asked for it. A clamped verdict holds the move with the duration the safety layer gave it."""
     verdict: RecordedVerdict
+
+
+type RecordedAttempt = tuple[RecordedJudgedRequest, ...]
+"""One attempt's judged requests (glossary: Attempt). Empty when the behavior asked for nothing."""
 
 
 @dataclass(frozen=True, slots=True)
 class RecordedTick:
-    """One tick's line: the snapshot, the flight state, the command requests and their verdicts, the events and the
-    timing."""
+    """One tick's line: the snapshot, the flight state, the attempts, the events and the timing."""
 
     tick_number: int
     """Counted from 0, as in the text log's tick lines."""
@@ -168,10 +170,12 @@ class RecordedTick:
     """None when the tick step raised before it had a snapshot."""
     flight_state: FlightState | None
     """As it was at the start of the tick, without this snapshot's down range. None when there's no snapshot."""
-    requests: tuple[RequestAndVerdict, ...]
+    attempts: tuple[RecordedAttempt, ...]
+    """Every attempt, in order. Empty when the behavior didn't run, or raised before its first attempt was judged. Only
+    the last one's requests were sent, and none if one of them was refused. A flight end's landing isn't here: it took
+    the movement's place (ADR-0133)."""
     pre_check_failures: tuple[RecordedBrokenRule, ...]
     """Why the safety pre-check failed, on the tick it failed."""
-    replaced_requests: tuple[ReplacedRequest, ...]
     take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
     """Drained after the send, so a command's event is on the tick that sent it (ADR-0121)."""
     flight_end_reason: FlightEndReason | None
@@ -653,30 +657,21 @@ def _decode_verdict(value: object) -> RecordedVerdict:
             raise ValueError(f"Not a verdict: {value!r}")
 
 
-def _encode_request_and_verdict(answered: RequestAndVerdict) -> Json:
-    return {"request": encode_request(answered.request), "verdict": _encode_verdict(answered.verdict)}
+def _encode_attempt(attempt: RecordedAttempt) -> Json:
+    return [_encode_judged_request(judged) for judged in attempt]
 
 
-def _decode_request_and_verdict(value: object) -> RequestAndVerdict:
+def _decode_attempt(value: object) -> RecordedAttempt:
+    return tuple(_decode_judged_request(judged) for judged in _decode_list(value))
+
+
+def _encode_judged_request(judged: RecordedJudgedRequest) -> Json:
+    return {"request": encode_request(judged.request), "verdict": _encode_verdict(judged.verdict)}
+
+
+def _decode_judged_request(value: object) -> RecordedJudgedRequest:
     fields = _get_fields(value, "request", "verdict")
-    return RequestAndVerdict(decode_request(fields["request"]), _decode_verdict(fields["verdict"]))
-
-
-def _encode_replaced_request(replaced_request: ReplacedRequest) -> Json:
-    return {
-        "slot": replaced_request.slot,
-        "replaced": encode_request(replaced_request.replaced),
-        "replaced_by": encode_request(replaced_request.replaced_by),
-    }
-
-
-def _decode_replaced_request(value: object) -> ReplacedRequest:
-    fields = _get_fields(value, "slot", "replaced", "replaced_by")
-    return ReplacedRequest(
-        _decode_str(fields["slot"]),
-        decode_request(fields["replaced"]),
-        decode_request(fields["replaced_by"]),
-    )
+    return RecordedJudgedRequest(decode_request(fields["request"]), _decode_verdict(fields["verdict"]))
 
 
 def _encode_take_off_and_landing_event(event: TakeOffAndLandingEvent) -> Json:
@@ -795,9 +790,8 @@ def encode_tick(tick: RecordedTick) -> dict[str, Json]:
         "tick_number": tick.tick_number,
         "snapshot": None if tick.snapshot is None else encode_snapshot(tick.snapshot),
         "flight_state": None if tick.flight_state is None else encode_flight_state(tick.flight_state),
-        "requests": [_encode_request_and_verdict(answered) for answered in tick.requests],
+        "attempts": [_encode_attempt(attempt) for attempt in tick.attempts],
         "pre_check_failures": [_encode_broken_rule(failure) for failure in tick.pre_check_failures],
-        "replaced_requests": [_encode_replaced_request(replaced) for replaced in tick.replaced_requests],
         "take_off_and_landing_events": [
             _encode_take_off_and_landing_event(event) for event in tick.take_off_and_landing_events
         ],
@@ -814,9 +808,8 @@ def decode_tick(value: object) -> RecordedTick:
         "tick_number",
         "snapshot",
         "flight_state",
-        "requests",
+        "attempts",
         "pre_check_failures",
-        "replaced_requests",
         "take_off_and_landing_events",
         "flight_end_reason",
         "lateness",
@@ -828,12 +821,9 @@ def decode_tick(value: object) -> RecordedTick:
         tick_number=_decode_int(fields["tick_number"]),
         snapshot=None if snapshot is None else decode_snapshot(snapshot),
         flight_state=None if flight_state is None else decode_flight_state(flight_state),
-        requests=tuple(_decode_request_and_verdict(answered) for answered in _decode_list(fields["requests"])),
+        attempts=tuple(_decode_attempt(attempt) for attempt in _decode_list(fields["attempts"])),
         pre_check_failures=tuple(
             _decode_broken_rule(failure) for failure in _decode_list(fields["pre_check_failures"])
-        ),
-        replaced_requests=tuple(
-            _decode_replaced_request(replaced) for replaced in _decode_list(fields["replaced_requests"])
         ),
         take_off_and_landing_events=tuple(
             _decode_take_off_and_landing_event(event) for event in _decode_list(fields["take_off_and_landing_events"])

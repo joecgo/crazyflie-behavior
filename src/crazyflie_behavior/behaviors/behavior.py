@@ -1,20 +1,27 @@
 """What every behavior implements.
 
-A behavior reads the tick's snapshot and makes command requests, which the
-safety layer answers at once (ADR-0025). It never commands the drone itself:
-only the safety layer does (ADR-0008).
+A behavior is a pure function: from its behavior state and the tick context, it
+decides which command requests to make (ADR-0128). The decision loop has the
+safety rules judge them. A behavior never commands the drone itself: only the
+safety layer does (ADR-0008).
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
+from typing import Self
 
-from crazyflie_behavior.safety.requests import CommandRequest, Verdict
-from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.safety.requests import (
+    BuzzerRequest,
+    MovementRequest,
+    Refusal,
+    ResetEstimate,
+)
+from crazyflie_behavior.safety.tick_context import TickContext
 
 
 class BehaviorStatus(Enum):
-    """What a behavior's tick reports (glossary: Behavior status, ADR-0122)."""
+    """What a behavior's decision reports (glossary: Behavior status, ADR-0122)."""
 
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -23,16 +30,67 @@ class BehaviorStatus(Enum):
     """Set by the tick step, never by a behavior: the flight end cut it off while it ran."""
 
 
-class Behavior(ABC):
-    """Decision-making logic, run once per tick while the safety pre-check passes."""
+class LogLevel(Enum):
+    """How serious a behavior's log message is. The tick logger turns it into `logging`'s level."""
+
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class LogMessage:
+    """One line a behavior wants logged. A behavior is pure, so it returns the line and the tick logger writes it
+    (ADR-0129)."""
+
+    level: LogLevel
+    text: str
+
+    @classmethod
+    def info(cls, text: str) -> Self:
+        return cls(LogLevel.INFO, text)
+
+    @classmethod
+    def warning(cls, text: str) -> Self:
+        return cls(LogLevel.WARNING, text)
+
+    @classmethod
+    def error(cls, text: str) -> Self:
+        return cls(LogLevel.ERROR, text)
+
+
+@dataclass(frozen=True, slots=True)
+class Decision[StateT]:
+    """What a behavior decided for one tick (glossary: Decision). One field per command slot, so a behavior can't ask
+    for two movements at once (ADR-0133)."""
+
+    status: BehaviorStatus
+    """Anything but running means the behavior is done. Never interrupted, which only the tick step sets (ADR-0122)."""
+    next_state: StateT
+    movement: MovementRequest | None = None
+    buzzer: BuzzerRequest | None = None
+    estimate_reset: ResetEstimate | None = None
+    """It has no command slot (ADR-0054)."""
+    log_messages: tuple[LogMessage, ...] = ()
+    """Written in this order. Why the behavior failed is one of them."""
+
+
+class Behavior[StateT](ABC):
+    """Decision-making logic, run while the safety pre-check passes. A frozen dataclass: its behavior state is passed in
+    and handed back, never kept (ADR-0128)."""
+
+    __slots__ = ()
+
+    start_state: StateT
+    """The behavior state on the first tick."""
 
     @abstractmethod
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
-        """Decide this tick, making command requests through `ask_safety_layer`. Returns the behavior's status:
-        anything but running means it's done. Never interrupted, which only the tick step sets (ADR-0122).
+    def decide(self, state: StateT, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[StateT]:
+        """Decide what to do this tick. Pure: the same arguments always give the same decision, since it can run
+        several times in a tick. `refusals`: this tick's so far, empty on the first attempt.
 
-        Only runs after the safety pre-check passed, so every value the safety
-        pre-check checks is present and fresh, and the position estimate and battery
-        voltage are finite, as is the down range distance when there is one: an
-        out-of-range reading has none (see `get_safety_pre_check_failures`).
+        Only runs after the safety pre-check passed (see `get_safety_pre_check_failures`). So the position estimate,
+        the drone status, the down range and the battery voltage are present and fresh, and their numbers are finite.
+        The down range may still have no distance: out of range means clear, invalid means unknown. The velocity
+        uncertainty may be missing on the floor and in the initial climb.
         """

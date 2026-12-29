@@ -2,8 +2,8 @@
 
 The safety layer sends the commands; the tick step takes the snapshots, reads
 the flight state, updates take-off and landing and drains its events; a program
-connects and disconnects. Behaviors never use it: they send command requests to
-the safety layer.
+connects and disconnects. Behaviors never use it: they ask for commands in their
+decisions.
 
 Rules every adapter follows:
 - Commands are non-blocking (ADR-0003). They start an action and return;

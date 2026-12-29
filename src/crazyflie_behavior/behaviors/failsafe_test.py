@@ -20,25 +20,14 @@ failed at once; a flying drone is then landed by the flight end (ADR-0122), so a
 fault that fires during that landing can't turn the failure into a pass.
 """
 
-import logging
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.safety.requests import (
-    Arm,
-    CommandRequest,
-    Refused,
-    TakeOff,
-    Verdict,
-    format_broken_rules,
-)
-from crazyflie_behavior.snapshot import Snapshot
+from crazyflie_behavior.safety.requests import Arm, Refusal, TakeOff, format_refusals
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
-
-logger = logging.getLogger(__name__)
 
 _HOVER_TEST_DEFAULTS = HoverTestTuning()
 """The hover test's defaults. The failsafe test's tuning copies values from them, such as its take-off height."""
@@ -118,79 +107,74 @@ class _Hovering:
     deadline: float
 
 
-@dataclass(frozen=True, slots=True)
-class _Failed:
-    """Asks for nothing more. The only way the test ends itself: one that passes is interrupted by the flight end while
-    it runs."""
-
-
-type _FailsafeTestState = _Start | _Arming | _TakingOff | _Hovering | _Failed
+type _FailsafeTestState = _Start | _Arming | _TakingOff | _Hovering
 """The failsafe test's behavior state (ADR-0122). Every deadline is a snapshot time. A transition replaces the whole
 object."""
 
 
-class FailsafeTest(Behavior):
+@dataclass(frozen=True, slots=True)
+class FailsafeTest(Behavior[_FailsafeTestState]):
     """Arm, take off to a height, hover, and wait for the failsafe to land the drone."""
 
-    def __init__(self, tuning: FailsafeTestTuning) -> None:
-        """`tuning`'s take-off height is the height the drone takes off to: Failsafe high's fault fires there,
-        Failsafe low's during the initial climb below it."""
-        self._tuning = tuning
-        self._state: _FailsafeTestState = _Start()
+    tuning: FailsafeTestTuning
+    """Its take-off height is the height the drone takes off to: Failsafe high's fault fires there, Failsafe low's
+    during the initial climb below it."""
+    start_state: _FailsafeTestState = _Start()
 
-    def tick(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> BehaviorStatus:
-        status = snapshot.drone_status
-        position = snapshot.position_estimate
+    def decide(
+        self, state: _FailsafeTestState, tick: TickContext, refusals: tuple[Refusal, ...]
+    ) -> Decision[_FailsafeTestState]:
+        if refusals:
+            return _fail(state, format_refusals(refusals))
+        status = tick.snapshot.drone_status
+        position = tick.snapshot.position_estimate
         if status is None or position is None:
-            raise RuntimeError("tick ran without a drone status or position: the safety pre-check should rule this out")
-        now = snapshot.time
+            raise RuntimeError(
+                "decide ran without a drone status or position: the safety pre-check should rule this out"
+            )
+        now = tick.snapshot.time
         height = position.value.z
-        tuning = self._tuning
-        match self._state:
+        tuning = self.tuning
+        match state:
             case _Start():
-                self._start_arming(snapshot, ask_safety_layer)
-            case _Arming() as arming:
+                return Decision(
+                    BehaviorStatus.RUNNING,
+                    _Arming(deadline=now + tuning.arm_time_limit),
+                    movement=Arm(),
+                    log_messages=(LogMessage.info("Failsafe test: arming"),),
+                )
+            case _Arming(deadline=deadline):
                 if status.value.is_armed:
-                    self._start_taking_off(snapshot, ask_safety_layer)
-                elif now > arming.deadline:
-                    self._fail(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
-            case _TakingOff() as taking_off:
-                if is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
-                    logger.info("Failsafe test: hovering at %.2f m", height)
-                    self._state = _Hovering(deadline=now + tuning.hover_time_limit)
-                elif now > taking_off.deadline:
-                    self._fail(
-                        f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
-                        f"(at {height:.2f} m)"
+                    message = LogMessage.info(f"Failsafe test: armed. Taking off to {tuning.take_off_height:.2f} m")
+                    return Decision(
+                        BehaviorStatus.RUNNING,
+                        _TakingOff(deadline=now + tuning.take_off_time_limit),
+                        movement=TakeOff(tuning.take_off_height),
+                        log_messages=(message,),
                     )
-            case _Hovering() as hovering:
-                if now > hovering.deadline:
+                if now > deadline:
+                    return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
+            case _TakingOff(deadline=deadline):
+                if is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
+                    return Decision(
+                        BehaviorStatus.RUNNING,
+                        _Hovering(deadline=now + tuning.hover_time_limit),
+                        log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
+                    )
+                if now > deadline:
+                    return _fail(
+                        state,
+                        f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                        f"(at {height:.2f} m)",
+                    )
+            case _Hovering(deadline=deadline):
+                if now > deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.
-                    self._fail(f"the failsafe didn't land the drone within {tuning.hover_time_limit:g} s of hovering")
-            case _Failed():
-                pass
-        return BehaviorStatus.FAILED if isinstance(self._state, _Failed) else BehaviorStatus.RUNNING
+                    return _fail(
+                        state, f"the failsafe didn't land the drone within {tuning.hover_time_limit:g} s of hovering"
+                    )
+        return Decision(BehaviorStatus.RUNNING, state)
 
-    def _start_arming(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
-        if self._ask_or_fail(ask_safety_layer, Arm()):
-            logger.info("Failsafe test: arming")
-            self._state = _Arming(deadline=snapshot.time + self._tuning.arm_time_limit)
 
-    def _start_taking_off(self, snapshot: Snapshot, ask_safety_layer: Callable[[CommandRequest], Verdict]) -> None:
-        if self._ask_or_fail(ask_safety_layer, TakeOff(self._tuning.take_off_height)):
-            logger.info("Failsafe test: armed. Taking off to %.2f m", self._tuning.take_off_height)
-            self._state = _TakingOff(deadline=snapshot.time + self._tuning.take_off_time_limit)
-
-    def _ask_or_fail(
-        self, ask_safety_layer: Callable[[CommandRequest], Verdict], command_request: CommandRequest
-    ) -> bool:
-        """Make a command request; returns whether it was approved. A refused one ends the test."""
-        verdict = ask_safety_layer(command_request)
-        if isinstance(verdict, Refused):
-            self._fail(f"{command_request} was refused: {format_broken_rules(verdict.broken_rules)}")
-            return False
-        return True
-
-    def _fail(self, message: str) -> None:
-        logger.error("Failsafe test failed: %s", message)
-        self._state = _Failed()
+def _fail(state: _FailsafeTestState, message: str) -> Decision[_FailsafeTestState]:
+    return Decision(BehaviorStatus.FAILED, state, log_messages=(LogMessage.error(f"Failsafe test failed: {message}"),))

@@ -68,7 +68,7 @@ class SafetyTuning(TuningGroup):
 @dataclass(frozen=True, slots=True)
 class DecisionTuning:
     """The tuning groups a tick decides with, in its tick context. The program hands them to the tick step once, so
-    every safety rule uses the same ones. TODO: the behaviors too, once they get the tick context (backlog #218)."""
+    the behavior and every safety rule use the same ones."""
 
     safety: SafetyTuning
     reading_limits: ReadingLimits
