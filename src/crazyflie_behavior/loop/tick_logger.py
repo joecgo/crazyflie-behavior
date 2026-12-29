@@ -1,4 +1,4 @@
-"""The tick logger (ADR-0129): writes a tick's log messages just before the send.
+"""The tick logger (ADR-0129): writes a tick's log messages, just before the tick's commands go to the drone.
 
 A command isn't logged here but right before the call that sends it, so its line survives a call that hangs.
 """

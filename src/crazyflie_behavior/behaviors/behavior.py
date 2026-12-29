@@ -72,7 +72,8 @@ class Decision[StateT]:
     estimate_reset: ResetEstimate | None = None
     """It has no command slot (ADR-0054)."""
     log_messages: tuple[LogMessage, ...] = ()
-    """Written in this order. Why the behavior failed is one of them."""
+    """What the behavior tells the operator, such as the step it just started or why it failed. Logged in this order,
+    and only if every request in this decision is approved."""
 
 
 class Behavior[StateT](ABC):

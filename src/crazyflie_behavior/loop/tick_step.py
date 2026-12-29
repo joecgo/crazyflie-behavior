@@ -56,10 +56,10 @@ class BehaviorTickStep[StateT](TickStep):
     a tick context says the drone isn't flying, so the landing runs inside the tick
     loop (ADR-0083).
 
-    With a recorder, the snapshot, the flight state, every attempt and the events
-    are recorded once the send is done (ADR-0088). The take-off and landing events
-    are drained after the send on every tick, recorder or not, so a tick that raises
-    part way still records those that happened before the error (ADR-0121).
+    With a recorder, each tick is recorded after its commands are sent: the
+    snapshot, the flight state, every attempt and the events (ADR-0088). A tick
+    that raises part way is recorded too, with the take-off and landing events from
+    before the error (ADR-0121).
     """
 
     def __init__(
