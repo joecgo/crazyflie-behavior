@@ -25,10 +25,6 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
 
-- 2026-12-29, `docs/coding-style.md:23`: the rule on reading fields in a `match` was only for
-  new code. My call: for all code now. The 38 older cases are changed, and the three left
-  check what's inside a field (two in `safety/rules.py`, one in a test). Fixed in `7f79162`.
-
 ## Explain-backs
 
 Explain-back questions, asked only in review packets, never in chat.

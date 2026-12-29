@@ -9,9 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-29 (Pacific)
-- **Last commit:** `8acedc4`, pull request #96's review, then the emptied review queue and
-  this page, all on `main`.
-  Uncommitted: nothing.
+- **Last commit:** `b96d1fb`, pull request #97's review, then the work log and this page, all
+  on `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -23,14 +22,14 @@ move the item, renumber the list, and update "Last commit" and
 - **#216's plan has two more decisions** (Joe, 2026-12-28 and 2026-12-29): what both
   adapters answer the same way goes in `drone/connection_helpers.py`, and the adapters
   check no command's numbers, a tone's pitch included.
-- **Pull request #96 is closed** (2026-12-29): the decision loop's build. From its review,
-  `Clamped`'s field is `move`, with recording format 9 (`77cb6e5`), a `match` reads fields
-  from the object in new code (coding style), and three docstrings are clearer.
+- **Pull requests #96 and #97 are closed** (2026-12-29): the decision loop's build, then what
+  came out of its review. `Clamped`'s field is `move`, with recording format 9 (`77cb6e5`), and
+  every `match` reads the fields from the object (`7f79162`, a coding-style rule).
 - **#216's plan has three more** (Joe, 2026-12-29): the tick logger writes the flight end's
   lines, an interrupted behavior's line names its state, and the decision loop's result
   becomes `Decided` or `Raised`. It takes recording format 10.
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
-  flight state, and `MoveTo` (`ebbd4b9`, recording format 7).
+  flight state, `MoveTo` (`ebbd4b9`) and the decision loop (`b514e7e`).
 - **Known gap:** after a take-over, a falsely low very first down range reading above
   about 2.6 m can still stop the motors in the air (#23 covers taller spaces). The
   final descent's time limit can also still be too short when every recent down range
@@ -38,9 +37,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **Pull request #97 waits for Joe's review**: what came out of pull request #96's
-  review. No review packet, no explain-backs, and no project review (a rename, a `match` written another way,
-  docstrings).
+- **Pull request #98 waits for Joe's review**: every `match` reads the fields from the object
+  (`7f79162`). No review packet, no explain-backs, and no project review.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -48,13 +46,13 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Joe reviews pull request #97. Then act on Joe's comments, close it, and add its row to
+1. Joe reviews pull request #98. Then act on Joe's comments, close it, and add its row to
    `REVIEW.md`'s review log. Sonnet, medium.
 2. The next field-test session (`/field-session`), the first on the new safety
-   rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
-   high come first (#212). Then the velocity cap's first flight: look at the
+   rules, the flight state, the `MoveTo` build and the decision loop, so Failsafe low
+   and Failsafe high come first (#212). Then the velocity cap's first flight: look at the
    speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
-   still be there (#217 waits). Opus, high for `/debrief`.
+   still be there (#217 waits). Sonnet, medium, then Opus, high for `/debrief`.
 3. #216: build `docs/decision-backlog/216.md`. Then `/project-review`, and Hover,
    Failsafe low and Failsafe high flown. Before Fetch's first flight (Joe,
    2026-12-20). Opus, Extra.
@@ -97,7 +95,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`48424c0`, 2026-12-29 (pull request #96): the last row of `REVIEW.md`'s review log.
-Pull request #97 covers what came after it, up to `8acedc4`.
+`8acedc4`, 2026-12-29 (pull request #97): the last row of `REVIEW.md`'s review log.
+Pull request #98 covers what came after it, up to `b96d1fb`.
 
 Review queue: empty (`docs/review-queue.md`).
