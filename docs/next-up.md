@@ -9,8 +9,9 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-29 (Pacific)
-- **Last commit:** `b514e7e`, the decision loop's build, then #216's two newest decisions, all on
-  `main`. Uncommitted: nothing.
+- **Last commit:** `b514e7e`, the decision loop's build, and `48424c0`, #216's two newest
+  decisions, then the emptied review queue, the work log and this page, all on `main`.
+  Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -33,9 +34,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The decision loop's build waits for Joe's review.** Seven of its project review's 8
-  findings are fixed. The other one, a warning about a move that was never sent, waits
-  for #216.
+- **Pull request #96 waits for Joe's review**: the decision loop's build, and #216's two
+  newest decisions. Its packet is `drafts/review-packets/2026-12-29.md` (not in the
+  repository), with explain-backs E84 and E85. Seven of the project review's 8 findings are
+  fixed. The other one, a warning about a move that was never sent, is in #216's plan.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -43,9 +45,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The review pull request of everything after `f1ba797`, with its packet
-   (`/review-packet`): the decision loop's build, and #216's two newest decisions.
-   Sonnet, medium.
+1. Joe reviews pull request #96 and answers E84 and E85. Then act on Joe's comments, close
+   it, and add its row to `REVIEW.md`'s review log. Sonnet, medium.
 2. The next field-test session (`/field-session`), the first on the new safety
    rules, the flight state and the `MoveTo` build, so Failsafe low and Failsafe
    high come first (#212). Then the velocity cap's first flight: look at the
@@ -97,4 +98,4 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 `f1ba797`, 2026-12-28 (pull request #95): the last row of `REVIEW.md`'s review log.
 The next code review covers everything after it.
 
-Review queue: 15 decisions, 8 findings and 2 explain-backs waiting (`docs/review-queue.md`).
+Review queue: empty (`docs/review-queue.md`).
