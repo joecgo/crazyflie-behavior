@@ -33,15 +33,14 @@ parameter reads and writes, which wait only until every parameter has a value: `
 locks, held only for a quick read or write (the telemetry buffer's, `time_limit.py`'s)."""
 
 MAY_BLOCK = {"connect", "disconnect"}
-"""The drone interface's methods that may block: programs call them, never a tick (ARCHITECTURE.md section 3)."""
+"""The drone interface's functions that may block: they run before and after the tick loop, never in a tick
+(ARCHITECTURE.md section 3)."""
 
 BLOCKING_FUNCTIONS = {
     "adapter.py::CrazyflieAdapter.connect",
     "adapter.py::CrazyflieAdapter.disconnect",
     "adapter.py::CrazyflieAdapter._close_link",
-    "adapter.py::CrazyflieAdapter._land_at_disconnect",
-    "adapter.py::CrazyflieAdapter._land_silence_and_wait",
-    "adapter.py::CrazyflieAdapter._shut_down_link",
+    "adapter.py::CrazyflieAdapter._finish_before_closing",
     "adapter.py::CrazyflieAdapter._silence_and_keep_the_link_open",
     "adapter.py::CrazyflieAdapter._wait_for_drone_status",
     "adapter.py::CrazyflieAdapter._wait_for_first_telemetry",
@@ -57,7 +56,7 @@ BLOCKING_FUNCTIONS = {
 blocking goes on this list, so the change shows in review."""
 
 ALLOWED_STORED_CALLABLES: dict[tuple[str, str], str] = {
-    ("adapter.py::CrazyflieAdapter._land_silence_and_wait", "close_radio_link_only"): "land_as_a_last_resort runs it",
+    ("adapter.py::CrazyflieAdapter._finish_before_closing", "close_radio_link_only"): "land_as_a_last_resort runs it",
     ("link.py::CrazyflieLink.open", "open_link"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "wait_for_params"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "close_radio_link_only"): "run_with_time_limit runs it as on_abandon",
@@ -65,6 +64,9 @@ ALLOWED_STORED_CALLABLES: dict[tuple[str, str], str] = {
 }
 """Blocking functions and calls used as a value: (the function that uses it, its name) to what runs it. Allowed only
 when what it's passed to runs it, or waits for it, before returning: the function that passes it then blocks too."""
+
+HANDED_OUT = {("adapter.py::CrazyflieAdapter.make_interface", name) for name in MAY_BLOCK}
+"""`make_interface` hands these two out as the drone interface's own functions, without running them."""
 
 
 class Use(NamedTuple):
@@ -238,31 +240,31 @@ def reached_from_connect_and_disconnect(
     return reached
 
 
-def drone_interface_methods(path: Path = DRONE_INTERFACE) -> set[str]:
-    """Every method `DroneInterface` declares, whatever decorates it, read from its class. Not those named with double
-    underscores, such as `__enter__`: programs use them, as they do `connect()`."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+def drone_interface_functions() -> set[str]:
+    """Every function the drone interface holds, read from its class: a dataclass, so each one is a field."""
+    tree = ast.parse(DRONE_INTERFACE.read_text(encoding="utf-8"))
     interface = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "DroneInterface")
     return {
-        node.name
+        node.target.id
         for node in interface.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and not node.name.startswith("__")
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
     }
 
 
 # --- The rules, on the Crazyflie adapter -------------------------------------
 
 
-def test_no_drone_interface_method_blocks_but_connect_and_disconnect() -> None:
-    """A tick calls the drone interface's other methods, and nothing in a tick may wait (ARCHITECTURE.md section 5)."""
+def test_no_drone_interface_function_blocks_but_connect_and_disconnect() -> None:
+    """A tick calls the drone interface's other functions, and nothing in a tick may wait (ARCHITECTURE.md section
+    5)."""
     functions = scan_functions(CRAZYFLIE_ADAPTER_ROOT)
     blocking = blocking_functions(functions, ALLOWED_STORED_CALLABLES)
-    tick_methods = drone_interface_methods() - MAY_BLOCK
+    tick_functions = drone_interface_functions() - MAY_BLOCK
 
     offenders = [
         f"{function} blocks: {use.name} at line {use.line}"
         for function, use in sorted(blocking.items())
-        if bare_name(function) in tick_methods
+        if bare_name(function) in tick_functions
     ]
 
     assert offenders == []
@@ -288,7 +290,7 @@ def test_every_blocking_function_used_as_a_value_is_allow_listed() -> None:
     offenders = [
         f"{function} uses {name} as a value at line {use.line}"
         for (function, name), use in sorted(blocking_values(functions, blocking).items())
-        if (function, name) not in ALLOWED_STORED_CALLABLES
+        if (function, name) not in ALLOWED_STORED_CALLABLES.keys() | HANDED_OUT
     ]
 
     assert offenders == []
@@ -314,50 +316,18 @@ def test_every_allow_listed_value_is_still_used() -> None:
     functions = scan_functions(CRAZYFLIE_ADAPTER_ROOT)
     blocking = blocking_functions(functions, ALLOWED_STORED_CALLABLES)
 
-    unused = ALLOWED_STORED_CALLABLES.keys() - blocking_values(functions, blocking).keys()
+    unused = (ALLOWED_STORED_CALLABLES.keys() | HANDED_OUT) - blocking_values(functions, blocking).keys()
 
     assert sorted(unused) == []
 
 
-def test_the_scanner_reads_the_drone_interface_methods() -> None:
-    """Guards the first rule: with no methods read, it would pass for the wrong reason."""
-    assert drone_interface_methods() >= {
-        "connect",
-        "disconnect",
-        "take_snapshot",
-        "update_take_off_and_landing",
-        "land",
-    }
+def test_the_scanner_reads_the_drone_interfaces_functions() -> None:
+    """Guards the first rule: with no functions read, or none the adapter has, it would pass for the wrong reason."""
+    names = drone_interface_functions()
+    adapters = {bare_name(name) for name in scan_functions(CRAZYFLIE_ADAPTER_ROOT) if "CrazyflieAdapter." in name}
 
-
-def test_the_scanner_reads_every_drone_interface_method_whatever_decorates_it(tmp_path: Path) -> None:
-    path = tmp_path / "interface.py"
-    path.write_text(
-        """\
-import abc
-from abc import abstractmethod
-
-
-class DroneInterface(abc.ABC):
-    def __enter__(self):
-        self.connect()
-
-    @abstractmethod
-    def land(self): ...
-
-    @abc.abstractmethod
-    def go_to(self): ...
-
-    @property
-    @abstractmethod
-    def is_flying(self): ...
-
-    def hover(self): ...
-""",
-        encoding="utf-8",
-    )
-
-    assert drone_interface_methods(path) == {"land", "go_to", "is_flying", "hover"}
+    assert names == {"connect", "take_snapshot", "send", "disconnect", "emergency_stop"}
+    assert names <= adapters
 
 
 # --- Each form the scanner handles, on made-up code --------------------------

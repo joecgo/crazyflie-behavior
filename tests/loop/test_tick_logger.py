@@ -1,22 +1,34 @@
-"""The tick logger (ADR-0129): when a refusal is logged."""
+"""The tick logger (ADR-0129): when each message of a tick is logged, and in which order."""
 
 import logging
+import math
+from dataclasses import replace
 
 import pytest
+from tests.safety.safety_test_helpers import FLYING as STATUS_FLYING
+from tests.safety.safety_test_helpers import IN_FLIGHT, NOW, snapshot, tick_context
 
+from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogMessage
+from crazyflie_behavior.drone_commands import HighLevelMove
+from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_logger import TickLogger
+from crazyflie_behavior.loop.tick_plan import TickPlan, TickStepState
+from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Attempt, JudgedRequest
 from crazyflie_behavior.safety.requests import (
+    ApproachFloor,
     Arm,
-    Attempt,
     BrokenRule,
     CommandRequest,
-    JudgedRequest,
+    FlightEndReason,
     MoveTo,
     Refused,
     SafetyRule,
     TakeOff,
 )
+
+NOTHING_HAPPENED = TickPlan(tick_context(snapshot(STATUS_FLYING)), TickStepState(IN_FLIGHT, behavior_state="hovering"))
+"""A tick's plan with nothing to log. Each test changes what it needs."""
 
 
 def refuse(request: CommandRequest, *broken_rules: BrokenRule) -> Attempt:
@@ -75,6 +87,136 @@ def test_a_refusal_is_logged_once_per_streak(
     tick_logger = TickLogger()
 
     for attempts in ticks:
-        tick_logger.write(attempts, ())
+        tick_logger.write(replace(NOTHING_HAPPENED, attempts=attempts))
 
     assert caplog.messages == lines
+
+
+INFO = logging.INFO
+WARNING = logging.WARNING
+PHASE_END_LINES: dict[PhaseEndReason, tuple[int, str]] = {
+    PhaseEndReason.CLIMB_DONE: (INFO, "Initial climb done at 0.500 m by the down range."),
+    PhaseEndReason.CLIMB_TIME_LIMIT_UP: (
+        WARNING,
+        "The initial climb hasn't ended 1.5 s after the take-off. Landing.",
+    ),
+    PhaseEndReason.CLIMB_WITHOUT_FLOW: (
+        WARNING,
+        "No flow at the end of the initial climb, 0.500 m by the down range (velocity uncertainty 0.010 m/s). Landing.",
+    ),
+    PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY: (
+        WARNING,
+        "The velocity uncertainty is 0.50 s old at the end of the initial climb. Landing.",
+    ),
+    PhaseEndReason.LANDING_HOVER_DONE: (INFO, "The hover before the landing is done."),
+    PhaseEndReason.APPROACH_DONE: (INFO, "Landing approach done at 0.500 m by the down range."),
+    PhaseEndReason.APPROACH_BACKUP_TIME_UP: (
+        WARNING,
+        "The down range hasn't reached the final descent height 1 s after the landing approach's go_to ended. "
+        "Starting the final descent.",
+    ),
+    PhaseEndReason.TOUCHDOWN_CONFIRMED: (INFO, "Touchdown confirmed; stopping the motors."),
+    PhaseEndReason.DESCENT_TIME_LIMIT_UP: (
+        WARNING,
+        "Touchdown never confirmed by the down range; the final descent's time limit is up, so the drone must be on "
+        "the floor. Stopping the motors.",
+    ),
+}
+
+
+@pytest.mark.parametrize("reason", PhaseEndReason, ids=lambda reason: reason.value)
+def test_each_phase_end_reason_has_its_own_line(reason: PhaseEndReason, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    tick = tick_context(snapshot(STATUS_FLYING, velocity_uncertainty_age=0.5))
+
+    TickLogger().write(replace(NOTHING_HAPPENED, tick=tick, phase_end_reason=reason))
+
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [PHASE_END_LINES[reason]]
+
+
+# --- The flight end ---------------------------------------------------------------------
+
+LOW_BATTERY = BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.10 V")
+FLIGHT_END_LINES: dict[FlightEndReason, tuple[int, str, bool]] = {
+    FlightEndReason.PRE_CHECK_FAILED: (WARNING, "Safety pre-check failed: battery at 3.10 V. Landing.", False),
+    FlightEndReason.STOP_REQUEST: (INFO, "The flight is over: a stop request. Landing.", False),
+    FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: (
+        WARNING,
+        "The flight is over: the behavior was done while the drone was possibly flying. Landing.",
+        True,
+    ),
+    FlightEndReason.NO_COMMAND: (
+        WARNING,
+        "The flight is over: the behavior sent no command in a phase that needs one. Landing.",
+        True,
+    ),
+    FlightEndReason.ERROR: (WARNING, "The flight is over: an error ended the tick loop. Landing.", False),
+}
+"""Each one's level and line, and whether the behavior's own decision caused it."""
+
+
+@pytest.mark.parametrize("reason", FlightEndReason, ids=lambda reason: reason.name)
+def test_the_flight_ends_line_comes_once_after_the_behaviors_messages(
+    reason: FlightEndReason, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Only a flight end the decision caused has messages before it: they say why the behavior gave up."""
+    caplog.set_level(logging.INFO)
+    level, line, is_caused_by_the_decision = FLIGHT_END_LINES[reason]
+    ended = replace(
+        NOTHING_HAPPENED.next_state, flight_end_reason=reason, flight_ended_at=NOW, pre_check_failures=(LOW_BATTERY,)
+    )
+    tick_logger = TickLogger()
+
+    tick_logger.write(replace(NOTHING_HAPPENED, next_state=ended, log_messages=(LogMessage.info("Gave up"),)))
+    later = replace(NOTHING_HAPPENED.tick.snapshot, time=NOW + 0.05)
+    tick_logger.write(replace(NOTHING_HAPPENED, tick=tick_context(later), next_state=ended))
+
+    lines = [(record.levelno, record.getMessage()) for record in caplog.records]
+    gave_up = (INFO, "Gave up")
+    assert lines == ([gave_up, (level, line)] if is_caused_by_the_decision else [(level, line), gave_up])
+
+
+def test_the_interrupted_line_names_the_behaviors_state(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    interrupted = replace(
+        NOTHING_HAPPENED.next_state,
+        behavior_status=BehaviorStatus.INTERRUPTED,
+        flight_end_reason=FlightEndReason.STOP_REQUEST,
+        flight_ended_at=NOW,
+    )
+
+    TickLogger().write(replace(NOTHING_HAPPENED, next_state=interrupted))
+
+    assert caplog.messages[-1] == "The behavior was interrupted in hovering: a stop request"
+
+
+# --- A move's duration --------------------------------------------------------------------
+
+
+def move_lasting(duration: float | None) -> JudgedRequest:
+    target = Vector3(1.0, 0.5, 0.75)
+    return JudgedRequest(MoveTo(target, duration), ApprovedCommand(HighLevelMove(target, 2.5), Cruise()))
+
+
+NAN_MOVE = move_lasting(math.nan)
+
+
+@pytest.mark.parametrize(
+    ("sent_per_tick", "warning_count"),
+    [
+        ([NAN_MOVE, move_lasting(math.inf), move_lasting(None), move_lasting(3.0), NAN_MOVE], 2),
+        ([JudgedRequest(ApproachFloor(), NAN_MOVE.verdict)], 0),
+    ],
+    ids=["a streak of two, two that are fine, a new streak", "the failsafe landing took the move's place"],
+)
+def test_a_moves_duration_that_isnt_finite_is_warned_about_once_per_streak(
+    sent_per_tick: list[JudgedRequest], warning_count: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    """It's a behavior's bug, and the move still goes ahead, so nothing in the flight shows it."""
+    tick_logger = TickLogger()
+
+    for sent in sent_per_tick:
+        tick_logger.write(replace(NOTHING_HAPPENED, attempts=(Attempt((NAN_MOVE,)),), requests_to_send=(sent,)))
+
+    warnings = [message.split(":")[0] for message in caplog.messages]
+    assert warnings == ["A move's duration isn't finite (nan)"] * warning_count

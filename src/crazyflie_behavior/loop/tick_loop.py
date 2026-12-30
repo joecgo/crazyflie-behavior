@@ -20,7 +20,23 @@ logger = logging.getLogger(__name__)
 
 
 class TickStep(ABC):
-    """What one tick does, in a fixed order. The tick loop calls it once per tick."""
+    """What one tick does, in a fixed order. The tick loop calls `run` once per tick, and `request_stop`.
+
+    The program calls the other three, and the loop never does: `connect` before the first tick, `stop_after_error` if
+    a loop ended with an error, and `disconnect` last. After an error, a second loop runs the same tick step.
+    """
+
+    @abstractmethod
+    def connect(self) -> None:
+        """Connect to the drone. May block."""
+
+    @abstractmethod
+    def disconnect(self) -> None:
+        """Close the link, however the run ended, also when `connect()` failed. May block."""
+
+    @abstractmethod
+    def stop_after_error(self) -> None:
+        """An error ended the tick loop: end the run, so the ticks of a second loop only bring it to its end."""
 
     @abstractmethod
     def run(self, time: float, dt: float) -> bool:
@@ -167,7 +183,7 @@ class TickLoop:
     done, so a flying drone lands first (ADR-0083).
 
     Errors from the tick step aren't caught here. They rise to the program,
-    which disconnects and lands (ADR-0026).
+    which lands the drone with a second tick loop and disconnects (ADR-0026).
 
     `on_tick_measured`, if given, gets each tick's lateness and work time, in
     seconds, also for a tick whose tick step raised. It runs after the work

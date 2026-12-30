@@ -54,7 +54,7 @@ Four kinds of test usually earn their place.
 - **Contracts at boundaries between abstractions.** Test what a boundary
   promises, not how one side keeps the promise, with the same test on every
   implementation. That catches a mock drifting from the real thing.
-  `tests/drone/test_commands_need_a_snapshot.py` runs on both adapters.
+  `tests/drone/test_drone_interface.py` runs on both adapters.
 - **Invariants.** Something that must hold whatever happened before, such as
   "after the failsafe, the flight never resumes". Test every case at once, by
   parametrizing over every value of an enum or every method, so a new case

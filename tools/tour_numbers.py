@@ -55,7 +55,7 @@ SAFETY_TUNING = (
     "src/crazyflie_behavior/safety/rules.py",
     "src/crazyflie_behavior/safety/safety_layer.py",
 )
-TICK_STEP = ("src/crazyflie_behavior/loop/tick_step.py",)
+TICK_TUNING = ("src/crazyflie_behavior/loop/tick_plan.py", "src/crazyflie_behavior/loop/tick_step.py")
 
 CONSTANTS = (
     ConstantSpec("reading_limits.stale_after", READING_LIMITS, "s"),
@@ -93,8 +93,8 @@ CONSTANTS = (
     ConstantSpec("safety.take_off_max_distance_from_reset_point", SAFETY_TUNING, "m"),
     ConstantSpec("safety.velocity_uncertainty_limit_per_meter", SAFETY_TUNING, "m/s"),
     ConstantSpec("safety.max_velocity_uncertainty_limit", SAFETY_TUNING, "m/s"),
-    ConstantSpec("tick.flight_end_time_limit", TICK_STEP, "s"),
-    ConstantSpec("tick.hang_timeout", TICK_STEP, "s"),
+    ConstantSpec("tick.flight_end_time_limit", TICK_TUNING, "s"),
+    ConstantSpec("tick.hang_timeout", TICK_TUNING, "s"),
     ConstantSpec("LOG_TIMESTAMP_RANGE_MS", (ADAPTER_FOLDER + "conversions.py",), "ms"),
     ConstantSpec("WAIT_SLICE", (ADAPTER_FOLDER + "time_limit.py",), "s"),
     ConstantSpec("TICK_RATE", ("src/crazyflie_behavior/timing/tick_rate.py",), "Hz"),

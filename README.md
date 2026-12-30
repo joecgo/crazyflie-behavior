@@ -117,9 +117,8 @@ every snapshot. In a terminal, Ctrl+C lands the drone. In PyCharm, use the **hov
 ```
 
 It runs the Failsafe low or Failsafe high field test: arm and take off to
-0.5 m. A wrapper around the drone forges a low battery voltage ("FAULT
-INJECTED" in the log), so the safety layer's real pre-check fails and its real
-failsafe lands the drone
+0.5 m. A fault forges a low battery voltage ("FAULT INJECTED" in the log), so
+the safety layer's real pre-check fails and its real failsafe lands the drone
 ([ADR-0041](docs/decisions/0041-failsafe-tests-inject-a-fault-into-the-pre-check.md)).
 `--fault-at climb` (Failsafe low) forges it during the initial climb, once the
 down range is at least 0.05 m; `--fault-at hover` (Failsafe high) after about
@@ -187,7 +186,7 @@ src/crazyflie_behavior/
   flight_state.py   # what the code remembers about the current flight
   timing/           # clocks: real and simulated
   loop/             # the tick loop (keeps time) and the tick step (what a tick does)
-  safety/           # the safety layer: the only code that sends commands to the drone
+  safety/           # the safety layer: judges every command, and decides what it's sent as
   behaviors/        # behaviors, such as the hover test: they make command requests
   programs/         # runnable programs (bench, hover, failsafe, rescue landing) and their start-up code
   drone/            # drone interface, telemetry buffer, mock adapter

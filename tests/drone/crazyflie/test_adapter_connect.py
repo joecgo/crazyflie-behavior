@@ -15,16 +15,14 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_AUTO_ARMED, BIT_IS_FLYING
+from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED, BIT_IS_FLYING
 from tests.default_tuning import (
     DRONE_PROFILE,
     LINK_TUNING,
     LOG_PERIODS,
     READING_LIMITS,
-    TAKE_OFF_AND_LANDING_TUNING,
     crazyflie_adapter_with_defaults,
 )
-from tests.drone.crazyflie.adapter_test_helpers import update_from_a_new_snapshot
 from tests.fake_cflib import (
     FIRST_SAMPLES,
     LOST_LINK_ERROR,
@@ -39,8 +37,9 @@ from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
 from crazyflie_behavior.drone.crazyflie import link as link_module
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning
-from crazyflie_behavior.drone.crazyflie.commands import MOVE_YAW_RAD
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
+from crazyflie_behavior.drone_commands import LevelSetpoint, StartTakeOff, StopMotors
+from crazyflie_behavior.flight_state import FlightState, end_flight_with_motor_stop, start_flight, take_over_flight
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import RangeStatus
 from crazyflie_behavior.timing.clock import RealClock, SimClock
@@ -57,6 +56,9 @@ def assert_only_the_radio_link_closed(fake_cflib: FakeCflib) -> None:
 @pytest.fixture
 def adapter(fake_cflib: FakeCflib) -> CrazyflieAdapter:
     return crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0))
+
+
+FLIGHT_STARTED = start_flight(FlightState(), 10.0)
 
 
 def test_connecting_resets_the_estimate_and_starts_telemetry(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
@@ -76,8 +78,7 @@ def test_connecting_twice_initializes_cflibs_drivers_once(
     monkeypatch.setattr(link_module.cflib.crtp, "init_drivers", init_drivers)
     monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", False)
 
-    adapter.connect()
-    adapter.disconnect()
+    adapter.disconnect(adapter.connect())
     adapter.connect()
 
     init_drivers.assert_called_once_with()
@@ -170,69 +171,6 @@ def test_connecting_without_a_buzzer_deck_logs_that_buzzer_commands_make_no_soun
     fake_cflib.link.close_link.assert_not_called()
 
 
-def test_connecting_again_warns_again_about_a_buzzer_command_on_a_closed_link(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The once-per-streak warning starts over with each connection."""
-    caplog.set_level(logging.WARNING, logger=adapter_module.__package__)
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    fake_cflib.link.cf.link = None  # the link is lost
-    adapter.chirp()
-    fake_cflib.link.cf.link = fake_cflib.radio_link
-    adapter._shut_down_link()  # a link still open refuses a new connect (ADR-0102)
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    fake_cflib.link.cf.link = None  # and lost again before any buzzer command
-
-    adapter.chirp()
-
-    assert [r.getMessage() for r in caplog.records if "Buzzer command" in r.getMessage()] == [
-        "Buzzer command not sent: the link is closed. Warned once per streak."
-    ] * 2
-
-
-def test_connecting_again_logs_an_ignored_hover_again(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The once-per-streak log line starts over with each connection."""
-    caplog.set_level(logging.INFO, logger=adapter_module.__package__)
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    adapter.hover()  # on the floor: ignored
-    adapter.disconnect()
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-
-    adapter.hover()  # on the floor again, on a new link
-
-    assert [r.getMessage() for r in caplog.records if "Hover ignored" in r.getMessage()] == [
-        "Hover ignored: the drone isn't flying. Logged once per streak."
-    ] * 2
-
-
-def test_connecting_again_warns_again_about_an_ignored_estimate_reset(
-    fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The once-per-streak warning starts over with each connection."""
-    adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0))
-    caplog.set_level(logging.WARNING, logger=adapter_module.__package__)
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    adapter.take_off(0.5)
-    adapter.reset_estimate()  # the drone is possibly flying: ignored
-    adapter._shut_down_link()  # the connection ends mid-streak
-    adapter.connect()  # a drone on the floor
-    update_from_a_new_snapshot(adapter)
-    adapter.take_off(0.5)
-
-    adapter.reset_estimate()  # possibly flying again, on a new link
-
-    assert [r.getMessage() for r in caplog.records if "Estimate reset ignored" in r.getMessage()] == [
-        "Estimate reset ignored: the drone is possibly flying. Warned once per streak."
-    ] * 2
-
-
 def test_a_multi_ranger_adds_its_own_log_block(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     fake_cflib.parameters["deck.bcMultiranger"] = "1"
 
@@ -310,18 +248,6 @@ def test_without_a_flow_deck_it_refuses_to_fly_and_closes_only_the_radio_link(
     assert fake_cflib.reset_count == 0
 
 
-def test_a_disconnect_after_a_failed_connect_does_nothing(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
-    # The start-up calls disconnect() in a `finally`, also after connect() raised and closed the link.
-    fake_cflib.parameters["deck.bcFlow2"] = "0"
-    with pytest.raises(RuntimeError, match="Flow deck"):
-        adapter.connect()
-    calls_after_the_connect = list(fake_cflib.link.mock_calls)
-
-    adapter.disconnect()
-
-    assert fake_cflib.link.mock_calls == calls_after_the_connect
-
-
 class BlockingStep:
     """A fake cflib call that blocks like a stuck wait, until the test releases it.
 
@@ -381,9 +307,9 @@ def test_the_time_limit_itself_stops_the_connection_under_way_before_connect_cle
     radio_link_closes_at_the_cleanup: list[int] = []
     close_link = adapter._close_link
 
-    def record_then_close_the_link() -> None:
+    def record_then_close_the_link(flight_state: FlightState | None) -> None:
         radio_link_closes_at_the_cleanup.append(fake_cflib.radio_link.close.call_count)
-        close_link()
+        close_link(flight_state)
 
     monkeypatch.setattr(adapter, "_close_link", record_then_close_the_link)
 
@@ -537,7 +463,7 @@ def test_a_link_close_past_its_time_limit_ends_disconnect_with_a_warning_and_no_
         link_close_held_past_its_time_limit(fake_cflib, clock),
         caplog.at_level(logging.WARNING, logger=adapter_module.__package__),
     ):
-        adapter.disconnect()
+        adapter.disconnect(FlightState())
 
     assert link_close_warnings(caplog) == [ABANDONED_LINK_CLOSE_WARNING]
     # Closing the radio link only would close it again: a wait with no time limit that a stuck close may be in too.
@@ -549,7 +475,7 @@ def test_a_link_close_that_fails_raises_its_own_error(adapter: CrazyflieAdapter,
     fake_cflib.link.close_link.side_effect = RuntimeError("the Crazyradio was unplugged")
 
     with pytest.raises(RuntimeError, match="the Crazyradio was unplugged"):
-        adapter.disconnect()
+        adapter.disconnect(FlightState())
 
 
 def test_a_disconnect_after_a_link_close_cut_short_by_the_interrupt_signal_does_nothing(
@@ -567,7 +493,7 @@ def test_a_disconnect_after_a_link_close_cut_short_by_the_interrupt_signal_does_
         adapter.connect()
     calls_after_the_connect = list(fake_cflib.link.mock_calls)
 
-    adapter.disconnect()
+    adapter.disconnect(None)
 
     assert fake_cflib.link.mock_calls == calls_after_the_connect
 
@@ -583,7 +509,7 @@ def test_a_disconnect_after_a_radio_only_close_cut_short_by_the_interrupt_signal
         adapter.connect()
     calls_after_the_connect = list(fake_cflib.link.mock_calls)
 
-    adapter.disconnect()
+    adapter.disconnect(None)
 
     assert fake_cflib.link.mock_calls == calls_after_the_connect
 
@@ -668,44 +594,19 @@ def test_the_interrupt_signal_while_waiting_for_telemetry_gets_through_and_close
     fake_cflib.link.close_link.assert_called_once()
 
 
-def test_connecting_again_waits_for_new_telemetry_not_the_last_connections(
+def test_connecting_again_forgets_the_last_connections_setpoint_stream(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
+    """Nothing carries over (ADR-0093): on the new link there's no stream to stop."""
     adapter.connect()
-    adapter.disconnect()
-    fake_cflib.silent_blocks.add("battery")
-
-    with pytest.raises(TimeoutError, match="Still missing: battery voltage"):
-        adapter.connect()
-
-
-def test_connecting_again_drops_a_landing_left_from_the_last_connection(fake_cflib: FakeCflib) -> None:
-    clock = StreamingSimClock(fake_cflib, start=10.0)
-    adapter = crazyflie_adapter_with_defaults(clock)
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    adapter.take_off(0.5)
-    adapter.land()  # a landing under way
-    adapter._shut_down_link()  # the connection ends without finishing it, as when the landing at disconnect fails
+    adapter.send(LevelSetpoint(0.4))
+    adapter.disconnect(FLIGHT_STARTED)
     adapter.connect()  # a drone on the floor
     fake_cflib.mark_calls()
 
-    clock.advance(60.0)  # long past the old landing's time limits
-    adapter.update_take_off_and_landing(adapter.take_snapshot(0.05))
+    adapter.send(StopMotors())
 
-    # The old landing would have stopped the motors or sent a go_to to an armed drone on the floor.
-    assert [name for name in fake_cflib.call_names_since_mark() if name.startswith("cf.high_level_commander.")] == []
-
-
-def test_connecting_again_drops_the_last_connections_snapshot(adapter: CrazyflieAdapter) -> None:
-    """Commands raise again until the new connection's first tick (ADR-0104)."""
-    adapter.connect()
-    update_from_a_new_snapshot(adapter)
-    adapter.disconnect()
-    adapter.connect()
-
-    with pytest.raises(RuntimeError, match="No snapshot yet"):
-        adapter.arm()
+    assert "cf.commander.send_stop_setpoint" not in fake_cflib.call_names_since_mark()
 
 
 # --- Connecting to a flying drone (ADR-0038) --------------------------------------
@@ -783,8 +684,9 @@ def test_taking_over_accepts_a_flying_drone_and_never_resets_its_estimate(
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
-        taking_over_adapter.connect()
+        flight_state = taking_over_adapter.connect()
 
+    assert flight_state == take_over_flight(10.0)
     assert fake_cflib.reset_count == 0
     fake_cflib.link.close_link.assert_not_called()
     assert "Taking over the flight" in caplog.text
@@ -815,96 +717,16 @@ def test_taking_over_keeps_the_position_the_drone_already_reported(
     assert position_estimate.value.z == pytest.approx(0.4)
 
 
-def test_after_taking_over_land_runs_the_normal_landing_not_just_a_motor_stop(
-    taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
-    # A taken-over flight lands from the same final descent height as every other landing (ADR-0077).
-    fake_cflib.samples["state"]["stateEstimate.z"] = 0.6
-    fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    fake_cflib.samples["down"]["range.zrange"] = 600.0
-    taking_over_adapter.connect()
-    update_from_a_new_snapshot(taking_over_adapter)
-    aim = TAKE_OFF_AND_LANDING_TUNING.final_descent_height - TAKE_OFF_AND_LANDING_TUNING.landing_approach_aim_below
-
-    taking_over_adapter.land()
-
-    commander = fake_cflib.link.cf.high_level_commander
-    commander.go_to.assert_called_once_with(
-        0.0,
-        0.0,
-        pytest.approx(aim),
-        MOVE_YAW_RAD,
-        pytest.approx((0.6 - aim) / TAKE_OFF_AND_LANDING_TUNING.landing_approach_speed),
-    )
-    commander.stop.assert_not_called()
-
-
-def test_after_connecting_a_landing_hands_over_from_the_velocity_setpoints_before_it(
-    taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
-    """The landing approach goes through the commands `connect()` built, which know the stream to hand over from
-    (ADR-0056, ADR-0093)."""
-    fake_cflib.samples["state"]["stateEstimate.z"] = 0.6
-    fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    fake_cflib.samples["down"]["range.zrange"] = 600.0
-    taking_over_adapter.connect()
-    update_from_a_new_snapshot(taking_over_adapter)
-
-    taking_over_adapter.set_velocity(Vector3(0.1, 0.0, 0.0))
-    taking_over_adapter.land()
-
-    calls = [name for name, _, _ in fake_cflib.link.mock_calls]
-    assert calls[calls.index("cf.commander.send_velocity_world_setpoint") :] == [
-        "cf.commander.send_velocity_world_setpoint",
-        "cf.high_level_commander.go_to",  # the landing approach
-        "cf.commander.send_notify_setpoint_stop",  # the release, after the move that takes over
-    ]
-
-
-def test_taking_over_a_drone_that_reports_it_is_on_the_floor_only_stops_the_motors(
-    taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
-    # A land request must not spin up the motors of an armed drone our code knows is on the floor (ADR-0039).
-    fake_cflib.samples["state"]["supervisor.info"] = float(1 << BIT_IS_ARMED)
-    taking_over_adapter.connect()
-    update_from_a_new_snapshot(taking_over_adapter)
-
-    taking_over_adapter.land()
-
-    commander = fake_cflib.link.cf.high_level_commander
-    commander.go_to.assert_not_called()
-    commander.stop.assert_called_once()
-
-
-def test_disconnecting_after_taking_over_lands_the_drone_then_closes_the_link(
-    taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
-    fake_cflib.samples["state"]["stateEstimate.z"] = 0.4
-    fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    fake_cflib.samples["down"]["range.zrange"] = 400.0
-    taking_over_adapter.connect()
-
-    taking_over_adapter.disconnect()
-
-    commander = fake_cflib.link.cf.high_level_commander
-    commander.go_to.assert_called()  # the landing approach
-    commander.stop.assert_called()  # the motors, at the final descent's time limit: the fake's down range never changes
-    fake_cflib.link.close_link.assert_called_once()
-
-
-def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_is_possibly_still_flying(
+def test_a_link_lost_before_the_first_tick_after_taking_over_says_the_drone_may_still_be_flying(
     taking_over_adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """With no snapshot yet, "possibly flying" goes by our own flight state, and a taken-over drone is airborne
-    (ADR-0104)."""
-    fake_cflib.samples["state"]["stateEstimate.z"] = 0.4
+    """A taken-over flight counts as started from the connect on."""
     fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    fake_cflib.samples["down"]["range.zrange"] = 400.0
-    taking_over_adapter.connect()
+    flight_state = taking_over_adapter.connect()
     fake_cflib.lose_the_link()
 
     with caplog.at_level(logging.ERROR, logger=adapter_module.__package__), pytest.raises(ConnectionError):
-        taking_over_adapter.disconnect()
+        taking_over_adapter.disconnect(flight_state)
 
     assert caplog.messages[-1] == (
         "Closing without landing: the link is lost and the drone is possibly still flying. "
@@ -1046,8 +868,7 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
 def test_connecting_again_waits_for_a_new_status_not_the_last_connections(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    adapter.connect()
-    adapter.disconnect()
+    adapter.disconnect(adapter.connect())
     fake_cflib.silent_blocks.add("state")
     second_adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
     second_adapter._log_blocks._latest_drone_status_flags = 0  # as if left from an earlier connection
@@ -1072,10 +893,10 @@ def thrust_base_logs(caplog: pytest.LogCaptureFixture) -> list[str]:
 def take_off_logs(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -> list[str]:
     """Take off from the floor, in a tick after the update, and return what the adapter logged about the thrust base
     meanwhile."""
-    update_from_a_new_snapshot(adapter)
+    adapter.take_snapshot(0.0)
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
-        adapter.take_off(1.0)
+        adapter.send(StartTakeOff(0.4))
     return thrust_base_logs(caplog)
 
 
@@ -1151,16 +972,6 @@ def test_a_take_off_after_the_drone_confirmed_the_thrust_base_does_not_warn(
     assert take_off_logs(adapter, caplog) == []
 
 
-def test_a_take_off_warns_when_the_drone_has_not_confirmed_the_thrust_base(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
-) -> None:
-    fake_cflib.reports_written_values = False  # the write, or the drone's report of it, was lost
-    adapter.connect()
-
-    assert take_off_logs(adapter, caplog) == [UNCONFIRMED_TAKE_OFF_WARNING]
-    assert adapter._take_off_and_landing.is_in_initial_climb  # only a log line: it never refuses
-
-
 @pytest.mark.parametrize("reports_the_write", [False, True], ids=["instead of the write", "after the write"])
 def test_a_report_of_the_old_thrust_base_is_not_a_confirmation(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, reports_the_write: bool
@@ -1190,7 +1001,7 @@ def test_a_thrust_base_the_firmware_cannot_write_is_warned_and_the_drone_still_f
 
     assert thrust_base_logs(caplog) == ["Thrust base not sent: the firmware can't write it."]
     assert take_off_logs(adapter, caplog) == [UNCONFIRMED_TAKE_OFF_WARNING]
-    assert adapter._take_off_and_landing.is_in_initial_climb
+    fake_cflib.link.cf.send_packet.assert_called_once()
 
 
 def test_a_thrust_base_write_after_the_link_is_lost_says_the_link_is_closed(
@@ -1210,8 +1021,7 @@ def test_a_thrust_base_write_after_the_link_is_lost_says_the_link_is_closed(
 def test_connecting_again_needs_a_new_report_of_the_thrust_base(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    adapter.connect()  # the drone reports the thrust base
-    adapter.disconnect()
+    adapter.disconnect(adapter.connect())  # the drone reports the thrust base
     fake_cflib.reports_written_values = False
     adapter.connect()
 
@@ -1231,10 +1041,10 @@ UNCONFIRMED_CAP_WARNING = "Taking off without a confirmed velocity cap: moves ma
 
 
 def take_off_cap_logs(adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture) -> list[str]:
-    update_from_a_new_snapshot(adapter)
+    adapter.take_snapshot(0.0)
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
-        adapter.take_off(1.0)
+        adapter.send(StartTakeOff(0.4))
     return [record.getMessage() for record in caplog.records if "velocity cap" in record.getMessage().lower()]
 
 
@@ -1273,7 +1083,7 @@ def test_a_take_off_warns_when_one_axis_reports_another_velocity_cap(
     fake_cflib.report_parameter(name, "1.0")
 
     assert take_off_cap_logs(adapter, caplog) == [UNCONFIRMED_CAP_WARNING]
-    assert adapter._take_off_and_landing.is_in_initial_climb  # only a log line: it never refuses
+    fake_cflib.link.cf.send_packet.assert_called_once()  # only a log line: it never refuses
 
 
 def test_a_velocity_cap_the_firmware_cannot_write_is_warned_and_the_drone_still_flies(
@@ -1287,7 +1097,7 @@ def test_a_velocity_cap_the_firmware_cannot_write_is_warned_and_the_drone_still_
         f"Velocity cap on {axis} not sent: the firmware can't write it." for axis in "xyz"
     ]
     assert take_off_cap_logs(adapter, caplog) == [UNCONFIRMED_CAP_WARNING]
-    assert adapter._take_off_and_landing.is_in_initial_climb
+    fake_cflib.link.cf.send_packet.assert_called_once()
 
 
 @pytest.mark.parametrize("is_all_well", [True, False], ids=["no warning applies", "all three apply"])
@@ -1299,11 +1109,11 @@ def test_a_take_off_logs_every_warning_that_applies_and_no_others(
     fake_cflib.reports_written_values = is_all_well  # the thrust base and the velocity cap
     adapter.connect()
     fake_cflib.send("diagnostic", {**fake_cflib.samples["diagnostic"], "motion.squal": float(image_quality)})
-    update_from_a_new_snapshot(adapter)
+    adapter.take_snapshot(0.0)
     caplog.clear()
 
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
-        adapter.take_off(1.0)
+        adapter.send(StartTakeOff(0.4))
 
     all_three = [
         f"Low light: the Flow deck's image quality is {image_quality} (under {limit}). "
@@ -1320,12 +1130,12 @@ def test_a_take_offs_warnings_are_logged_before_its_first_command(
     # So a send that hangs or raises can't lose them.
     fake_cflib.reports_written_values = False
     adapter.connect()
-    update_from_a_new_snapshot(adapter)
+    adapter.take_snapshot(0.0)
     caplog.clear()
     fake_cflib.link.cf.send_packet.side_effect = ConnectionError("the send broke")
 
     with pytest.raises(ConnectionError, match="the send broke"):
-        adapter.take_off(1.0)
+        adapter.send(StartTakeOff(0.4))
 
     warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
     assert warnings == [UNCONFIRMED_TAKE_OFF_WARNING, UNCONFIRMED_CAP_WARNING]
@@ -1383,9 +1193,9 @@ this much before one counted from the first tick."""
 
 
 def tick_at(adapter: CrazyflieAdapter, clock: SimClock, time: float) -> None:
-    """The take-off and landing update of a tick at `time`."""
+    """The snapshot of a tick at `time`."""
     clock.sleep_until(time)
-    adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
+    adapter.take_snapshot(TICK)
 
 
 def connected_with_the_take_off_log(fake_cflib: FakeCflib) -> tuple[CrazyflieAdapter, StreamingSimClock, float]:
@@ -1459,7 +1269,7 @@ def test_a_take_off_while_the_take_off_block_runs_restarts_its_run_with_no_packe
     adapter, clock, run_ends = connected_with_the_take_off_log(fake_cflib)
     tick_at(adapter, clock, run_ends - 1.0)  # the take-off's tick
 
-    adapter.take_off(0.5)
+    adapter.send(StartTakeOff(0.4))
     tick_at(adapter, clock, run_ends)  # the run that starts at connect would stop here alone
     tick_at(adapter, clock, run_ends + 1.0 - TICK)
     events_before_the_end = take_off_block_events(fake_cflib)
@@ -1484,7 +1294,7 @@ def test_a_take_off_after_the_run_starts_the_take_off_block_again_after_its_own_
     tick_at(adapter, clock, take_off_time)  # the take-off's tick
     clock.sleep_until(take_off_time + WORK_TIME)  # its work time: the run still counts from its snapshot (ADR-0104)
 
-    adapter.take_off(0.5)
+    adapter.send(StartTakeOff(0.4))
     events_of_the_take_off = fake_cflib.events[-2:]
     tick_at(adapter, clock, take_off_time + LOG_PERIODS.take_off_block_duration - TICK)
     events_before_the_end = take_off_block_events(fake_cflib)
@@ -1496,28 +1306,19 @@ def test_a_take_off_after_the_run_starts_the_take_off_block_again_after_its_own_
 
 
 @pytest.mark.parametrize("is_confirmed", [True, False], ids=["start confirmed", "start not confirmed"])
-def test_disconnecting_stops_the_take_off_block_before_its_landing(fake_cflib: FakeCflib, is_confirmed: bool) -> None:
-    """The landing at disconnect updates only take-off and landing, so nothing else would stop the block while
-    it lands (ADR-0065, ADR-0104)."""
-    fake_cflib.samples["state"]["stateEstimate.z"] = 0.4
-    fake_cflib.samples["state"]["supervisor.info"] = FLYING
-    fake_cflib.samples["down"]["range.zrange"] = 400.0
+def test_disconnecting_stops_the_take_off_block_before_anything_it_waits_for(
+    fake_cflib: FakeCflib, is_confirmed: bool
+) -> None:
+    """No tick runs any more, so nothing else would stop the block (ADR-0065)."""
     if not is_confirmed:
         fake_cflib.silent_blocks.add("take_off")
-    adapter = crazyflie_adapter_with_defaults(
-        StreamingSimClock(fake_cflib, start=10.0), take_over_flight=True, is_take_off_log_enabled=True
-    )
-    adapter.connect()
+    adapter, _clock, _run_ends = connected_with_the_take_off_log(fake_cflib)
+    fake_cflib.mark_calls()
 
-    def record_the_landing_approach(*arguments: object, **keywords: object) -> None:
-        fake_cflib.events.append("landing approach")
+    adapter.disconnect(end_flight_with_motor_stop(FLIGHT_STARTED, 10.0))
 
-    fake_cflib.link.cf.high_level_commander.go_to.side_effect = record_the_landing_approach
-    events_before = len(fake_cflib.events)
-
-    adapter.disconnect()
-
-    assert fake_cflib.events[events_before : events_before + 2] == ["stop take_off", "landing approach"]
+    calls = fake_cflib.call_names_since_mark()
+    assert calls.index("log_block_take_off.stop") < calls.index("cf.param.set_value")  # the silence, then its wait
 
 
 # --- A lost link (ADR-0084) -----------------------------------------------------------
@@ -1610,9 +1411,9 @@ def test_a_link_lost_before_any_cflib_call_of_connect_once_the_link_is_open_ends
     close_link = adapter._close_link
     was_raised_at_each_close: list[bool] = []
 
-    def record_then_close_the_link() -> None:
+    def record_then_close_the_link(flight_state: FlightState | None) -> None:
         was_raised_at_each_close.append(adapter._link.is_lost_link_raised)
-        close_link()
+        close_link(flight_state)
 
     monkeypatch.setattr(adapter, "_close_link", record_then_close_the_link)
     has_connected = False

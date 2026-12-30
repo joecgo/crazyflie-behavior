@@ -1,8 +1,8 @@
 """A recording's format: each record type to and from JSON, and reading a recording back (ADR-0034, ADR-0087).
 
 A recording is a header line, one line per tick and a last line. Each line's JSON keys are its record's field
-names, plus `kind`, which says which line it is. A movement command, a take-off and landing phase, a command request
-or a verdict also has `type`, which says which one it is. A float that isn't finite is the string "nan", "inf" or
+names, plus `kind`, which says which line it is. A command, a flight phase, a command request or a verdict also has
+`type`, which says which one it is. A float that isn't finite is the string "nan", "inf" or
 "-inf", never null, which means missing (ADR-0087). The file holds standard JSON only.
 """
 
@@ -15,42 +15,52 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from crazyflie_behavior.flight_state import (
-    FinalDescent,
-    FlightState,
-    HighLevelClimb,
+from crazyflie_behavior.drone_commands import (
+    Arm,
+    Chirp,
+    DroneCommand,
     HighLevelDescent,
     HighLevelMove,
-    InitialClimb,
-    LandingApproach,
     LevelSetpoint,
     MovementCommand,
     RelativeHighLevelMove,
-    SentMovement,
-    TakeOffAndLandingPhase,
+    ResetEstimate,
+    Silence,
+    StartTakeOff,
+    StopMotors,
+    Tone,
     VelocitySetpoint,
+)
+from crazyflie_behavior.flight_state import (
+    Cruise,
+    FinalDescent,
+    FlightPhase,
+    FlightState,
+    HighLevelClimb,
+    InitialClimb,
+    LandingApproach,
+    LandingHover,
+    PhaseEndReason,
+    SentMovement,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
-    Approved,
-    Arm,
-    Chirp,
-    Clamped,
+    ApproachFloor,
+    ClimbLevel,
+    ClimbTo,
     CommandRequest,
+    DescendBlind,
+    DescendLevel,
+    FlightEndReason,
     Hover,
-    Land,
+    HoverBeforeLanding,
     MoveTo,
-    ResetEstimate,
     SetVelocity,
-    Silence,
     TakeOff,
-    Tone,
 )
-from crazyflie_behavior.safety.safety_layer import FlightEndReason
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
-from crazyflie_behavior.take_off_and_landing_events import TakeOffAndLandingEvent, TakeOffAndLandingEventKind
 
-FORMAT_VERSION = 9
+FORMAT_VERSION = 10
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -65,27 +75,24 @@ _FLIGHT_END_REASONS = {
     FlightEndReason.PRE_CHECK_FAILED: "pre_check_failed",
     FlightEndReason.STOP_REQUEST: "stop_request",
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: "behavior_done_in_flight",
+    FlightEndReason.NO_COMMAND: "no_command",
+    FlightEndReason.ERROR: "error",
 }
 """Each flight end reason's name in a recording. These names are part of the format, so changing one needs a new format
 version. The enum member's own string is only a sentence for the log, so its wording can change at any time."""
 
-_TAKE_OFF_AND_LANDING_EVENT_KINDS = {
-    TakeOffAndLandingEventKind.INITIAL_CLIMB_STARTED: "initial_climb_started",
-    TakeOffAndLandingEventKind.INITIAL_CLIMB_HANDED_OVER: "initial_climb_handed_over",
-    TakeOffAndLandingEventKind.INITIAL_CLIMB_TIME_LIMIT_UP: "initial_climb_time_limit_up",
-    TakeOffAndLandingEventKind.INITIAL_CLIMB_STALE_VELOCITY_UNCERTAINTY: "initial_climb_stale_velocity_uncertainty",
-    TakeOffAndLandingEventKind.INITIAL_CLIMB_NO_FLOW: "initial_climb_no_flow",
-    TakeOffAndLandingEventKind.LANDING_APPROACH_STARTED: "landing_approach_started",
-    TakeOffAndLandingEventKind.LANDING_APPROACH_BACKUP_TIME_UP: "landing_approach_backup_time_up",
-    TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_LEVEL: "final_descent_started_level",
-    TakeOffAndLandingEventKind.FINAL_DESCENT_STARTED_HIGH_LEVEL: "final_descent_started_high_level",
-    TakeOffAndLandingEventKind.TOUCHDOWN_CONFIRMED: "touchdown_confirmed",
-    TakeOffAndLandingEventKind.FINAL_DESCENT_TIME_LIMIT_UP: "final_descent_time_limit_up",
-    TakeOffAndLandingEventKind.LANDING_CANCELLED: "landing_cancelled",
-    TakeOffAndLandingEventKind.MOTOR_STOP_ENDED_PHASE: "motor_stop_ended_phase",
-    TakeOffAndLandingEventKind.EMERGENCY_STOP_ENDED_PHASE: "emergency_stop_ended_phase",
+_PHASE_END_REASONS = {
+    PhaseEndReason.CLIMB_DONE: "climb_done",
+    PhaseEndReason.CLIMB_TIME_LIMIT_UP: "climb_time_limit_up",
+    PhaseEndReason.CLIMB_WITHOUT_FLOW: "climb_without_flow",
+    PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY: "climb_stale_velocity_uncertainty",
+    PhaseEndReason.LANDING_HOVER_DONE: "landing_hover_done",
+    PhaseEndReason.APPROACH_DONE: "approach_done",
+    PhaseEndReason.APPROACH_BACKUP_TIME_UP: "approach_backup_time_up",
+    PhaseEndReason.TOUCHDOWN_CONFIRMED: "touchdown_confirmed",
+    PhaseEndReason.DESCENT_TIME_LIMIT_UP: "descent_time_limit_up",
 }
-"""Each take-off and landing event kind's name in a recording (ADR-0121)."""
+"""Each phase end reason's name in a recording, part of the format as the flight end reasons' are."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,9 +129,9 @@ class RecordingHeader:
     tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
     converted_from: str | None
-    """What the recording was converted from, such as "format version 2", or None for one written during its run. The
-    formats before version 3 had no take-off and landing events, so a recording converted from one has none, even if
-    some happened (ADR-0121)."""
+    """What the recording was converted from, such as "format version 3", or None for one written during its run. What
+    its old format didn't have is null: the flight state, the phase end reasons, the failsafe landing and the command
+    each approved request was sent as."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,15 +151,31 @@ class RecordedRefused:
     broken_rules: tuple[RecordedBrokenRule, ...]
 
 
-type RecordedVerdict = Approved | Clamped | RecordedRefused
+@dataclass(frozen=True, slots=True)
+class RecordedApproved:
+    """An approved verdict."""
+
+    command: DroneCommand | None
+    """What the request was sent as. None in a converted recording, whose format didn't have it."""
+
+
+type RecordedVerdict = RecordedApproved | RecordedRefused
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedLand:
+    """A `land` request, in converted recordings only. Until format version 10 it was one request for a whole landing,
+    which the adapter then ran by itself."""
+
+
+type RecordedRequest = CommandRequest | RecordedLand
 
 
 @dataclass(frozen=True, slots=True)
 class RecordedJudgedRequest:
-    """A behavior's command request, and the verdict on it."""
+    """A command request as it was asked for, and the verdict on it."""
 
-    request: CommandRequest
-    """As the behavior asked for it. A clamped verdict holds the move with the duration the safety layer gave it."""
+    request: RecordedRequest
     verdict: RecordedVerdict
 
 
@@ -162,22 +185,25 @@ type RecordedAttempt = tuple[RecordedJudgedRequest, ...]
 
 @dataclass(frozen=True, slots=True)
 class RecordedTick:
-    """One tick's line: the snapshot, the flight state, the attempts, the events and the timing."""
+    """One tick's line: the snapshot, the flight state, what was decided from them, and the timing."""
 
     tick_number: int
     """Counted from 0, as in the text log's tick lines."""
     snapshot: Snapshot | None
     """None when the tick step raised before it had a snapshot."""
     flight_state: FlightState | None
-    """As it was at the start of the tick, without this snapshot's down range. None when there's no snapshot."""
+    """With this snapshot added, but without anything this tick sent. None when there's no snapshot, and in a converted
+    recording."""
+    phase_end_reason: PhaseEndReason | None
+    """Why the flight phase under way was over, or None while it went on."""
     attempts: tuple[RecordedAttempt, ...]
     """Every attempt, in order. Empty when the behavior didn't run, or raised before its first attempt was judged. Only
-    the last one's requests were sent, and none if one of them was refused. A flight end's landing isn't here: it took
-    the movement's place (ADR-0133)."""
+    the last one's requests were sent, and none if one of them was refused."""
+    failsafe_landing: RecordedJudgedRequest | None
+    """The failsafe landing's request, once the flight was over. It took the place of the last attempt's movement
+    (ADR-0133). None when it asked for nothing."""
     pre_check_failures: tuple[RecordedBrokenRule, ...]
     """Why the safety pre-check failed, on the tick it failed."""
-    take_off_and_landing_events: tuple[TakeOffAndLandingEvent, ...]
-    """Drained after the send, so a command's event is on the tick that sent it (ADR-0121)."""
     flight_end_reason: FlightEndReason | None
     """Only on the tick the flight end was set (glossary: Recording event)."""
     lateness: float
@@ -376,7 +402,6 @@ def encode_snapshot(snapshot: Snapshot) -> dict[str, Json]:
         "velocity_uncertainty": _encode_stamped(snapshot.velocity_uncertainty, encode_float),
         "range_readings": _encode_range_readings(snapshot.range_readings),
         "battery_voltage": _encode_stamped(snapshot.battery_voltage, encode_float),
-        "previous_battery_voltage": _encode_stamped(snapshot.previous_battery_voltage, encode_float),
         "drone_status": _encode_stamped(snapshot.drone_status, _encode_drone_status),
     }
 
@@ -391,7 +416,6 @@ def decode_snapshot(value: object) -> Snapshot:
         "velocity_uncertainty",
         "range_readings",
         "battery_voltage",
-        "previous_battery_voltage",
         "drone_status",
     )
     return Snapshot(
@@ -402,7 +426,6 @@ def decode_snapshot(value: object) -> Snapshot:
         velocity_uncertainty=_decode_stamped(fields["velocity_uncertainty"], decode_float),
         range_readings=_decode_range_readings(fields["range_readings"]),
         battery_voltage=_decode_stamped(fields["battery_voltage"], decode_float),
-        previous_battery_voltage=_decode_stamped(fields["previous_battery_voltage"], decode_float),
         drone_status=_decode_stamped(fields["drone_status"], _decode_drone_status),
     )
 
@@ -423,6 +446,7 @@ def encode_flight_state(flight_state: FlightState) -> dict[str, Json]:
         "current_highest_down_distance": _encode_optional_float(flight_state.current_highest_down_distance),
         "previous_highest_down_distance": _encode_optional_float(flight_state.previous_highest_down_distance),
         "last_down_distance_at": _encode_optional_float(flight_state.last_down_distance_at),
+        "battery_low_since": _encode_optional_float(flight_state.battery_low_since),
     }
 
 
@@ -439,6 +463,7 @@ def decode_flight_state(value: object) -> FlightState:
         "current_highest_down_distance",
         "previous_highest_down_distance",
         "last_down_distance_at",
+        "battery_low_since",
     )
     movement = fields["latest_movement"]
     return FlightState(
@@ -452,38 +477,49 @@ def decode_flight_state(value: object) -> FlightState:
         current_highest_down_distance=_decode_optional_float(fields["current_highest_down_distance"]),
         previous_highest_down_distance=_decode_optional_float(fields["previous_highest_down_distance"]),
         last_down_distance_at=_decode_optional_float(fields["last_down_distance_at"]),
+        battery_low_since=_decode_optional_float(fields["battery_low_since"]),
     )
 
 
-def _encode_phase(phase: TakeOffAndLandingPhase) -> Json:
-    """A take-off and landing phase, with its type's name in `type`. Null for none."""
+def _encode_phase(phase: FlightPhase) -> Json:
+    """A flight phase, with its type's name in `type`. Null for none."""
     match phase:
         case None:
             return None
         case InitialClimb():
-            return {"type": "initial_climb", "take_off_height": encode_float(phase.take_off_height)}
+            return {"type": "initial_climb"}
         case HighLevelClimb():
             return {"type": "high_level_climb", "ends_at": encode_float(phase.ends_at)}
+        case Cruise():
+            return {"type": "cruise"}
+        case LandingHover():
+            return {"type": "landing_hover", "ends_at": encode_float(phase.ends_at)}
         case LandingApproach():
             return {"type": "landing_approach", "ends_at": encode_float(phase.ends_at)}
         case FinalDescent():
             return {"type": "final_descent", "is_level": phase.is_level}
 
 
-def _decode_phase(value: object) -> TakeOffAndLandingPhase:
+def _decode_phase(value: object) -> FlightPhase:
     if value is None:
         return None
     match _get_object(value).get("type"):
         case "initial_climb":
-            return InitialClimb(decode_float(_get_fields(value, "type", "take_off_height")["take_off_height"]))
+            _get_fields(value, "type")
+            return InitialClimb()
         case "high_level_climb":
             return HighLevelClimb(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
+        case "cruise":
+            _get_fields(value, "type")
+            return Cruise()
+        case "landing_hover":
+            return LandingHover(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
         case "landing_approach":
             return LandingApproach(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
         case "final_descent":
             return FinalDescent(_decode_bool(_get_fields(value, "type", "is_level")["is_level"]))
         case _:
-            raise ValueError(f"Not a take-off and landing phase: {value!r}")
+            raise ValueError(f"Not a flight phase: {value!r}")
 
 
 def _encode_sent_movement(movement: SentMovement) -> Json:
@@ -505,7 +541,7 @@ def _decode_sent_movement(value: object) -> SentMovement:
     )
 
 
-def _encode_movement_command(command: MovementCommand) -> Json:
+def _encode_movement_command(command: MovementCommand) -> dict[str, Json]:
     """A movement command, with its type's name in `type`."""
     match command:
         case LevelSetpoint():
@@ -556,56 +592,66 @@ def _decode_movement_command(value: object) -> MovementCommand:
             raise ValueError(f"Not a movement command: {value!r}")
 
 
-# --- Command requests, verdicts and events -----------------------------------------------
+# --- The other commands ------------------------------------------------------------------
+
+type _UnchangedCommand = Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
+"""The commands sent as they were asked for, so a command request and a command are the same value."""
 
 
-def encode_request(command_request: CommandRequest) -> dict[str, Json]:
-    """A command request, with its type's name in `type`."""
-    match command_request:
+def _encode_command(command: DroneCommand) -> dict[str, Json]:
+    """A command, with its type's name in `type`."""
+    match command:
+        case StartTakeOff():
+            return {"type": "start_take_off", "vertical_speed": encode_float(command.vertical_speed)}
+        case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
+            return _encode_movement_command(command)
+        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
+            return _encode_unchanged_command(command)
+
+
+def _decode_command(value: object) -> DroneCommand:
+    match _get_object(value).get("type"):
+        case "start_take_off":
+            return StartTakeOff(decode_float(_get_fields(value, "type", "vertical_speed")["vertical_speed"]))
+        case (
+            "level_setpoint"
+            | "velocity_setpoint"
+            | "high_level_move"
+            | "relative_high_level_move"
+            | "high_level_descent"
+        ):
+            return _decode_movement_command(value)
+        case _:
+            return _decode_unchanged_command(value)
+
+
+def _encode_unchanged_command(command: _UnchangedCommand) -> dict[str, Json]:
+    match command:
         case Arm():
             return {"type": "arm"}
-        case TakeOff():
-            return {"type": "take_off", "height": encode_float(command_request.height)}
-        case Hover():
-            return {"type": "hover"}
-        case Land():
-            return {"type": "land"}
-        case SetVelocity():
-            return {"type": "set_velocity", "velocity": encode_vector3(command_request.velocity)}
-        case MoveTo():
-            return {
-                "type": "move_to",
-                "position": encode_vector3(command_request.position),
-                "duration": _encode_optional_float(command_request.duration),
-            }
+        case StopMotors():
+            return {"type": "stop_motors"}
+        case ResetEstimate():
+            return {"type": "reset_estimate"}
         case Chirp():
             return {"type": "chirp"}
         case Tone():
-            return {"type": "tone", "pitch": encode_float(command_request.pitch)}
+            return {"type": "tone", "pitch": encode_float(command.pitch)}
         case Silence():
             return {"type": "silence"}
-        case ResetEstimate():
-            return {"type": "reset_estimate"}
 
 
-def decode_request(value: object) -> CommandRequest:
+def _decode_unchanged_command(value: object) -> _UnchangedCommand:
     match _get_object(value).get("type"):
         case "arm":
             _get_fields(value, "type")
             return Arm()
-        case "take_off":
-            return TakeOff(decode_float(_get_fields(value, "type", "height")["height"]))
-        case "hover":
+        case "stop_motors":
             _get_fields(value, "type")
-            return Hover()
-        case "land":
+            return StopMotors()
+        case "reset_estimate":
             _get_fields(value, "type")
-            return Land()
-        case "set_velocity":
-            return SetVelocity(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
-        case "move_to":
-            fields = _get_fields(value, "type", "position", "duration")
-            return MoveTo(decode_vector3(fields["position"]), _decode_optional_float(fields["duration"]))
+            return ResetEstimate()
         case "chirp":
             _get_fields(value, "type")
             return Chirp()
@@ -614,11 +660,80 @@ def decode_request(value: object) -> CommandRequest:
         case "silence":
             _get_fields(value, "type")
             return Silence()
-        case "reset_estimate":
-            _get_fields(value, "type")
-            return ResetEstimate()
         case _:
-            raise ValueError(f"Not a command request: {value!r}")
+            raise ValueError(f"Not a command or a command request: {value!r}")
+
+
+# --- Command requests, verdicts and events -----------------------------------------------
+
+
+def encode_request(command_request: RecordedRequest) -> dict[str, Json]:
+    """A command request, with its type's name in `type`."""
+    match command_request:
+        case TakeOff():
+            return {"type": "take_off", "height": encode_float(command_request.height)}
+        case ClimbLevel():
+            return {"type": "climb_level"}
+        case ClimbTo():
+            return {"type": "climb_to", "height": encode_float(command_request.height)}
+        case HoverBeforeLanding():
+            return {"type": "hover_before_landing"}
+        case ApproachFloor():
+            return {"type": "approach_floor"}
+        case DescendLevel():
+            return {"type": "descend_level"}
+        case DescendBlind():
+            return {"type": "descend_blind"}
+        case Hover():
+            return {"type": "hover"}
+        case SetVelocity():
+            return {"type": "set_velocity", "velocity": encode_vector3(command_request.velocity)}
+        case MoveTo():
+            return {
+                "type": "move_to",
+                "position": encode_vector3(command_request.position),
+                "duration": _encode_optional_float(command_request.duration),
+            }
+        case RecordedLand():
+            return {"type": "land"}
+        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
+            return _encode_unchanged_command(command_request)
+
+
+def decode_request(value: object) -> RecordedRequest:
+    match _get_object(value).get("type"):
+        case "take_off":
+            return TakeOff(decode_float(_get_fields(value, "type", "height")["height"]))
+        case "climb_level":
+            _get_fields(value, "type")
+            return ClimbLevel()
+        case "climb_to":
+            return ClimbTo(decode_float(_get_fields(value, "type", "height")["height"]))
+        case "hover_before_landing":
+            _get_fields(value, "type")
+            return HoverBeforeLanding()
+        case "approach_floor":
+            _get_fields(value, "type")
+            return ApproachFloor()
+        case "descend_level":
+            _get_fields(value, "type")
+            return DescendLevel()
+        case "descend_blind":
+            _get_fields(value, "type")
+            return DescendBlind()
+        case "hover":
+            _get_fields(value, "type")
+            return Hover()
+        case "set_velocity":
+            return SetVelocity(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
+        case "move_to":
+            fields = _get_fields(value, "type", "position", "duration")
+            return MoveTo(decode_vector3(fields["position"]), _decode_optional_float(fields["duration"]))
+        case "land":
+            _get_fields(value, "type")
+            return RecordedLand()
+        case _:
+            return _decode_unchanged_command(value)
 
 
 def _encode_broken_rule(broken_rule: RecordedBrokenRule) -> Json:
@@ -633,10 +748,11 @@ def _decode_broken_rule(value: object) -> RecordedBrokenRule:
 def _encode_verdict(verdict: RecordedVerdict) -> Json:
     """A verdict, with its type's name in `type`."""
     match verdict:
-        case Approved():
-            return {"type": "approved"}
-        case Clamped():
-            return {"type": "clamped", "move": encode_request(verdict.move)}
+        case RecordedApproved():
+            return {
+                "type": "approved",
+                "command": None if verdict.command is None else _encode_command(verdict.command),
+            }
         case RecordedRefused():
             return {
                 "type": "refused",
@@ -647,13 +763,8 @@ def _encode_verdict(verdict: RecordedVerdict) -> Json:
 def _decode_verdict(value: object) -> RecordedVerdict:
     match _get_object(value).get("type"):
         case "approved":
-            _get_fields(value, "type")
-            return Approved()
-        case "clamped":
-            move = decode_request(_get_fields(value, "type", "move")["move"])
-            if not isinstance(move, MoveTo):
-                raise ValueError(f"Not a clamped move: {value!r}")
-            return Clamped(move)
+            command = _get_fields(value, "type", "command")["command"]
+            return RecordedApproved(None if command is None else _decode_command(command))
         case "refused":
             broken_rules = _decode_list(_get_fields(value, "type", "broken_rules")["broken_rules"])
             return RecordedRefused(tuple(_decode_broken_rule(broken_rule) for broken_rule in broken_rules))
@@ -678,36 +789,13 @@ def _decode_judged_request(value: object) -> RecordedJudgedRequest:
     return RecordedJudgedRequest(decode_request(fields["request"]), _decode_verdict(fields["verdict"]))
 
 
-def _encode_take_off_and_landing_event(event: TakeOffAndLandingEvent) -> Json:
-    return {
-        "kind": _TAKE_OFF_AND_LANDING_EVENT_KINDS[event.kind],
-        "down_distance": _encode_optional_float(event.down_distance),
-        "height": _encode_optional_float(event.height),
-        "duration": _encode_optional_float(event.duration),
-        "velocity_uncertainty": _encode_optional_float(event.velocity_uncertainty),
-        "velocity_uncertainty_age": _encode_optional_float(event.velocity_uncertainty_age),
-    }
-
-
-def _decode_take_off_and_landing_event(value: object) -> TakeOffAndLandingEvent:
-    fields = _get_fields(
-        value, "kind", "down_distance", "height", "duration", "velocity_uncertainty", "velocity_uncertainty_age"
-    )
-    return TakeOffAndLandingEvent(
-        _decode_take_off_and_landing_event_kind(fields["kind"]),
-        down_distance=_decode_optional_float(fields["down_distance"]),
-        height=_decode_optional_float(fields["height"]),
-        duration=_decode_optional_float(fields["duration"]),
-        velocity_uncertainty=_decode_optional_float(fields["velocity_uncertainty"]),
-        velocity_uncertainty_age=_decode_optional_float(fields["velocity_uncertainty_age"]),
-    )
-
-
-def _decode_take_off_and_landing_event_kind(value: object) -> TakeOffAndLandingEventKind:
-    for kind, name in _TAKE_OFF_AND_LANDING_EVENT_KINDS.items():
+def _decode_phase_end_reason(value: object) -> PhaseEndReason | None:
+    if value is None:
+        return None
+    for reason, name in _PHASE_END_REASONS.items():
         if value == name:
-            return kind
-    raise ValueError(f"Not a take-off and landing event: {value!r}")
+            return reason
+    raise ValueError(f"Not a phase end reason: {value!r}")
 
 
 def _decode_flight_end_reason(value: object) -> FlightEndReason | None:
@@ -788,18 +876,19 @@ def _decode_tuning_value(value: object) -> float | int:
 
 
 def encode_tick(tick: RecordedTick) -> dict[str, Json]:
-    reason = tick.flight_end_reason
+    phase_end_reason = tick.phase_end_reason
+    failsafe_landing = tick.failsafe_landing
+    flight_end_reason = tick.flight_end_reason
     return {
         "kind": "tick",
         "tick_number": tick.tick_number,
         "snapshot": None if tick.snapshot is None else encode_snapshot(tick.snapshot),
         "flight_state": None if tick.flight_state is None else encode_flight_state(tick.flight_state),
+        "phase_end_reason": None if phase_end_reason is None else _PHASE_END_REASONS[phase_end_reason],
         "attempts": [_encode_attempt(attempt) for attempt in tick.attempts],
+        "failsafe_landing": None if failsafe_landing is None else _encode_judged_request(failsafe_landing),
         "pre_check_failures": [_encode_broken_rule(failure) for failure in tick.pre_check_failures],
-        "take_off_and_landing_events": [
-            _encode_take_off_and_landing_event(event) for event in tick.take_off_and_landing_events
-        ],
-        "flight_end_reason": None if reason is None else _FLIGHT_END_REASONS[reason],
+        "flight_end_reason": None if flight_end_reason is None else _FLIGHT_END_REASONS[flight_end_reason],
         "lateness": encode_float(tick.lateness),
         "work_time": encode_float(tick.work_time),
     }
@@ -812,25 +901,26 @@ def decode_tick(value: object) -> RecordedTick:
         "tick_number",
         "snapshot",
         "flight_state",
+        "phase_end_reason",
         "attempts",
+        "failsafe_landing",
         "pre_check_failures",
-        "take_off_and_landing_events",
         "flight_end_reason",
         "lateness",
         "work_time",
     )
     snapshot = fields["snapshot"]
     flight_state = fields["flight_state"]
+    failsafe_landing = fields["failsafe_landing"]
     return RecordedTick(
         tick_number=_decode_int(fields["tick_number"]),
         snapshot=None if snapshot is None else decode_snapshot(snapshot),
         flight_state=None if flight_state is None else decode_flight_state(flight_state),
+        phase_end_reason=_decode_phase_end_reason(fields["phase_end_reason"]),
         attempts=tuple(_decode_attempt(attempt) for attempt in _decode_list(fields["attempts"])),
+        failsafe_landing=None if failsafe_landing is None else _decode_judged_request(failsafe_landing),
         pre_check_failures=tuple(
             _decode_broken_rule(failure) for failure in _decode_list(fields["pre_check_failures"])
-        ),
-        take_off_and_landing_events=tuple(
-            _decode_take_off_and_landing_event(event) for event in _decode_list(fields["take_off_and_landing_events"])
         ),
         flight_end_reason=_decode_flight_end_reason(fields["flight_end_reason"]),
         lateness=decode_float(fields["lateness"]),

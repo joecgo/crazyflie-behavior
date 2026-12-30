@@ -10,22 +10,17 @@ from dataclasses import fields, replace
 from typing import Literal, NamedTuple, cast
 
 import pytest
-from tests.default_tuning import SAFETY_TUNING
-from tests.safety.safety_test_helpers import tick_context
+from tests.safety.safety_test_helpers import IN_FLIGHT, NO_FLIGHT, is_approved, tick_context
 
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import Refused, TakeOff
-from crazyflie_behavior.safety.rules import get_safety_pre_check_failures, judge
+from crazyflie_behavior.safety.requests import TakeOff
+from crazyflie_behavior.safety.rules import get_pre_check_failures, judge
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 NOW = 10.0
 """The tick's time in every snapshot here."""
 STALE_AGE = 10.0
 """Seconds: older than every age limit."""
-CHARGED = 4.0
-"""Volts."""
-LOW = SAFETY_TUNING.low_battery_voltage - 0.1
-"""Volts: under the low-battery limit."""
 
 ARMED = DroneStatus(is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
 FLYING = replace(ARMED, is_flying=True)
@@ -47,8 +42,6 @@ class Row(NamedTuple):
     """A take-off request from the floor, through the safety layer: its pre-check runs first."""
     not_finite: object = None
     """For "not finite": the value it gets."""
-    battery_voltage: float = CHARGED
-    """The latest battery reading in this row's snapshots."""
 
 
 NAN_DISTANCE = RangeReading.at_distance(math.nan)
@@ -86,11 +79,6 @@ MISSING_VALUE_TABLE: list[Row] = [
     Row("battery_voltage", "stale", "fails", "fails", "refused"),
     Row("battery_voltage", "not finite", "fails", "fails", "refused", math.nan),
     Row("battery_voltage", "not finite", "fails", "fails", "refused", math.inf),
-    # With the latest reading low, the previous one decides (ADR-0069); its age isn't checked. The take-off rule
-    # doesn't read it: the low latest reading alone refuses the take-off.
-    Row("previous_battery_voltage", "missing", "fails", "fails", "refused", battery_voltage=LOW),
-    Row("previous_battery_voltage", "stale", "passes", "passes", "refused", battery_voltage=LOW),
-    Row("previous_battery_voltage", "not finite", "fails", "fails", "refused", math.nan, battery_voltage=LOW),
     Row("drone_status", "missing", "fails", "fails", "refused"),
     Row("drone_status", "stale", "fails", "fails", "refused"),
 ]
@@ -107,13 +95,13 @@ NO_NOT_FINITE_ROW: dict[str, str] = {
 """Values in the table with no "not finite" row, and why."""
 
 
-def fresh[T](value: T, age: float = 0.0) -> Stamped[T]:
-    return Stamped(value, arrival_time=NOW - age, drone_time=None)
+def fresh[T](value: T) -> Stamped[T]:
+    return Stamped(value, arrival_time=NOW, drone_time=None)
 
 
-def good_snapshot(*, is_flying: bool, battery_voltage: float) -> Snapshot:
-    """Every value fresh and finite, every range read, and the battery at `battery_voltage` a second after a charged
-    reading. In flight, the drone hovers at 0.5 m; on the floor, it's armed, still, at the reset point."""
+def good_snapshot(*, is_flying: bool) -> Snapshot:
+    """Every value fresh and finite, every range read, and the battery charged. In flight, the drone hovers at 0.5 m; on
+    the floor, it's armed, still, at the reset point."""
     height = 0.5 if is_flying else 0.0
     side = fresh(RangeReading.at_distance(1.0))
     return Snapshot(
@@ -125,8 +113,7 @@ def good_snapshot(*, is_flying: bool, battery_voltage: float) -> Snapshot:
         range_readings=RangeReadings(
             front=side, back=side, left=side, right=side, up=side, down=fresh(RangeReading.at_distance(height))
         ),
-        battery_voltage=fresh(battery_voltage),
-        previous_battery_voltage=fresh(CHARGED, age=1.0),
+        battery_voltage=fresh(4.0),
         drone_status=fresh(FLYING if is_flying else ARMED),
     )
 
@@ -172,16 +159,14 @@ def test_every_snapshot_value_is_in_the_missing_value_table() -> None:
 
 @pytest.mark.parametrize("row", [pytest.param(row, id=row_id(row)) for row in MISSING_VALUE_TABLE])
 def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: Row) -> None:
-    on_the_floor = with_one_value_changed(good_snapshot(is_flying=False, battery_voltage=row.battery_voltage), row)
-    in_flight = with_one_value_changed(good_snapshot(is_flying=True, battery_voltage=row.battery_voltage), row)
-    does_pre_check_pass = not get_safety_pre_check_failures(tick_context(on_the_floor))
+    on_the_floor = tick_context(with_one_value_changed(good_snapshot(is_flying=False), row), NO_FLIGHT)
+    in_flight = tick_context(with_one_value_changed(good_snapshot(is_flying=True), row), IN_FLIGHT)
+    does_pre_check_pass = not get_pre_check_failures(on_the_floor)
     # After a failed pre-check no behavior runs, so a take-off that `judge` alone would approve can't happen either.
-    is_take_off_possible = does_pre_check_pass and not isinstance(
-        judge(TakeOff(1.0), tick_context(on_the_floor)), Refused
-    )
+    is_take_off_possible = does_pre_check_pass and is_approved(judge(TakeOff(1.0), on_the_floor, None))
 
     assert (
         "passes" if does_pre_check_pass else "fails",
-        "fails" if get_safety_pre_check_failures(tick_context(in_flight)) else "passes",
+        "fails" if get_pre_check_failures(in_flight) else "passes",
         "approved" if is_take_off_possible else "refused",
     ) == (row.pre_check_on_the_floor, row.pre_check_in_flight, row.take_off)

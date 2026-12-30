@@ -150,6 +150,9 @@ class LogBlocks:
         self._take_off_block_stops_at: float | None = None
         """When the take-off block's run is over. Meaningful while it runs. None for the run that starts at connect,
         until the first tick, which it counts from (ADR-0104)."""
+        self._latest_snapshot: Snapshot | None = None
+        """What a command sent after it goes by: a take-off by its time, and an estimate reset by its estimate, for the
+        log. None before the first."""
 
     @property
     def telemetry_buffer(self) -> TelemetryBuffer:
@@ -162,8 +165,24 @@ class LogBlocks:
         return self._latest_drone_status_flags
 
     @property
-    def latest_image_quality(self) -> Stamped[int] | None:
-        return self._latest_image_quality
+    def latest_snapshot(self) -> Snapshot | None:
+        return self._latest_snapshot
+
+    def get_fresh_image_quality(self, stale_after: float) -> int | None:
+        """The latest image quality (`motion.squal`), or None if it's missing or was over `stale_after` seconds old at
+        the latest snapshot."""
+        quality, snapshot = self._latest_image_quality, self._latest_snapshot
+        if quality is None or snapshot is None or quality.is_stale(snapshot.time, stale_after):
+            return None
+        return quality.value
+
+    def make_snapshot(self, dt: float) -> Snapshot:
+        """This tick's snapshot from the telemetry buffer. It also runs the take-off block's part of the tick
+        (ADR-0065)."""
+        snapshot = self._telemetry.make_snapshot(dt)
+        self._latest_snapshot = snapshot
+        self._update_take_off_block(snapshot.time)
+        return snapshot
 
     def replace_telemetry_buffer(self) -> None:
         """Start a new, empty telemetry buffer: the callbacks write the new one from their next sample."""
@@ -222,17 +241,17 @@ class LogBlocks:
         self._is_take_off_block_on = True
         self._take_off_block_stops_at = None
 
-    def start_take_off_block(self, snapshot: Snapshot) -> None:
-        """Start the block if it isn't on, and set it to stop `take_off_block_duration` after the snapshot's time:
-        if it's already on, only its stop moves later."""
-        if self._take_off_block is None:
+    def start_take_off_block(self) -> None:
+        """Start the block if it isn't on, and set it to stop `take_off_block_duration` after the latest snapshot: if
+        it's already on, only its stop moves later."""
+        if self._take_off_block is None or self._latest_snapshot is None:
             return
         if not self._is_take_off_block_on:
             self._take_off_block.start()  # the drone kept the block from connect, so no create
             self._is_take_off_block_on = True
-        self._take_off_block_stops_at = snapshot.time + self._log_periods.take_off_block_duration
+        self._take_off_block_stops_at = self._latest_snapshot.time + self._log_periods.take_off_block_duration
 
-    def update_take_off_block(self, snapshot: Snapshot) -> None:
+    def _update_take_off_block(self, snapshot_time: float) -> None:
         """The take-off block's part of each tick (ADR-0065): the run that starts at connect counts from the first tick,
         and a run that's over stops. Only once the drone has confirmed its start, so the stop can't overtake cflib's
         start."""
@@ -241,9 +260,9 @@ class LogBlocks:
             return
         stops_at = self._take_off_block_stops_at
         if stops_at is None:
-            stops_at = snapshot.time + self._log_periods.take_off_block_duration
+            stops_at = snapshot_time + self._log_periods.take_off_block_duration
             self._take_off_block_stops_at = stops_at
-        if snapshot.time >= stops_at and block.started:
+        if snapshot_time >= stops_at and block.started:
             self.stop_take_off_block()
 
     def stop_take_off_block(self) -> None:

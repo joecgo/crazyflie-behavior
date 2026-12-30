@@ -21,10 +21,7 @@ from enum import Enum
 from pathlib import Path
 
 from crazyflie_behavior.behaviors.hover_test import HOVER_END_TEXT, HOVER_START_TEXT
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import (
-    TOUCHDOWN_CONFIRMED_TEXT,
-    TOUCHDOWN_NEVER_CONFIRMED_TEXT,
-)
+from crazyflie_behavior.loop.tick_logger import TOUCHDOWN_CONFIRMED_TEXT, TOUCHDOWN_NEVER_CONFIRMED_TEXT
 
 LOG_DIRECTORY = Path("logs")
 """Where the programs write their log files: the same folder as `start_up.LOG_DIRECTORY`, written out again because

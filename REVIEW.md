@@ -44,8 +44,8 @@ ARCHITECTURE.md open.
   `Clock`)? Was that the phase's stated job? Does a cflib object, a raw
   `dict` or an untyped value now cross one?
 - **The tick.** Is its order unchanged, with the safety pre-check before
-  behaviors and the take-off and landing update on every tick? Can any call
-  the diff adds to a tick, a command or a cflib callback wait?
+  behaviors? Can any call the diff adds to a tick, a command or a cflib
+  callback wait?
 - **Safety gates.** Does every command still pass through the safety layer?
   Does every way a flight ends still land or stop, and is the link of a drone
   that is possibly flying still closed without cflib's `close_link()`?

@@ -1,14 +1,22 @@
-"""Hand-built snapshots, flight states and tick contexts for the safety rules' and the safety layer's tests, and the
-rules in a verdict."""
+"""Hand-built snapshots, flight states and tick contexts for the safety layer's tests, and the rules in a verdict."""
 
 from dataclasses import replace
 
 from tests.default_tuning import DECISION_TUNING
 
-from crazyflie_behavior.flight_state import FinalDescent, FlightState, HighLevelClimb, InitialClimb, LandingApproach
+from crazyflie_behavior.flight_state import (
+    Cruise,
+    FinalDescent,
+    FlightState,
+    HighLevelClimb,
+    InitialClimb,
+    LandingApproach,
+    LandingHover,
+)
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Verdict
 from crazyflie_behavior.safety.limits import DecisionTuning
-from crazyflie_behavior.safety.requests import BrokenRule, Refused, SafetyRule, Verdict
+from crazyflie_behavior.safety.requests import BrokenRule, Refused, SafetyRule
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import (
     DroneStatus,
@@ -27,17 +35,18 @@ ON_THE_FLOOR = DroneStatus(
 ARMED = replace(ON_THE_FLOOR, is_armed=True)
 FLYING = replace(ARMED, is_flying=True)
 
-IN_FLIGHT = FlightState(flight_started_at=NOW - 5.0, was_taken_over=True)
+IN_FLIGHT = FlightState(flight_started_at=NOW - 5.0, was_taken_over=True, phase=Cruise())
 """A flight with no take-off grace, so whether the drone is possibly flying follows its status."""
 NO_FLIGHT = FlightState()
 """Before the first take-off, or after a motor stop: the drone isn't flying, whatever its status says."""
 JUST_TOOK_OFF = FlightState(flight_started_at=NOW)
-"""In the take-off grace: the drone is possibly flying, whatever its status says."""
-IN_THE_INITIAL_CLIMB = replace(JUST_TOOK_OFF, phase=InitialClimb(take_off_height=0.5))
+"""In the take-off grace, after a take-off whose send raised: the drone is possibly flying, whatever its status says."""
+IN_THE_INITIAL_CLIMB = replace(JUST_TOOK_OFF, phase=InitialClimb())
 IN_THE_HIGH_LEVEL_CLIMB = replace(IN_FLIGHT, phase=HighLevelClimb(ends_at=NOW + 1.0))
+IN_THE_LANDING_HOVER = replace(IN_FLIGHT, phase=LandingHover(ends_at=NOW + 1.0))
 IN_THE_LANDING_APPROACH = replace(IN_FLIGHT, phase=LandingApproach(ends_at=NOW + 1.0))
 IN_THE_FINAL_DESCENT = replace(IN_FLIGHT, phase=FinalDescent(is_level=True))
-"""Also the flight state on the tick of the touchdown, whose update stops the motors after it was read."""
+IN_A_BLIND_DESCENT = replace(IN_FLIGHT, phase=FinalDescent(is_level=False))
 
 
 def stamped[T](value: T, age: float) -> Stamped[T]:
@@ -52,14 +61,10 @@ def snapshot(
     down_age: float = 0.0,
     battery_voltage: float = 4.0,
     battery_age: float = 0.0,
-    previous_battery_voltage: float | None = None,
     velocity_uncertainty: float = 0.01,
     velocity_uncertainty_age: float = 0.0,
 ) -> Snapshot:
-    """A hand-built snapshot: everything fresh and the battery charged, unless asked otherwise.
-
-    The previous battery reading, if any, arrived a second before the latest.
-    """
+    """A hand-built snapshot: everything fresh and the battery charged, unless asked otherwise."""
     height = 0.5 if status.is_flying else 0.0
     return Snapshot(
         time=NOW,
@@ -76,11 +81,24 @@ def snapshot(
             down=stamped(RangeReading.at_distance(height), down_age),
         ),
         battery_voltage=stamped(battery_voltage, battery_age),
-        previous_battery_voltage=(
-            None if previous_battery_voltage is None else stamped(previous_battery_voltage, battery_age + 1.0)
-        ),
         drone_status=stamped(status, status_age),
     )
+
+
+def with_estimate(base: Snapshot, *, position: Vector3 = Vector3.ZERO, velocity: Vector3 = Vector3.ZERO) -> Snapshot:
+    assert base.position_estimate is not None
+    assert base.velocity_estimate is not None
+    return replace(
+        base,
+        position_estimate=replace(base.position_estimate, value=position),
+        velocity_estimate=replace(base.velocity_estimate, value=velocity),
+    )
+
+
+def with_down_range(base: Snapshot, reading: RangeReading) -> Snapshot:
+    down = base.range_readings.down
+    assert down is not None
+    return replace(base, range_readings=replace(base.range_readings, down=replace(down, value=reading)))
 
 
 def tick_context(
@@ -89,6 +107,10 @@ def tick_context(
     """The tick context for a hand-built snapshot. By default, whether the drone is possibly flying follows its
     status."""
     return TickContext(snapshot, flight_state, tuning)
+
+
+def is_approved(verdict: Verdict) -> bool:
+    return isinstance(verdict, ApprovedCommand)
 
 
 def get_rules(broken_rules: tuple[BrokenRule, ...]) -> list[SafetyRule]:

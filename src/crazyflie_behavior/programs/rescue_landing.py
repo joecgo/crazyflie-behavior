@@ -33,7 +33,6 @@ from crazyflie_behavior.programs.start_up import (
     make_recorder,
     run_program,
 )
-from crazyflie_behavior.safety.safety_layer import SafetyLayer
 from crazyflie_behavior.timing.clock import Clock, RealClock
 from crazyflie_behavior.tuning import TuningGroup
 
@@ -62,15 +61,14 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     rescue_landing = RescueLanding(tuning.get_own_group(RescueLandingTuning))
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
-    safety_layer = SafetyLayer(drone)
-    tick_step = BehaviorTickStep(
-        drone, safety_layer, rescue_landing, shared_tuning.decision, shared_tuning.tick, recorder
-    )
+    tick_step = BehaviorTickStep(drone, rescue_landing, shared_tuning.decision, shared_tuning.tick, recorder)
     description = f"Rescue landing program, {adapter_name}"
-    exit_code = run_program("rescue_landing", description, drone, tick_step, clock, tuning, recorder)
+    exit_code = run_program("rescue_landing", description, tick_step, clock, tuning, recorder)
+    if exit_code != EXIT_OK:
+        return exit_code
     # A rescue that failed or was cut short fails the program, even though the program itself ran fine.
-    is_failed = tick_step.behavior_status in (BehaviorStatus.FAILED, BehaviorStatus.INTERRUPTED)
-    return EXIT_ERROR if exit_code == EXIT_OK and is_failed else exit_code
+    is_failed = tick_step.result.behavior_status in (BehaviorStatus.FAILED, BehaviorStatus.INTERRUPTED)
+    return EXIT_ERROR if is_failed else EXIT_OK
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     LinkTuning,
     LogPeriods,
 )
-from crazyflie_behavior.loop.tick_step import TickTuning
+from crazyflie_behavior.loop.tick_plan import TickTuning
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.recording.encoding import TuningGroupRecord
 from crazyflie_behavior.safety.limits import DecisionTuning, SafetyTuning
@@ -22,7 +22,7 @@ from crazyflie_behavior.tuning import TuningGroup, get_override_range_for, get_t
 @dataclass(frozen=True, slots=True)
 class SharedFlightTuning:
     """The part of a `FlightTuning` every program shares: the tuning groups every run has, whichever adapter it uses.
-    Each is built once, so the safety rules and the adapter get the same ones."""
+    Each is built once, so the tick step and the adapter get the same ones."""
 
     reading_limits: ReadingLimits = field(default_factory=ReadingLimits)
     safety: SafetyTuning = field(default_factory=SafetyTuning)

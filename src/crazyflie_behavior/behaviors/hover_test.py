@@ -12,10 +12,11 @@ per tick as each is due, then silence; done `silence_hold` later, so the
 silence reaches the drone before the link closes.
 
 Failure rule (ADR-0033): the first refused request ends the test, since it
-tests the basic sequence and an unexpected state is the finding. So do its
-time limits: arming too slowly ends it at once, and a take-off that doesn't
+tests the basic sequence and an unexpected state is the finding. So does a climb
+that fails or a drone that comes down by itself during the take-off, and so do
+its time limits: arming too slowly ends it at once, and a take-off that doesn't
 reach the height asks to land, then goes on from the landing as after a hover.
-After any other failure, the safety layer's flight end lands the drone. Every
+After any other failure, the flight end lands the drone. Every
 failure is logged as an error with its reason, and the test ends failed once
 it's done. A test the flight end interrupted failed too, at any step: the safety
 layer or a stop request cut it short (ADR-0062, ADR-0122).
@@ -27,18 +28,10 @@ from itertools import accumulate
 from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.safety.requests import (
-    Arm,
-    BuzzerRequest,
-    Chirp,
-    Land,
-    MovementRequest,
-    Refusal,
-    Silence,
-    TakeOff,
-    Tone,
-    format_refusals,
-)
+from crazyflie_behavior.behaviors.take_off_and_landing import land, take_off
+from crazyflie_behavior.drone_commands import Arm, Chirp, Silence, Tone
+from crazyflie_behavior.flight_state import PhaseEndReason
+from crazyflie_behavior.safety.requests import BuzzerRequest, MovementRequest, Refusal, TakeOff, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
@@ -164,7 +157,7 @@ class _Hovering:
 
 @dataclass(frozen=True, slots=True)
 class _Landing:
-    """Waiting for the drone status to say not flying."""
+    """Landing until the motors are stopped and the drone status says not flying."""
 
     next_chirp_at: float | None
     """None without chirps."""
@@ -240,12 +233,13 @@ class HoverTest(Behavior[_HoverTestState]):
     ) -> Decision[_HoverTestState]:
         if refusals:
             return _finish(state, _make_error(format_refusals(refusals)), has_failed=True)
-        decision = self._decide_next_step(state, tick.snapshot)
+        decision = self._decide_next_step(state, tick)
         # Last, so a chirp due on the tick that changes the state goes out on that tick.
         return self._add_chirp_if_due(decision, tick.snapshot)
 
-    def _decide_next_step(self, state: _HoverTestState, snapshot: Snapshot) -> Decision[_HoverTestState]:
+    def _decide_next_step(self, state: _HoverTestState, tick: TickContext) -> Decision[_HoverTestState]:
         """The whole decision, but for the chirps in flight."""
+        snapshot = tick.snapshot
         status = snapshot.drone_status
         position = snapshot.position_estimate
         if status is None or position is None:
@@ -276,7 +270,13 @@ class HoverTest(Behavior[_HoverTestState]):
                     message = _make_error(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
                     return _finish(state, message, has_failed=True)
             case _TakingOff():
-                if abs(height - tuning.take_off_height) <= tuning.height_tolerance:
+                step = take_off(tick, tuning.take_off_height)
+                if isinstance(step, PhaseEndReason):
+                    return _finish(state, _make_error(step.value), has_failed=True)
+                if isinstance(step, TakeOff):  # a second one, which a test never wants
+                    message = _make_error("the drone came down by itself during the take-off")
+                    return _finish(state, message, has_failed=True)
+                if step is None and abs(height - tuning.take_off_height) <= tuning.height_tolerance:
                     message = LogMessage.info(
                         f"{HOVER_START_TEXT}{height:.2f} m. Hovering for {tuning.hover_duration:g} s"
                     )
@@ -286,12 +286,15 @@ class HoverTest(Behavior[_HoverTestState]):
                         f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                         f"(at {height:.2f} m). Landing."
                     )
-                    return _keep_running(_Landing(state.next_chirp_at, has_failed=True), message, movement=Land())
+                    return _keep_running(_Landing(state.next_chirp_at, has_failed=True), message, movement=land(tick))
+                return _keep_running(state, movement=step)
             case _Hovering():
                 if now >= state.ends_at:
                     message = LogMessage.info(f"{HOVER_END_TEXT}{tuning.hover_duration:g} s. Landing.")
-                    return _keep_running(_Landing(state.next_chirp_at, has_failed=False), message, movement=Land())
+                    return _keep_running(_Landing(state.next_chirp_at, has_failed=False), message, movement=land(tick))
             case _Landing():
+                if tick.flight_state.flight_started_at is not None:  # the motors aren't stopped yet
+                    return _keep_running(state, movement=land(tick))
                 if not status.value.is_flying:
                     if not self.should_chirp:
                         return _finish(state, LogMessage.info("Hover test: landed. Done."), has_failed=state.has_failed)

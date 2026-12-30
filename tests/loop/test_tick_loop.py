@@ -35,7 +35,20 @@ class TickCall(NamedTuple):
     dt: float
 
 
-class ScriptedTickStep(TickStep):
+class FakeTickStep(TickStep):
+    """The base of this file's tick steps: the loop never calls the program's three functions."""
+
+    def connect(self) -> None:
+        pytest.fail("Only the program connects")
+
+    def disconnect(self) -> None:
+        pytest.fail("Only the program disconnects")
+
+    def stop_after_error(self) -> None:
+        pytest.fail("Only the program starts a second loop")
+
+
+class ScriptedTickStep(FakeTickStep):
     """A fake tick step: each tick takes the next scripted work time; done after the last, stop request or not."""
 
     def __init__(self, clock: SimClock, work_times: list[float]) -> None:
@@ -182,7 +195,7 @@ def test_the_tick_rate_must_be_positive(sim_clock: SimClock) -> None:
 # --- Stopping and errors (ADR-0026) ----------------------------------------------
 
 
-class StopRequestingTickStep(TickStep):
+class StopRequestingTickStep(FakeTickStep):
     """A fake tick step that makes a stop request on some ticks, then reports done `ticks_to_finish` ticks after
     the stop request reaches it, as a landing would take a few."""
 
@@ -305,7 +318,7 @@ def test_a_stop_request_before_the_loop_runs_reaches_the_tick_step_before_its_fi
     assert tick_step.tick_count == 1
 
 
-class FailingTickStep(TickStep):
+class FailingTickStep(FakeTickStep):
     """A fake tick step that raises on one tick."""
 
     def __init__(self, fail_on_tick: int, events: list[str] | None = None) -> None:
@@ -336,7 +349,7 @@ def test_errors_from_the_tick_step_rise_to_the_caller(sim_clock: SimClock) -> No
 # --- The hang watchdog (ADR-0026) ----------------------------------------------
 
 
-class RecordingTickStep(TickStep):
+class RecordingTickStep(FakeTickStep):
     """A fake tick step that writes each tick and stop request into a shared event list."""
 
     def __init__(self, events: list[str], tick_count: int) -> None:
@@ -578,7 +591,7 @@ def test_the_summary_is_logged_even_when_the_tick_step_raises(
     assert "ticks: 2, overruns: 0" in summaries[0]
 
 
-class SlowFailingTickStep(TickStep):
+class SlowFailingTickStep(FakeTickStep):
     """A fake tick step whose only tick takes `work_time` seconds, then raises."""
 
     def __init__(self, clock: SimClock, work_time: float) -> None:
@@ -612,7 +625,7 @@ def test_a_tick_that_raises_is_still_timed_and_logged(caplog: pytest.LogCaptureF
 # --- Garbage-collector pauses (ADR-0024) -----------------------------------------
 
 
-class CollectingTickStep(TickStep):
+class CollectingTickStep(FakeTickStep):
     """A fake tick step that runs the garbage collector on its only tick."""
 
     def request_stop(self) -> None:

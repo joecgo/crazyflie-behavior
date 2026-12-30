@@ -9,11 +9,13 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
-from crazyflie_behavior.safety.requests import Arm, BrokenRule, SafetyRule, TakeOff
+from crazyflie_behavior.drone_commands import Arm
+from crazyflie_behavior.safety.requests import BrokenRule, ClimbTo, SafetyRule, TakeOff
 
 HEIGHT = 0.75
 """Meters: a take-off height other than the default, so a test that ignores its setting fails."""
 FAILSAFE_TEST = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
+WHOLE_TAKE_OFF = [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT)]
 
 
 def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
@@ -26,7 +28,7 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
         runner.tick(snapshot(0.75, FLYING, HEIGHT)),
     ]
 
-    assert runner.requests == [Arm(), TakeOff(HEIGHT)]
+    assert runner.requests == WHOLE_TAKE_OFF
     assert statuses == [BehaviorStatus.RUNNING] * 4
 
 
@@ -34,13 +36,14 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
 
 
 def tick_until_hovering() -> BehaviorRunner[Any]:
-    """A failsafe test that armed at -0.5 s, took off at -0.25 s and reached the height at 0 s.
+    """A failsafe test that armed at -0.5 s, took off at -0.25 s and hovers since 0 s.
 
     The hover is timed from 0.0, so its deadline is exactly the time limit.
     """
     runner = BehaviorRunner[Any](FAILSAFE_TEST)
     runner.tick(snapshot(-0.5, ON_THE_FLOOR))
     runner.tick(snapshot(-0.25, ARMED))
+    runner.tick(snapshot(-0.125, FLYING, HEIGHT))  # the end of the initial climb
     runner.tick(snapshot(0.0, FLYING, HEIGHT))
     runner.requests.clear()
     return runner
@@ -94,11 +97,12 @@ def test_the_take_off_may_take_up_to_and_exactly_the_time_limit() -> None:
     runner = BehaviorRunner(FAILSAFE_TEST)
     runner.tick(snapshot(-0.25, ON_THE_FLOOR))
     runner.tick(snapshot(0.0, ARMED))  # the take-off starts at 0 s, so the limit is exact
+    runner.tick(snapshot(0.25, FLYING, 0.2))  # the end of the initial climb
 
     status = runner.tick(snapshot(FAILSAFE_TEST_TUNING.take_off_time_limit, FLYING, 0.2))
 
     assert status is BehaviorStatus.RUNNING
-    assert runner.requests == [Arm(), TakeOff(HEIGHT)]  # no landing
+    assert runner.requests == WHOLE_TAKE_OFF  # no landing
 
 
 def test_arming_too_slowly_ends_the_test_at_once() -> None:
@@ -116,11 +120,12 @@ def test_a_take_off_that_doesnt_reach_the_height_fails_the_test_at_once() -> Non
     runner = BehaviorRunner(FAILSAFE_TEST)
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))
+    runner.tick(snapshot(0.5, FLYING, 0.2))  # the end of the initial climb
 
     status = runner.tick(snapshot(0.25 + FAILSAFE_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.2))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.requests == [Arm(), TakeOff(HEIGHT)]
+    assert runner.requests == WHOLE_TAKE_OFF
     assert runner.errors == ["Failsafe test failed: not at 0.75 m after 5 s (at 0.20 m)"]
 
 

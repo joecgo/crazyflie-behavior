@@ -69,8 +69,8 @@ def make_drone(
     take_over_flight: bool = False,
     is_take_off_log_enabled: bool = False,
 ) -> DroneInterface:
-    """The real Crazyflie only when asked for, otherwise the mock adapter (ADR-0028), each with the run's shared
-    tuning groups (ADR-0115).
+    """The real Crazyflie only when asked for, with the run's shared tuning groups (ADR-0115), otherwise the mock
+    adapter (ADR-0028).
 
     `take_over_flight` is for the rescue landing program only (ADR-0038). With `is_take_off_log_enabled`, the
     Crazyflie adapter runs its take-off block (ADR-0063), which the mock adapter doesn't have.
@@ -85,13 +85,8 @@ def make_drone(
             drone_profile=shared_tuning.drone_profile,
             take_over_flight=take_over_flight,
             is_take_off_log_enabled=is_take_off_log_enabled,
-        )
-    return MockAdapter(
-        clock,
-        reading_limits=shared_tuning.reading_limits,
-        take_off_and_landing_tuning=shared_tuning.take_off_and_landing,
-        take_over_flight=take_over_flight,
-    )
+        ).make_interface()
+    return MockAdapter(clock, take_over_flight=take_over_flight).make_interface()
 
 
 def add_take_off_log_option(parser: argparse.ArgumentParser) -> None:
@@ -150,7 +145,6 @@ def make_recorder(use_crazyflie: bool, arguments: list[str] | None) -> Recorder:
 def run_program(
     program_name: str,
     description: str,
-    drone: DroneInterface,
     tick_step: TickStep,
     clock: Clock,
     tuning: FlightTuning,
@@ -176,7 +170,6 @@ def run_program(
             log_versions_and_tuning(code_version, tuning)
             with _recording(recorder, program_name, log_file, code_version, tuning.get_group_records()):
                 run_tick_loop(
-                    drone,
                     tick_step,
                     clock,
                     log_file,
@@ -378,7 +371,8 @@ class _InterruptSignalHandler:
     is: ADR-0038), so the first signal raises KeyboardInterrupt, as Python does
     by default, and the program stops. (The Crazyflie adapter waits in short
     slices while connecting, so this works on Windows too: ADR-0029.) Once
-    connected, the first signal makes a stop request instead.
+    connected, the first signal makes a stop request instead. During a second
+    tick loop's landing it changes nothing: the flight is over already.
     Every later signal is ignored, so it can't cut the landing, or the cleanup
     after a failed connect, short. The handler never logs: a log write that a
     signal interrupts can fail with a "reentrant call" error. Python runs
@@ -432,7 +426,6 @@ class _InterruptSignalHandler:
 
 
 def run_tick_loop(
-    drone: DroneInterface,
     tick_step: TickStep,
     clock: Clock,
     log_file: TextIO,
@@ -441,24 +434,38 @@ def run_tick_loop(
 ) -> None:
     """Connect, run the tick loop until it's done, then disconnect (ADR-0026).
 
-    Disconnecting always happens, also after an error or a failed connect (it
-    does nothing if nothing is connected), and after an error it lands a
-    flying drone if the link isn't lost. Once connected, the interrupt signal is a stop request: a
-    flying drone lands inside the tick loop, and a later signal can't cut the
-    landing short (ADR-0083). While connecting, nothing is commanded, so the
-    interrupt signal stops the program (ADR-0028, ADR-0029, ADR-0038).
+    After an error ends the loop, a second one runs the same tick step with its flight over, so a flying drone lands
+    with the same landing as always. The first error rises once it's down. A second error rises instead, with the first
+    as its context, and disconnecting then sends the last-resort landing. After a lost link nothing can be sent, so
+    there's no second loop.
 
-    This uses `try`/`finally` rather than `with drone:` so that the interrupt
-    signal's handler is in place before connecting and stays until after the
+    Disconnecting always happens, also after an error or a failed connect (it does nothing if nothing is connected).
+    Once connected, the interrupt signal is a stop request: a flying drone lands inside the tick loop, and a later
+    signal can't cut the landing short (ADR-0083). While connecting, nothing is commanded, so the interrupt signal stops
+    the program (ADR-0028, ADR-0029, ADR-0038). Its handler is in place before connecting and stays until after the
     landing.
 
     `on_tick_measured` gets each tick's lateness and work time, for the recorder (ADR-0088).
     """
-    tick_loop = TickLoop(clock, tick_step, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
+
+    def make_tick_loop() -> TickLoop:
+        return TickLoop(clock, tick_step, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
+
+    # Before connecting: the hang watchdog raises for a log file it can't write.
+    tick_loop = make_tick_loop()
     with _InterruptSignalHandler(tick_loop) as interrupt_signal_handler:
         try:
-            drone.connect()
+            tick_step.connect()
             interrupt_signal_handler.start_making_stop_requests()
-            tick_loop.run()
+            try:
+                tick_loop.run()
+            except ConnectionError:
+                raise
+            except BaseException:
+                # Logged at once, in case the landing hangs.
+                logger.exception("An error ended the tick loop. A second one ends the flight.")
+                tick_step.stop_after_error()
+                make_tick_loop().run()
+                raise
         finally:
-            drone.disconnect()
+            tick_step.disconnect()

@@ -63,7 +63,7 @@ pillars, the layers, the boundaries between them and the rules they keep.
   `analysis/` from `src/`.
 - Let a behavior import the drone package, a clock, `logging`, or anything in
   `safety/` but `requests.py`, `limits.py` and `tick_context.py`.
-- Send a command to the drone from outside the safety layer and the drone
+- Send a command to the drone from outside the tick step and the drone
   package.
 - Add a wait, a sleep or a blocking read to a tick, a command or a cflib
   callback. Only `connect()` and `disconnect()` may block.
@@ -75,9 +75,8 @@ pillars, the layers, the boundaries between them and the rules they keep.
 
 **Always:**
 
-- Keep the tick's order: snapshot, safety pre-check, the take-off and landing
-  update, behaviors, send. The pre-check gates the behaviors, and the update
-  runs on every tick.
+- Keep the tick's order: snapshot, flight state, safety pre-check, behavior or
+  failsafe landing, send. The pre-check gates the behavior.
 - Decide from the tick's snapshot and its time, and treat a missing, stale or
   non-finite value as unsafe.
 

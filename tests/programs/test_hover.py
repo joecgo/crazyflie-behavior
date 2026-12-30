@@ -1,22 +1,24 @@
 """The hover program (ADR-0030), on the sim clock except the test that runs it as a program (ADR-0076)."""
 
-import signal
 import subprocess
 import sys
-from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from tests.default_tuning import HOVER_TEST_TUNING, SAFETY_TUNING, MockAdapterWithDefaults
+from tests.default_tuning import HOVER_TEST_TUNING, SAFETY_TUNING
+from tests.loop.flight_test_helpers import WHOLE_FLIGHT, WatchedDrone, get_steps
+from tests.programs.program_test_helpers import once_at, send_the_interrupt_signal, use_drone
 
 from crazyflie_behavior.behaviors.hover_test import compute_note_pitch
-from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone_commands import Chirp, DroneCommand, Silence, Tone
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.programs import hover as hover_module
 from crazyflie_behavior.programs.hover import main
-from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
-from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.timing.clock import Clock, SimClock
+from crazyflie_behavior.timing.clock import SimClock
+
+HOVER_HEIGHT = HOVER_TEST_TUNING.take_off_height
 
 
 def the_log_file_text(log_directory: Path) -> str:
@@ -25,101 +27,38 @@ def the_log_file_text(log_directory: Path) -> str:
     return log_files[0].read_text(encoding="utf-8")
 
 
-def test_the_hover_program_flies_the_hover_test_on_the_mock_adapter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    exit_code = main(["--set", "hover_test.hover_duration=0.1"], clock=sim_clock)
-
-    assert exit_code == 0
-    log_text = the_log_file_text(tmp_path / "logs")
-    assert "Hover program, the mock adapter, hovering 0.1 s at 0.5 m" in log_text
-    assert "Sending Arm()" in log_text
-    assert "Sending TakeOff(height=0.5)" in log_text
-    assert "Hovering for 0.1 s" in log_text
-    assert "Sending Land()" in log_text
-    assert "Hover test: landed. Done." in log_text
-    assert "Tick 0: lateness" in log_text  # the debug lines reach the file
-    assert "Tick loop summary" in log_text
-    assert "Chirp()" not in log_text  # chirps are off by default
-
-
 def test_with_chirp_the_buzzer_commands_reach_the_drone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    drones: list[MockAdapter] = []
-
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        drone = MockAdapterWithDefaults(clock)
-        drones.append(drone)
-        return drone
-
-    monkeypatch.setattr(hover_module, "make_drone", make_mock_adapter)
+    drone = WatchedDrone(sim_clock)
+    use_drone(monkeypatch, hover_module, drone)
 
     exit_code = main(["--set", "hover_test.hover_duration=0.1", "--chirp"], clock=sim_clock)
 
     assert exit_code == 0
-    (drone,) = drones
-    buzzer_commands = [command for command in drone.command_log if command in {"chirp", "play_tone", "silence"}]
+    buzzer_commands = [command for command in drone.commands if isinstance(command, Chirp | Tone | Silence)]
     charge = [("G", 4), ("C", 5), ("E", 5), ("G", 5), ("E", 5), ("G", 5)]
     # A chirp on the floor and after landing (the hover is too short for more), then "Charge", then silence.
-    assert buzzer_commands == ["chirp", "chirp", *["play_tone"] * len(charge), "silence"]
-    assert drone.tone_pitches == pytest.approx([compute_note_pitch(name, octave) for name, octave in charge])
-    assert drone.playing_tone is None
+    notes = [Tone(compute_note_pitch(name, octave)) for name, octave in charge]
+    assert buzzer_commands == [Chirp(), Chirp(), *notes, Silence()]
+    assert drone.mock.playing_tone is None
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Hover program, the mock adapter, hovering 0.1 s at 0.5 m, with chirps" in log_text
     assert "Hover test: done." in log_text
-
-
-def capture_the_mock_adapter[T: MockAdapter](
-    monkeypatch: pytest.MonkeyPatch, adapter_class: Callable[[Clock], T]
-) -> list[T]:
-    """Has the hover program make its drone with `adapter_class`, and returns the list it lands in."""
-    drones: list[T] = []
-
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        drones.append(adapter_class(clock))
-        return drones[-1]
-
-    monkeypatch.setattr(hover_module, "make_drone", make_mock_adapter)
-    return drones
 
 
 def test_the_hover_program_lands_before_disconnecting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    drones = capture_the_mock_adapter(monkeypatch, MockAdapterWithDefaults)
+    drone = WatchedDrone(sim_clock)
+    use_drone(monkeypatch, hover_module, drone)
 
     assert main(["--set", "hover_test.hover_duration=0.1"], clock=sim_clock) == 0
 
-    (drone,) = drones
-    assert drone.command_log == ["connect", "arm", "take_off", "land", "disconnect"]  # no landing in disconnect()
-
-
-class StopRequestAtTheHoverHeightMockAdapter(MockAdapterWithDefaults):
-    """A mock drone that sends the interrupt signal once, when it's at the take-off height."""
-
-    def __init__(self, clock: Clock) -> None:
-        super().__init__(clock)
-        self._has_sent_the_signal = False
-
-    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        super().update_take_off_and_landing(snapshot)
-        position = snapshot.position_estimate
-        if (
-            not self._has_sent_the_signal
-            and position is not None
-            and position.value.z == HOVER_TEST_TUNING.take_off_height
-        ):
-            self._has_sent_the_signal = True
-            signal.raise_signal(signal.SIGINT)
+    assert get_steps(drone.commands) == WHOLE_FLIGHT
+    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING  # no last-resort landing
 
 
 def test_a_stop_request_mid_hover_lands_inside_the_tick_loop_and_still_exits_with_1(
@@ -127,25 +66,17 @@ def test_a_stop_request_mid_hover_lands_inside_the_tick_loop_and_still_exits_wit
 ) -> None:
     """ADR-0062's exit code for a hover cut short, with the landing before `disconnect()` (ADR-0083)."""
     monkeypatch.chdir(tmp_path)
-    drones = capture_the_mock_adapter(monkeypatch, StopRequestAtTheHoverHeightMockAdapter)
+    drone = WatchedDrone(sim_clock, change_snapshot=once_at(HOVER_HEIGHT, send_the_interrupt_signal))
+    use_drone(monkeypatch, hover_module, drone)
 
     exit_code = main(["--set", "hover_test.hover_duration=5"], clock=sim_clock)
 
     assert exit_code == 1
-    (drone,) = drones
-    assert drone.command_log == ["connect", "arm", "take_off", "land", "disconnect"]
+    assert get_steps(drone.commands) == WHOLE_FLIGHT
+    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING
     log_text = the_log_file_text(tmp_path / "logs")
     assert "The flight is over: a stop request. Landing." in log_text
     assert "Hover test: hovered" not in log_text
-
-
-class StopRequestAtTheFirstToneMockAdapter(MockAdapterWithDefaults):
-    """A mock drone that sends the interrupt signal when its first tone arrives: "Charge" is cut short."""
-
-    def play_tone(self, pitch: float) -> None:
-        super().play_tone(pitch)
-        if len(self.tone_pitches) == 1:
-            signal.raise_signal(signal.SIGINT)
 
 
 def test_a_stop_request_during_charge_leaves_no_tone_playing(
@@ -153,68 +84,43 @@ def test_a_stop_request_during_charge_leaves_no_tone_playing(
 ) -> None:
     """ADR-0083's case, a tone left on at the end of a run: `disconnect()` silences the buzzer."""
     monkeypatch.chdir(tmp_path)
-    drones = capture_the_mock_adapter(monkeypatch, StopRequestAtTheFirstToneMockAdapter)
+    tones: list[DroneCommand] = []
+
+    def stop_at_the_first_tone(_number: int, command: DroneCommand) -> None:
+        if isinstance(command, Tone):
+            tones.append(command)
+            send_the_interrupt_signal()
+
+    drone = WatchedDrone(sim_clock, breaks_on=stop_at_the_first_tone)
+    use_drone(monkeypatch, hover_module, drone)
 
     exit_code = main(["--set", "hover_test.hover_duration=0.1", "--chirp"], clock=sim_clock)
 
     assert exit_code == 1  # interrupted, though the hover test had landed (ADR-0122)
-    (drone,) = drones
-    assert drone.tone_pitches == [pytest.approx(compute_note_pitch("G", 4))]
-    assert drone.playing_tone is None
-
-
-class LinkLostAtTheHoverHeightMockAdapter(MockAdapterWithDefaults):
-    """A mock drone that loses its link once it's at the take-off height (ADR-0084)."""
-
-    def __init__(self, clock: Clock) -> None:
-        super().__init__(clock)
-        self.snapshots_asked_for_after_the_loss = 0
-        self._has_lost_the_link = False
-
-    def take_snapshot(self, dt: float) -> Snapshot:
-        if self._has_lost_the_link:
-            self.snapshots_asked_for_after_the_loss += 1
-        return super().take_snapshot(dt)
-
-    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        super().update_take_off_and_landing(snapshot)
-        position = snapshot.position_estimate
-        if (
-            not self._has_lost_the_link
-            and position is not None
-            and position.value.z == HOVER_TEST_TUNING.take_off_height
-        ):
-            self._has_lost_the_link = True
-            self.lose_link()
+    assert tones == [Tone(compute_note_pitch("G", 4))]
+    assert drone.mock.playing_tone is None
 
 
 def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_is_possibly_still_flying(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    drones = capture_the_mock_adapter(monkeypatch, LinkLostAtTheHoverHeightMockAdapter)
+
+    def lose_the_link() -> None:
+        drone.mock.lose_link()
+
+    drone = WatchedDrone(sim_clock, change_snapshot=once_at(HOVER_HEIGHT, lose_the_link))
+    use_drone(monkeypatch, hover_module, drone)
 
     exit_code = main(["--set", "hover_test.hover_duration=5"], clock=sim_clock)
 
     assert exit_code == 1
-    (drone,) = drones
-    assert drone.snapshots_asked_for_after_the_loss == 1  # the next tick's first call raised
-    assert drone.command_log == ["connect", "arm", "take_off", "disconnect"]
     log_text = the_log_file_text(tmp_path / "logs")
+    assert f"Tick loop summary: ticks: {len(drone.snapshots) + 1}," in log_text  # the next tick's first call raised
     assert "The radio link to the drone was lost" in log_text
     assert "Closing without landing: the link is lost and the drone is possibly still flying." in log_text
-    assert "Sending Land()" not in log_text
-
-
-class SaggingBatteryMockAdapter(MockAdapterWithDefaults):
-    """A mock drone whose battery reads below the safety pre-check's limit from the take-off height on."""
-
-    def take_snapshot(self, dt: float) -> Snapshot:
-        snapshot = super().take_snapshot(dt)
-        position = snapshot.position_estimate
-        if position is not None and position.value.z >= HOVER_TEST_TUNING.take_off_height:
-            self.set_battery_voltage(SAFETY_TUNING.low_battery_voltage - 0.1)
-        return snapshot
+    assert "ApproachFloor()" not in log_text
+    assert drone.mock.closing is None
 
 
 def test_a_hover_the_safety_layer_cut_short_exits_with_1(
@@ -223,12 +129,11 @@ def test_a_hover_the_safety_layer_cut_short_exits_with_1(
     """ADR-0062, with no line of its own in the log (ADR-0066)."""
     monkeypatch.chdir(tmp_path)
 
-    def make_sagging_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        return SaggingBatteryMockAdapter(clock)
+    def drain_the_battery() -> None:
+        drone.mock.set_battery_voltage(SAFETY_TUNING.low_battery_voltage - 0.1)
 
-    monkeypatch.setattr(hover_module, "make_drone", make_sagging_drone)
+    drone = WatchedDrone(sim_clock, change_snapshot=once_at(HOVER_HEIGHT, drain_the_battery))
+    use_drone(monkeypatch, hover_module, drone)
 
     exit_code = main(["--set", "hover_test.hover_duration=5"], clock=sim_clock)
 
@@ -239,29 +144,17 @@ def test_a_hover_the_safety_layer_cut_short_exits_with_1(
     assert "Hover test failed" not in log_text
 
 
-class InterruptedWhileConnectingMockAdapter(MockAdapterWithDefaults):
-    def connect(self) -> None:
-        raise KeyboardInterrupt
-
-
-class FailingDisconnectMockAdapter(MockAdapterWithDefaults):
-    def disconnect(self) -> None:
-        super().disconnect()
-        raise RuntimeError("made-up disconnect failure")
-
-
 def test_the_interrupt_signal_while_connecting_still_exits_with_130(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     """Though the hover test never ran, so it has failed (ADR-0062)."""
     monkeypatch.chdir(tmp_path)
 
-    def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        return InterruptedWhileConnectingMockAdapter(clock)
+    def interrupt() -> FlightState:
+        raise KeyboardInterrupt
 
-    monkeypatch.setattr(hover_module, "make_drone", make_drone)
+    drone = WatchedDrone(sim_clock).make_interface()
+    use_drone(monkeypatch, hover_module, replace(drone, connect=interrupt))
 
     assert main(["--set", "hover_test.hover_duration=0"], clock=sim_clock) == 130
 
@@ -271,13 +164,13 @@ def test_an_error_after_a_full_hover_still_exits_with_1(
 ) -> None:
     """Though the hover test passed (ADR-0062)."""
     monkeypatch.chdir(tmp_path)
+    drone = WatchedDrone(sim_clock).make_interface()
 
-    def make_drone(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        return FailingDisconnectMockAdapter(clock)
+    def disconnect_and_fail(flight_state: FlightState | None) -> None:
+        drone.disconnect(flight_state)
+        raise RuntimeError("made-up disconnect failure")
 
-    monkeypatch.setattr(hover_module, "make_drone", make_drone)
+    use_drone(monkeypatch, hover_module, replace(drone, disconnect=disconnect_and_fail))
 
     exit_code = main(["--set", "hover_test.hover_duration=0"], clock=sim_clock)
 
@@ -319,25 +212,18 @@ def test_the_hover_program_runs_as_a_program(tmp_path: Path) -> None:
 def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     arguments: list[str], expected: bool, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
-    take_off_logs: list[bool] = []
+    make_drone = use_drone(monkeypatch, hover_module, WatchedDrone(sim_clock))
     descriptions: list[str] = []
-
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        take_off_logs.append(is_take_off_log_enabled)
-        return MockAdapterWithDefaults(clock)
 
     def record_the_description(program_name: str, description: str, *_rest: object) -> int:
         descriptions.append(description)
-        return 0
+        return 1
 
-    monkeypatch.setattr(hover_module, "make_drone", make_mock_adapter)
     monkeypatch.setattr(hover_module, "run_program", record_the_description)
 
     main(arguments, clock=sim_clock)
 
-    assert take_off_logs == [expected]
+    assert make_drone.call_args.kwargs["is_take_off_log_enabled"] is expected
     assert descriptions[0].endswith(", with the take-off block (the mock adapter has none)") == expected
 
 
@@ -363,24 +249,20 @@ def test_a_set_take_off_height_reaches_the_hover_test_and_the_log(
     ids=["too low", "too high", "nan"],
 )
 def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
-    take_off_height: str, message: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    take_off_height: str,
+    message: str,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    sim_clock: SimClock,
 ) -> None:
-    drones_made: list[bool] = []
-
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        drones_made.append(use_crazyflie)
-        return MockAdapterWithDefaults(clock)
-
-    monkeypatch.setattr(hover_module, "make_drone", make_mock_adapter)
+    make_drone = use_drone(monkeypatch, hover_module, WatchedDrone(sim_clock))
 
     with pytest.raises(SystemExit) as stopped:
         main(["--crazyflie", "--set", f"hover_test.take_off_height={take_off_height}"])
 
     assert stopped.value.code == 2
     assert f"--set: hover_test.take_off_height {message}" in capsys.readouterr().err
-    assert drones_made == []
+    make_drone.assert_not_called()
 
 
 def test_the_hover_program_has_no_climb_speed_option(capsys: pytest.CaptureFixture[str]) -> None:

@@ -27,7 +27,7 @@ class BehaviorStatus(Enum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     INTERRUPTED = "interrupted"
-    """Set by the tick step, never by a behavior: the flight end cut it off while it ran."""
+    """Set by the tick plan, never by a behavior: the flight end cut it off while it ran."""
 
 
 class LogLevel(Enum):
@@ -62,10 +62,11 @@ class LogMessage:
 @dataclass(frozen=True, slots=True)
 class Decision[StateT]:
     """What a behavior decided for one tick (glossary: Decision). One field per command slot, so a behavior can't ask
-    for two movements at once (ADR-0133)."""
+    for two movements at once (ADR-0133). TODO: the LED slot comes later (backlog #184)."""
 
     status: BehaviorStatus
-    """Anything but running means the behavior is done. Never interrupted, which only the tick step sets (ADR-0122)."""
+    """Anything but running means the behavior is done. It's an error to be done on the tick that asks for a take-off,
+    or to report interrupted, which only the tick plan sets (ADR-0122)."""
     next_state: StateT
     movement: MovementRequest | None = None
     buzzer: BuzzerRequest | None = None
@@ -90,7 +91,7 @@ class Behavior[StateT](ABC):
         """Decide what to do this tick. Pure: the same arguments always give the same decision, since it can run
         several times in a tick. `refusals`: this tick's so far, empty on the first attempt.
 
-        Only runs after the safety pre-check passed (see `get_safety_pre_check_failures`). So the position estimate,
+        Only runs after the safety pre-check passed (see `get_pre_check_failures`). So the position estimate,
         the drone status, the down range and the battery voltage are present and fresh, and their numbers are finite.
         The down range may still have no distance: out of range means clear, invalid means unknown. The velocity
         uncertainty may be missing on the floor and in the initial climb.

@@ -1,20 +1,21 @@
 """The rescue landing (ADR-0038): land a drone that a lost program left flying.
 
-Asks for a landing once, then waits until the snapshot shows the drone is no
-longer flying. The drone was taken over by the adapter, which treats it as
-airborne, so the landing is the normal one (ADR-0032).
+Lands from the first tick, one step at a time, until the motors are stopped and
+the snapshot shows the drone is no longer flying. `connect()` counts the drone's
+flight as started already, so the landing is the normal one (ADR-0032).
 
 Failure rule (ADR-0033): the first refused request ends it failed, and so
-does its time limit. Ending lands the drone anyway, since the tick step lands a
-drone that is possibly still flying when a behavior is done (ADR-0083), and every
-failure is logged as an error with its reason.
+does its time limit. Ending lands the drone anyway, since a behavior that's done
+with its flight still started ends the flight (ADR-0083), and every failure is
+logged as an error with its reason.
 """
 
 from dataclasses import dataclass
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.safety.requests import Land, Refusal, format_refusals
+from crazyflie_behavior.behaviors.take_off_and_landing import land
+from crazyflie_behavior.safety.requests import Refusal, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import TuningGroup
 
@@ -36,7 +37,7 @@ class _Start:
 
 @dataclass(frozen=True, slots=True)
 class _Landing:
-    """Waiting for the drone status to say not flying."""
+    """Landing until the motors are stopped and the drone status says not flying."""
 
     requested_at: float
 
@@ -47,7 +48,7 @@ type _RescueLandingState = _Start | _Landing
 
 @dataclass(frozen=True, slots=True)
 class RescueLanding(Behavior[_RescueLandingState]):
-    """Request a landing, then succeed once the drone says it's no longer flying."""
+    """Land, then succeed once the drone says it's no longer flying."""
 
     tuning: RescueLandingTuning
     start_state: _RescueLandingState = _Start()
@@ -66,11 +67,11 @@ class RescueLanding(Behavior[_RescueLandingState]):
                 return Decision(
                     BehaviorStatus.RUNNING,
                     _Landing(requested_at=now),
-                    movement=Land(),
+                    movement=land(tick),
                     log_messages=(LogMessage.info("Rescue landing: landing"),),
                 )
             case _Landing():
-                if not status.value.is_flying:
+                if tick.flight_state.flight_started_at is None and not status.value.is_flying:
                     message = LogMessage.info("Rescue landing: the drone reports it's no longer flying. Done.")
                     return Decision(BehaviorStatus.SUCCEEDED, state, log_messages=(message,))
                 time_limit = self.tuning.landing_time_limit
@@ -78,7 +79,7 @@ class RescueLanding(Behavior[_RescueLandingState]):
                     return _fail(
                         state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
                     )
-                return Decision(BehaviorStatus.RUNNING, state)
+                return Decision(BehaviorStatus.RUNNING, state, movement=land(tick))
 
 
 def _fail(state: _RescueLandingState, message: str) -> Decision[_RescueLandingState]:

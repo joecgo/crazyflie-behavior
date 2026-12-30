@@ -4,14 +4,8 @@ import math
 
 import pytest
 
-from crazyflie_behavior.safety.requests import (
-    MAX_TONE_PITCH,
-    MIN_TONE_PITCH,
-    Refused,
-    SafetyRule,
-    TakeOff,
-    Tone,
-)
+from crazyflie_behavior.drone_commands import MAX_TONE_PITCH, MIN_TONE_PITCH, Tone
+from crazyflie_behavior.safety.requests import Refused, SafetyRule, TakeOff
 
 
 @pytest.mark.parametrize("height", [0.0, -0.5, math.nan, math.inf])
@@ -53,6 +47,12 @@ RECORDED_RULE_NAMES = {
     "unusable_velocity_estimate",
     "estimate_moving",
     "estimate_off_reset_point",
+    "not_in_initial_climb",
+    "climb_over",
+    "climb_not_done",
+    "in_initial_climb",
+    "already_descending",
+    "touchdown_not_confirmed",
     "not_flying",
     "taking_off",
     "landing",

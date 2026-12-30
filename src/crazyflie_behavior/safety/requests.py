@@ -1,36 +1,27 @@
-"""Command requests and verdicts: how behaviors ask the safety layer to command the drone.
+"""Command requests, and why one is refused: how behaviors ask the safety layer to command the drone.
 
-A behavior makes command requests; the safety rules answer each with a verdict
-in the same tick (ADR-0128), and the safety layer is the only code that sends
-commands (ADR-0008). Behaviors import this module, never the safety layer itself.
+A behavior makes command requests, and the safety rules answer each one in the same tick (ADR-0128). What an approved
+one is sent as is worked out in `approved_commands.py`. Behaviors import this module, never the rules.
 
-The safety layer approves only arm, take off, hover and land (ADR-0030), a
-move inside the flight box (ADR-0123), the buzzer requests: chirp, tone and
-silence (ADR-0053), and the estimate reset, on the floor (ADR-0054).
-TODO: it refuses `SetVelocity` until steering mode has a speed envelope
-(backlog #211).
+A climb and a landing are one request per step. Behaviors ask for them through `take_off` and `land`, in
+`behaviors/take_off_and_landing.py`, which pick the step for the tick.
+
+TODO: `SetVelocity` is refused until steering mode has a speed envelope (backlog #211).
 """
 
 import math
 from dataclasses import dataclass
 from enum import Enum
 
+from crazyflie_behavior.drone_commands import Arm, Chirp, ResetEstimate, Silence, StopMotors, Tone
 from crazyflie_behavior.geometry import Vector3
 
-MIN_TONE_PITCH = 20.0
-"""Hertz. The lowest pitch people hear."""
-MAX_TONE_PITCH = 20_000.0
-"""Hertz. The highest pitch people hear."""
-
-
-@dataclass(frozen=True, slots=True)
-class Arm:
-    """Enable the motors."""
+# --- The steps of a climb -------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class TakeOff:
-    """Rise straight up to `height` and hover."""
+    """Leave the floor: start the initial climb of a take-off to `height`."""
 
     height: float
     """Meters."""
@@ -41,13 +32,47 @@ class TakeOff:
 
 
 @dataclass(frozen=True, slots=True)
-class Hover:
-    """Stop and hold the current position."""
+class ClimbLevel:
+    """Go on with the initial climb: up, level, through the bad-flow zone."""
 
 
 @dataclass(frozen=True, slots=True)
-class Land:
-    """Descend straight down, then stop the motors."""
+class ClimbTo:
+    """Climb from the end of the initial climb to the take-off height, and hover there."""
+
+    height: float
+    """Meters."""
+
+
+# --- The steps of a landing -----------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class HoverBeforeLanding:
+    """Start a landing with a short hover, to stop a move first."""
+
+
+@dataclass(frozen=True, slots=True)
+class ApproachFloor:
+    """Move straight down to where the final descent starts."""
+
+
+@dataclass(frozen=True, slots=True)
+class DescendLevel:
+    """Go down level through the bad-flow zone, with a fresh down range distance."""
+
+
+@dataclass(frozen=True, slots=True)
+class DescendBlind:
+    """Go down with one high-level move, without a fresh down range distance."""
+
+
+# --- The rest -------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Hover:
+    """Stop and hold the current position."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,35 +94,13 @@ class MoveTo:
     allowed, and one that isn't finite is ignored (ADR-0126)."""
 
 
-@dataclass(frozen=True, slots=True)
-class Chirp:
-    """One chirp from the buzzer: a short sound that stops by itself (ADR-0053)."""
+type ClimbRequest = TakeOff | ClimbLevel | ClimbTo
+"""One step of a climb."""
 
+type LandingRequest = HoverBeforeLanding | ApproachFloor | DescendLevel | DescendBlind | StopMotors
+"""One step of a landing. After a flight end, only these are approved."""
 
-@dataclass(frozen=True, slots=True)
-class Tone:
-    """A steady tone from the buzzer at `pitch`, until a silence (ADR-0053)."""
-
-    pitch: float
-    """Hertz."""
-
-    def __post_init__(self) -> None:
-        # The comparison is false for NaN too.
-        if not MIN_TONE_PITCH <= self.pitch <= MAX_TONE_PITCH:
-            raise ValueError(f"Tone pitch must be {MIN_TONE_PITCH:g}-{MAX_TONE_PITCH:g} Hz: {self.pitch}")
-
-
-@dataclass(frozen=True, slots=True)
-class Silence:
-    """Stop the buzzer (ADR-0053)."""
-
-
-@dataclass(frozen=True, slots=True)
-class ResetEstimate:
-    """An estimate reset, for a clean launch (ADR-0054). It has no command slot."""
-
-
-type MovementRequest = Arm | TakeOff | Hover | Land | SetVelocity | MoveTo
+type MovementRequest = Arm | ClimbRequest | LandingRequest | Hover | SetVelocity | MoveTo
 """The command requests that share the movement slot (ADR-0025)."""
 
 type BuzzerRequest = Chirp | Tone | Silence
@@ -135,7 +138,19 @@ class SafetyRule(Enum):
     ESTIMATE_MOVING = "estimate_moving"
     ESTIMATE_OFF_RESET_POINT = "estimate_off_reset_point"
 
-    # A move.
+    # A climb's and a landing's steps.
+    NOT_IN_INITIAL_CLIMB = "not_in_initial_climb"
+    CLIMB_OVER = "climb_over"
+    """The initial climb has a phase end reason, so it doesn't go on."""
+    CLIMB_NOT_DONE = "climb_not_done"
+    """The initial climb hasn't reached the final descent height with flow."""
+    IN_INITIAL_CLIMB = "in_initial_climb"
+    ALREADY_DESCENDING = "already_descending"
+    """A second blind descent would start its time limit over."""
+    TOUCHDOWN_NOT_CONFIRMED = "touchdown_not_confirmed"
+    """Neither the down range nor the final descent's time limit says the drone is on the floor."""
+
+    # A hover, a move and the steps of a landing.
     NOT_FLYING = "not_flying"
     TAKING_OFF = "taking_off"
     LANDING = "landing"
@@ -144,9 +159,19 @@ class SafetyRule(Enum):
 
     # Refusals that come from no rule list.
     FLIGHT_OVER = "flight_over"
-    """TODO: nothing refuses with it until behaviors run the landing after a flight end (backlog #216)."""
+    """After the flight end, only a step of a landing is approved."""
     STEERING_MODE_UNAVAILABLE = "steering_mode_unavailable"
     """TODO: goes out of use once steering mode has a speed envelope (backlog #211)."""
+
+
+class FlightEndReason(Enum):
+    """Why this run's flight is over (ADR-0083). Each value ends the sentence "The flight is over: ..."."""
+
+    PRE_CHECK_FAILED = "the safety pre-check failed"
+    STOP_REQUEST = "a stop request"
+    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone was possibly flying"
+    NO_COMMAND = "the behavior sent no command in a phase that needs one"
+    ERROR = "an error ended the tick loop"
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,19 +190,6 @@ def format_broken_rules(broken_rules: tuple[BrokenRule, ...]) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class Approved:
-    """The request may be sent as it was asked."""
-
-
-@dataclass(frozen=True, slots=True)
-class Clamped:
-    """The move is approved, with the duration the safety layer gives it."""
-
-    move: MoveTo
-    """The move with that duration."""
-
-
-@dataclass(frozen=True, slots=True)
 class Refused:
     """The request isn't sent."""
 
@@ -187,22 +199,6 @@ class Refused:
     def __post_init__(self) -> None:
         if not self.broken_rules:
             raise ValueError("A refusal needs a broken rule")
-
-
-type Verdict = Approved | Clamped | Refused
-"""The safety layer's answer to a command request (glossary: Verdict).
-
-Approved or clamped means the safety layer accepted the request, not that the drone did it: what happens shows up in
-later snapshots (ADR-0025).
-"""
-
-
-@dataclass(frozen=True, slots=True)
-class JudgedRequest:
-    """A command request with its verdict (glossary: Judged request)."""
-
-    request: CommandRequest
-    verdict: Verdict
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,19 +216,3 @@ def format_refusals(refusals: tuple[Refusal, ...]) -> str:
     return "; ".join(
         f"{refusal.request} was refused: {format_broken_rules(refusal.broken_rules)}" for refusal in refusals
     )
-
-
-@dataclass(frozen=True, slots=True)
-class Attempt:
-    """One pass of a behavior deciding and the safety rules judging (glossary: Attempt)."""
-
-    judged_requests: tuple[JudgedRequest, ...]
-    """In the order they'd be sent: movement, buzzer, estimate reset."""
-
-    @property
-    def refusals(self) -> tuple[Refusal, ...]:
-        return tuple(
-            Refusal(judged.request, judged.verdict.broken_rules)
-            for judged in self.judged_requests
-            if isinstance(judged.verdict, Refused)
-        )

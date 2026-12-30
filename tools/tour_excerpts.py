@@ -270,7 +270,7 @@ def _is_property(definition: _Definition) -> bool:
 
 def find_holder_name(source: str, spec: ExcerptSpec) -> str | None:
     """The innermost class or function holding every line of the excerpt, named from the outermost, such as
-    `SafetyLayer.pre_check()`. A property has no brackets, as the code reads it. None at a module's top level,
+    `BehaviorTickStep.run()`. A property has no brackets, as the code reads it. None at a module's top level,
     and outside Python."""
     if not spec.path.endswith(".py"):
         return None
@@ -309,7 +309,7 @@ def make_source_url(commit: str, spec: ExcerptSpec) -> str:
 
 def format_source_label(spec: ExcerptSpec, holder: str | None) -> str:
     """The file's name, the lines the excerpt spans, and the class or function holding them, such as
-    `safety_layer.py 211-218 · judge()`."""
+    `rules.py 211-218 · judge()`."""
     name = spec.path.rsplit("/", 1)[-1]
     lines = f"{name} {spec.first}" if spec.first == spec.last else f"{name} {spec.first}-{spec.last}"
     return lines if holder is None else f"{lines} · {holder}"

@@ -70,7 +70,6 @@ Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=04000000000000000000000000cdcccc3e))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=04000000000000000000000000cdcccc3e))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=04000000000000000000000000cdcccc3e))
-Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=04000000000000000000000000cdcccc3e))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000000009a9999be))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000000009a9999be))
 Crazyflie().send_packet(CRTPPacket(port=7, channel=0, data=040000000000000000000000009a9999be))

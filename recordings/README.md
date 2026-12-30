@@ -7,7 +7,9 @@ reads `.jsonl` and `.jsonl.gz`.
 
 - **Real flights** are named as the program wrote them, by start time and
   program: `2026-12-15_15-50-01_hover.jsonl`. They're committed as the
-  program wrote them, uncompressed.
+  program wrote them, uncompressed. When a new format version comes, the older
+  ones are converted to it once, and the header's `converted_from` says from
+  which.
 - **`<name>.landing.json`** beside a real flight is where it was measured to
   touch down on the floor, in centimeters from its take-off mark (forward and
   left positive), with the test log the measurement comes from. A recording

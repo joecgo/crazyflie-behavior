@@ -1,70 +1,33 @@
 """The flight state: what our code remembers about the current flight, beside the snapshot (glossary: Flight state).
 
 It holds facts only. The functions here work out the next flight state, and judge one together with a snapshot and the
-tuning: whether the drone is possibly flying, is taking off or landing, or has touched down. They send nothing and keep
-nothing, so everyone who asks gets the same answer.
+tuning: whether the drone is possibly flying, is taking off or landing, and why a phase is over. They send nothing and
+keep nothing, so everyone who asks gets the same answer. The tick step holds the flight state.
 """
 
+import math
 from dataclasses import dataclass, replace
+from enum import Enum
 
-from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.drone_commands import (
+    Arm,
+    Chirp,
+    DroneCommand,
+    HighLevelDescent,
+    HighLevelMove,
+    LevelSetpoint,
+    MovementCommand,
+    RelativeHighLevelMove,
+    ResetEstimate,
+    Silence,
+    StartTakeOff,
+    StopMotors,
+    Tone,
+    VelocitySetpoint,
+)
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stamped, is_value_usable
+from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stale, Stamped, get_unusable_reason, is_value_usable
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
-
-# --- Movement commands, as they were sent ---------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class LevelSetpoint:
-    """A level setpoint. The initial climb streams them up, and the level final descent down."""
-
-    vertical_speed: float
-    """Meters per second, up."""
-
-
-@dataclass(frozen=True, slots=True)
-class VelocitySetpoint:
-    """A velocity setpoint, streamed in steering mode."""
-
-    velocity: Vector3
-    """World frame, meters per second."""
-    yaw_rate_rad_per_s: float
-
-
-@dataclass(frozen=True, slots=True)
-class HighLevelMove:
-    """A high-level move to a position."""
-
-    position: Vector3
-    """World frame, meters."""
-    duration: float
-    """Seconds."""
-
-
-@dataclass(frozen=True, slots=True)
-class RelativeHighLevelMove:
-    """A high-level move by an offset from the high-level commander's own setpoint, or from the drone's position
-    estimate after a setpoint stream: a hover, or a landing approach with no position estimate."""
-
-    offset: Vector3
-    """World frame, meters."""
-    duration: float
-    """Seconds."""
-
-
-@dataclass(frozen=True, slots=True)
-class HighLevelDescent:
-    """The final descent without a fresh down range distance: one high-level move straight down, at a constant speed."""
-
-    distance: float
-    """Meters down."""
-    duration: float
-    """Seconds."""
-
-
-type MovementCommand = LevelSetpoint | VelocitySetpoint | HighLevelMove | RelativeHighLevelMove | HighLevelDescent
-"""A command that moves the drone, as it was sent."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,24 +43,34 @@ class SentMovement:
     the down range couldn't tell."""
 
 
-# --- The take-off and landing phase ---------------------------------------
+# --- The flight phase -----------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class InitialClimb:
     """Level through the bad-flow zone at the start of a take-off."""
 
-    take_off_height: float
-    """Meters: the take-off's target, climbed to once the initial climb ends."""
-
 
 @dataclass(frozen=True, slots=True)
 class HighLevelClimb:
-    """One high-level move to the take-off height: after the hand-over, or the whole of a take-off in flight."""
+    """One high-level move to the take-off height, after the initial climb."""
 
     ends_at: float
-    """When the move's time is up, which ends the take-off. The drone trails the move, so it may still be a little
+    """When the move's time is up, which starts the cruise. The drone trails the move, so it may still be a little
     short of the height."""
+
+
+@dataclass(frozen=True, slots=True)
+class Cruise:
+    """Between the climb and the landing: hovering or moving."""
+
+
+@dataclass(frozen=True, slots=True)
+class LandingHover:
+    """A hover at the start of a landing asked for in the middle of a move, so the drone doesn't slide sideways into
+    the final descent."""
+
+    ends_at: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,8 +89,28 @@ class FinalDescent:
     """Down on level setpoints, with a fresh down range distance. False: one high-level move down, without one."""
 
 
-type TakeOffAndLandingPhase = InitialClimb | HighLevelClimb | LandingApproach | FinalDescent | None
-"""Where take-off and landing is. None: no take-off or landing under way."""
+type FlightPhase = InitialClimb | HighLevelClimb | Cruise | LandingHover | LandingApproach | FinalDescent | None
+"""Where the current flight is (glossary: Flight phase). None: no flight is started, or a take-off's send raised. So
+None never means the drone is safely on the floor: ask `is_possibly_flying`."""
+
+
+class PhaseEndReason(Enum):
+    """Why a flight phase is over (glossary: Phase end reason). A high-level climb and a cruise never have one.
+
+    Each value is its text for a message. A recording names each one through its own table."""
+
+    CLIMB_DONE = "climb done"
+    """At the final descent height with flow: on to the take-off height."""
+    CLIMB_TIME_LIMIT_UP = "climb time limit up"
+    CLIMB_WITHOUT_FLOW = "climb without flow"
+    CLIMB_STALE_VELOCITY_UNCERTAINTY = "climb with a stale velocity uncertainty"
+    """At the final descent height, but the velocity uncertainty is too old to tell whether there's flow."""
+    LANDING_HOVER_DONE = "landing hover done"
+    APPROACH_DONE = "approach done"
+    """The down range reached the final descent height."""
+    APPROACH_BACKUP_TIME_UP = "approach backup time up"
+    TOUCHDOWN_CONFIRMED = "touchdown confirmed"
+    DESCENT_TIME_LIMIT_UP = "descent time limit up"
 
 
 # --- The flight state -----------------------------------------------------
@@ -130,16 +123,15 @@ class FlightState:
 
     flight_started_at: float | None = None
     """When the latest take-off was sent, or the flight was taken over. None with no flight: before the first, and once
-    a motor stop or an emergency stop was sent."""
+    a motor stop was sent."""
     was_taken_over: bool = False
     """The flight was taken over and our code has sent no take-off since, so there's no take-off grace to wait out."""
     motor_stop_sent_at: float | None = None
-    """When the latest motor stop was sent. None once a flight starts after it, and after an emergency stop."""
-    phase: TakeOffAndLandingPhase = None
-    """A phase begins once its command's send has returned. The latest movement counts from before the send. So after a
-    send that raised, the two can disagree, and the next update goes by the phase. With one under way, it sends the
-    command again. With none, as at the start of a take-off, it sends nothing. A new command that cancels a phase ends
-    it before its own send."""
+    """When the latest motor stop was sent. None once a flight starts after it."""
+    phase: FlightPhase = None
+    """A phase begins once its command's send has returned, but the latest movement counts from before the send. So
+    after a send that raised, the two disagree on purpose: the next landing step then sends a descent again instead of
+    waiting for it."""
     latest_movement: SentMovement | None = None
     """None until the first movement command after a flight starts or ends."""
     down_range_low_since: float | None = None
@@ -154,31 +146,79 @@ class FlightState:
     """Meters: the highest of the down window before it. None in a flight's first."""
     last_down_distance_at: float | None = None
     """When the latest fresh down range distance of this flight arrived."""
+    battery_low_since: float | None = -math.inf
+    """When the first low battery reading in a row arrived, or None after a good one. The battery is low when the latest
+    reading is low and arrived after this. Minus infinity before any reading, so a first low one decides alone
+    (ADR-0069)."""
 
 
-def start_flight(
-    previous: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
-) -> FlightState:
-    """The flight state once a take-off is sent. From the floor it's a new flight. If the drone may already be flying,
-    the flight goes on: the take-off grace starts again, and the flight no longer counts as taken over."""
-    if is_possibly_flying(previous, snapshot, reading_limits, tuning):
-        return replace(previous, flight_started_at=snapshot.time, was_taken_over=False)
-    return FlightState(flight_started_at=snapshot.time)
+def start_flight(previous: FlightState, time: float) -> FlightState:
+    """The flight state once a take-off is sent: a new flight. Only the battery's part carries over, since a new flight
+    has the same battery."""
+    return FlightState(flight_started_at=time, battery_low_since=previous.battery_low_since)
 
 
 def take_over_flight(time: float) -> FlightState:
     """The flight state for a drone another program left flying."""
-    return FlightState(flight_started_at=time, was_taken_over=True)
+    return FlightState(flight_started_at=time, was_taken_over=True, phase=Cruise())
 
 
-def end_flight_with_emergency_stop() -> FlightState:
-    """The flight state after an emergency stop. It keeps no time for it, since an emergency stop needs no snapshot."""
-    return FlightState()
+def end_flight_with_motor_stop(previous: FlightState, time: float) -> FlightState:
+    """The flight state once a motor stop was sent. Only the battery's part carries over."""
+    return FlightState(motor_stop_sent_at=time, battery_low_since=previous.battery_low_since)
 
 
-def end_flight_with_motor_stop(time: float) -> FlightState:
-    """The flight state once a motor stop was sent."""
-    return FlightState(motor_stop_sent_at=time)
+def count_before_send(
+    previous: FlightState, command: DroneCommand, time: float, tuning: TakeOffAndLandingTuning
+) -> FlightState:
+    """The flight state right before a command is sent. A take-off and a movement count from here, since each may go out
+    even if its send raises: a take-off that's forgotten would drop the drone when the link closes."""
+    match command:
+        case StartTakeOff():
+            return add_movement(start_flight(previous, time), LevelSetpoint(command.vertical_speed), time, tuning)
+        case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
+            return add_movement(previous, command, time, tuning)
+        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
+            return previous
+
+
+def count_after_send(previous: FlightState, command: DroneCommand, phase: FlightPhase, time: float) -> FlightState:
+    """The flight state once a command's send has returned: a motor stop ends the flight, and a movement starts `phase`.
+    Don't merge it with `count_before_send`: a phase that a failed send started would only be waited for, and a flight
+    that a failed motor stop ended would never be landed.
+
+    A chirp or another command that moves nothing changes nothing, whatever `phase` it was approved in."""
+    match command:
+        case StopMotors():
+            return end_flight_with_motor_stop(previous, time)
+        case (
+            StartTakeOff()
+            | LevelSetpoint()
+            | VelocitySetpoint()
+            | HighLevelMove()
+            | RelativeHighLevelMove()
+            | HighLevelDescent()
+        ):
+            return replace(previous, phase=phase)
+        case Arm() | ResetEstimate() | Chirp() | Tone() | Silence():
+            return previous
+
+
+def add_snapshot(
+    previous: FlightState,
+    snapshot: Snapshot,
+    reading_limits: ReadingLimits,
+    tuning: TakeOffAndLandingTuning,
+    low_battery_voltage: float,
+) -> FlightState:
+    """The flight state with a tick's snapshot added: its down range, its battery reading, and the cruise once a
+    high-level climb's time is up. `low_battery_voltage`: volts, the safety layer's limit."""
+    flight_state = add_down_range(previous, snapshot, reading_limits, tuning)
+    flight_state = add_battery_voltage(flight_state, snapshot, low_battery_voltage)
+    phase = flight_state.phase
+    if isinstance(phase, HighLevelClimb) and snapshot.time >= phase.ends_at:
+        return replace(flight_state, phase=Cruise())
+    return flight_state
 
 
 def add_movement(
@@ -190,7 +230,7 @@ def add_movement(
     so a final descent's time limit has to start over too.
     """
     latest = previous.latest_movement
-    if latest is not None and latest.command == command and isinstance(command, LevelSetpoint | VelocitySetpoint):
+    if latest is not None and is_repeated_setpoint(previous, command):
         return replace(previous, latest_movement=replace(latest, last_sent_at=time))
     movement = SentMovement(command, time, time, get_highest_down_distance(previous, time, tuning))
     low_since = previous.down_range_low_since
@@ -236,6 +276,19 @@ def add_down_range(
     )
 
 
+def add_battery_voltage(previous: FlightState, snapshot: Snapshot, low_battery_voltage: float) -> FlightState:
+    """The flight state with the snapshot's battery reading added. A reading that isn't finite counts as low. The same
+    reading in a later snapshot changes nothing."""
+    battery = snapshot.battery_voltage
+    if battery is None:
+        return previous
+    if math.isfinite(battery.value) and battery.value >= low_battery_voltage:
+        return replace(previous, battery_low_since=None)
+    if previous.battery_low_since is None:
+        return replace(previous, battery_low_since=battery.arrival_time)
+    return previous
+
+
 # --- Judging it -----------------------------------------------------------
 
 
@@ -270,17 +323,108 @@ def is_taking_off(flight_state: FlightState) -> bool:
     match flight_state.phase:
         case InitialClimb() | HighLevelClimb():
             return True
-        case LandingApproach() | FinalDescent() | None:
+        case Cruise() | LandingHover() | LandingApproach() | FinalDescent() | None:
             return False
 
 
 def is_landing(flight_state: FlightState) -> bool:
-    """Whether a landing is under way. Pyright reports a phase without a case."""
+    """Whether a landing is under way, its hover included. Pyright reports a phase without a case."""
     match flight_state.phase:
-        case LandingApproach() | FinalDescent():
+        case LandingHover() | LandingApproach() | FinalDescent():
             return True
-        case InitialClimb() | HighLevelClimb() | None:
+        case InitialClimb() | HighLevelClimb() | Cruise() | None:
             return False
+
+
+def get_phase_end_reason(
+    flight_state: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> PhaseEndReason | None:
+    """Why the flight phase under way is over, or None while it goes on (glossary: Phase end reason).
+
+    `flight_state` already has `snapshot` added. The first case that matches wins, so moving one can change what the
+    drone does: the order is part of the decision.
+    """
+    phase = flight_state.phase
+    match phase:
+        case InitialClimb() if _is_climb_time_limit_up(flight_state, snapshot, tuning):
+            return PhaseEndReason.CLIMB_TIME_LIMIT_UP
+        case InitialClimb() if not _has_climbed_to_final_descent_height(snapshot, reading_limits, tuning):
+            return None
+        case InitialClimb() if has_fresh_flow(snapshot, reading_limits):
+            return PhaseEndReason.CLIMB_DONE
+        case InitialClimb() if _is_velocity_uncertainty_stale(snapshot, reading_limits):
+            return PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY
+        case InitialClimb():
+            return PhaseEndReason.CLIMB_WITHOUT_FLOW
+        case LandingHover() if snapshot.time >= phase.ends_at:
+            return PhaseEndReason.LANDING_HOVER_DONE
+        case LandingApproach() if is_at_final_descent_height(snapshot, reading_limits, tuning):
+            return PhaseEndReason.APPROACH_DONE
+        case LandingApproach() if snapshot.time >= phase.ends_at:
+            return PhaseEndReason.APPROACH_BACKUP_TIME_UP
+        case FinalDescent() if has_touched_down(flight_state, snapshot, tuning):
+            return PhaseEndReason.TOUCHDOWN_CONFIRMED
+        case FinalDescent() if is_final_descent_time_limit_up(flight_state, snapshot, tuning):
+            return PhaseEndReason.DESCENT_TIME_LIMIT_UP
+        case LandingHover() | LandingApproach() | FinalDescent() | HighLevelClimb() | Cruise() | None:
+            return None
+
+
+def is_command_needed(phase: FlightPhase, phase_end_reason: PhaseEndReason | None) -> bool:
+    """Whether the drone needs a movement command on this tick. A level setpoint stream is fed on every tick, and a
+    phase that's over needs what comes next. A high-level climb and a cruise go on by themselves."""
+    match phase:
+        case InitialClimb():
+            return True
+        case FinalDescent():
+            return phase.is_level or phase_end_reason is not None
+        case LandingHover() | LandingApproach():
+            return phase_end_reason is not None
+        case HighLevelClimb() | Cruise() | None:
+            return False
+
+
+def is_streaming(flight_state: FlightState) -> bool:
+    """Whether the latest movement is a setpoint, which the firmware drops unless it's fed. In a phase that only waits,
+    that's a setpoint whose send raised after it went out."""
+    movement = flight_state.latest_movement
+    return movement is not None and isinstance(movement.command, LevelSetpoint | VelocitySetpoint)
+
+
+def is_repeated_setpoint(flight_state: FlightState, command: DroneCommand) -> bool:
+    """Whether `command` is the setpoint the drone already follows, sent again to keep the stream going."""
+    latest = flight_state.latest_movement
+    return isinstance(command, LevelSetpoint | VelocitySetpoint) and latest is not None and latest.command == command
+
+
+def is_move_under_way(flight_state: FlightState, time: float) -> bool:
+    """Whether a behavior's move is still on its way. Only in the cruise: a climb and a landing approach are the same
+    kind of move."""
+    movement = flight_state.latest_movement
+    return (
+        isinstance(flight_state.phase, Cruise)
+        and movement is not None
+        and isinstance(movement.command, HighLevelMove)
+        and time < movement.first_sent_at + movement.command.duration
+    )
+
+
+def is_at_final_descent_height(
+    snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> bool:
+    """At the final descent height or lower, by a fresh down range distance."""
+    distance = get_fresh_down_distance(snapshot, reading_limits)
+    return distance is not None and distance.value <= tuning.final_descent_height
+
+
+def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
+    """A velocity uncertainty fresh at the snapshot's time, from 0 to under `flow_velocity_uncertainty` (ADR-0060,
+    ADR-0077). Missing, stale, negative or not finite is no flow."""
+    uncertainty = snapshot.velocity_uncertainty
+    return (
+        is_value_usable(uncertainty, snapshot.time, reading_limits.stale_after)
+        and 0.0 <= uncertainty.value < reading_limits.flow_velocity_uncertainty
+    )
 
 
 def has_touched_down(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:
@@ -345,6 +489,25 @@ def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -
     ):
         return None
     return Stamped(down.value.distance, down.arrival_time, down.drone_time)
+
+
+def _is_climb_time_limit_up(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:
+    """Whether the initial climb has gone on too long. With no start time it has: then nothing else would end it."""
+    started_at = flight_state.flight_started_at
+    return started_at is None or snapshot.time - started_at >= tuning.initial_climb_time_limit
+
+
+def _has_climbed_to_final_descent_height(
+    snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> bool:
+    distance = get_fresh_down_distance(snapshot, reading_limits)
+    return distance is not None and distance.value >= tuning.final_descent_height
+
+
+def _is_velocity_uncertainty_stale(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
+    """Whether it's only too old: that may be a telemetry stall, where anything else is no flow."""
+    reason = get_unusable_reason(snapshot.velocity_uncertainty, snapshot.time, reading_limits.stale_after)
+    return isinstance(reason, Stale)
 
 
 def _get_final_descent(flight_state: FlightState) -> SentMovement | None:

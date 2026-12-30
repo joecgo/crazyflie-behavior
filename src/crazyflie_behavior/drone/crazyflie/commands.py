@@ -23,9 +23,8 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
     make_alt_hold_packet_data,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.log_helpers import Streak
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.snapshot import Snapshot, Stamped
+from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -60,8 +59,6 @@ class CrazyflieCommands:
         """Low-level setpoints are being sent, velocity or level: a high-level command needs a hand-over."""
         self._level_vertical_speed: float | None = None
         """Meters per second, up: the latest level setpoint's, while the stream is level."""
-        self._skipped_buzzer_command_streak = Streak()
-        """Buzzer commands skipped because the link is closed: the warning comes once per streak (ADR-0111)."""
 
     # --- Setpoints ------------------------------------------------------------
 
@@ -124,8 +121,7 @@ class CrazyflieCommands:
     # --- Motors ---------------------------------------------------------------
 
     def stop_motors(self) -> None:
-        """Stop the motors, then release the setpoint priority. Sends only: `TakeOffAndLanding`
-        ends the flight and the phase under way.
+        """Stop the motors, then release the setpoint priority.
 
         Without the release, the stopped high-level commander's motors-off setpoints are refused, and a
         drone whose status still says flying locks once its last setpoint is 2 s old.
@@ -143,10 +139,6 @@ class CrazyflieCommands:
     def arm(self) -> None:
         """Send an arming request."""
         self._current_crazyflie().supervisor.send_arming_request(True)
-
-    def disarm(self) -> None:
-        """Send a disarming request."""
-        self._current_crazyflie().supervisor.send_arming_request(False)
 
     def emergency_stop(self) -> None:
         """Cut the motors at once, which ends the setpoint stream."""
@@ -194,19 +186,18 @@ class CrazyflieCommands:
         # Once the link is lost, cflib forgets the parameter list and a write raises, while a
         # movement command is only dropped.
         if crazyflie.link is None:
-            if self._skipped_buzzer_command_streak.start():
-                logger.warning("Buzzer command not sent: the link is closed. Warned once per streak.")
+            logger.warning("Buzzer command not sent: the link is closed.")
             return
-        self._skipped_buzzer_command_streak.end()  # this write goes through
         crazyflie.param.set_value(name, value)
 
     # --- Estimate -------------------------------------------------------------
 
-    def send_estimate_reset(self, snapshot: Snapshot) -> None:
+    def send_estimate_reset(self, snapshot: Snapshot | None) -> None:
         """Write the reset without waiting (ADR-0054), then log the estimate it erases, as `snapshot` shows it
         (ADR-0020, ADR-0104).
 
-        `snapshot`: taken before the write, since telemetry that arrives after it may already show the reset.
+        `snapshot`: the latest one from before the write, since telemetry that arrives after it may already show the
+        reset. None if there's none yet.
         """
         crazyflie = self._current_crazyflie()
         # Once the link is lost, cflib forgets the parameter list and a write raises.
@@ -220,9 +211,11 @@ class CrazyflieCommands:
             cause = "the link is closed" if crazyflie.link is None else "the firmware can't write it"
             logger.warning("Estimate reset not sent: %s.", cause)
             return
-        self._log_estimate_before_reset(snapshot.position_estimate, snapshot.velocity_estimate)
+        self._log_estimate_before_reset(snapshot)
 
-    def _log_estimate_before_reset(self, position: Stamped[Vector3] | None, velocity: Stamped[Vector3] | None) -> None:
+    def _log_estimate_before_reset(self, snapshot: Snapshot | None) -> None:
+        position = None if snapshot is None else snapshot.position_estimate
+        velocity = None if snapshot is None else snapshot.velocity_estimate
         if position is None or velocity is None:
             logger.info("Estimate reset, with no estimate before it.")
             return

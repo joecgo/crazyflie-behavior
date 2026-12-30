@@ -25,7 +25,6 @@ PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
 CONSTANT_NAME = re.compile(r"_?[A-Z][A-Z0-9_]*")
 
 NOT_TUNING_VALUES: dict[str, str] = {
-    "drone/crazyflie/adapter.py::LANDING_AT_DISCONNECT_PASS_PERIOD": "derived from TICK_RATE",
     "drone/crazyflie/commands.py::MOVE_YAW_RAD": "the world frame's convention",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_OFF": "the firmware's sound effect number",
     "drone/crazyflie/commands.py::_SOUND_EFFECT_CHIRP": "the firmware's sound effect number",
@@ -48,9 +47,9 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "behaviors/hover_test.py::CONCERT_PITCH": "the Charge melody's tuning pitch (A4)",
     "behaviors/hover_test.py::_SEMITONES_ABOVE_C": "the Charge melody's notes",
     "behaviors/hover_test.py::_CHARGE_NOTE_STARTS": "derived from the Charge melody's notes",
-    "safety/requests.py::MIN_TONE_PITCH": "the audible range",
-    "safety/requests.py::MAX_TONE_PITCH": "the audible range",
-    "safety/rules.py::MOVE_PEAK_SPEED_FACTOR": "the shape of the firmware's go_to curve, rounded up",
+    "drone_commands.py::MIN_TONE_PITCH": "the audible range",
+    "drone_commands.py::MAX_TONE_PITCH": "the audible range",
+    "safety/approved_commands.py::MOVE_PEAK_SPEED_FACTOR": "the shape of the firmware's go_to curve, rounded up",
     "timing/tick_rate.py::TICK_RATE": "every timing in the project rests on it",
     "programs/bench.py::SUMMARY_PERIOD": "plumbing: the bench program's console summary",
     "programs/console_output.py::EXIT_TIME_LIMIT": "plumbing: the console's exit wait",
@@ -149,6 +148,16 @@ def test_every_tuning_group_is_in_a_run() -> None:
 
     assert every_group, "the scan found no tuning group"
     assert every_group - in_a_run == set()
+
+
+def test_the_lowest_flight_box_floor_is_above_the_final_descent_height() -> None:
+    """A take-off's target is in the flight box, so it's always above the height where the initial climb ends. The two
+    are in different tuning groups. The default is always inside the range."""
+    tuning = SharedFlightTuning()
+    floor_range = get_override_range_for(tuning.safety, "flight_box_min_height")
+
+    assert floor_range is not None
+    assert floor_range.lowest > tuning.take_off_and_landing.final_descent_height
 
 
 def test_a_moves_max_average_speed_is_never_above_the_velocity_cap() -> None:

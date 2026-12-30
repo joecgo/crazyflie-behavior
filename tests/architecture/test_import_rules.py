@@ -23,13 +23,6 @@ TESTS_ROOT = REPO_ROOT / "tests"
 CRAZYFLIE_ADAPTER_ROOT = PACKAGE_ROOT / "drone" / "crazyflie"
 CFLIB_IMPORTERS = [CRAZYFLIE_ADAPTER_ROOT / name for name in ["adapter.py", "commands.py", "link.py", "log_blocks.py"]]
 """The Crazyflie adapter's modules that import cflib, the only ones that pass cflib objects to each other (ADR-0093)."""
-TAKE_OFF_AND_LANDING = CRAZYFLIE_ADAPTER_ROOT / "take_off_and_landing.py"
-DECIDE_FROM_SNAPSHOTS_ONLY = [
-    TAKE_OFF_AND_LANDING,
-    PACKAGE_ROOT / "flight_state.py",
-    CRAZYFLIE_ADAPTER_ROOT / "flow.py",
-]
-"""The modules that decide only from the snapshots and the flight states they're given (ADR-0104)."""
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""
 PYPROJECT = REPO_ROOT / "pyproject.toml"
@@ -42,18 +35,24 @@ PYRIGHT_SETTINGS = {
     "venv": ".venv",
 }
 """`pyproject.toml`'s whole `[tool.pyright]` table: strict everywhere, nothing ignored or excluded, no rule
-turned down. A setting there could relax take-off and landing with no comment in the file, so any change shows in
-review."""
+turned down. A setting there could relax a file with no comment in it, so any change shows in review."""
 BEHAVIORS_ROOT = PACKAGE_ROOT / "behaviors"
 SAFETY_ROOT = PACKAGE_ROOT / "safety"
 DRONE_ROOT = PACKAGE_ROOT / "drone"
 TICK_LOOP = PACKAGE_ROOT / "loop" / "tick_loop.py"
 TICK_STEP = PACKAGE_ROOT / "loop" / "tick_step.py"
+TICK_PLAN = PACKAGE_ROOT / "loop" / "tick_plan.py"
 DECISION_LOOP = PACKAGE_ROOT / "loop" / "decision_loop.py"
 TICK_LOGGER = PACKAGE_ROOT / "loop" / "tick_logger.py"
 RECORDING_ROOT = PACKAGE_ROOT / "recording"
 RECORDING_PACKAGE = "crazyflie_behavior.recording"
 PROGRAMS_ROOT = PACKAGE_ROOT / "programs"
+DRONE_PACKAGE = "crazyflie_behavior.drone"
+SAFETY_RULES = SAFETY_ROOT / "rules.py"
+APPROVED_COMMANDS = SAFETY_ROOT / "approved_commands.py"
+DECIDE_FROM_SNAPSHOTS_ONLY = [PACKAGE_ROOT / "flight_state.py", TICK_PLAN]
+"""The modules that decide only from the snapshots and the flight states they're given (ADR-0104). Importing the tick
+plan runs every other one that decides: the decision loop, the behaviors' take-off and landing, and the safety rules."""
 ABOVE_THE_SAFETY_PACKAGE = [f"crazyflie_behavior.{package}" for package in ["behaviors", "loop", "programs"]]
 """The layers above the safety layer: the behaviors, the tick loop and steps, and the programs (ADR-0008)."""
 ABOVE_THE_DRONE_PACKAGE = ["crazyflie_behavior.safety", *ABOVE_THE_SAFETY_PACKAGE]
@@ -69,32 +68,6 @@ TAKE_OVER_SETTING = "take_over_flight"
 
 PYTHON_TIME_MODULES = ["time", "datetime"]
 CLOCK_MODULES = [*PYTHON_TIME_MODULES, "crazyflie_behavior.timing"]
-
-DRONE_COMMANDS = {
-    "arm",
-    "disarm",
-    "take_off",
-    "land",
-    "hover",
-    "set_velocity",
-    "move_to",
-    "reset_estimate",
-    "chirp",
-    "play_tone",
-    "silence",
-}
-"""The drone interface's commands that only the safety layer sends (ADR-0008, ADR-0053, ADR-0054). Not
-`emergency_stop`: the kill switch bypasses the safety layer (ADR-0013)."""
-OTHER_DRONE_METHODS = {
-    "connect",
-    "disconnect",
-    "emergency_stop",
-    "take_snapshot",
-    "get_flight_state",
-    "update_take_off_and_landing",
-    "drain_events",
-}
-"""The drone interface's other methods, which code outside the safety layer may call."""
 
 
 def python_files(root: Path) -> list[Path]:
@@ -134,26 +107,6 @@ def imports_any_of(imported: str, module_names: list[str]) -> bool:
 
 def imports_any(path: Path, module_names: list[str]) -> bool:
     return any(imports_any_of(imported, module_names) for imported in imported_modules(path))
-
-
-def is_the_drone(receiver: ast.expr) -> bool:
-    """Whether an expression names the drone: the code always holds the drone
-    interface as `drone` or `self._drone`."""
-    return (isinstance(receiver, ast.Name) and receiver.id == "drone") or (
-        isinstance(receiver, ast.Attribute) and receiver.attr == "_drone"
-    )
-
-
-def drone_commands_called(path: Path) -> set[str]:
-    """The drone commands a source file sends, as in `drone.land()` or `self._drone.land()`."""
-    return {
-        node.func.attr
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in DRONE_COMMANDS
-        and is_the_drone(node.func.value)
-    }
 
 
 def imports_module_in_any_form(path: Path, module_name: str) -> bool:
@@ -272,14 +225,6 @@ def test_inside_the_crazyflie_adapter_only_the_named_modules_import_cflib() -> N
     assert sorted(relative_paths(importers)) == sorted(relative_paths(CFLIB_IMPORTERS))
 
 
-def test_take_off_and_landing_reaches_no_cflib() -> None:
-    """ADR-0093: not even through another module in `src/`, so take-off and landing can run and be tested without
-    cflib."""
-    offenders = [path for path in sorted(files_loaded_with(TAKE_OFF_AND_LANDING)) if imports_any(path, ["cflib"])]
-
-    assert relative_paths(offenders) == []
-
-
 @pytest.mark.parametrize("module", DECIDE_FROM_SNAPSHOTS_ONLY, ids=lambda path: path.name)
 def test_the_modules_that_decide_from_snapshots_reach_no_clock_and_no_telemetry_buffer(module: Path) -> None:
     """ADR-0104: they decide from the snapshots they're given, so they never read the time or the telemetry another
@@ -295,12 +240,13 @@ def test_the_modules_that_decide_from_snapshots_reach_no_clock_and_no_telemetry_
     assert relative_paths(offenders) == []
 
 
-def test_take_off_and_landing_keeps_pyright_strict() -> None:
-    """ADR-0093: with no cflib values to type, nothing turns pyright's strict mode down for take-off and landing: no
-    `# pyright:` setting, rule turned off or line ignored in the file, and `pyproject.toml`'s settings as pinned."""
+def test_only_the_modules_that_import_cflib_turn_pyrights_strict_mode_down() -> None:
+    """ADR-0093: cflib has no types, so those need it. No other file has a `# pyright:` setting, a rule turned off or a
+    line ignored, and `pyproject.toml`'s settings are as pinned."""
     pyright_settings = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["pyright"]
+    relaxed = [path for path in python_files(PACKAGE_ROOT) if type_check_comments(path)]
 
-    assert type_check_comments(TAKE_OFF_AND_LANDING) == []
+    assert sorted(relative_paths(relaxed)) == sorted(relative_paths(CFLIB_IMPORTERS))
     assert pyright_settings == PYRIGHT_SETTINGS
 
 
@@ -349,13 +295,16 @@ BEHAVIOR_IMPORTS = {
     "typing",
     "crazyflie_behavior.behaviors.behavior",
     "crazyflie_behavior.behaviors.hover_test",
+    "crazyflie_behavior.behaviors.take_off_and_landing",
+    "crazyflie_behavior.drone_commands",
+    "crazyflie_behavior.flight_state",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.tick_context",
     "crazyflie_behavior.snapshot",
     "crazyflie_behavior.tuning",
 }
 """All that the behaviors import, together. Not the drone package or the rest of the safety layer (ADR-0008, ADR-0132),
-a clock (ADR-0009), or the take-off and landing events (ADR-0121)."""
+nor a clock (ADR-0009)."""
 
 
 def test_behaviors_import_only_what_deciding_needs() -> None:
@@ -374,7 +323,7 @@ def imports_any_in_any_form(path: Path, module_names: list[str]) -> bool:
 
 @pytest.mark.parametrize(
     "import_line",
-    ["from crazyflie_behavior import take_off_and_landing_events", "from .. import take_off_and_landing_events"],
+    ["from crazyflie_behavior import flight_state", "from .. import flight_state"],
 )
 def test_the_any_form_scanner_sees_a_module_imported_from_its_package(
     import_line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -385,7 +334,7 @@ def test_the_any_form_scanner_sees_a_module_imported_from_its_package(
     behavior.parent.mkdir(parents=True)
     behavior.write_text(import_line + "\n", encoding="utf-8")
 
-    assert imports_any_in_any_form(behavior, ["crazyflie_behavior.take_off_and_landing_events"])
+    assert imports_any_in_any_form(behavior, ["crazyflie_behavior.flight_state"])
 
 
 def test_the_drone_package_never_imports_a_higher_layer() -> None:
@@ -403,36 +352,72 @@ def test_the_safety_package_never_imports_a_higher_layer() -> None:
     assert relative_paths(offenders) == []
 
 
+def test_the_safety_package_and_the_tick_plan_never_log_and_never_import_the_drone() -> None:
+    """ADR-0130: they only decide. The tick step logs, sends and records what they decided. The tick plan never imports
+    the recorder either."""
+    for path in [*python_files(SAFETY_ROOT), TICK_PLAN]:
+        assert not imports_any_in_any_form(path, ["logging", DRONE_PACKAGE, RECORDING_PACKAGE]), path.name
+
+
 SAFETY_RULES_IMPORTS = {
     "collections.abc",
     "math",
     "crazyflie_behavior.flight_state",
     "crazyflie_behavior.geometry",
     "crazyflie_behavior.reading_limits",
+    "crazyflie_behavior.safety.approved_commands",
     "crazyflie_behavior.safety.limits",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.tick_context",
     "crazyflie_behavior.snapshot",
 }
-"""All that `safety/rules.py` imports: nothing that logs, reads a clock or waits (ADR-0130). The test of who sends
-commands checks that it sends none."""
+"""All that `safety/rules.py` imports: nothing that logs, reads a clock or waits (ADR-0130)."""
 
-
+APPROVED_COMMANDS_IMPORTS = {
+    "dataclasses",
+    "math",
+    "crazyflie_behavior.drone_commands",
+    "crazyflie_behavior.flight_state",
+    "crazyflie_behavior.geometry",
+    "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.safety.tick_context",
+}
+"""All that `safety/approved_commands.py` imports."""
 DECISION_LOOP_IMPORTS = {
     "dataclasses",
     "crazyflie_behavior.behaviors.behavior",
+    "crazyflie_behavior.safety.approved_commands",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.rules",
     "crazyflie_behavior.safety.tick_context",
 }
 """All that `loop/decision_loop.py` imports: not the drone, `logging` or the recorder (ADR-0128)."""
 
+TICK_PLAN_IMPORTS = {
+    "dataclasses",
+    "typing",
+    "crazyflie_behavior.behaviors.behavior",
+    "crazyflie_behavior.behaviors.take_off_and_landing",
+    "crazyflie_behavior.flight_state",
+    "crazyflie_behavior.loop.decision_loop",
+    "crazyflie_behavior.safety.approved_commands",
+    "crazyflie_behavior.safety.limits",
+    "crazyflie_behavior.safety.requests",
+    "crazyflie_behavior.safety.rules",
+    "crazyflie_behavior.safety.tick_context",
+    "crazyflie_behavior.snapshot",
+    "crazyflie_behavior.tuning",
+}
+"""All that `loop/tick_plan.py` imports."""
+
 
 @pytest.mark.parametrize(
     ("module", "allowed"),
     [
-        pytest.param(SAFETY_ROOT / "rules.py", SAFETY_RULES_IMPORTS, id="safety rules"),
+        pytest.param(SAFETY_RULES, SAFETY_RULES_IMPORTS, id="safety rules"),
+        pytest.param(APPROVED_COMMANDS, APPROVED_COMMANDS_IMPORTS, id="approved commands"),
         pytest.param(DECISION_LOOP, DECISION_LOOP_IMPORTS, id="decision loop"),
+        pytest.param(TICK_PLAN, TICK_PLAN_IMPORTS, id="tick plan"),
     ],
 )
 def test_the_modules_that_only_decide_import_only_what_deciding_needs(module: Path, allowed: set[str]) -> None:
@@ -452,45 +437,35 @@ def files_that_name(name: str) -> set[Path]:
     }
 
 
-def test_only_the_decision_loop_judges_and_only_the_tick_step_sends() -> None:
-    """ADR-0128: the safety layer trusts what it's given to send. So only the decision loop, which has every request
-    judged, decides what that is. The drone package's own `send` is another one."""
-    senders = {path for path in files_that_name("send") if not path.is_relative_to(DRONE_ROOT)}
-
-    assert files_that_name("judge") == {DECISION_LOOP}
-    assert senders == {TICK_STEP}
+def test_only_the_decision_loop_and_the_tick_plan_judge() -> None:
+    """ADR-0128: the decision loop has a behavior's requests judged, and the tick plan the failsafe landing's."""
+    assert files_that_name("judge") == {DECISION_LOOP, TICK_PLAN}
 
 
-def test_only_the_safety_layer_sends_commands_to_the_drone() -> None:
-    """ADR-0008, ADR-0030: nothing else does, not even the safety rules (ADR-0130). The drone package
-    implements the commands.
+def test_only_the_tick_step_mentions_a_drones_send() -> None:
+    """One place sends, so everything sent was approved, logged and counted in the flight state. Any mention counts,
+    not only a call: a function is a value, so it could be stored under another name. The drone package defines it."""
+    assert {path for path in files_that_name("send") if not path.is_relative_to(DRONE_ROOT)} == {TICK_STEP}
 
-    One exemption: fault drones, in `programs/faults/`, are drones that pass
-    every command on unchanged (ADR-0041, ADR-0112), so they call them without
-    ever deciding one. Their own fitness function keeps everyone but the listed
-    programs from importing them.
-    """
-    offenders = [
+
+def makers_of(class_name: str) -> set[Path]:
+    """The source files that call `class_name`, so make one. A type hint, an `isinstance` or a `match` doesn't."""
+    return {
         path
         for path in python_files(PACKAGE_ROOT)
-        if drone_commands_called(path)
-        and not (
-            path == SAFETY_ROOT / "safety_layer.py"
-            or path.is_relative_to(DRONE_ROOT)
-            or path.is_relative_to(FAULTS_ROOT)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == class_name)
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == class_name)
         )
-    ]
-
-    assert relative_paths(offenders) == []
+    }
 
 
-def test_every_drone_interface_method_is_listed_as_a_command_or_not_one() -> None:
-    """A new command missing from `DRONE_COMMANDS` could be sent from anywhere, and the test above would pass."""
-    tree = ast.parse((DRONE_ROOT / "interface.py").read_text(encoding="utf-8"))
-    interface = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "DroneInterface")
-    methods = {node.name for node in interface.body if isinstance(node, ast.FunctionDef)}
-
-    assert {name for name in methods if not name.startswith("_")} == DRONE_COMMANDS | OTHER_DRONE_METHODS
+def test_only_approved_commands_makes_an_approved_command() -> None:
+    """And only the safety rules ask it for one, after judging the request. So nothing unjudged can be sent."""
+    assert makers_of("ApprovedCommand") == {APPROVED_COMMANDS}
+    assert files_that_name("make_approved_command") == {SAFETY_RULES}
 
 
 def test_the_drone_package_reads_the_time_only_from_the_clock() -> None:
@@ -552,7 +527,7 @@ def test_the_shared_modules_import_only_each_other() -> None:
 def test_only_the_listed_programs_import_the_faults_package() -> None:
     """ADR-0041, ADR-0112: a fault must be unreachable from a game program, a behavior or the safety layer.
 
-    Only the programs in `FAULT_IMPORTERS`, and the fault drones themselves. (Tests don't count: they are outside the
+    Only the programs in `FAULT_IMPORTERS`, and the faults themselves. (Tests don't count: they are outside the
     package.)
     """
     importers = [
@@ -599,16 +574,15 @@ def test_only_the_tick_steps_and_the_programs_import_what_writes_a_tick_down(mod
 
 
 def test_the_recording_package_imports_only_what_a_recording_holds() -> None:
-    """ADR-0088: a recording holds the snapshots, the flight states, the command requests and the events, so the
-    recorder needs nothing else from the project: not the drone package, the tick loop or a behavior. The take-off and
-    landing events' module, not the drone interface (ADR-0121)."""
+    """ADR-0088: a recording holds the snapshots, the flight states, the command requests and the commands, so the
+    recorder needs nothing else from the project: not the drone package, the tick loop or a behavior."""
     allowed = [
         RECORDING_PACKAGE,
+        "crazyflie_behavior.drone_commands",
         "crazyflie_behavior.flight_state",
         "crazyflie_behavior.snapshot",
         "crazyflie_behavior.geometry",
         "crazyflie_behavior.safety",
-        "crazyflie_behavior.take_off_and_landing_events",
     ]
     offenders = sorted(
         f"{path.name}: {name}"
@@ -620,17 +594,18 @@ def test_the_recording_package_imports_only_what_a_recording_holds() -> None:
     assert offenders == []
 
 
-def test_the_mock_imports_only_take_off_and_landing_from_the_crazyflie_package() -> None:
-    """ADR-0118: the mock runs the Crazyflie adapter's take-off and landing, which is free of cflib (ADR-0093). Nothing
-    else of the Crazyflie adapter."""
-    allowed = ["crazyflie_behavior.drone.crazyflie.take_off_and_landing"]
-    offenders = sorted(
-        name
-        for name in imported_modules(PACKAGE_ROOT / "drone" / "mock_adapter.py")
-        if imports_any_of(name, ["crazyflie_behavior.drone.crazyflie"]) and name not in allowed
-    )
+def test_the_mock_adapter_imports_nothing_from_the_crazyflie_package() -> None:
+    """ADR-0118: it needs nothing of the real adapter, so tests on the mock never load cflib."""
+    assert not imports_any_in_any_form(DRONE_ROOT / "mock_adapter.py", [f"{DRONE_PACKAGE}.crazyflie"])
 
-    assert offenders == []
+
+def test_the_adapters_shared_helpers_import_only_the_flight_state_from_the_project() -> None:
+    """ARCHITECTURE.md section 4: how to close a link is chosen from the flight state alone."""
+    imported = imported_modules(DRONE_ROOT / "connection_helpers.py")
+
+    assert {name for name in imported if imports_any_of(name, ["crazyflie_behavior"])} == {
+        "crazyflie_behavior.flight_state"
+    }
 
 
 def test_the_fake_drone_imports_only_geometry_from_the_project() -> None:
@@ -657,17 +632,17 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert imports_any(TICK_STEP, [RECORDING_PACKAGE])
     assert imports_any(RECORDING_ROOT / "recorder.py", ["crazyflie_behavior.snapshot"])
     assert imports_any(BEHAVIORS_ROOT / "hover_test.py", ["crazyflie_behavior.safety"])
-    assert drone_commands_called(SAFETY_ROOT / "safety_layer.py") >= {"arm", "take_off", "land", "chirp", "silence"}
-    assert drone_commands_called(FAULTS_ROOT / "fault_drone.py") >= {"arm", "take_off", "land"}  # why it's exempt
+    assert imports_any_in_any_form(TICK_STEP, [DRONE_PACKAGE])
     assert imports_faults(FAILSAFE_PROGRAM)
     assert not imports_faults(PROGRAMS_ROOT / "hover.py")
     assert passes_keyword(RESCUE_LANDING_PROGRAM, TAKE_OVER_SETTING)
     assert not passes_keyword(PROGRAMS_ROOT / "hover.py", TAKE_OVER_SETTING)
-    assert files_loaded_with(TAKE_OFF_AND_LANDING) >= {
+    assert files_loaded_with(TICK_PLAN) >= {
         PACKAGE_ROOT / "__init__.py",
-        CRAZYFLIE_ADAPTER_ROOT / "flow.py",
-        DRONE_ROOT / "first_snapshot.py",
-        PACKAGE_ROOT / "flight_state.py",
+        DECISION_LOOP,
+        BEHAVIORS_ROOT / "take_off_and_landing.py",
+        SAFETY_RULES,
+        APPROVED_COMMANDS,
         PACKAGE_ROOT / "geometry.py",
     }
     assert CRAZYFLIE_ADAPTER_ROOT / "link.py" in files_loaded_with(CRAZYFLIE_ADAPTER_ROOT / "adapter.py")
@@ -682,9 +657,9 @@ def test_the_import_scanner_sees_real_imports() -> None:
         "import crazyflie_behavior.programs.faults.forged_low_battery as fault",
         "from crazyflie_behavior.programs import faults",
         "from crazyflie_behavior.programs.faults import forged_low_battery",
-        "from crazyflie_behavior.programs.faults.fault_drone import FaultDrone",
+        "from crazyflie_behavior.programs.faults.forged_low_battery import ForgedLowBattery",
         "from . import faults",
-        "from .faults.fault_drone import FaultDrone",
+        "from .faults.forged_low_battery import ForgedLowBattery",
         "from ..programs import faults",
     ],
 )
@@ -753,10 +728,10 @@ def test_the_test_file_scanner_does_not_see_a_near_miss(import_line: str, tmp_pa
     assert not imports_a_test_file(made_up_file)
 
 
-def made_up_take_off_and_landing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> Path:
+def made_up_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> Path:
     """A made-up source tree holding `files`, by path inside a made-up Crazyflie adapter, beside a `radio.py` that
     imports cflib. The adapter package and its two parents get an empty `__init__.py` unless `files` gives one. Points
-    `SOURCE_ROOT` at the tree for the rest of the test, and returns its take-off and landing file."""
+    `SOURCE_ROOT` at the tree for the rest of the test, and returns its `decider.py`."""
     monkeypatch.setattr(sys.modules[__name__], "SOURCE_ROOT", tmp_path)
     adapter_root = tmp_path / "crazyflie_behavior" / "drone" / "crazyflie"
     adapter_root.mkdir(parents=True)
@@ -765,24 +740,24 @@ def made_up_take_off_and_landing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     for name, source in {"radio.py": "import cflib.crtp", **files}.items():
         (adapter_root / name).parent.mkdir(parents=True, exist_ok=True)
         (adapter_root / name).write_text(source + "\n", encoding="utf-8")
-    return adapter_root / "take_off_and_landing.py"
+    return adapter_root / "decider.py"
 
 
 @pytest.mark.parametrize(
     "files",
     [
-        {"take_off_and_landing.py": "import cflib"},
-        {"take_off_and_landing.py": "import crazyflie_behavior.drone.crazyflie.radio"},
-        {"take_off_and_landing.py": "from crazyflie_behavior.drone.crazyflie import radio"},
-        {"take_off_and_landing.py": "from crazyflie_behavior.drone.crazyflie.radio import send"},
-        {"take_off_and_landing.py": "from . import radio"},
-        {"take_off_and_landing.py": "from .radio import send"},
-        {"take_off_and_landing.py": "def land():\n    from .radio import send"},
-        {"take_off_and_landing.py": "if TYPE_CHECKING:\n    from .radio import Radio"},
-        {"take_off_and_landing.py": "from .middle import x", "middle.py": "from .radio import send"},
-        {"take_off_and_landing.py": "", "__init__.py": "from .radio import send"},
+        {"decider.py": "import cflib"},
+        {"decider.py": "import crazyflie_behavior.drone.crazyflie.radio"},
+        {"decider.py": "from crazyflie_behavior.drone.crazyflie import radio"},
+        {"decider.py": "from crazyflie_behavior.drone.crazyflie.radio import send"},
+        {"decider.py": "from . import radio"},
+        {"decider.py": "from .radio import send"},
+        {"decider.py": "def land():\n    from .radio import send"},
+        {"decider.py": "if TYPE_CHECKING:\n    from .radio import Radio"},
+        {"decider.py": "from .middle import x", "middle.py": "from .radio import send"},
+        {"decider.py": "", "__init__.py": "from .radio import send"},
         {
-            "take_off_and_landing.py": "from .parts.maths import y",
+            "decider.py": "from .parts.maths import y",
             "parts/__init__.py": "import cflib",
             "parts/maths.py": "",
         },
@@ -792,29 +767,29 @@ def test_the_import_follower_sees_every_import_statement_that_reaches_cflib(
     files: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Directly, through a module or a package in `src/`, inside a function, or for type checking only: a type-only
-    import would still hand take-off and landing a cflib type."""
-    take_off_and_landing = made_up_take_off_and_landing(tmp_path, monkeypatch, files)
+    import would still hand the module a cflib type."""
+    module = made_up_module(tmp_path, monkeypatch, files)
 
-    assert any(imports_any(path, ["cflib"]) for path in files_loaded_with(take_off_and_landing))
+    assert any(imports_any(path, ["cflib"]) for path in files_loaded_with(module))
 
 
 @pytest.mark.parametrize(
     "files",
     [
-        {"take_off_and_landing.py": "import logging"},
-        {"take_off_and_landing.py": "from . import touchdown", "touchdown.py": ""},
-        {"take_off_and_landing.py": "from .touchdown import radio", "touchdown.py": "radio = 1"},
-        {"take_off_and_landing.py": "from .radios import send"},
-        {"take_off_and_landing.py": "# from .radio import send"},
-        {"take_off_and_landing.py": 'TEXT = "from .radio import send"'},
+        {"decider.py": "import logging"},
+        {"decider.py": "from . import touchdown", "touchdown.py": ""},
+        {"decider.py": "from .touchdown import radio", "touchdown.py": "radio = 1"},
+        {"decider.py": "from .radios import send"},
+        {"decider.py": "# from .radio import send"},
+        {"decider.py": 'TEXT = "from .radio import send"'},
     ],
 )
 def test_the_import_follower_does_not_see_a_near_miss(
     files: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    take_off_and_landing = made_up_take_off_and_landing(tmp_path, monkeypatch, files)
+    module = made_up_module(tmp_path, monkeypatch, files)
 
-    assert not any(imports_any(path, ["cflib"]) for path in files_loaded_with(take_off_and_landing))
+    assert not any(imports_any(path, ["cflib"]) for path in files_loaded_with(module))
 
 
 @pytest.mark.parametrize(

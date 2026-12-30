@@ -1,12 +1,11 @@
 """The fault the failsafe program injects (ADR-0041): a forged low battery.
 
-A wrapper around a drone. It hands the safety layer the real snapshot until its
-trigger fires (the drone has hovered for a while, or is climbing and is clear
-of the floor, ADR-0049), then the same snapshot with both battery readings
-replaced by a voltage below the safety pre-check's limit, so the real pre-check
-fails at once (ADR-0069) and the real failsafe lands the drone. Every other field stays real, down range
-included: the landing uses it for touchdown (ADR-0032). Every call passes
-through `FaultDrone` (ADR-0112).
+It makes a fault drone: a real drone's interface with its own `take_snapshot`. That hands out the real snapshot until
+the trigger fires (the drone has hovered for a while, or is climbing and is clear of the floor, ADR-0049), then the same
+snapshot with a battery reading below the safety pre-check's limit. Each forged reading counts as a new report, and the
+pre-check needs two low ones in a row (ADR-0069), so the real pre-check fails one tick after the first and the real
+failsafe lands the drone. Every other field stays real, the down range included: the landing uses it for touchdown
+(ADR-0032).
 
 Only the failsafe program uses this. A fitness function lists the programs
 that may import from `faults/` (ADR-0041, ADR-0112): the fault must be
@@ -14,13 +13,13 @@ unreachable from a game program or a behavior, and never on by default.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning, is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.programs.faults.fault_drone import FaultDrone
 from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
@@ -30,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ForgedLowBatteryTuning(TuningGroup):
-    """The forged low battery drone's tuning values (ADR-0115)."""
+    """The forged low battery's tuning values (ADR-0115)."""
 
     NAME: ClassVar[str] = "forged_low_battery"
 
@@ -58,21 +57,14 @@ class FaultTrigger(Enum):
     """After hovering at the take-off height for `hover_duration_before_fault` (Failsafe high)."""
 
 
-class ForgedLowBatteryDrone(FaultDrone):
-    """Passes everything to the drone it wraps, the Crazyflie adapter or the mock, but forges a low battery when its
-    trigger fires."""
+class ForgedLowBattery:
+    """The fault, with its trigger. `make_fault_drone` puts it into a drone, the Crazyflie adapter's or the mock's."""
 
     def __init__(
-        self,
-        drone: DroneInterface,
-        trigger: FaultTrigger,
-        *,
-        tuning: ForgedLowBatteryTuning,
-        failsafe_test_tuning: FailsafeTestTuning,
+        self, trigger: FaultTrigger, *, tuning: ForgedLowBatteryTuning, failsafe_test_tuning: FailsafeTestTuning
     ) -> None:
         """`trigger`: when the fault is injected. `failsafe_test_tuning`: the failsafe test's, for when the drone
         counts as hovering at the take-off height."""
-        super().__init__(drone)
         self._trigger = trigger
         self._tuning = tuning
         self._failsafe_test_tuning = failsafe_test_tuning
@@ -82,22 +74,22 @@ class ForgedLowBatteryDrone(FaultDrone):
         """The arrival time of the last down range reading counted, so a repeated one isn't counted twice."""
         self._has_climb_trigger_fired = False
         """Whether the climb trigger has fired. Once fired, it stays fired."""
-        self._take_off_height: float | None = None
-        """The height of the latest take-off sent."""
         self._hover_started_at: float | None = None
         """The snapshot time of the first snapshot that showed the drone hovering at the take-off height."""
         self._has_forged = False
 
     @property
-    def has_forged_battery_voltage(self) -> bool:
+    def has_forged(self) -> bool:
         """Whether the fault has been injected: some snapshot went out with a forged battery voltage."""
         return self._has_forged
 
-    def take_snapshot(self, dt: float) -> Snapshot:
-        """Also updates the fault trigger: once it has fired, the snapshot's battery readings are forged low
-        (ADR-0049)."""
-        snapshot = super().take_snapshot(dt)
-        if not self._update_fault_trigger(snapshot):
+    def make_fault_drone(self, drone: DroneInterface) -> DroneInterface:
+        """`drone` with this fault in its snapshots."""
+        return _swap_take_snapshot(drone, lambda dt: self._forge_if_triggered(drone.take_snapshot(dt)))
+
+    def _forge_if_triggered(self, snapshot: Snapshot) -> Snapshot:
+        """Also updates the trigger: once it has fired, every snapshot's battery reading is forged low (ADR-0049)."""
+        if not self._update_trigger(snapshot):
             return snapshot
         battery_voltage = snapshot.battery_voltage
         if battery_voltage is None:
@@ -105,21 +97,11 @@ class ForgedLowBatteryDrone(FaultDrone):
         if not self._has_forged:
             logger.warning("FAULT INJECTED: battery voltage forged")
             self._has_forged = True
-        # The snapshot is frozen: this is a copy with the battery readings replaced, keeping the real
-        # timestamps. Both are forged, so the pre-check fails at once (ADR-0069).
-        previous = snapshot.previous_battery_voltage
-        forged_voltage = self._tuning.forged_battery_voltage
-        return replace(
-            snapshot,
-            battery_voltage=replace(battery_voltage, value=forged_voltage),
-            previous_battery_voltage=None if previous is None else replace(previous, value=forged_voltage),
-        )
+        # Its arrival time too: real reports come only once a second, and by the second one the climb would be over.
+        forged = replace(battery_voltage, value=self._tuning.forged_battery_voltage, arrival_time=snapshot.time)
+        return replace(snapshot, battery_voltage=forged)
 
-    def take_off(self, height: float) -> None:
-        self._take_off_height = height
-        super().take_off(height)
-
-    def _update_fault_trigger(self, snapshot: Snapshot) -> bool:
+    def _update_trigger(self, snapshot: Snapshot) -> bool:
         """Updates the trigger with this snapshot; returns whether it has fired. Once fired, it stays fired."""
         if self._trigger is FaultTrigger.CLIMB:
             self._update_climb_trigger(snapshot)
@@ -139,8 +121,7 @@ class ForgedLowBatteryDrone(FaultDrone):
                 return  # the same reading as last time: it neither adds to the streak nor breaks it
             self._last_down_range_arrival = down.arrival_time
         is_clear_of_floor = (
-            self._take_off_height is not None
-            and status is not None
+            status is not None
             and status.value.is_flying
             and down is not None
             and down.value.status is RangeStatus.DISTANCE
@@ -154,9 +135,15 @@ class ForgedLowBatteryDrone(FaultDrone):
     def _is_hovering(self, snapshot: Snapshot) -> bool:
         status = snapshot.drone_status
         position = snapshot.position_estimate
-        if self._take_off_height is None or status is None or position is None:
+        if status is None or position is None:
             return False
-        height_tolerance = self._failsafe_test_tuning.height_tolerance
+        tuning = self._failsafe_test_tuning
         return status.value.is_flying and is_at_take_off_height(
-            position.value.z, self._take_off_height, height_tolerance
+            position.value.z, tuning.take_off_height, tuning.height_tolerance
         )
+
+
+def _swap_take_snapshot(drone: DroneInterface, take_snapshot: Callable[[float], Snapshot]) -> DroneInterface:
+    """`drone` with another `take_snapshot`. A function of its own because pyright doesn't check what `replace` is
+    given."""
+    return replace(drone, take_snapshot=take_snapshot)

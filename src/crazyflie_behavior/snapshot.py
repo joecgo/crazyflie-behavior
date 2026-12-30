@@ -197,9 +197,7 @@ class Snapshot:
     """When the snapshot was taken, in seconds, read after its values are copied (ADR-0046).
     Behaviors read time here, never from a clock (ADR-0009)."""
     dt: float
-    """Seconds since the previous tick, start to start: 0.0 on the first, and in `connect()`. In `disconnect()`'s
-    waits each pass counts as a tick, and a wait's first pass counts from the last snapshot that take-off and
-    landing was given (ADR-0105)."""
+    """Seconds since the previous tick, start to start: 0.0 on the first, and while connecting and closing."""
     position_estimate: Stamped[Vector3] | None
     """The drone's estimated position: world frame, meters. It drifts. Its height comes
     mostly from the down range sensor, so it isn't an independent check on that reading."""
@@ -210,6 +208,4 @@ class Snapshot:
     range_readings: RangeReadings
     battery_voltage: Stamped[float] | None
     """Battery voltage in volts."""
-    previous_battery_voltage: Stamped[float] | None
-    """The battery reading before `battery_voltage`, in volts (ADR-0069). None until a second one arrives."""
     drone_status: Stamped[DroneStatus] | None

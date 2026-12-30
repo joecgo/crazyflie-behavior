@@ -1,29 +1,35 @@
 """Transcript tests: every cflib call the Crazyflie adapter makes, in order, for five scripted flights (ADR-0093).
 
-Each flight runs the adapter against the shared fake cflib on a sim clock and compares its calls with a stored
-transcript in `transcripts/`, one call per line, so a move that reorders or changes a send fails. A missing
+Each flight ticks the tick step, with the adapter on the shared fake cflib and a sim clock, and compares the calls with
+a stored transcript in `transcripts/`, one call per line, so a change that reorders or changes a send fails. A missing
 transcript is written and its test fails: read it, then commit it. A stored one is never rewritten: delete
 it to write it again, so the diff shows the change.
 """
 
-# pyright: reportPrivateUsage=false
 # pyright: reportMissingTypeStubs=false
 
 import difflib
-import inspect
-import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol, cast
-from unittest.mock import NonCallableMock
 
 import pytest
-from cflib.crazyflie.supervisor import BIT_IS_FLYING
-from tests.default_tuning import TAKE_OFF_AND_LANDING_TUNING, crazyflie_adapter_with_defaults
+from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
+from tests.default_tuning import (
+    DECISION_TUNING,
+    TAKE_OFF_AND_LANDING_TUNING,
+    TICK_TUNING,
+    crazyflie_adapter_with_defaults,
+)
+from tests.drone.crazyflie.adapter_test_helpers import describe_call
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
+from crazyflie_behavior.behaviors.take_off_and_landing import land, take_off
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
+from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
+from crazyflie_behavior.loop.tick_step import BehaviorTickStep
+from crazyflie_behavior.safety.requests import Hover, MovementRequest, Refusal
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.timing.clock import SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
 
@@ -36,15 +42,9 @@ TAKE_OVER_HEIGHT = 0.6
 """Meters: where the taken-over drone is flying when the link opens."""
 FLIGHT_TIME_LIMIT = 60.0
 """Seconds a scripted flight may tick while waiting for something, before its test fails."""
-FLYING = float(1 << BIT_IS_FLYING)
+ARMED = float(1 << BIT_IS_ARMED)
+FLYING = float(1 << BIT_IS_ARMED | 1 << BIT_IS_FLYING)
 """The status flags of a drone that reports flying."""
-TRANSCRIPT_NAMES = [
-    (re.compile(r"^SyncCrazyflie\(\)\.cf(?=\.|$)"), "Crazyflie()"),
-    (re.compile(r"^SyncCrazyflie\(\)\.(?=log_block_)"), ""),
-]
-"""How the transcripts name the fake's mocks. cflib's SyncCrazyflie keeps the Crazyflie it's given as `.cf`, so
-`Crazyflie()` and `SyncCrazyflie().cf` are two names of one object; the fake keeps its log blocks on the
-SyncCrazyflie, and the transcripts name them on their own."""
 
 
 class FakeDrone:
@@ -92,7 +92,7 @@ class FakeDrone:
         height = self.height()
         flight_values = {
             "stateEstimate.z": height,
-            "supervisor.info": FLYING if self.is_flying else 0.0,
+            "supervisor.info": FLYING if self.is_flying else ARMED,
             "range.zrange": height * 1000.0 if self.has_down_range else float(OUT_OF_RANGE_THRESHOLD_MM),
         }
         for sample in self._cflib.samples.values():
@@ -101,51 +101,88 @@ class FakeDrone:
         self._cflib.timestamp_ms = round(self._clock.now() * 1000.0)
 
 
+type Step = Callable[[TickContext], MovementRequest | PhaseEndReason | None]
+
+
+def wait(_tick: TickContext) -> None:
+    return None
+
+
+class Pilot(Behavior[None]):
+    """Asks for what the script sets, on every tick. It never arms the drone: the fake one says it's armed all along."""
+
+    start_state = None
+
+    def __init__(self) -> None:
+        self.step: Step = wait
+        self.is_cruising = False
+
+    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+        assert refusals == ()
+        self.is_cruising = isinstance(tick.flight_state.phase, Cruise)
+        movement = self.step(tick)
+        assert not isinstance(movement, PhaseEndReason)
+        return Decision(BehaviorStatus.RUNNING, state, movement)
+
+
 class ScriptedFlight:
-    """A sim clock, the fake drone and the fake cflib, wired together."""
+    """A sim clock, the fake drone, the fake cflib and a tick step with its pilot, wired together."""
 
     def __init__(self, cflib: FakeCflib) -> None:
         self.cflib = cflib
         self.cflib.parameters["deck.bcBuzzer"] = "1"
         self.clock = StreamingSimClock(cflib, start=10.0)
         self.drone = FakeDrone(cflib, self.clock)
+        self.pilot = Pilot()
+
+    def connect(self, *, take_over_flight: bool = False, is_take_off_log_enabled: bool = False) -> None:
+        adapter = crazyflie_adapter_with_defaults(
+            self.clock, take_over_flight=take_over_flight, is_take_off_log_enabled=is_take_off_log_enabled
+        )
+        self.tick_step = BehaviorTickStep(adapter.make_interface(), self.pilot, DECISION_TUNING, TICK_TUNING)
+        self.tick_step.connect()
+
+    def tick(self) -> None:
+        self.clock.sleep_until(self.clock.now() + TICK)
+        self.tick_step.run(self.clock.now(), TICK)
+
+    def tick_until(self, is_done: Callable[[], bool]) -> None:
+        deadline = self.clock.now() + FLIGHT_TIME_LIMIT
+        while not is_done():
+            assert self.clock.now() < deadline, "The scripted flight never got there."
+            self.tick()
+
+    def take_off(self) -> None:
+        self.pilot.step = lambda tick: take_off(tick, TAKE_OFF_HEIGHT)
+        self.tick()
+        self.drone.is_flying = True
+        self.drone.move(TAKE_OFF_HEIGHT, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
+
+    def take_off_and_hover(self) -> None:
+        """Take off once the take-off block's run that starts at connect is over, climb to the take-off height, then
+        hover."""
+        self.tick()
+        self.tick_until(lambda: not self.cflib.is_running("take_off"))
+        self.take_off()
+        self.tick_until(lambda: self.pilot.is_cruising and not self.cflib.is_running("take_off"))
+        self.pilot.step = lambda _tick: Hover()
+        self.tick()
+        self.pilot.step = wait
+
+    def land_and_wait_for_the_motor_stop(self) -> None:
+        """The tick that starts the landing, then the drone follows it down."""
+        self.pilot.step = land
+        self.tick()
+        self.follow_the_landing_down()
+
+    def follow_the_landing_down(self) -> None:
+        self.drone.move(0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
+        self.tick_until(lambda: not self.drone.is_flying)
 
 
 @pytest.fixture
 def flight(fake_cflib: FakeCflib) -> ScriptedFlight:
     return ScriptedFlight(fake_cflib)
-
-
-class _Packet(Protocol):
-    port: int
-    channel: int
-    data: bytes
-
-
-def transcript_name(name: str) -> str:
-    for pattern, replacement in TRANSCRIPT_NAMES:
-        name = pattern.sub(replacement, name)
-    return name
-
-
-def describe(value: object) -> str:
-    """An argument as transcript text, with nothing in it that changes from run to run."""
-    if isinstance(value, NonCallableMock):
-        # Its name, never its id. str() on a mock would itself be recorded as a call.
-        return transcript_name(value._extract_mock_name().removeprefix("cflib."))
-    if inspect.ismethod(value):
-        return value.__name__  # a callback the adapter hands cflib
-    if type(value).__name__ == "CRTPPacket":
-        packet = cast(_Packet, value)
-        return f"CRTPPacket(port={packet.port}, channel={packet.channel}, data={bytes(packet.data).hex()})"
-    if value is None or isinstance(value, bool | int | float | str):
-        return repr(value)  # floats in full, so an arithmetic change shows
-    raise TypeError(f"No stable transcript text for a {type(value).__name__}")
-
-
-def describe_call(name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> str:
-    arguments = [describe(value) for value in args] + [f"{key}={describe(value)}" for key, value in kwargs.items()]
-    return f"{transcript_name(name)}({', '.join(arguments)})"
 
 
 def check_transcript(flight: ScriptedFlight, transcript_name: str) -> None:
@@ -162,94 +199,59 @@ def check_transcript(flight: ScriptedFlight, transcript_name: str) -> None:
         pytest.fail(f"The cflib calls differ from {path.name}:\n{difference}")
 
 
-def tick(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
-    """One tick's calls into the adapter, in the tick step's order: the snapshot, then the take-off and landing
-    update."""
-    flight.clock.sleep_until(flight.clock.now() + TICK)
-    adapter.update_take_off_and_landing(adapter.take_snapshot(TICK))
-
-
-def fly_until(adapter: CrazyflieAdapter, flight: ScriptedFlight, is_done: Callable[[], bool]) -> None:
-    deadline = flight.clock.now() + FLIGHT_TIME_LIMIT
-    while not is_done():
-        assert flight.clock.now() < deadline, "The scripted flight never got there."
-        tick(adapter, flight)
-
-
-def take_off(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
-    adapter.take_off(TAKE_OFF_HEIGHT)
-    flight.drone.is_flying = True
-    flight.drone.move(TAKE_OFF_HEIGHT, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)
-
-
-def take_off_and_hover(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
-    """Take off once the take-off block's run that starts at connect is over, climb to the take-off height, then
-    hover."""
-    tick(adapter, flight)
-    fly_until(adapter, flight, lambda: not flight.cflib.is_running("take_off"))
-    take_off(adapter, flight)
-    fly_until(
-        adapter, flight, lambda: flight.drone.height() >= TAKE_OFF_HEIGHT and not flight.cflib.is_running("take_off")
-    )
-    adapter.hover()
-    tick(adapter, flight)
-
-
-def land_and_wait_for_the_motor_stop(adapter: CrazyflieAdapter, flight: ScriptedFlight) -> None:
-    adapter.land()
-    flight.drone.move(0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
-    fly_until(adapter, flight, lambda: not flight.drone.is_flying)
-
-
 def test_a_take_off_to_touchdown_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     # The take-off log is on, so the take-off block's runs from connect and from the take-off are in it (ADR-0065).
-    adapter = crazyflie_adapter_with_defaults(flight.clock, is_take_off_log_enabled=True)
-    adapter.connect()
-    take_off_and_hover(adapter, flight)
-    land_and_wait_for_the_motor_stop(adapter, flight)
-    adapter.disconnect()
+    flight.connect(is_take_off_log_enabled=True)
+    flight.take_off_and_hover()
+    flight.land_and_wait_for_the_motor_stop()
+    flight.tick_step.disconnect()
     check_transcript(flight, "take_off_to_touchdown")
 
 
 def test_a_landing_during_the_initial_climb_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = crazyflie_adapter_with_defaults(flight.clock)
-    adapter.connect()
-    tick(adapter, flight)
-    take_off(adapter, flight)
+    flight.connect()
+    flight.tick()
+    flight.take_off()
     # Half the final descent height: still in the initial climb, above the touchdown range.
-    fly_until(adapter, flight, lambda: flight.drone.height() >= TAKE_OFF_AND_LANDING_TUNING.final_descent_height / 2)
-    land_and_wait_for_the_motor_stop(adapter, flight)
-    adapter.disconnect()
+    half = TAKE_OFF_AND_LANDING_TUNING.final_descent_height / 2
+    climb = flight.pilot.step
+    flight.pilot.step = lambda tick: land(tick) if flight.drone.height() >= half else climb(tick)
+    flight.tick_until(lambda: flight.drone.height() >= half)
+    flight.follow_the_landing_down()
+    flight.tick_step.disconnect()
     check_transcript(flight, "landing_during_the_initial_climb")
 
 
 def test_a_landing_with_no_usable_down_range_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = crazyflie_adapter_with_defaults(flight.clock)
-    adapter.connect()
-    take_off_and_hover(adapter, flight)
+    flight.connect()
+    flight.take_off_and_hover()
     flight.drone.has_down_range = False
-    tick(adapter, flight)
-    land_and_wait_for_the_motor_stop(adapter, flight)  # at the final descent's time limit
-    adapter.disconnect()
+    flight.tick()
+    flight.land_and_wait_for_the_motor_stop()  # at the final descent's time limit
+    flight.tick_step.disconnect()
     check_transcript(flight, "landing_with_no_usable_down_range")
 
 
 def test_a_take_over_then_a_landing_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
     flight.drone.place(TAKE_OVER_HEIGHT)
     flight.drone.is_flying = True
-    adapter = crazyflie_adapter_with_defaults(flight.clock, take_over_flight=True)
-    adapter.connect()
-    tick(adapter, flight)
-    land_and_wait_for_the_motor_stop(adapter, flight)
-    adapter.disconnect()
+    flight.connect(take_over_flight=True)
+    flight.tick()
+    flight.land_and_wait_for_the_motor_stop()
+    flight.tick_step.disconnect()
     check_transcript(flight, "take_over_then_landing")
 
 
-def test_a_disconnect_while_flying_lands_then_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
-    adapter = crazyflie_adapter_with_defaults(flight.clock)
-    adapter.connect()
-    take_off_and_hover(adapter, flight)
-    # It follows the landing that disconnect() sends.
-    flight.drone.move(0.0, TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
-    adapter.disconnect()
+def test_an_error_while_flying_lands_then_sends_what_its_transcript_says(flight: ScriptedFlight) -> None:
+    def break_down(_tick: TickContext) -> None:
+        raise RuntimeError("a bug in a behavior")
+
+    flight.connect()
+    flight.take_off_and_hover()
+    flight.pilot.step = break_down
+    with pytest.raises(RuntimeError, match="a bug in a behavior"):
+        flight.tick()
+    flight.tick_step.stop_after_error()
+    flight.land_and_wait_for_the_motor_stop()  # the failsafe landing: the pilot never runs again
+    flight.tick_step.disconnect()
     check_transcript(flight, "disconnect_while_flying")

@@ -127,8 +127,9 @@ durations, and commands that have no snapshot.
   the interrupt signal, not Ctrl+C; a command, not its key. Only instructions
   for the operator name the key to press.
 - **A name can leave detail to its docstring.** A small gap between a name
-  and what its code does is fine when the docstring explains it: `is_airborne`
-  is true from the moment a take-off is sent, and its docstring says so.
+  and what its code does is fine when the docstring explains it:
+  `is_possibly_flying` is true from the moment a take-off is sent, and its
+  docstring says so.
   Rename for a Names rule a name breaks, not for detail its docstring gives.
 - **Full words, not abbreviations:** `crazyflie`, not `cf`; `reading`, not
   `rdg`. Standard abbreviations are fine: unit suffixes (`_ms`, `_mm`,
@@ -151,7 +152,7 @@ durations, and commands that have no snapshot.
 
 ## Grouping parameters into a frozen dataclass
 
-Group arguments into a frozen dataclass, such as `_TickStepRecord`, when they
+Group arguments into a frozen dataclass, such as `TickStepRecord`, when they
 are one cohesive concept or cross a boundary together, not just to shorten a
 parameter list.
 
@@ -159,7 +160,7 @@ parameter list.
   - **The bundle travels unchanged through two or more layers.** Adding or
     removing a field then changes no signatures on the way.
   - **It names a real domain concept.** Prefer a specific name
-    (`_TickStepRecord`: what happened during one tick step) over a generic
+    (`TickStepRecord`: what happened during one tick step) over a generic
     one such as `Inputs`. If no better name fits, check whether the fields
     belong together.
   - **It keeps a boundary's signature stable.** With a tick's read-only facts
@@ -210,11 +211,10 @@ For a module that both encodes and decodes a JSON format, such as
   (`available_drones: list[list[str]] = cflib.crtp.scan_interfaces()`).
 - Its modules that import cflib run pyright in **basic** mode and convert
   every untyped cflib value into a typed project type before handing it on.
-  Take-off and landing imports no cflib and stays strict
+  Its other modules import no cflib and stay strict
   ([ADR-0093](decisions/0093-the-crazyflie-adapter-splits-into-parts-with-take-off-and-landing-free-of-cflib.md)).
-- Type-check suppressions are allowed **only** in the Crazyflie adapter,
-  never in take-off and landing (ADR-0093), always scoped to one rule and
-  with a reason:
+- Type-check suppressions are allowed **only** in the modules that import
+  cflib, always scoped to one rule and with a reason:
   `# pyright: ignore[reportUnknownMemberType]  # cflib is untyped`.
 
 ## Module boundaries
@@ -223,7 +223,8 @@ For a module that both encodes and decodes a JSON format, such as
 each.
 
 - **Only project types cross a boundary:** the frozen records in
-  `snapshot.py`, `geometry.py` and `safety/requests.py`, and the interfaces.
+  `snapshot.py`, `flight_state.py`, `geometry.py`, `drone_commands.py` and
+  `safety/requests.py`, and the interfaces.
   Never a cflib object, a `dict` of raw values or an untyped value.
 - **Convert where data enters.** The module that receives outside data (a log
   packet, a parameter, a command-line option) turns it into a project type,
@@ -325,14 +326,15 @@ it was found.
   already passes, as a lost link raises at the tick's snapshot and not in
   every command ([ADR-0086](decisions/0086-a-lost-link-raises-at-the-next-snapshot.md)),
   or declare the rule on each method with a decorator and a fitness function
-  that checks it's there, as `@after_first_snapshot` does
+  that checks it's there, as `@after_first_snapshot` did until every command
+  went through one `send()`
   ([ADR-0105](decisions/0105-commands-declare-the-first-snapshot-rule-with-a-decorator-and-disconnects-waits-measure-dt.md)).
 - **A division by a value that can be 0.** A duration, a speed, a count or
   a tuning value can be 0 (a tuning change, a test's tuning, an empty list),
   and the division then raises in the middle of a tick, far from the cause.
   Refuse it where it enters: the method that takes the value raises
-  `ValueError` naming it, as both adapters' `move_to` refuse a duration of 0
-  or less ("Move duration must be positive"). A tuning value with an
+  `ValueError` naming it, as `_compute_move_duration` refuses a speed of 0
+  or less ("Speed must be positive"). A tuning value with an
   override range keeps its `lowest` above 0 instead (ADR-0116). Where 0 is a
   valid input, handle it before the division and say what it means. Found in
   the fake drone's high-level move, which divided by its duration unchecked
@@ -341,11 +343,10 @@ it was found.
   time kept in fields of their own, each changed on its own line, can
   disagree, and nothing says which combinations make sense. Keep state in one
   frozen dataclass, in one field, and replace the whole object when something
-  changes, as take-off and landing does with `_state`
-  ([ADR-0117](decisions/0117-take-off-and-landing-holds-its-phase-as-one-frozen-object-per-phase.md)).
+  changes, as the tick step does with `_state`.
   The exception, for now, is a reference to an object that lives as long as
   the class does, passed in and never reassigned: `self._drone`,
-  `self._safety_layer`, `self._behavior`, `self._recorder`, a tuning group.
+  `self._behavior`, `self._recorder`, a tuning group.
   This is for new classes and for state a
   change adds or rewrites; older classes move when their code is next
   rewritten. Found in the tick step's `_behavior_status`,
@@ -359,7 +360,7 @@ it was found.
   (`low, high = bounds()`) and a swap (`a, b = b, a`) stay on one line,
   since there the parts belong together. The C++ Core Guidelines give the
   same advice for declarations (ES.10, one declaration per statement).
-  Found in the take-off and landing adapter's `drain_events()` (Joe,
+  Found in `drain_events()`, a drone interface method since removed (Joe,
   2026-12-18).
 - **Rules mixed into the code that uses them.** A function that holds its
   rules as a chain of `if`s, and also acts on the answer, changes with

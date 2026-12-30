@@ -1,21 +1,21 @@
 """The failsafe test (ADR-0041): the behavior for the Failsafe low and Failsafe high field tests.
 
 Arm, take off to the height it's given, hover, and wait for the failsafe to
-land the drone. The failsafe is the safety layer's: the program forges a low
-battery during the initial climb (Failsafe low) or during the hover,
-`hover_duration_before_fault` after it starts (Failsafe high); the safety
-pre-check fails, and the safety layer lands the drone and ends the flight. From
-then on the tick step no longer runs this behavior, so it never sees the
-landing: the tick loop goes on ticking while the drone lands, and the run ends
-once it's down (ADR-0083). So this behavior never succeeds: the test passes
-when the tick step reports it interrupted (ADR-0122), and the only ways it
-reports done are the ways the test failed.
+land the drone. The program forges a low battery during the initial climb
+(Failsafe low) or during the hover, `hover_duration_before_fault` after it
+starts (Failsafe high); the safety pre-check fails, the flight is over, and the
+failsafe landing lands the drone. From then on this behavior no longer runs, so
+it never sees the landing: the tick loop goes on ticking while the drone lands,
+and the run ends once it's down (ADR-0083). So this behavior never succeeds: the
+test passes when the run's result says it was interrupted (ADR-0122), and the
+only ways it reports done are the ways the test failed.
 
 Failure rule (ADR-0033): the first refused request ends the test, since the
-basic sequence is what's tested and an unexpected state is the finding. So do
-its time limits: arming too slowly, a take-off that doesn't reach the height,
-and a hover that goes on past `hover_time_limit` (the injected fault never took
-effect). Every failure is logged as an error with its reason and ends the test
+basic sequence is what's tested and an unexpected state is the finding. So does
+a climb that fails or a drone that comes down by itself during the take-off, and
+so do its time limits: arming too slowly, a take-off that doesn't reach the
+height, and a hover that goes on past `hover_time_limit` (the injected fault never
+took effect). Every failure is logged as an error with its reason and ends the test
 failed at once; a flying drone is then landed by the flight end (ADR-0122), so a
 fault that fires during that landing can't turn the failure into a pass.
 """
@@ -25,7 +25,10 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.safety.requests import Arm, Refusal, TakeOff, format_refusals
+from crazyflie_behavior.behaviors.take_off_and_landing import take_off
+from crazyflie_behavior.drone_commands import Arm
+from crazyflie_behavior.flight_state import PhaseEndReason
+from crazyflie_behavior.safety.requests import Refusal, TakeOff, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
 
@@ -155,7 +158,12 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                 if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff():
-                if is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
+                step = take_off(tick, tuning.take_off_height)
+                if isinstance(step, PhaseEndReason):
+                    return _fail(state, step.value)
+                if isinstance(step, TakeOff):  # a second one, which a test never wants
+                    return _fail(state, "the drone came down by itself during the take-off")
+                if step is None and is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
                     return Decision(
                         BehaviorStatus.RUNNING,
                         _Hovering(deadline=now + tuning.hover_time_limit),
@@ -167,6 +175,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                         f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                         f"(at {height:.2f} m)",
                     )
+                return Decision(BehaviorStatus.RUNNING, state, movement=step)
             case _Hovering():
                 if now > state.deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.

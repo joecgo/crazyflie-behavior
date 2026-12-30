@@ -46,10 +46,9 @@ class CaseEnding(StrEnum):
     """What ends a run whose link is lost while connecting."""
 
     RADIO_LINK_ONLY = "radio_link_only"
-    """The drone was airborne or its state unknown: connect() closes only the radio link, then raises."""
+    """The drone was possibly flying: connect() closes only the radio link, then raises."""
     CFLIB_CLOSE = "cflib_close"
-    """The drone was neither airborne nor in an unknown state: connect() closes the link with cflib's own close,
-    then raises."""
+    """The drone was on the floor: connect() closes the link with cflib's own close, then raises."""
     FIRST_SNAPSHOT = "first_snapshot"
     """connect() returns, and the first snapshot raises."""
 
@@ -121,14 +120,6 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
                 clock = test_module.StreamingSimClock(fake, start=10.0)
                 adapter = test_module.adapter_with_every_block(fake, clock)
                 fake.lose_the_link_before_call(lost_before, clock)
-                radio_link_only: list[bool] = []
-                close_link = adapter._close_link
-
-                def record_then_close() -> None:
-                    radio_link_only.append(adapter._take_off_and_landing.is_airborne or adapter._is_drone_state_unknown)
-                    close_link()
-
-                monkeypatch.setattr(adapter, "_close_link", record_then_close)
                 raised_by = "connect()"
                 error: BaseException | None = None
                 try:
@@ -138,9 +129,12 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
                 except Exception as caught:  # noqa: BLE001 -- the case keeps whatever ended its run
                     error = caught
                 context = None if error is None else error.__context__
+                is_closed_by_cflib = fake.link.close_link.called
+                # Closing the radio link only runs cflib's disconnected callbacks, also after the link is lost.
+                is_closed = is_closed_by_cflib or fake.link.cf.disconnected.call.called
                 return {
                     "raised_by": raised_by if error is not None else None,
-                    "radio_link_only": radio_link_only[0] if radio_link_only else None,
+                    "radio_link_only": not is_closed_by_cflib if is_closed else None,
                     "error": None if error is None else f"{type(error).__name__}: {error}",
                     "stopped_at_line": find_connect_line(context if context is not None else error),
                 }

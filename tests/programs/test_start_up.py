@@ -11,19 +11,27 @@ import signal
 import sys
 import threading
 import warnings
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TextIO
 
 import pytest
-from tests.default_tuning import SAFETY_TUNING, TICK_TUNING, MockAdapterWithDefaults
+from tests.default_tuning import DECISION_TUNING, SAFETY_TUNING, TICK_TUNING
+from tests.loop.flight_test_helpers import WatchedDrone
 
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
+from crazyflie_behavior.behaviors.take_off_and_landing import take_off
+from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
+from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.drone_commands import Arm
+from crazyflie_behavior.flight_state import PhaseEndReason
+from crazyflie_behavior.loop import tick_plan
 from crazyflie_behavior.loop.tick_loop import TickStep
+from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs import start_up as start_up_module
 from crazyflie_behavior.programs.start_up import (
     compute_mode_without_quick_edit,
@@ -46,6 +54,8 @@ from crazyflie_behavior.recording.encoding import (
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder
+from crazyflie_behavior.safety.requests import Refusal
+from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.timing.clock import SimClock
 
 START_UP_LOGGER = "crazyflie_behavior.programs.start_up"
@@ -54,12 +64,12 @@ GIVE_UP_AFTER_TICKS = 100
 a broken stop path fails its test instead of hanging it."""
 
 
-def run_without_keyboard_interrupt(drone: MockAdapter, tick_step: TickStep, clock: SimClock, log_file: TextIO) -> None:
+def run_without_keyboard_interrupt(tick_step: TickStep, clock: SimClock, log_file: TextIO) -> None:
     """Run the tick loop; a KeyboardInterrupt fails the test instead of stopping pytest."""
     try:
-        run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
+        run_tick_loop(tick_step, clock, log_file, TICK_TUNING.hang_timeout)
     except KeyboardInterrupt:
-        pytest.fail("The interrupt signal raised KeyboardInterrupt instead of making a stop request")
+        pytest.fail("The interrupt signal raised KeyboardInterrupt though the drone was connected")
 
 
 def the_log_file_text(log_directory: Path) -> str:
@@ -262,113 +272,62 @@ def log_file(tmp_path: Path) -> Generator[TextIO]:
         yield file
 
 
-class CountingTickStep(TickStep):
-    """A fake tick step that runs a set number of ticks, sending the interrupt signal on some.
+class FakeTickStep(TickStep):
+    """Notes each call the program makes, in order. It's done after `tick_count` ticks, or on the tick after a stop
+    request or an error. It sends the interrupt signal at each step in `interrupt_signal_at`, and raises an `error` at
+    each one in `breaks_at`."""
 
-    A stop request makes its next tick report done.
-    """
-
-    def __init__(self, tick_count: int, interrupt_signal_on_ticks: tuple[int, ...] = ()) -> None:
+    def __init__(
+        self,
+        tick_count: int = 3,
+        *,
+        interrupt_signal_at: tuple[str, ...] = (),
+        breaks_at: tuple[str, ...] = (),
+        error: type[BaseException] = RuntimeError,
+    ) -> None:
         self._tick_count = tick_count
-        self._interrupt_signal_on_ticks = interrupt_signal_on_ticks
-        self.ticks_run = 0
-        self.stop_requests: list[int] = []
-        """The ticks run when each stop request arrived."""
+        self._interrupt_signal_at = interrupt_signal_at
+        self._breaks_at = breaks_at
+        self._error = error
+        self.steps: list[str] = []
 
-    def request_stop(self) -> None:
-        self.stop_requests.append(self.ticks_run)
+    def connect(self) -> None:
+        self._note("connect")
 
     def run(self, time: float, dt: float) -> bool:
-        tick_number = self.ticks_run
-        self.ticks_run += 1
-        if tick_number in self._interrupt_signal_on_ticks:
+        is_over = bool({"stop request", "stop after error"} & set(self.steps))
+        ticks_run = sum(step.startswith("tick") for step in self.steps) + 1
+        self._note(f"tick {ticks_run}")
+        return is_over or ticks_run >= self._tick_count
+
+    def request_stop(self) -> None:
+        self._note("stop request")
+
+    def stop_after_error(self) -> None:
+        self._note("stop after error")
+
+    def disconnect(self) -> None:
+        self._note("disconnect")
+        self.steps.append("disconnected")
+
+    def _note(self, step: str) -> None:
+        self.steps.append(step)
+        if step in self._interrupt_signal_at:
             signal.raise_signal(signal.SIGINT)
-        return self.ticks_run >= self._tick_count or bool(self.stop_requests)
+        if step in self._breaks_at:
+            raise self._error(f"{step} broke")
 
 
-class FailingTickStep(TickStep):
-    def request_stop(self) -> None:
-        pytest.fail("No stop request in these tests")
-
-    def run(self, time: float, dt: float) -> bool:
-        raise RuntimeError("the tick step broke")
-
-
-class InterruptSignalWhileConnectingDrone(MockAdapterWithDefaults):
-    """A mock drone that gets the interrupt signal while it connects."""
-
-    def connect(self) -> None:
-        super().connect()
-        signal.raise_signal(signal.SIGINT)
-
-
-class InterruptSignalTwiceWhileConnectingDrone(MockAdapterWithDefaults):
-    """A mock drone that gets the interrupt signal while it connects, and again during the cleanup."""
-
-    def connect(self) -> None:
-        super().connect()
-        signal.raise_signal(signal.SIGINT)
-
-    def disconnect(self) -> None:
-        signal.raise_signal(signal.SIGINT)
-        super().disconnect()
-        self.command_log.append("cleanup finished")
-
-
-class InterruptSignalDuringLandingDrone(MockAdapterWithDefaults):
-    """A mock drone that gets the interrupt signal while it lands."""
-
-    def disconnect(self) -> None:
-        signal.raise_signal(signal.SIGINT)
-        super().disconnect()
-        self.command_log.append("landing finished")
-
-
-def test_the_drone_is_connected_for_the_ticks_and_disconnected_after(log_file: TextIO, sim_clock: SimClock) -> None:
-    clock = sim_clock
-    drone = MockAdapterWithDefaults(clock)
-    tick_step = CountingTickStep(3)
-
-    run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
-
-    assert tick_step.ticks_run == 3
-    assert drone.command_log == ["connect", "disconnect"]
-
-
-def test_the_drone_is_disconnected_even_when_a_tick_raises(log_file: TextIO, sim_clock: SimClock) -> None:
-    clock = sim_clock
-    drone = MockAdapterWithDefaults(clock)
-
-    with pytest.raises(RuntimeError, match="the tick step broke"):
-        run_tick_loop(drone, FailingTickStep(), clock, log_file, TICK_TUNING.hang_timeout)
-
-    assert drone.command_log == ["connect", "disconnect"]
-
-
-def test_the_interrupt_signal_once_connected_is_a_stop_request_for_the_tick_step(
-    log_file: TextIO,
-    sim_clock: SimClock,
-) -> None:
-    clock = sim_clock
-    tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_on_ticks=(1,))
-
-    run_without_keyboard_interrupt(MockAdapterWithDefaults(clock), tick_step, clock, log_file)
-
-    assert tick_step.stop_requests == [2]
-    assert tick_step.ticks_run == 3  # the tick step ended the run on its next tick
-
-
-def test_the_interrupt_signal_during_the_landing_is_ignored_so_the_landing_finishes(
-    log_file: TextIO, caplog: pytest.LogCaptureFixture, sim_clock: SimClock
+@pytest.mark.parametrize("second_signal_at", ["stop request", "tick 2", "disconnect"])
+def test_a_later_interrupt_signal_is_ignored_so_the_landing_finishes(
+    second_signal_at: str, log_file: TextIO, caplog: pytest.LogCaptureFixture, sim_clock: SimClock
 ) -> None:
     caplog.set_level(logging.INFO, logger=START_UP_LOGGER)
-    clock = sim_clock
-    drone = InterruptSignalDuringLandingDrone(clock)
-    tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_on_ticks=(0,))
+    tick_step = FakeTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_at=("tick 1", second_signal_at))
 
-    run_without_keyboard_interrupt(drone, tick_step, clock, log_file)
+    run_without_keyboard_interrupt(tick_step, sim_clock, log_file)
 
-    assert drone.command_log[-1] == "landing finished"
+    assert tick_step.steps == ["connect", "tick 1", "stop request", "tick 2", "disconnect", "disconnected"]
     assert "The interrupt signal made the stop request" in caplog.messages
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
@@ -377,72 +336,162 @@ def test_the_interrupt_signal_while_the_end_of_a_run_is_logged_is_ignored(
     log_file: TextIO, caplog: pytest.LogCaptureFixture, sim_clock: SimClock
 ) -> None:
     caplog.set_level(logging.INFO, logger=START_UP_LOGGER)
-    clock = sim_clock
-    tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS, interrupt_signal_on_ticks=(0,))
 
     with interrupt_signal_when_logged("made the stop request"):
-        run_without_keyboard_interrupt(MockAdapterWithDefaults(clock), tick_step, clock, log_file)
+        run_without_keyboard_interrupt(FakeTickStep(interrupt_signal_at=("tick 1",)), sim_clock, log_file)
 
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
 
+@pytest.mark.parametrize("later_signals_at", [(), ("disconnect",)], ids=["one signal", "another during the cleanup"])
 def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnects(
-    log_file: TextIO, sim_clock: SimClock
+    later_signals_at: tuple[str, ...], log_file: TextIO, sim_clock: SimClock
 ) -> None:
-    clock = sim_clock
-    drone = InterruptSignalWhileConnectingDrone(clock)
-    tick_step = CountingTickStep(GIVE_UP_AFTER_TICKS)
-
-    # Nothing is flying yet, so the interrupt signal stops the program as Python normally does.
-    with pytest.raises(KeyboardInterrupt):
-        run_tick_loop(drone, tick_step, clock, log_file, TICK_TUNING.hang_timeout)
-
-    assert tick_step.ticks_run == 0
-    assert drone.command_log == ["connect", "disconnect"]
-
-
-def test_a_second_interrupt_signal_while_connecting_doesnt_cut_the_cleanup_short(
-    log_file: TextIO,
-    sim_clock: SimClock,
-) -> None:
-    clock = sim_clock
-    drone = InterruptSignalTwiceWhileConnectingDrone(clock)
+    """Nothing is flying yet, so it stops the program as Python normally does. A later one can't cut the cleanup
+    short."""
+    tick_step = FakeTickStep(interrupt_signal_at=("connect", *later_signals_at))
 
     with pytest.raises(KeyboardInterrupt):
-        run_tick_loop(drone, CountingTickStep(GIVE_UP_AFTER_TICKS), clock, log_file, TICK_TUNING.hang_timeout)
+        run_tick_loop(tick_step, sim_clock, log_file, TICK_TUNING.hang_timeout)
 
-    assert drone.command_log[-1] == "cleanup finished"
+    assert tick_step.steps == ["connect", "disconnect", "disconnected"]
 
 
 def test_the_previous_interrupt_signal_handler_is_back_after_a_run(log_file: TextIO, sim_clock: SimClock) -> None:
     handler_before = signal.getsignal(signal.SIGINT)
-    clock = sim_clock
 
-    run_tick_loop(MockAdapterWithDefaults(clock), CountingTickStep(1), clock, log_file, TICK_TUNING.hang_timeout)
+    run_tick_loop(FakeTickStep(), sim_clock, log_file, TICK_TUNING.hang_timeout)
 
     assert signal.getsignal(signal.SIGINT) is handler_before
+
+
+# --- An error in the tick loop (ADR-0084) -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("error", "signal_at"),
+    [(SystemExit, ()), (RuntimeError, ("tick 2",))],
+    ids=["sys.exit()", "an interrupt signal in the second loop"],
+)
+def test_after_an_error_a_second_loop_ends_the_flight_and_the_error_rises(
+    error: type[BaseException], signal_at: tuple[str, ...], log_file: TextIO, sim_clock: SimClock
+) -> None:
+    """The interrupt signal can't cut that landing short either."""
+    tick_step = FakeTickStep(GIVE_UP_AFTER_TICKS, breaks_at=("tick 1",), error=error, interrupt_signal_at=signal_at)
+
+    with pytest.raises(error, match="tick 1 broke"):
+        run_without_keyboard_interrupt(tick_step, sim_clock, log_file)
+
+    assert tick_step.steps == ["connect", "tick 1", "stop after error", "tick 2", "disconnect", "disconnected"]
+
+
+@dataclass(frozen=True, slots=True)
+class TakesOffThen(Behavior[None]):
+    """Takes off to 0.5 m, then calls `in_the_air` on every tick."""
+
+    in_the_air: Callable[[], None]
+    start_state: None = None
+
+    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+        status, position = tick.snapshot.drone_status, tick.snapshot.position_estimate
+        assert status is not None
+        assert position is not None
+        if not status.value.is_armed:
+            return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else Arm())
+        if position.value.z >= 0.5:
+            self.in_the_air()
+        step = take_off(tick, 0.5)
+        assert not isinstance(step, PhaseEndReason)
+        return Decision(BehaviorStatus.RUNNING, state, movement=step)
+
+
+def break_the_behavior() -> None:
+    raise RuntimeError("the behavior broke")
+
+
+def never_ask_for_a_step(_tick: TickContext) -> None:
+    """A landing that never moves on."""
+
+
+def fly_a_test_program(drone: WatchedDrone, in_the_air: Callable[[], None], clock: SimClock) -> int:
+    behavior = TakesOffThen(in_the_air)
+    return run_test_program(clock, BehaviorTickStep(drone.make_interface(), behavior, DECISION_TUNING, TICK_TUNING))
+
+
+def test_after_an_error_in_flight_a_second_loop_lands_the_drone_and_the_first_error_rises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    drone = WatchedDrone(sim_clock)
+
+    assert fly_a_test_program(drone, break_the_behavior, sim_clock) == 1
+
+    assert not drone.mock.fake_drone.is_flying
+    assert drone.stops_in_the_air == []
+    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING  # no last-resort landing: it was down
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert "RuntimeError: the behavior broke" in log_text
+    assert log_text.index("An error ended the tick loop") < log_text.index("Touchdown confirmed")
+    assert log_text.index("Touchdown confirmed") < log_text.index("The test program stopped with an error")
+
+
+@pytest.mark.parametrize(
+    ("breaks", "closing", "error"),
+    [
+        ("every send", Closing.LAST_RESORT_LANDING, "RuntimeError: the send broke before the command went out"),
+        ("the landing", Closing.LAST_RESORT_LANDING, "TimeoutError: The drone is possibly still flying 60 s after"),
+        ("the link", None, "ConnectionError: The radio link to the drone was lost"),
+    ],
+)
+def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_a_lost_link_none(
+    breaks: str,
+    closing: Closing | None,
+    error: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sim_clock: SimClock,
+) -> None:
+    """After a lost link nothing can be sent, so there's no second loop either."""
+    monkeypatch.chdir(tmp_path)
+    is_broken = False
+
+    def break_sends(_number: int, _command: object) -> str | None:
+        return "before" if is_broken and breaks == "every send" else None
+
+    def break_in_the_air() -> None:
+        nonlocal is_broken
+        is_broken = True
+        if breaks == "the link":
+            drone.mock.lose_link()
+        else:
+            break_the_behavior()
+
+    if breaks == "the landing":
+        monkeypatch.setattr(tick_plan, "land", never_ask_for_a_step)
+    drone = WatchedDrone(sim_clock, breaks_on=break_sends)
+
+    assert fly_a_test_program(drone, break_in_the_air, sim_clock) == 1
+
+    assert drone.mock.closing is closing
+    assert drone.mock.fake_drone.is_flying == (closing is None)
+    log_text = the_log_file_text(tmp_path / "logs")
+    assert log_text.rstrip().splitlines()[-1].startswith(error)
+    assert ("A second one ends the flight" in log_text) == (closing is not None)
 
 
 # --- Running a program (ADR-0028) -----------------------------------------------
 
 
-def test_the_mock_adapter_is_the_default_and_the_crazyflie_needs_the_flag(sim_clock: SimClock) -> None:
-    clock = sim_clock
-
-    assert isinstance(make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning()), MockAdapter)
-    assert isinstance(make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning()), CrazyflieAdapter)
+def adapter_behind(drone: DroneInterface) -> object:
+    """The adapter whose functions `drone` holds."""
+    return getattr(drone.connect, "__self__", None)
 
 
 def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock: SimClock) -> None:
-    clock = sim_clock
+    mock_drone = make_drone(False, sim_clock, SharedFlightTuning(), take_over_flight=True)
+    crazyflie = adapter_behind(make_drone(True, sim_clock, SharedFlightTuning(), take_over_flight=True))
 
-    mock_drone = make_drone(use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning(), take_over_flight=True)
-    mock_drone.connect()
-    mock_status = mock_drone.take_snapshot(0.0).drone_status
-    crazyflie = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning(), take_over_flight=True)
-
-    assert mock_status is not None
-    assert mock_status.value.is_flying
+    assert mock_drone.connect().was_taken_over
     assert isinstance(crazyflie, CrazyflieAdapter)
     assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
 
@@ -452,9 +501,7 @@ TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_T
 
 
 def run_test_program(clock: SimClock, tick_step: TickStep) -> int:
-    return run_program(
-        "test", "Test program, the mock adapter", MockAdapterWithDefaults(clock), tick_step, clock, TEST_TUNING
-    )
+    return run_program("test", "Test program, the mock adapter", tick_step, clock, TEST_TUNING)
 
 
 def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
@@ -470,7 +517,7 @@ def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
 
     monkeypatch.setattr(start_up_module, "run_tick_loop", read_the_log_instead)
 
-    assert run_test_program(sim_clock, CountingTickStep(1)) == 0
+    assert run_test_program(sim_clock, FakeTickStep(1)) == 0
 
     [log_text] = log_before_connecting
     assert re.search(r"Code version \S+ \((clean|not clean|unknown)\), Python 3\.\d+\.\d+, cflib \S+", log_text)
@@ -485,17 +532,6 @@ def test_start_up_logs_the_versions_and_tuning_values_before_connecting(
     assert "Tuning values" not in console
 
 
-def test_a_program_that_runs_until_done_ends_with_exit_code_0(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    assert run_test_program(sim_clock, CountingTickStep(3)) == 0
-    log_text = the_log_file_text(tmp_path / "logs")
-    assert "Test program, the mock adapter" in log_text
-    assert "Tick loop summary: ticks: 3" in log_text
-
-
 def test_the_interrupt_signal_while_connecting_ends_a_program_with_exit_code_130(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
@@ -506,7 +542,7 @@ def test_the_interrupt_signal_while_connecting_ends_a_program_with_exit_code_130
 
     monkeypatch.setattr(start_up_module, "run_tick_loop", interrupted)
 
-    assert run_test_program(sim_clock, CountingTickStep(1)) == 130
+    assert run_test_program(sim_clock, FakeTickStep(1)) == 130
     assert "stopped before the tick loop started" in the_log_file_text(tmp_path / "logs")
 
 
@@ -517,7 +553,7 @@ def test_the_interrupt_signal_while_a_program_logs_its_description_ends_it_with_
 
     with interrupt_signal_when_logged("Test program, the mock adapter"):
         try:
-            exit_code = run_test_program(sim_clock, CountingTickStep(1))
+            exit_code = run_test_program(sim_clock, FakeTickStep(1))
         except KeyboardInterrupt:
             pytest.fail("The interrupt signal escaped the program as KeyboardInterrupt")
 
@@ -537,37 +573,17 @@ def test_an_error_cut_short_by_the_interrupt_signal_still_goes_to_the_log(
 
     monkeypatch.setattr(start_up_module, "run_tick_loop", interrupted_while_failing)
 
-    assert run_test_program(sim_clock, CountingTickStep(1)) == 130
+    assert run_test_program(sim_clock, FakeTickStep(1)) == 130
     assert "Flow deck not detected" in the_log_file_text(tmp_path / "logs")
 
 
-def test_an_error_ends_a_program_with_exit_code_1_and_goes_to_the_log(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    assert run_test_program(sim_clock, FailingTickStep()) == 1
-    log_text = the_log_file_text(tmp_path / "logs")
-    assert "The test program stopped with an error" in log_text
-    assert "the tick step broke" in log_text
-
-
 def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_clock: SimClock) -> None:
-    clock = sim_clock
+    for is_enabled in (False, True):
+        drone = make_drone(True, sim_clock, SharedFlightTuning(), is_take_off_log_enabled=is_enabled)
+        crazyflie = adapter_behind(drone)
 
-    mock_drone = make_drone(
-        use_crazyflie=False, clock=clock, shared_tuning=SharedFlightTuning(), is_take_off_log_enabled=True
-    )
-    crazyflie = make_drone(
-        use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning(), is_take_off_log_enabled=True
-    )
-    default_drone = make_drone(use_crazyflie=True, clock=clock, shared_tuning=SharedFlightTuning())
-
-    assert isinstance(mock_drone, MockAdapter)  # it has no take-off block
-    assert isinstance(crazyflie, CrazyflieAdapter)
-    assert crazyflie._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
-    assert isinstance(default_drone, CrazyflieAdapter)
-    assert not default_drone._is_take_off_log_enabled  # pyright: ignore[reportPrivateUsage]
+        assert isinstance(crazyflie, CrazyflieAdapter)
+        assert crazyflie._is_take_off_log_enabled == is_enabled  # pyright: ignore[reportPrivateUsage]
 
 
 def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_has_none() -> None:
@@ -580,15 +596,7 @@ def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_
 
 def run_recorded_test_program(clock: SimClock, tick_step: TickStep) -> int:
     recorder = Recorder("mock", ["--test-argument"])
-    return run_program(
-        "test",
-        "Test program, the mock adapter",
-        MockAdapterWithDefaults(clock),
-        tick_step,
-        clock,
-        TEST_TUNING,
-        recorder,
-    )
+    return run_program("test", "Test program, the mock adapter", tick_step, clock, TEST_TUNING, recorder)
 
 
 def the_recording(tmp_path: Path) -> Recording:
@@ -601,7 +609,7 @@ def test_a_program_with_a_recorder_records_its_run_under_its_log_files_name(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    assert run_recorded_test_program(sim_clock, CountingTickStep(3)) == 0
+    assert run_recorded_test_program(sim_clock, FakeTickStep(3)) == 0
 
     [log_file] = (tmp_path / "logs").glob("*.log")
     recording = read_recording(tmp_path / "recordings" / f"{log_file.stem}.jsonl")
@@ -617,11 +625,11 @@ def test_an_error_that_ends_a_run_is_named_in_its_recordings_last_line(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    assert run_recorded_test_program(sim_clock, FailingTickStep()) == 1
+    assert run_recorded_test_program(sim_clock, FakeTickStep(breaks_at=("tick 1",))) == 1
 
     recording = the_recording(tmp_path)
-    assert len(recording.ticks) == 1  # the tick that raised, with its timing
-    assert recording.last_line == LastLine(RecordedError("RuntimeError", "the tick step broke"))
+    assert [tick.tick_number for tick in recording.ticks] == [0, 1]  # the tick that raised, then the second loop's
+    assert recording.last_line == LastLine(RecordedError("RuntimeError", "tick 1 broke"))
 
 
 def test_the_interrupt_signal_while_connecting_is_named_in_the_recordings_last_line(
@@ -634,7 +642,7 @@ def test_the_interrupt_signal_while_connecting_is_named_in_the_recordings_last_l
 
     monkeypatch.setattr(start_up_module, "run_tick_loop", interrupted)
 
-    assert run_recorded_test_program(sim_clock, CountingTickStep(1)) == 130
+    assert run_recorded_test_program(sim_clock, FakeTickStep(1)) == 130
     recording = the_recording(tmp_path)
     assert recording.ticks == ()
     assert recording.last_line == LastLine(RecordedError("KeyboardInterrupt", ""))

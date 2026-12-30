@@ -1,6 +1,5 @@
-"""The mock adapter's fake drone: no physics, at once for setpoints and in a straight line for high-level moves.
-
-The mock adapter owns one and runs the Crazyflie adapter's take-off and landing code on it (ADR-0118).
+"""The mock adapter's fake drone: no physics, at once for setpoints and in a straight line for high-level moves
+(ADR-0011, ADR-0118). The mock adapter owns one and hands it each command.
 """
 
 from dataclasses import dataclass
@@ -30,12 +29,13 @@ class _HighLevelMove:
     starts_at: float
     """When it was sent: the time of the tick's snapshot, which every command takes (ADR-0104)."""
     duration: float
+    """Seconds. The firmware puts the drone's target at the move's end at once for 0 or less, so this does too."""
 
     def compute_position(self, time: float) -> Vector3:
         """Where the drone is on the line at `time`: the target from the move's end on, where it holds."""
-        progress = (time - self.starts_at) / self.duration
-        if progress >= 1.0:
+        if time - self.starts_at >= self.duration:
             return self.target
+        progress = (time - self.starts_at) / self.duration
         return self.start + (self.target - self.start) * max(progress, 0.0)
 
     def compute_velocity(self, time: float) -> Vector3:
@@ -48,8 +48,7 @@ class _HighLevelMove:
 class FakeDrone:
     """The mock's drone: no physics, at once for setpoints and in a straight line for high-level moves (ADR-0118).
 
-    Has every send `FlightCommands` lists, so take-off and landing sends to it as to the Crazyflie (ADR-0093). It
-    takes the time of each command from the latest `move_on`, the time of the tick's snapshot (ADR-0104).
+    It takes the time of each command from the latest `move_on`, the time of the tick's snapshot (ADR-0104).
     """
 
     def __init__(self) -> None:
@@ -68,7 +67,7 @@ class FakeDrone:
         self._last_level_setpoint_time: float | None = None
         """When the last level setpoint arrived; None when not following level setpoints."""
 
-    # --- FlightCommands (ADR-0093) ---------------------------------------------
+    # --- Commands -------------------------------------------------------------
 
     def send_level_setpoint(self, vertical_speed: float) -> None:
         """A level setpoint: straight up or down at `vertical_speed`. It starts the motors of an armed drone."""
@@ -91,10 +90,7 @@ class FakeDrone:
 
     def go_to(self, position: Vector3, duration: float) -> None:
         """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream. It starts
-        the motors of an armed drone on the floor, as on the drone (ADR-0039). A duration of 0 or less is a bug, as
-        in both adapters' `move_to`: the line's position divides by it."""
-        if duration <= 0.0:
-            raise ValueError(f"Move duration must be positive: {duration}")
+        the motors of an armed drone on the floor, as on the drone (ADR-0039)."""
         if not self.is_armed:
             return
         self.is_flying = True
@@ -118,18 +114,14 @@ class FakeDrone:
         self.is_armed = False
         self._drop_to_floor()
 
-    # --- The rest of the commands --------------------------------------------
-
     def arm(self) -> None:
         self.is_armed = True
-
-    def disarm(self) -> None:
-        self.is_armed = False
-        self._drop_to_floor()
 
     def reset_estimate(self) -> None:
         self.position = Vector3(0.0, 0.0, self.position.z)
         self.velocity = Vector3.ZERO
+
+    # --- What the mock adapter does to it --------------------------------------
 
     def hover_at(self, height: float) -> None:
         """Armed and hovering at `height`, as a flight the rescue landing takes over finds it (ADR-0038)."""
@@ -139,7 +131,7 @@ class FakeDrone:
         self.velocity = Vector3.ZERO
 
     def land_at_once(self) -> None:
-        """On the floor with the motors stopped, at once: the mock's landing at disconnect (ADR-0118)."""
+        """On the floor with the motors stopped, at once: the mock's last-resort landing (ADR-0118)."""
         self._drop_to_floor()
 
     # --- Moving on by a tick ---------------------------------------------------
@@ -180,9 +172,9 @@ class FakeDrone:
             self.velocity = Vector3(0.0, 0.0, self.velocity.z)  # the level-out keeps the setpoint's z
 
     def _cut_the_motors(self) -> None:
-        """The setpoint timeout's motor cut. It disarms too, so take-off and landing's next level setpoint can't start
-        the motors again. On the drone, the setpoint timeout puts the supervisor in a state that keeps the motors off
-        whatever arrives; disarming is the mock's simple version of that."""
+        """The setpoint timeout's motor cut. It disarms too, so the next level setpoint can't start the motors again. On
+        the drone, the setpoint timeout puts the supervisor in a state that keeps the motors off whatever arrives;
+        disarming is the mock's simple version of that."""
         self.is_armed = False
         self._drop_to_floor()
 

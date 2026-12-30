@@ -66,14 +66,9 @@ def compute_battery_voltage_from_mv(voltage_mv: int) -> float:
     return voltage_mv / 1000.0
 
 
-SOUND_FREQUENCY_LIMIT = 0xFFFF
-"""Hertz: the highest pitch the firmware's tone parameter holds (16 bits)."""
-
-
 def compute_sound_frequency_from_pitch(pitch: float) -> int:
-    """Convert a tone's pitch in hertz into the firmware's whole hertz."""
-    if not 1.0 <= pitch <= SOUND_FREQUENCY_LIMIT:  # false for NaN too
-        raise ValueError(f"The buzzer can't play a pitch of {pitch} Hz")
+    """Convert a tone's pitch in hertz into the firmware's whole hertz. A `Tone`'s pitch always fits the 16 bits of the
+    firmware's parameter."""
     return round(pitch)
 
 
@@ -93,14 +88,3 @@ def make_alt_hold_packet_data(vertical_speed: float) -> bytes:
     the layout is the firmware's (ADR-0056).
     """
     return struct.pack("<Bffff", ALT_HOLD_SETPOINT_TYPE, 0.0, 0.0, 0.0, vertical_speed)
-
-
-def compute_move_duration(distance: float, speed: float, minimum: float) -> float:
-    """How long a move should take, in seconds.
-
-    cflib's high-level commander takes a duration, not a speed. The minimum
-    stops a tiny distance from becoming a near-instant, violent move.
-    """
-    if speed <= 0.0:
-        raise ValueError(f"Speed must be positive: {speed}")
-    return max(abs(distance) / speed, minimum)

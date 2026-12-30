@@ -1,7 +1,13 @@
 # cflib has no type stubs; its bit positions are plain ints.
 # pyright: reportMissingTypeStubs=false
+# pyright: reportPrivateUsage=false
 
 """Helpers for the Crazyflie adapter's tests on the shared fake cflib (ADR-0106, ADR-0107)."""
+
+import inspect
+import re
+from typing import Protocol, cast
+from unittest.mock import NonCallableMock
 
 from cflib.crazyflie.supervisor import (
     BIT_CAN_BE_ARMED,
@@ -13,24 +19,58 @@ from cflib.crazyflie.supervisor import (
 )
 from tests.fake_cflib import FakeCflib
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.take_off_and_landing import TakeOffAndLanding
-from crazyflie_behavior.flight_state import LandingApproach
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus
 
+FLYING = DroneStatus(is_armed=True, is_flying=True, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False)
+ON_THE_FLOOR = DroneStatus(
+    is_armed=True, is_flying=False, is_crashed=False, is_tumbled=False, can_arm=False, is_locked=False
+)
 
-def update_from_a_new_snapshot(adapter: CrazyflieAdapter) -> None:
-    """A tick's take-off and landing update, from a snapshot taken now: the adapter's commands decide from it, and
-    need one after `connect()` (ADR-0104)."""
-    adapter.update_take_off_and_landing(adapter.take_snapshot(0.0))
+# --- cflib calls as text -----------------------------------------------------------
+
+_TEXT_NAMES = [
+    (re.compile(r"^SyncCrazyflie\(\)\.cf(?=\.|$)"), "Crazyflie()"),
+    (re.compile(r"^SyncCrazyflie\(\)\.(?=log_block_)"), ""),
+]
+"""How the text names the fake's mocks. cflib's SyncCrazyflie keeps the Crazyflie it's given as `.cf`, so
+`Crazyflie()` and `SyncCrazyflie().cf` are two names of one object; the fake keeps its log blocks on the
+SyncCrazyflie, and the text names them on their own."""
 
 
-def get_landing_approach_end(take_off_and_landing: TakeOffAndLanding) -> float:
-    """When the backup time ends the landing approach under way."""
-    phase = take_off_and_landing.flight_state.phase
-    assert isinstance(phase, LandingApproach)
-    return phase.ends_at
+class _Packet(Protocol):
+    port: int
+    channel: int
+    data: bytes
+
+
+def describe_call(name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> str:
+    """One cflib call as text, with nothing in it that changes from run to run."""
+    arguments = [_describe(value) for value in args] + [f"{key}={_describe(value)}" for key, value in kwargs.items()]
+    return f"{_replace_names(name)}({', '.join(arguments)})"
+
+
+def _replace_names(name: str) -> str:
+    for pattern, replacement in _TEXT_NAMES:
+        name = pattern.sub(replacement, name)
+    return name
+
+
+def _describe(value: object) -> str:
+    if isinstance(value, NonCallableMock):
+        # Its name, never its id. str() on a mock would itself be recorded as a call.
+        return _replace_names(value._extract_mock_name().removeprefix("cflib."))
+    if inspect.ismethod(value):
+        return value.__name__  # a callback the adapter hands cflib
+    if type(value).__name__ == "CRTPPacket":
+        packet = cast(_Packet, value)
+        return f"CRTPPacket(port={packet.port}, channel={packet.channel}, data={bytes(packet.data).hex()})"
+    if value is None or isinstance(value, bool | int | float | str):
+        return repr(value)  # floats in full, so an arithmetic change shows
+    raise TypeError(f"No stable text for a {type(value).__name__}")
+
+
+# --- Packets from the drone ----------------------------------------------------------
 
 
 def status_flags(status: DroneStatus) -> float:

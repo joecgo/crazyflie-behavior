@@ -19,6 +19,7 @@ import sys
 from collections.abc import Callable
 
 from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.log_helpers import format_yes_or_no
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
@@ -30,8 +31,7 @@ from crazyflie_behavior.programs.start_up import (
     make_recorder,
     run_program,
 )
-from crazyflie_behavior.recording.recorder import Recorder
-from crazyflie_behavior.safety.safety_layer import SafetyEvents
+from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
 from crazyflie_behavior.snapshot import RangeReading, RangeStatus, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import Clock, RealClock
 from crazyflie_behavior.tuning import TuningGroup
@@ -49,28 +49,36 @@ OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = ()
 class BenchTickStep(TickStep):
     """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
-    It still updates take-off and landing each tick (ADR-0055), as every tick step does.
-    With a recorder, each snapshot and flight state is recorded, with no attempts or events (ADR-0088).
+    With a recorder, each snapshot is recorded, with the flight state `connect()` returned and no attempts or events
+    (ADR-0088).
     """
 
     def __init__(self, drone: DroneInterface, recorder: Recorder | None = None) -> None:
         self._drone = drone
         self._recorder = recorder
+        self._flight_state: FlightState | None = None
+        """None until `connect()` has returned. Nothing changes it after that: the bench never flies."""
         self._next_summary_time: float | None = None
         self._is_stop_requested = False
 
+    def connect(self) -> None:
+        self._flight_state = self._drone.connect()
+
+    def disconnect(self) -> None:
+        self._drone.disconnect(self._flight_state)
+
     def request_stop(self) -> None:
-        """Makes the next `run()` report done. With no safety layer, nothing lands (ADR-0083)."""
+        """Makes the next `run()` report done. The bench never flies, so nothing lands (ADR-0083)."""
+        self._is_stop_requested = True
+
+    def stop_after_error(self) -> None:
+        """As after a stop request: there's nothing to land."""
         self._is_stop_requested = True
 
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
-        if self._recorder is not None:
-            no_events = SafetyEvents(pre_check_failures=())
-            self._recorder.record_tick(snapshot, self._drone.get_flight_state(), (), no_events, (), None)
-        self._drone.update_take_off_and_landing(snapshot)
-        # Drops the take-off and landing events. There should be none, since the bench sends no command (ADR-0121).
-        self._drone.drain_events()
+        if self._recorder is not None and self._flight_state is not None:
+            self._recorder.record_tick(TickStepRecord(snapshot, self._flight_state))
         if self._next_summary_time is None or time >= self._next_summary_time:
             logger.info("%s", format_snapshot_summary(snapshot))
             self._next_summary_time = time + SUMMARY_PERIOD
@@ -157,7 +165,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if is_take_off_log_enabled:
         description += get_take_off_log_description(use_crazyflie)
     tick_step = BenchTickStep(drone, recorder)
-    return run_program("bench", description, drone, tick_step, clock, tuning, recorder)
+    return run_program("bench", description, tick_step, clock, tuning, recorder)
 
 
 if __name__ == "__main__":

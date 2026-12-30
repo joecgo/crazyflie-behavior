@@ -4,16 +4,15 @@ import pytest
 
 from crazyflie_behavior.drone.crazyflie.conversions import (
     LOG_TIMESTAMP_RANGE_MS,
-    SOUND_FREQUENCY_LIMIT,
     compute_battery_voltage_from_mv,
     compute_drone_time_from_timestamp,
-    compute_move_duration,
     compute_sound_frequency_from_pitch,
     compute_velocity_uncertainty_from_variances,
     compute_yaw_rate_deg_per_s,
     make_alt_hold_packet_data,
     make_range_reading_from_mm,
 )
+from crazyflie_behavior.drone_commands import MAX_TONE_PITCH, MIN_TONE_PITCH
 from crazyflie_behavior.snapshot import RangeReading
 
 
@@ -56,23 +55,6 @@ def test_yaw_rate_radians_become_degrees_for_cflib() -> None:
     assert compute_yaw_rate_deg_per_s(math.pi) == pytest.approx(180.0)
 
 
-def test_move_duration_is_distance_over_speed() -> None:
-    assert compute_move_duration(distance=1.0, speed=0.5, minimum=0.5) == 2.0
-
-
-def test_move_duration_never_goes_below_the_minimum() -> None:
-    assert compute_move_duration(distance=0.01, speed=1.0, minimum=0.5) == 0.5
-
-
-def test_move_duration_uses_distance_either_way() -> None:
-    assert compute_move_duration(distance=-1.0, speed=0.5, minimum=0.0) == 2.0
-
-
-def test_move_duration_rejects_a_non_positive_speed() -> None:
-    with pytest.raises(ValueError, match="Speed"):
-        compute_move_duration(distance=1.0, speed=0.0, minimum=0.5)
-
-
 def test_battery_millivolts_become_volts() -> None:
     assert compute_battery_voltage_from_mv(3871) == pytest.approx(3.871)
 
@@ -82,15 +64,9 @@ def test_a_tone_pitch_becomes_whole_hertz_for_the_firmware() -> None:
     assert compute_sound_frequency_from_pitch(523.25) == 523
 
 
-def test_the_lowest_and_highest_whole_hertz_the_firmware_holds_are_allowed() -> None:
-    assert compute_sound_frequency_from_pitch(1.0) == 1
-    assert compute_sound_frequency_from_pitch(SOUND_FREQUENCY_LIMIT) == 65535
-
-
-@pytest.mark.parametrize("pitch", [0.5, SOUND_FREQUENCY_LIMIT + 0.5, math.nan, math.inf])
-def test_a_pitch_the_firmware_cant_hold_is_a_bug(pitch: float) -> None:
-    with pytest.raises(ValueError, match="The buzzer can't play"):
-        compute_sound_frequency_from_pitch(pitch)
+def test_every_tones_pitch_fits_the_firmwares_16_bits() -> None:
+    assert compute_sound_frequency_from_pitch(MIN_TONE_PITCH) > 0
+    assert compute_sound_frequency_from_pitch(MAX_TONE_PITCH) < 1 << 16
 
 
 def test_the_alt_hold_setpoint_has_the_firmwares_layout() -> None:

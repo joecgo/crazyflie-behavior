@@ -5,18 +5,19 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from tests.default_tuning import MockAdapterWithDefaults
+from tests.loop.flight_test_helpers import WatchedDrone
+from tests.programs.program_test_helpers import use_drone
 
-from crazyflie_behavior.drone.interface import DroneInterface
+from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import bench as bench_module
 from crazyflie_behavior.programs.bench import BenchTickStep, format_snapshot_summary, main
-from crazyflie_behavior.programs.tuning_values import SharedFlightTuning
 from crazyflie_behavior.snapshot import RangeDirection, RangeReading, RangeReadings, Snapshot
-from crazyflie_behavior.timing.clock import Clock, SimClock
+from crazyflie_behavior.timing.clock import SimClock
 
 BENCH_LOGGER = "crazyflie_behavior.programs.bench"
 TICK_PERIOD = 0.25
@@ -26,9 +27,15 @@ GIVE_UP_AFTER_TICKS = 100
 
 
 def connected_mock(clock: SimClock) -> MockAdapter:
-    drone = MockAdapterWithDefaults(clock)
+    drone = MockAdapter(clock)
     drone.connect()
     return drone
+
+
+def connected_bench(drone: MockAdapter) -> BenchTickStep:
+    tick_step = BenchTickStep(drone.make_interface())
+    tick_step.connect()
+    return tick_step
 
 
 def run_ticks(tick_step: BenchTickStep, clock: SimClock, tick_count: int) -> None:
@@ -58,60 +65,36 @@ def wait_for_log_line(log_directory: Path, text: str, timeout: float) -> None:
 
 
 def test_the_bench_tick_step_never_commands_the_drone(sim_clock: SimClock) -> None:
-    drone = connected_mock(sim_clock)
+    drone = MockAdapter(sim_clock)
+    tick_step = connected_bench(drone)
 
-    run_ticks(BenchTickStep(drone), sim_clock, tick_count=40)
+    run_ticks(tick_step, sim_clock, tick_count=40)
+    tick_step.disconnect()
 
-    assert drone.command_log == ["connect"]
+    assert drone.sent_commands == []
+    assert drone.closing is Closing.AT_ONCE
 
 
-def test_a_stop_request_makes_the_next_bench_tick_report_done_with_nothing_sent(sim_clock: SimClock) -> None:
-    # With no safety layer, nothing lands (ADR-0083).
-    clock = sim_clock
-    drone = connected_mock(clock)
-    tick_step = BenchTickStep(drone)
-    is_done_before = tick_step.run(clock.now(), TICK_PERIOD)
-    clock.advance(TICK_PERIOD)
+@pytest.mark.parametrize("stop", [BenchTickStep.request_stop, BenchTickStep.stop_after_error])
+def test_a_stop_request_or_an_error_makes_the_next_bench_tick_report_done(
+    stop: Callable[[BenchTickStep], None], sim_clock: SimClock
+) -> None:
+    """There's nothing to land."""
+    tick_step = connected_bench(MockAdapter(sim_clock))
+    is_done_before = tick_step.run(sim_clock.now(), TICK_PERIOD)
+    sim_clock.advance(TICK_PERIOD)
 
-    tick_step.request_stop()
-    is_done_after = tick_step.run(clock.now(), TICK_PERIOD)
+    stop(tick_step)
 
     assert not is_done_before
-    assert is_done_after
-    assert drone.command_log == ["connect"]
-
-
-class UpdateRecordingMock(MockAdapterWithDefaults):
-    def __init__(self, clock: SimClock) -> None:
-        super().__init__(clock)
-        self.updated_with: list[Snapshot] = []
-        self.snapshots: list[Snapshot] = []
-
-    def take_snapshot(self, dt: float) -> Snapshot:
-        self.snapshots.append(super().take_snapshot(dt))
-        return self.snapshots[-1]
-
-    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        self.updated_with.append(snapshot)
-        super().update_take_off_and_landing(snapshot)
-
-
-def test_the_bench_tick_step_updates_take_off_and_landing_with_each_snapshot(sim_clock: SimClock) -> None:
-    # As every tick step does (ADR-0055); on the bench there is nothing to update.
-    drone = UpdateRecordingMock(sim_clock)
-    drone.connect()
-
-    run_ticks(BenchTickStep(drone), sim_clock, tick_count=3)
-
-    assert len(drone.updated_with) == 3
-    assert drone.updated_with == drone.snapshots
+    assert tick_step.run(sim_clock.now(), TICK_PERIOD)
 
 
 def test_the_console_gets_a_summary_once_a_second(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:
     caplog.set_level(logging.INFO, logger=BENCH_LOGGER)
 
     # Ticks at 0, 0.25, ..., 2.0 s: summaries at 0, 1 and 2 s.
-    run_ticks(BenchTickStep(connected_mock(sim_clock)), sim_clock, tick_count=9)
+    run_ticks(connected_bench(MockAdapter(sim_clock)), sim_clock, tick_count=9)
 
     assert len([r for r in caplog.records if r.levelno == logging.INFO]) == 3
 
@@ -147,7 +130,6 @@ def test_the_summary_says_when_a_value_has_not_arrived_yet() -> None:
         velocity_uncertainty=None,
         range_readings=no_readings,
         battery_voltage=None,
-        previous_battery_voltage=None,
         drone_status=None,
     )
 
@@ -197,31 +179,18 @@ def test_the_bench_program_runs_with_the_mock_adapter_until_the_interrupt_signal
     assert "Tick loop summary: ticks: 4" in log_text  # the stop request ends the run on the next tick
 
 
-class LinkLostOnTheThirdTickMockAdapter(MockAdapterWithDefaults):
-    """A mock drone that loses its link on the floor, at its third tick (ADR-0084)."""
-
-    def __init__(self, clock: Clock) -> None:
-        super().__init__(clock)
-        self._updates = 0
-
-    def update_take_off_and_landing(self, snapshot: Snapshot) -> None:
-        super().update_take_off_and_landing(snapshot)
-        self._updates += 1
-        if self._updates == 3:
-            self.lose_link()
-
-
 def test_a_link_lost_on_the_floor_ends_the_run_at_once_with_1_and_says_the_drone_wasnt_flying(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        return LinkLostOnTheThirdTickMockAdapter(clock)
+    def lose_the_link_on_the_third_tick(number: int, snapshot: Snapshot) -> Snapshot:
+        if number == 3:
+            drone.mock.lose_link()
+        return snapshot
 
-    monkeypatch.setattr(bench_module, "make_drone", make_mock_adapter)
+    drone = WatchedDrone(sim_clock, change_snapshot=lose_the_link_on_the_third_tick)
+    use_drone(monkeypatch, bench_module, drone)
 
     exit_code = main([], clock=sim_clock)
 
@@ -236,24 +205,17 @@ def test_the_take_off_log_option_reaches_make_drone_and_the_description(
     arguments: list[str], expected: bool, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
     """With it, the Crazyflie adapter runs the take-off block at connect: the Bench measures its load (ADR-0063)."""
-    take_off_logs: list[bool] = []
+    make_drone = use_drone(monkeypatch, bench_module, WatchedDrone(sim_clock))
     descriptions: list[str] = []
-
-    def make_mock_adapter(
-        use_crazyflie: bool, clock: Clock, shared_tuning: SharedFlightTuning, *, is_take_off_log_enabled: bool
-    ) -> DroneInterface:
-        take_off_logs.append(is_take_off_log_enabled)
-        return MockAdapterWithDefaults(clock)
 
     def record_the_description(program_name: str, description: str, *_rest: object) -> int:
         descriptions.append(description)
         return 0
 
-    monkeypatch.setattr(bench_module, "make_drone", make_mock_adapter)
     monkeypatch.setattr(bench_module, "run_program", record_the_description)
 
     assert main(arguments, clock=sim_clock) == 0
-    assert take_off_logs == [expected]
+    assert make_drone.call_args.kwargs["is_take_off_log_enabled"] is expected
     assert descriptions[0].endswith(", with the take-off block (the mock adapter has none)") == expected
 
 

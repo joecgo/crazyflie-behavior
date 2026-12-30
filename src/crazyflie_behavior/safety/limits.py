@@ -37,7 +37,8 @@ class SafetyTuning(TuningGroup):
     # Move-to mode's pace and flight box (ADR-0123, ADR-0126).
     move_max_average_speed: float = make_overridable_field(0.5, lowest=0.1, highest=0.5, unit="m/s")
     """Meters per second: a move's distance divided by its duration never exceeds this, so a long move can't be
-    planned over a short time. The safety rules divide it by `MOVE_PEAK_SPEED_FACTOR`, so a move averages less still.
+    planned over a short time. A move's duration comes from it divided by `MOVE_PEAK_SPEED_FACTOR`, so a move averages
+    less still.
     It says nothing about the speed at any moment inside the move; the firmware's velocity cap limits that, on each
     axis, and this is never above it (ADR-0126)."""
     flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
@@ -61,8 +62,13 @@ class SafetyTuning(TuningGroup):
         return (
             self.flight_box_min_x <= position.x <= self.flight_box_max_x
             and self.flight_box_min_y <= position.y <= self.flight_box_max_y
-            and self.flight_box_min_height <= position.z <= self.flight_box_max_height
+            and self.is_in_flight_box_height_range(position.z)
         )
+
+    def is_in_flight_box_height_range(self, height: float) -> bool:
+        """Whether a height is inside the flight box's, edges included. For a climb, which goes up over the drone's own
+        x and y: those may be a little outside the box at the launch point. False for one that isn't finite."""
+        return self.flight_box_min_height <= height <= self.flight_box_max_height
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,4 +1,4 @@
-"""The default tuning groups, and the decision tuning, tick contexts and adapters built with them, for tests.
+"""The default tuning groups, and the decision tuning and Crazyflie adapter built with them, for tests.
 
 A test that needs another value builds a variant with `dataclasses.replace` and passes it in.
 """
@@ -12,13 +12,10 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     LinkTuning,
     LogPeriods,
 )
-from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone.mock_adapter import MockAdapter
-from crazyflie_behavior.loop.tick_step import TickTuning
+from crazyflie_behavior.loop.tick_plan import TickTuning
 from crazyflie_behavior.programs.faults.forged_low_battery import ForgedLowBatteryTuning
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.safety.limits import DecisionTuning, SafetyTuning
-from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
 
@@ -36,23 +33,6 @@ HOVER_TEST_TUNING = HoverTestTuning()
 FAILSAFE_TEST_TUNING = FailsafeTestTuning()
 FORGED_LOW_BATTERY_TUNING = ForgedLowBatteryTuning()
 RESCUE_LANDING_TUNING = RescueLandingTuning()
-
-
-def tick_context_with_defaults(drone: DroneInterface, dt: float = 0.0) -> TickContext:
-    """The tick context a tick step would build from `drone` now, with the default decision tuning."""
-    return TickContext(drone.take_snapshot(dt), drone.get_flight_state(), DECISION_TUNING)
-
-
-class MockAdapterWithDefaults(MockAdapter):
-    """The mock adapter with the default take-off and landing group, for tests to build and to subclass."""
-
-    def __init__(self, clock: Clock, *, take_over_flight: bool = False) -> None:
-        super().__init__(
-            clock,
-            reading_limits=READING_LIMITS,
-            take_off_and_landing_tuning=TAKE_OFF_AND_LANDING_TUNING,
-            take_over_flight=take_over_flight,
-        )
 
 
 def crazyflie_adapter_with_defaults(
