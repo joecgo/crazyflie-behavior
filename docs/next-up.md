@@ -9,27 +9,24 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-29 (Pacific)
-- **Last commit:** `6b1464c`, the work log and this page, then pull request #98's row in the
-  review log, all on `main`. Uncommitted: nothing.
+- **Last commit:** `e8f2482`, the climb and landing build, then the records, all on `main`.
+  Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#218 is built** (`b514e7e`, 2026-12-28), and checked against the code before it: behaviors are
-  pure decide functions, the decision loop lets one decide again after a refusal, and the
-  tick logger writes a tick's messages. Recording format 8. 970 test functions, 32 fewer.
-  Its project review found no bug, and its fixes are in (2026-12-29).
-- **#216's plan has two more decisions** (Joe, 2026-12-28 and 2026-12-29): what both
-  adapters answer the same way goes in `drone/connection_helpers.py`, and the adapters
-  check no command's numbers, a tone's pitch included.
-- **Pull requests #96, #97 and #98 are closed** (2026-12-29): the decision loop's build, then what
-  came out of its review. `Clamped`'s field is `move`, with recording format 9 (`77cb6e5`), and
-  every `match` reads the fields from the object (`7f79162`, a coding-style rule).
-- **#216's plan has three more** (Joe, 2026-12-29): the tick logger writes the flight end's
-  lines, an interrupted behavior's line names its state, and the decision loop's result
-  becomes `Decided` or `Raised`. It takes recording format 10.
+- **#216 is built** (`e8f2482`, 2026-12-29): behaviors and the failsafe landing ask for each
+  step of a climb and a landing, the safety layer judges each one, and the tick step holds
+  the flight state and is the only sender. The adapters decide nothing. Recording format
+  10, with the 39 version-3 recordings converted. Its project review is done, and the bug
+  it found is fixed: a behavior that's done on the tick it asks for a take-off is an error
+  now (Joe). Not flown.
+- **The field-test session waits until after #216** (Joe, 2026-12-29).
+- **#218 is built** (`b514e7e`, 2026-12-28) and reviewed: behaviors are pure decide functions,
+  and the decision loop lets one decide again after a refusal. Pull requests #96, #97 and #98
+  are closed (2026-12-29).
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
-  flight state, `MoveTo` (`ebbd4b9`) and the decision loop (`b514e7e`).
+  flight state, `MoveTo` (`ebbd4b9`), the decision loop (`b514e7e`) and #216 (`e8f2482`).
 - **Known gap:** after a take-over, a falsely low very first down range reading above
   about 2.6 m can still stop the motors in the air (#23 covers taller spaces). The
   final descent's time limit can also still be too short when every recent down range
@@ -44,17 +41,19 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The next field-test session (`/field-session`), the first on the new safety
-   rules, the flight state, the `MoveTo` build and the decision loop, so Failsafe low
-   and Failsafe high come first (#212). Then the velocity cap's first flight: look at the
-   speed on a take-off to 1 m and its landing. The pause at about 0.28 m will
-   still be there (#217 waits). Sonnet, medium, then Opus, high for `/debrief`.
-2. #216: build `docs/decision-backlog/216.md`. Then `/project-review`, and Hover,
-   Failsafe low and Failsafe high flown. Before Fetch's first flight (Joe,
-   2026-12-20). Opus, Extra.
-3. `/decide #217`, then build it: the climb's pause at the hand-over, and the
-   landing. Read `docs/decision-backlog/217.md` first. Then
-   `/project-review`. Opus, Extra.
+1. The review pull request of the climb and landing build (`e8f2482`), for Joe to read:
+   `/review-packet`, then the pull request, once Joe says so. Its project review is done,
+   with nothing left open. Before the flights, since it changes the safety layer, the
+   Crazyflie adapter and the tick loop. Sonnet, medium.
+2. The next field-test session (`/field-session`): Hover first, then Failsafe low and
+   Failsafe high (#212). The first flights on the new safety rules, the flight state, the
+   `MoveTo` build, the decision loop and the climb and landing build. Then the velocity
+   cap's first flight: look at the speed on a take-off to 1 m and its landing. The pause
+   at about 0.28 m will still be there (#217 waits). Before Fetch's first flight (Joe,
+   2026-12-20). Sonnet, medium, then Opus, high for `/debrief`.
+3. `/decide #217`, what's still open in it, then build it: the climb's pause at the
+   hand-over, and the landing. Option C is decided for both (Joe, 2026-12-29). Read
+   `docs/decision-backlog/217.md` first. Then `/project-review`. Opus, Extra.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
@@ -62,14 +61,14 @@ request #90's review summary, part of it fixed in `c9d0054`.
 ## Then, in order
 
 4. `/decide #221`, then build what it changes: which of the base classes left
-    after #216 go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
+    go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
     becomes a function, becomes a frozen dataclass of functions, or stays.
     Before the tour rebuild, since the tour shows some of them (Joe,
-    2026-12-27). Opus, high.
+    2026-12-27). The choices are prepared in `drafts/221-choices.md` (not in
+    the repository). Opus, high.
 5. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
     flown, and #221 is settled with its changes in: the overview, chapters 1 to
-    3 and the Flight Viewer, on a newer commit. Not earlier: #216
-    changes the tick, the safety layer and the adapter's parts, and #217 changes
+    3 and the Flight Viewer, on a newer commit. Not earlier: #217 changes
     the climb and the landing that chapter 1 shows. Opus, high.
 6. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
@@ -92,6 +91,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 ## Last reviewed
 
 `b96d1fb`, 2026-12-29 (pull request #98): the last row of `REVIEW.md`'s review log.
-The next code review covers everything after it. Only records so far.
+The next code review covers everything after it: the climb and landing build (`e8f2482`).
 
-Review queue: empty (`docs/review-queue.md`).
+Review queue: that build's decisions, its project review and the finding it fixed
+(`docs/review-queue.md`).
