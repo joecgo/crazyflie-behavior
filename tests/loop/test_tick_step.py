@@ -625,7 +625,7 @@ def test_a_failed_pre_checks_record_has_its_reasons_the_landing_and_the_flight_e
     [record] = recorder.records
     assert record.attempts == ()
     assert record.pre_check_failures == (BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.00 V (land below 3.20 V)"),)
-    assert record.failsafe_landing == JudgedRequest(StopMotorsRequest(), ApprovedPlainCommand(StopMotors()))
+    assert record.failsafe_landing_request == JudgedRequest(StopMotorsRequest(), ApprovedPlainCommand(StopMotors()))
     assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
 

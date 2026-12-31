@@ -126,7 +126,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             snapshot_at(0.05),
             FLIGHT_STATE,
             phase_end_reason=PhaseEndReason.APPROACH_DONE,
-            failsafe_landing=JudgedRequest(
+            failsafe_landing_request=JudgedRequest(
                 DescendLevelRequest(descent), ApprovedFlightCommand(descent, FinalDescent(is_level=True))
             ),
             pre_check_failures=(BrokenRule(SafetyRule.LOW_BATTERY, low_battery),),

@@ -198,7 +198,7 @@ def test_a_phase_that_needed_a_command_and_got_none_ends_the_flight_and_lands_on
     for flight_state, tick_snapshot, is_command_needed in NEEDS_A_COMMAND[phase_type]:
         only_chirps = plan(flight_state, tick_snapshot, AsksFor(buzzer=ChirpRequest()))
 
-        landing = only_chirps.failsafe_landing
+        landing = only_chirps.failsafe_landing_request
         assert only_chirps.error is None
         assert (landing is not None) == is_command_needed
         expected_end = FlightEnd(FlightEndReason.NO_COMMAND, NOW) if is_command_needed else None

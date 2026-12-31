@@ -88,8 +88,9 @@ class TickPlan[StateT]:
     """Every attempt of the behavior's, those thrown away too. Empty when it didn't run."""
     log_messages: tuple[LogMessage, ...] = ()
     """The behavior's."""
-    failsafe_landing: JudgedRequest | None = None
-    """The failsafe landing's request, once the flight is over. None when it asks for nothing."""
+    failsafe_landing_request: JudgedRequest | None = None
+    """What the failsafe landing asked for on this tick, and the verdict, for the recording. An approved one is in
+    `requests_to_send` too. None before a flight end, or when it asks for nothing."""
     requests_to_send: tuple[ApprovedRequest, ...] = ()
     """In the order they're sent. Empty with an error."""
     error: Exception | None = None
@@ -229,7 +230,7 @@ def _plan_failsafe_landing[StateT](
     if request is None:
         return replace(plan, requests_to_send=others)
     verdict = judge(request, plan.tick, flight_end.reason)
-    plan = replace(plan, failsafe_landing=JudgedRequest(request, verdict))
+    plan = replace(plan, failsafe_landing_request=JudgedRequest(request, verdict))
     if isinstance(verdict, Refused):
         message = f"The failsafe landing's {request} was refused: {format_broken_rules(verdict.broken_rules)}"
         return replace(plan, error=RuntimeError(message))

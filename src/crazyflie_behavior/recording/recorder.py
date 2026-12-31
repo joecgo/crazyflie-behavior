@@ -118,7 +118,7 @@ class TickStepRecord:
     """With the snapshot added."""
     phase_end_reason: PhaseEndReason | None = None
     attempts: tuple[Attempt, ...] = ()
-    failsafe_landing: JudgedRequest | None = None
+    failsafe_landing_request: JudgedRequest | None = None
     pre_check_failures: tuple[BrokenRule, ...] = ()
     """Kept for the rest of the run, as the flight end reason is. Each is recorded only on the tick it was set."""
     flight_end_reason: FlightEndReason | None = None
@@ -215,7 +215,7 @@ class Recorder:
         # The flight end is recorded on the tick it was set, with the broken rules that set it, and not on every tick
         # after.
         is_flight_end_new = record.flight_end_reason is not None and not self._is_flight_end_recorded
-        landing = record.failsafe_landing
+        landing = record.failsafe_landing_request
         return RecordedTick(
             tick_number=tick_number,
             snapshot=record.snapshot,

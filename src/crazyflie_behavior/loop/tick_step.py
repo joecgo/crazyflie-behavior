@@ -151,7 +151,7 @@ class BehaviorTickStep[StateT](TickStep):
                 flight_state=plan.tick.flight_state,
                 phase_end_reason=plan.phase_end_reason,
                 attempts=plan.attempts,
-                failsafe_landing=plan.failsafe_landing,
+                failsafe_landing_request=plan.failsafe_landing_request,
                 pre_check_failures=() if flight_end is None else flight_end.pre_check_failures,
                 flight_end_reason=None if flight_end is None else flight_end.reason,
             )
