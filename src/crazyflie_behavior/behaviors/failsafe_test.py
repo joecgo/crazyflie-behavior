@@ -170,13 +170,13 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                             _Hovering(deadline=now + tuning.hover_time_limit),
                             log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
                         )
-                    case Climbing() if now > state.deadline:
-                        return _fail(
-                            state,
-                            f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
-                            f"(at {height:.2f} m)",
-                        )
                     case Climbing(request):
+                        if now > state.deadline:
+                            return _fail(
+                                state,
+                                f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                                f"(at {height:.2f} m)",
+                            )
                         return Decision(BehaviorStatus.RUNNING, state, movement=request)
             case _Hovering():
                 if now > state.deadline:

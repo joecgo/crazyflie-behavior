@@ -285,13 +285,13 @@ class HoverTest(Behavior[_HoverTestState]):
                             f"{HOVER_START_TEXT}{height:.2f} m. Hovering for {tuning.hover_duration:g} s"
                         )
                         return _keep_running(_Hovering(now + tuning.hover_duration, state.next_chirp_at), message)
-                    case Climbing() if now > state.deadline:
-                        return _fail(
-                            state,
-                            f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
-                            f"(at {height:.2f} m)",
-                        )
                     case Climbing(request):
+                        if now > state.deadline:
+                            return _fail(
+                                state,
+                                f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                                f"(at {height:.2f} m)",
+                            )
                         return _keep_running(state, movement=request)
             case _Hovering():
                 if now >= state.ends_at:
