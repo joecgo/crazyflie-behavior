@@ -62,10 +62,12 @@ def get_next_landing_request(tick: TickContext) -> LandingRequest | None:
             # Waiting for the move to end. But a setpoint stream may be running, if a descent's send raised after it
             # went out, and one that isn't fed cuts the motors.
             return _descend(tick) if is_streaming(flight_state) else None
-        case Cruise() if is_move_under_way(flight_state, tick.snapshot.time) and not _is_low(tick):
+        case Cruise() if is_move_under_way(
+            flight_state, tick.snapshot.time
+        ) and not _is_at_final_descent_height_this_tick(tick):
             return HoverBeforeLandingRequest(make_hover(tick))
         case None | HighLevelClimb() | Cruise() | LandingHover():
-            return _descend(tick) if _is_low(tick) else _approach_floor(tick)
+            return _descend(tick) if _is_at_final_descent_height_this_tick(tick) else _approach_floor(tick)
         case InitialClimb() | LandingApproach():
             return _descend(tick)
         case FinalDescent() if reason is not None:
@@ -74,7 +76,7 @@ def get_next_landing_request(tick: TickContext) -> LandingRequest | None:
             return _descend_level(tick) if phase.is_level or is_streaming(flight_state) else None
 
 
-def _is_low(tick: TickContext) -> bool:
+def _is_at_final_descent_height_this_tick(tick: TickContext) -> bool:
     """Whether the drone is already where the final descent starts."""
     return is_at_final_descent_height(tick.snapshot, tick.tuning.reading_limits, tick.tuning.take_off_and_landing)
 

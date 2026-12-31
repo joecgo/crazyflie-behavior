@@ -90,7 +90,7 @@ durations, and commands that have no snapshot.
 - **A function's name starts with a verb** for what it does or, if it
   changes nothing, for the value it returns (the UE coding standard).
   The verb comes from the list below where one fits; a domain verb,
-  such as `land`, `send` or `decode_`, is fine too, and Joe checks names
+  such as `send` or `decode_`, is fine too, and Joe checks names
   in his code reviews. A name that already says its action, such as
   `take_snapshot`, `emergency_stop` or `connect`, keeps it. A property
   is read like a field, so it's named after what it holds; so is a
