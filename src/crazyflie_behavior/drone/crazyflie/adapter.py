@@ -24,8 +24,8 @@ from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED
 from crazyflie_behavior.drone.connection_helpers import (
     ALREADY_CONNECTED_MESSAGE,
     STILL_FLYING_MESSAGE,
-    Closing,
-    choose_closing,
+    LinkClosure,
+    choose_link_closure,
     make_lost_link_message,
 )
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
@@ -211,8 +211,8 @@ class CrazyflieAdapter:
     def _prepare_to_close_link(self, flight_state: FlightState) -> None:
         """Disconnecting with the link up: the last-resort landing for a flight that's still started (ADR-0084).
         Otherwise silence the buzzer and, after a motor stop, wait for not flying (ADR-0058)."""
-        closing = choose_closing(flight_state)
-        if closing is Closing.LAST_RESORT_LANDING:
+        link_closure = choose_link_closure(flight_state)
+        if link_closure is LinkClosure.LAST_RESORT_LANDING:
             # First of all, so nothing that raises can keep it from going out.
             tuning = self._take_off_and_landing_tuning
             land_as_a_last_resort(
@@ -226,7 +226,7 @@ class CrazyflieAdapter:
         if self._take_off_block is not None:
             self._take_off_block.stop()
         self._silence_and_keep_the_link_open()
-        if closing is Closing.WAIT_FOR_NOT_FLYING:
+        if link_closure is LinkClosure.WAIT_FOR_NOT_FLYING:
             # cflib's zero-thrust setpoint at close_link() also locks a drone that still reports flying (ADR-0058).
             self._wait_for_not_flying()
 

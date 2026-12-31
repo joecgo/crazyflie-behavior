@@ -8,7 +8,7 @@ import pytest
 from tests.default_tuning import READING_LIMITS
 from tests.limit_test_helpers import TIME_LIMIT_STEP, limit_cases_in_seconds
 
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT, SETPOINT_CUT_MOTORS_AFTER, SETPOINT_LEVEL_OUT_AFTER
 from crazyflie_behavior.drone.mock_adapter import FLOOR_DOWN_RANGE, TAKEN_OVER_HEIGHT, MockAdapter
 from crazyflie_behavior.drone_commands import (
@@ -385,7 +385,7 @@ def test_the_last_resort_landing_puts_the_drone_down_at_once(
 
     drone.disconnect(start_flight(FlightState(), sim_clock.now()))
 
-    assert drone.closing is Closing.LAST_RESORT_LANDING
+    assert drone.link_closure is LinkClosure.LAST_RESORT_LANDING
     assert not status_of(drone.take_snapshot(0.0)).is_flying
     assert "as a last resort" in caplog.text
 
@@ -414,7 +414,7 @@ def test_after_a_lost_link_the_next_snapshot_raises_and_disconnect_says_the_dron
     drone.disconnect(start_flight(FlightState(), sim_clock.now()))  # the tick's error is on its way: no second one
 
     assert drone.fake_drone.is_flying
-    assert drone.closing is None
+    assert drone.link_closure is None
     assert "the link is lost and the drone is possibly still flying" in caplog.messages[-1]
 
 

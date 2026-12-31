@@ -13,7 +13,7 @@ from tests.type_alias_helpers import classes_in
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.behaviors.take_off import Climbing, get_climb_progress
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone_commands import DroneCommand
 from crazyflie_behavior.flight_state import is_landing
 from crazyflie_behavior.safety.requests import (
@@ -127,4 +127,4 @@ def test_random_flights_never_stop_the_motors_in_the_air(
     assert drone.stops_in_the_air == []
     assert drone.longest_setpoint_pause < 2.5 * TICK_PERIOD
     is_down = not drone.mock.fake_drone.is_flying
-    assert is_down or drone.mock.closing is Closing.LAST_RESORT_LANDING
+    assert is_down or drone.mock.link_closure is LinkClosure.LAST_RESORT_LANDING

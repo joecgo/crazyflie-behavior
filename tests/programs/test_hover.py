@@ -11,7 +11,7 @@ from tests.loop.flight_test_helpers import WHOLE_FLIGHT, WatchedDrone, get_steps
 from tests.programs.program_test_helpers import once_at, send_the_interrupt_signal, use_drone
 
 from crazyflie_behavior.behaviors.hover_test import compute_note_pitch
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone_commands import Chirp, DroneCommand, Silence, Tone
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.programs import hover as hover_module
@@ -58,7 +58,7 @@ def test_the_hover_program_lands_before_disconnecting(
     assert main(["--set", "hover_test.hover_duration=0.1"], clock=sim_clock) == 0
 
     assert get_steps(drone.commands) == WHOLE_FLIGHT
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING  # no last-resort landing
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING  # no last-resort landing
 
 
 def test_a_stop_request_mid_hover_lands_inside_the_tick_loop_and_still_exits_with_1(
@@ -73,7 +73,7 @@ def test_a_stop_request_mid_hover_lands_inside_the_tick_loop_and_still_exits_wit
 
     assert exit_code == 1
     assert get_steps(drone.commands) == WHOLE_FLIGHT
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING
     log_text = the_log_file_text(tmp_path / "logs")
     assert "The flight is over: a stop request. Landing." in log_text
     assert "Hover test: hovered" not in log_text
@@ -120,7 +120,7 @@ def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_is
     assert "The radio link to the drone was lost" in log_text
     assert "Closing without landing: the link is lost and the drone is possibly still flying." in log_text
     assert "ApproachFloorRequest(" not in log_text
-    assert drone.mock.closing is None
+    assert drone.mock.link_closure is None
 
 
 def test_a_hover_the_safety_layer_cut_short_exits_with_1(

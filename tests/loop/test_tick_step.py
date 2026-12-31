@@ -25,7 +25,7 @@ from tests.type_alias_helpers import one_case_per_class_in
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTest
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.drone_commands import (
     Arm,
@@ -378,7 +378,7 @@ def test_a_take_off_that_never_lifts_ends_with_a_motor_stop(sim_clock: SimClock)
     tick_step.disconnect()
 
     assert drone.sent_commands == [Arm(), StopMotors()]
-    assert drone.closing is Closing.WAIT_FOR_NOT_FLYING
+    assert drone.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING
 
 
 # --- A send that raises -----------------------------------------------------------------

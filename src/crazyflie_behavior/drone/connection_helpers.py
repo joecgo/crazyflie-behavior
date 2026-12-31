@@ -14,8 +14,8 @@ STILL_FLYING_MESSAGE = "The drone is still flying: run the rescue landing, or wa
 """Why `connect` refuses a drone that's flying (ADR-0038)."""
 
 
-class Closing(Enum):
-    """How to close a link that's up."""
+class LinkClosure(Enum):
+    """How to close a link that's up (glossary: Link closure)."""
 
     LAST_RESORT_LANDING = auto()
     """A flight is still started: send the last-resort landing, then close only the radio link (ADR-0084)."""
@@ -25,13 +25,13 @@ class Closing(Enum):
     """Nothing was flown."""
 
 
-def choose_closing(flight_state: FlightState) -> Closing:
+def choose_link_closure(flight_state: FlightState) -> LinkClosure:
     """How to close the link. A take-off that may have gone out counts as a started flight, so it's never dropped."""
     if flight_state.flight_started_at is not None:
-        return Closing.LAST_RESORT_LANDING
+        return LinkClosure.LAST_RESORT_LANDING
     if flight_state.motor_stop_sent_at is not None:
-        return Closing.WAIT_FOR_NOT_FLYING
-    return Closing.AT_ONCE
+        return LinkClosure.WAIT_FOR_NOT_FLYING
+    return LinkClosure.AT_ONCE
 
 
 def make_lost_link_message(flight_state: FlightState) -> str:

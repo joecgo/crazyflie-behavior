@@ -12,7 +12,7 @@ import pytest
 from tests.loop.flight_test_helpers import WatchedDrone
 from tests.programs.program_test_helpers import use_drone
 
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.programs import bench as bench_module
 from crazyflie_behavior.programs.bench import BenchTickStep, format_snapshot_summary, main
@@ -72,7 +72,7 @@ def test_the_bench_tick_step_never_commands_the_drone(sim_clock: SimClock) -> No
     tick_step.disconnect()
 
     assert drone.sent_commands == []
-    assert drone.closing is Closing.AT_ONCE
+    assert drone.link_closure is LinkClosure.AT_ONCE
 
 
 @pytest.mark.parametrize("stop", [BenchTickStep.request_stop, BenchTickStep.stop_after_error])

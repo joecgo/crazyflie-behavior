@@ -2,7 +2,7 @@
 
 import pytest
 
-from crazyflie_behavior.drone.connection_helpers import Closing, choose_closing, make_lost_link_message
+from crazyflie_behavior.drone.connection_helpers import LinkClosure, choose_link_closure, make_lost_link_message
 from crazyflie_behavior.flight_state import FlightState, end_flight_with_motor_stop, start_flight, take_over_flight
 
 NEVER_FLEW = FlightState()
@@ -13,18 +13,18 @@ TAKEN_OVER = take_over_flight(10.0)
 
 
 @pytest.mark.parametrize(
-    ("flight_state", "closing"),
+    ("flight_state", "link_closure"),
     [
-        pytest.param(NEVER_FLEW, Closing.AT_ONCE, id="never flew"),
-        pytest.param(FLYING, Closing.LAST_RESORT_LANDING, id="flying"),
-        pytest.param(STOPPED, Closing.WAIT_FOR_NOT_FLYING, id="motors stopped"),
-        pytest.param(FLYING_AGAIN, Closing.LAST_RESORT_LANDING, id="flying again"),
-        pytest.param(TAKEN_OVER, Closing.LAST_RESORT_LANDING, id="taken over"),
+        pytest.param(NEVER_FLEW, LinkClosure.AT_ONCE, id="never flew"),
+        pytest.param(FLYING, LinkClosure.LAST_RESORT_LANDING, id="flying"),
+        pytest.param(STOPPED, LinkClosure.WAIT_FOR_NOT_FLYING, id="motors stopped"),
+        pytest.param(FLYING_AGAIN, LinkClosure.LAST_RESORT_LANDING, id="flying again"),
+        pytest.param(TAKEN_OVER, LinkClosure.LAST_RESORT_LANDING, id="taken over"),
     ],
 )
-def test_how_to_close_follows_the_flight_state(flight_state: FlightState, closing: Closing) -> None:
+def test_how_to_close_follows_the_flight_state(flight_state: FlightState, link_closure: LinkClosure) -> None:
     """cflib's own close sends a zero-thrust setpoint, which drops a flying drone (ADR-0038)."""
-    assert choose_closing(flight_state) is closing
+    assert choose_link_closure(flight_state) is link_closure
 
 
 @pytest.mark.parametrize(

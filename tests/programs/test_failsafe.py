@@ -10,7 +10,7 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING
 from tests.loop.flight_test_helpers import WatchedDrone, get_steps
 from tests.programs.program_test_helpers import once_at, send_the_interrupt_signal, use_drone
 
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.fake_drone import FLOOR_HEIGHT
 from crazyflie_behavior.drone_commands import Arm, LevelSetpoint, StartTakeOff, StopMotors
 from crazyflie_behavior.flight_state import FlightState
@@ -43,7 +43,7 @@ def assert_landed(drone: WatchedDrone) -> None:
     assert not drone.mock.fake_drone.is_flying
     assert drone.mock.fake_drone.position.z == FLOOR_HEIGHT
     assert drone.stops_in_the_air == []
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING
 
 
 @pytest.mark.parametrize(("fault_at", "test_name"), [("climb", "Failsafe low"), ("hover", "Failsafe high")])

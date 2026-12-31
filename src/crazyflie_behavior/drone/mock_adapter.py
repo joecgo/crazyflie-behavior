@@ -35,8 +35,8 @@ from typing import assert_never
 from crazyflie_behavior.drone.connection_helpers import (
     ALREADY_CONNECTED_MESSAGE,
     STILL_FLYING_MESSAGE,
-    Closing,
-    choose_closing,
+    LinkClosure,
+    choose_link_closure,
     make_lost_link_message,
 )
 from crazyflie_behavior.drone.fake_drone import FakeDrone
@@ -91,7 +91,7 @@ class MockAdapter:
         self._telemetry = TelemetryBuffer(clock)
         self.sent_commands: list[DroneCommand] = []
         """Every command sent, in order, for tests to check."""
-        self.closing: Closing | None = None
+        self.link_closure: LinkClosure | None = None
         """How `disconnect()` closed the link, for tests to check. None before it, and after a lost link."""
         self.fake_drone = FakeDrone()
         """Where the drone really is, for tests to check. The telemetry shows it later, or not at all."""
@@ -170,7 +170,7 @@ class MockAdapter:
         if self.fake_drone.is_flying and not self._take_over_flight:
             raise RuntimeError(STILL_FLYING_MESSAGE)
         self._is_connected = True
-        self.closing = None
+        self.link_closure = None
         if self._take_over_flight:
             self.fake_drone.hover_at(TAKEN_OVER_HEIGHT)
         self._publish_state()
@@ -227,8 +227,8 @@ class MockAdapter:
             return
         if flight_state is None:
             return
-        self.closing = choose_closing(flight_state)
-        if self.closing is Closing.LAST_RESORT_LANDING:
+        self.link_closure = choose_link_closure(flight_state)
+        if self.link_closure is LinkClosure.LAST_RESORT_LANDING:
             logger.critical("Our landing failed: the mock adapter lands the fake drone at once as a last resort.")
             self.fake_drone.land_at_once()
             self._publish_state()  # the last telemetry, so a test can see where the drone ended up

@@ -13,7 +13,7 @@ from tests.default_tuning import RESCUE_LANDING_TUNING
 from tests.loop.flight_test_helpers import WatchedDrone, get_steps
 from tests.programs.program_test_helpers import send_the_interrupt_signal, use_drone
 
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone_commands import HighLevelMove, LevelSetpoint, StopMotors
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.programs import rescue_landing as rescue_landing_program
@@ -56,7 +56,7 @@ def test_the_rescue_landing_program_takes_over_the_flight_and_lands_before_disco
     assert make_drone.call_args.kwargs == {"take_over_flight": True}
     assert get_steps(drone.commands) == [HighLevelMove, LevelSetpoint, StopMotors]
     assert drone.stops_in_the_air == []
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING  # no last-resort landing (ADR-0083)
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING  # no last-resort landing (ADR-0083)
 
 
 def test_the_rescue_landing_program_runs_as_a_program(tmp_path: Path) -> None:
@@ -115,7 +115,7 @@ def test_a_rescue_a_stop_request_cuts_short_exits_with_1(
 
     assert exit_code == 1
     assert "The behavior was interrupted in _Landing(" in the_log_file_text(tmp_path / "logs")
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING
 
 
 @pytest.mark.parametrize(

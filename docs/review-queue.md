@@ -96,6 +96,8 @@ left unticked or skipped), or Claude's detail.
   `tests/loop/test_tick_plan.py` has that case now.
 - 2026-12-31, #216, `drone/crazyflie/adapter.py:211`: `_finish_before_closing` is
   `_prepare_to_close_link` (my call; `c8f4502`).
+- 2026-12-31, #216, `drone/connection_helpers.py:17`: `Closing` and `choose_closing` are `LinkClosure`
+  and `choose_link_closure`, and the glossary has *Link closure* (my call).
 
 ## Project reviews
 

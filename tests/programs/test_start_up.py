@@ -24,7 +24,7 @@ from tests.default_tuning import DECISION_TUNING, SAFETY_TUNING, TICK_TUNING
 from tests.loop.flight_test_helpers import WatchedDrone
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.drone.connection_helpers import Closing
+from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.loop import tick_plan
@@ -455,7 +455,7 @@ def test_after_an_error_in_flight_a_second_loop_lands_the_drone_and_the_first_er
 
     assert not drone.mock.fake_drone.is_flying
     assert drone.stops_in_the_air == []
-    assert drone.mock.closing is Closing.WAIT_FOR_NOT_FLYING  # no last-resort landing: it was down
+    assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING  # no last-resort landing: it was down
     log_text = the_log_file_text(tmp_path / "logs")
     assert "RuntimeError: the behavior broke" in log_text
     assert log_text.index("An error ended the tick loop") < log_text.index("Touchdown confirmed")
@@ -463,16 +463,16 @@ def test_after_an_error_in_flight_a_second_loop_lands_the_drone_and_the_first_er
 
 
 @pytest.mark.parametrize(
-    ("breaks", "closing", "error"),
+    ("breaks", "link_closure", "error"),
     [
-        ("every send", Closing.LAST_RESORT_LANDING, "RuntimeError: the send broke before the command went out"),
-        ("the landing", Closing.LAST_RESORT_LANDING, "TimeoutError: The drone is possibly still flying 60 s after"),
+        ("every send", LinkClosure.LAST_RESORT_LANDING, "RuntimeError: the send broke before the command went out"),
+        ("the landing", LinkClosure.LAST_RESORT_LANDING, "TimeoutError: The drone is possibly still flying 60 s after"),
         ("the link", None, "ConnectionError: The radio link to the drone was lost"),
     ],
 )
 def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_a_lost_link_none(
     breaks: str,
-    closing: Closing | None,
+    link_closure: LinkClosure | None,
     error: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -499,11 +499,11 @@ def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_
 
     assert fly_a_test_program(drone, break_in_the_air, sim_clock) == 1
 
-    assert drone.mock.closing is closing
-    assert drone.mock.fake_drone.is_flying == (closing is None)
+    assert drone.mock.link_closure is link_closure
+    assert drone.mock.fake_drone.is_flying == (link_closure is None)
     log_text = the_log_file_text(tmp_path / "logs")
     assert log_text.rstrip().splitlines()[-1].startswith(error)
-    assert ("A second tick loop lands the drone if it's flying." in log_text) == (closing is not None)
+    assert ("A second tick loop lands the drone if it's flying." in log_text) == (link_closure is not None)
 
 
 # --- Running a program (ADR-0028) -----------------------------------------------
