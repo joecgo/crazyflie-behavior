@@ -724,7 +724,7 @@ def test_a_climb_and_a_landing_approach_go_straight_and_an_approach_never_up(
 def test_a_step_to_a_height_is_refused_when_nothing_says_where_the_drone_is(
     step: Step, estimate: Stamped[Vector3] | None
 ) -> None:
-    """It could go sideways or up. `land` then asks for a distance down."""
+    """It could go sideways or up. `get_next_landing_request` then asks for a distance down."""
     make_request, tick, direction = step
     lost = replace(tick, snapshot=replace(tick.snapshot, position_estimate=estimate))
 

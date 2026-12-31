@@ -27,7 +27,7 @@ from itertools import accumulate
 from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.behaviors.take_off import (
     AtTakeOffHeight,
     Climbing,
@@ -297,10 +297,12 @@ class HoverTest(Behavior[_HoverTestState]):
             case _Hovering():
                 if now >= state.ends_at:
                     message = LogMessage.info(f"{HOVER_END_TEXT}{tuning.hover_duration:g} s. Landing.")
-                    return _keep_running(_Landing(state.next_chirp_at), message, movement=land(tick))
+                    return _keep_running(
+                        _Landing(state.next_chirp_at), message, movement=get_next_landing_request(tick)
+                    )
             case _Landing():
                 if tick.flight_state.flight_started_at is not None:  # the motors aren't stopped yet
-                    return _keep_running(state, movement=land(tick))
+                    return _keep_running(state, movement=get_next_landing_request(tick))
                 if not status.value.is_flying:
                     if not self.should_chirp:
                         return _succeed(state, LogMessage.info("Hover test: landed. Done."))

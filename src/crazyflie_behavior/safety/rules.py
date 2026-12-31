@@ -528,9 +528,9 @@ def _require_steering_mode(_tick: TickContext) -> BrokenRule:
     return BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, message)
 
 
-# The rules for the command in a hover or in a climb's or a landing's step. `get_climb_progress` and `land` make
-# commands that pass them: a refused step of the failsafe landing is an error. Each comparison is written so that NaN
-# breaks the rule.
+# The rules for the command in a hover or in a climb's or a landing's step. `get_climb_progress` and
+# `get_next_landing_request` make commands that pass them: a refused step of the failsafe landing is an error. Each
+# comparison is written so that NaN breaks the rule.
 
 
 def _require_climb_speed(speed: float, tick: TickContext) -> BrokenRule | None:

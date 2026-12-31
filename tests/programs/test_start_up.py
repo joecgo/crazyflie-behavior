@@ -494,7 +494,7 @@ def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_
             break_the_behavior()
 
     if breaks == "the landing":
-        monkeypatch.setattr(tick_plan, "land", never_ask_for_a_step)
+        monkeypatch.setattr(tick_plan, "get_next_landing_request", never_ask_for_a_step)
     drone = WatchedDrone(sim_clock, breaks_on=break_sends)
 
     assert fly_a_test_program(drone, break_in_the_air, sim_clock) == 1

@@ -38,7 +38,8 @@ class AtTakeOffHeight:
 
 @dataclass(frozen=True, slots=True)
 class TakeOffFailed:
-    """The climb is over early. End the behavior failed (the flight end lands the drone) or go on with `land`."""
+    """The climb is over early. End the behavior failed (the flight end lands the drone) or go on with
+    `get_next_landing_request`."""
 
     reason: str
     """For a log message."""

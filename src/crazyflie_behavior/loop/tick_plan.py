@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, LogMessage
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.flight_state import FlightState, PhaseEndReason, add_snapshot, is_command_needed
 from crazyflie_behavior.loop.decision_loop import Decided, Raised, decide_until_approved
 from crazyflie_behavior.safety.approved_commands import ApprovedRequest, Attempt, JudgedRequest
@@ -217,8 +217,9 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
 def _plan_failsafe_landing[StateT](
     plan: TickPlan[StateT], flight_end: FlightEnd, time_limit: float
 ) -> TickPlan[StateT]:
-    """`land` decides instead of the behavior. Its request takes the movement's place only, so a chirp approved on this
-    tick still goes out (ADR-0133). A refused one is our bug, and the behavior can't fix it, so it's an error."""
+    """`get_next_landing_request` decides instead of the behavior. Its request takes the movement's place only, so a
+    chirp approved on this tick still goes out (ADR-0133). A refused one is our bug, and the behavior can't fix it, so
+    it's an error."""
     plan = replace(plan, next_state=_interrupt_running_behavior(plan.next_state))
     is_flight_started = plan.tick.flight_state.flight_started_at is not None
     if is_flight_started and plan.tick.snapshot.time - flight_end.ended_at >= time_limit:
@@ -227,7 +228,7 @@ def _plan_failsafe_landing[StateT](
             "sending the last-resort landing."
         )
     others = tuple(approved for approved in plan.requests_to_send if not _is_movement_request(approved.request))
-    request = land(plan.tick)
+    request = get_next_landing_request(plan.tick)
     if request is None:
         return replace(plan, requests_to_send=others)
     verdict = judge(request, plan.tick, flight_end.reason)

@@ -1,4 +1,5 @@
-"""Which step a landing asks for in each flight phase, and the command in each. The failsafe landing is `land` too."""
+"""Which step a landing asks for in each flight phase, and the command in each. The failsafe landing uses
+`get_next_landing_request` too."""
 
 import math
 from collections.abc import Callable
@@ -32,7 +33,7 @@ from tests.safety.safety_test_helpers import (
 )
 from tests.type_alias_helpers import classes_in, one_case_per_class_in
 
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.drone_commands import (
     HighLevelDescent,
     HighLevelMove,
@@ -158,7 +159,7 @@ LANDING_CASES: dict[type, list[LandingCase]] = {
 @pytest.mark.parametrize("phase_type", one_case_per_class_in(FlightPhase))
 def test_a_landing_asks_for_the_step_its_phase_needs(phase_type: type) -> None:
     for case in LANDING_CASES[phase_type]:
-        step = land(tick_context(case.snapshot, case.flight_state))
+        step = get_next_landing_request(tick_context(case.snapshot, case.flight_state))
         assert (None if step is None else type(step)) == case.step
 
 
@@ -221,7 +222,7 @@ STRAIGHT_DOWN_4_M = ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0,
 def test_each_step_of_a_landing_has_its_command(
     flight_state: FlightState, tick_snapshot: Snapshot, expected: LandingRequest
 ) -> None:
-    assert land(tick_context(tick_snapshot, flight_state, ALL_DIFFERENT)) == expected
+    assert get_next_landing_request(tick_context(tick_snapshot, flight_state, ALL_DIFFERENT)) == expected
 
 
 UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
@@ -236,13 +237,13 @@ UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
 @pytest.mark.parametrize("tuning", [DECISION_TUNING, ALL_DIFFERENT], ids=["default tuning", "all different"])
 def test_every_step_of_a_landing_passes_the_safety_rules(position: str, tuning: DecisionTuning) -> None:
     """A refused step of the failsafe landing is an error, and the last-resort landing may be all that's left. So what
-    `land` makes and what the rules allow must not drift apart."""
+    `get_next_landing_request` makes and what the rules allow must not drift apart."""
     judged: list[CommandRequest] = []
     for case in [case for cases in LANDING_CASES.values() for case in cases]:
         for height in (0.05, 0.31, 0.5, 1.7, 2.9):  # not exact in binary, so the rules' rounding is tried too
             at_the_height = with_estimate(case.snapshot, position=Vector3(0.13, -0.37, height))
             tick = tick_context(UNUSABLE_POSITIONS[position](at_the_height), case.flight_state, tuning)
-            step = land(tick)
+            step = get_next_landing_request(tick)
             if step is not None:
                 judged.append(step)
                 assert get_refusing_rules(judge(step, tick, FlightEndReason.PRE_CHECK_FAILED)) == [], step

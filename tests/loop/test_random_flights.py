@@ -11,7 +11,7 @@ from tests.loop.flight_test_helpers import TICK_PERIOD, WatchedDrone, connect
 from tests.type_alias_helpers import classes_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.behaviors.take_off import Climbing, get_climb_progress
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone_commands import DroneCommand
@@ -58,7 +58,7 @@ def _choose_right(tick: TickContext) -> MovementRequest | None:
     if flight_state.flight_started_at is None:
         return ArmRequest() if status is None or not status.value.is_armed else make_take_off(0.5)
     if is_landing(flight_state):
-        return land(tick)
+        return get_next_landing_request(tick)
     progress = get_climb_progress(tick, 0.5, height_tolerance=0.0)
     return progress.request if isinstance(progress, Climbing) else None
 

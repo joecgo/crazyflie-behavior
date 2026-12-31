@@ -25,7 +25,7 @@ from tests.drone.crazyflie.adapter_test_helpers import describe_call
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.flight_state import Cruise
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
@@ -170,7 +170,7 @@ class ScriptedFlight:
 
     def land_and_wait_for_the_motor_stop(self) -> None:
         """The tick that starts the landing, then the drone follows it down."""
-        self.pilot.step = land
+        self.pilot.step = get_next_landing_request
         self.tick()
         self.follow_the_landing_down()
 
@@ -214,7 +214,7 @@ def test_a_landing_during_the_initial_climb_sends_what_its_transcript_says(fligh
     # Half the final descent height: still in the initial climb, above the touchdown range.
     half = TAKE_OFF_AND_LANDING_TUNING.final_descent_height / 2
     climb = flight.pilot.step
-    flight.pilot.step = lambda tick: land(tick) if flight.drone.height() >= half else climb(tick)
+    flight.pilot.step = lambda tick: get_next_landing_request(tick) if flight.drone.height() >= half else climb(tick)
     flight.tick_until(lambda: flight.drone.height() >= half)
     flight.follow_the_landing_down()
     flight.tick_step.disconnect()

@@ -1,8 +1,8 @@
 """Landing, one step at a time: which request a landing needs on this tick, with the command it's sent as (ADR-0125).
 
-Every behavior uses it, and it's the failsafe landing too. Call `land` on every tick until it's done, and ask for what
-it returns. The safety rules check each step and its numbers. A step they refuse during the failsafe landing is an
-error, so every step here has to pass them, also without a usable snapshot value.
+Every behavior uses it, and it's the failsafe landing too. Call `get_next_landing_request` on every tick
+until it's done, and ask for what it returns. The safety rules check each step and its numbers. A step they refuse
+during the failsafe landing is an error, so every step here has to pass them, also without a usable snapshot value.
 """
 
 from crazyflie_behavior.behaviors.high_level_moves import (
@@ -42,7 +42,7 @@ from crazyflie_behavior.safety.tick_context import (
 )
 
 
-def land(tick: TickContext) -> LandingRequest | None:
+def get_next_landing_request(tick: TickContext) -> LandingRequest | None:
     """The next step of a landing, or None when there's nothing to ask for: the drone goes on with the move it has, or
     its motors are stopped already.
 

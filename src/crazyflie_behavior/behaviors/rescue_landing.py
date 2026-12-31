@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.safety.requests import Refusal, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import TuningGroup
@@ -67,7 +67,7 @@ class RescueLanding(Behavior[_RescueLandingState]):
                 return Decision(
                     BehaviorStatus.RUNNING,
                     _Landing(requested_at=now),
-                    movement=land(tick),
+                    movement=get_next_landing_request(tick),
                     log_messages=(LogMessage.info("Rescue landing: landing"),),
                 )
             case _Landing():
@@ -79,7 +79,7 @@ class RescueLanding(Behavior[_RescueLandingState]):
                     return _fail(
                         state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
                     )
-                return Decision(BehaviorStatus.RUNNING, state, movement=land(tick))
+                return Decision(BehaviorStatus.RUNNING, state, movement=get_next_landing_request(tick))
 
 
 def _fail(state: _RescueLandingState, message: str) -> Decision[_RescueLandingState]:

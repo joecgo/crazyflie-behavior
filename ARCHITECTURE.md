@@ -45,7 +45,7 @@ enforces. **(ADR-nnnn)** marks where a rule was decided.
         the safety pre-check                    → if it fails, the flight is over
         Behavior.decide(state, tick, refusals)  → a Decision; judge_requests() answers each request in it
           if one is refused                     → drop the attempt, decide again from the same state
-        or land(tick), once the flight is over  → judged the same way
+        or get_next_landing_request(tick), once the flight is over  → judged the same way
    3  TickLogger.write(plan)                  → each refusal once per streak, the behavior's messages
    4  send(command)                           → only what judge() approved, one command per command slot
       with a recorder: the snapshot, flight state, attempts, phase end reason and flight end
