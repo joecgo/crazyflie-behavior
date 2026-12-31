@@ -67,7 +67,7 @@ class TickStepState[StateT]:
     behavior_status: BehaviorStatus = BehaviorStatus.RUNNING
     """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122)."""
     has_behavior_ticked: bool = False
-    """A behavior that never ran stays running: there was nothing to interrupt."""
+    """True once the behavior has finished a tick. A flight end only interrupts a behavior that has."""
     requested_flight_end: FlightEndReason | None = None
     """The first one asked for between two ticks: a stop request, or an error that ended the tick loop. The next tick
     makes it the flight end, unless the flight is over already."""
