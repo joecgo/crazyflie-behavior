@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 import pytest
-from tests.command_examples import CLIMB_LEVEL, HOVER, make_take_off
+from tests.command_examples import APPROACH_FLOOR, CLIMB_LEVEL, HOVER, make_take_off
 from tests.default_tuning import DECISION_TUNING, TAKE_OFF_AND_LANDING_TUNING, TICK_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 from tests.safety.safety_test_helpers import (
@@ -220,9 +220,10 @@ def test_arming_isnt_the_command_a_phase_needs() -> None:
     assert only_arms.next_state.flight_end == FlightEnd(FlightEndReason.NO_COMMAND, NOW)
 
 
-def test_a_flight_ends_landing_takes_the_place_of_the_movement() -> None:
-    """A behavior done in the air may ask for a move on the same tick (ADR-0133)."""
-    done_in_the_air = plan(IN_FLIGHT, HIGH, AsksFor(HOVER, ChirpRequest(), BehaviorStatus.SUCCEEDED))
+@pytest.mark.parametrize("movement", [HOVER, APPROACH_FLOOR], ids=lambda movement: type(movement).__name__)
+def test_a_flight_ends_landing_takes_the_place_of_the_movement(movement: MovementRequest) -> None:
+    """A behavior done in the air may ask for a move or a landing step on the same tick (ADR-0133)."""
+    done_in_the_air = plan(IN_FLIGHT, HIGH, AsksFor(movement, ChirpRequest(), BehaviorStatus.SUCCEEDED))
 
     assert [type(judged.request) for judged in done_in_the_air.requests_to_send] == [ApproachFloorRequest, ChirpRequest]
 

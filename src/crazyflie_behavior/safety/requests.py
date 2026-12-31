@@ -167,15 +167,19 @@ class SilenceRequest:
     command: Silence = field(default_factory=Silence)
 
 
-type ClimbRequest = TakeOffRequest | ClimbLevelRequest | ClimbToRequest
+# Without the `type` keyword down to MovementRequest, so `isinstance` takes them.
+ClimbRequest = TakeOffRequest | ClimbLevelRequest | ClimbToRequest
 """One step of a climb."""
 
-type LandingRequest = (
+LandingRequest = (
     HoverBeforeLandingRequest | ApproachFloorRequest | DescendLevelRequest | DescendBlindRequest | StopMotorsRequest
 )
 """One step of a landing. After a flight end, only these are approved."""
 
-type MovementRequest = ArmRequest | ClimbRequest | LandingRequest | HoverRequest | SetVelocityRequest | MoveToRequest
+FlightRequest = ClimbRequest | LandingRequest | HoverRequest | SetVelocityRequest | MoveToRequest
+"""The command requests that control the drone in flight (glossary: Flight request)."""
+
+MovementRequest = ArmRequest | FlightRequest
 """The command requests that share the movement slot (ADR-0025)."""
 
 type BuzzerRequest = ChirpRequest | ToneRequest | SilenceRequest

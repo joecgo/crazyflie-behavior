@@ -15,15 +15,11 @@ from crazyflie_behavior.loop.decision_loop import Decided, Raised, decide_until_
 from crazyflie_behavior.safety.approved_commands import ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
-    ArmRequest,
     BrokenRule,
-    ChirpRequest,
-    CommandRequest,
     FlightEndReason,
+    FlightRequest,
+    MovementRequest,
     Refused,
-    ResetEstimateRequest,
-    SilenceRequest,
-    ToneRequest,
     format_broken_rules,
 )
 from crazyflie_behavior.safety.rules import get_pre_check_failures, is_run_ending_in_a_take_off, judge
@@ -208,7 +204,7 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
     if is_behavior_done and flight_state.flight_started_at is not None:
         state = _end_flight(state, FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, time)
     elif is_command_needed(flight_state.phase, plan.phase_end_reason) and not any(
-        _is_flight_request(approved.request) for approved in result.requests_to_send
+        isinstance(approved.request, FlightRequest) for approved in result.requests_to_send
     ):
         state = _end_flight(state, FlightEndReason.NO_COMMAND, time)
     return replace(plan, next_state=state, requests_to_send=result.requests_to_send)
@@ -227,7 +223,7 @@ def _plan_failsafe_landing[StateT](
             f"The drone is possibly still flying {time_limit:g} s after the flight end: "
             "sending the last-resort landing."
         )
-    others = tuple(approved for approved in plan.requests_to_send if not _is_movement_request(approved.request))
+    others = tuple(approved for approved in plan.requests_to_send if not isinstance(approved.request, MovementRequest))
     request = get_next_landing_request(plan.tick)
     if request is None:
         return replace(plan, requests_to_send=others)
@@ -244,13 +240,3 @@ def _interrupt_running_behavior[StateT](state: TickStepState[StateT]) -> TickSte
     if state.behavior_status is not BehaviorStatus.RUNNING or not state.has_behavior_ticked:
         return state
     return replace(state, behavior_status=BehaviorStatus.INTERRUPTED)
-
-
-def _is_movement_request(request: CommandRequest) -> bool:
-    """Whether it takes the movement slot."""
-    return not isinstance(request, ChirpRequest | ToneRequest | SilenceRequest | ResetEstimateRequest)
-
-
-def _is_flight_request(request: CommandRequest) -> bool:
-    """Whether the request controls the drone in flight: any movement request except arming."""
-    return _is_movement_request(request) and not isinstance(request, ArmRequest)
