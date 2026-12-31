@@ -98,6 +98,9 @@ left unticked or skipped), or Claude's detail.
   `_prepare_to_close_link` (my call; `c8f4502`).
 - 2026-12-31, #216, `drone/connection_helpers.py:17`: `Closing` and `choose_closing` are `LinkClosure`
   and `choose_link_closure`, and the glossary has *Link closure* (my call).
+- 2026-12-31, #216, `loop/tick_logger.py:50`: `TickLogger.write` is five steps in one fixed order. A
+  flight end's line now always comes after the phase end's line and the behavior's messages, so the
+  two orders it had before are gone (my call).
 
 ## Project reviews
 

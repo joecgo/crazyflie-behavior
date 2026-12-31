@@ -9,15 +9,16 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-31 (Pacific)
-- **Last commit:** `c8f4502`, then these records. Pushed to `origin/main` on
+- **Last commit:** `add08e2`, then the simpler `TickLogger.write` with these records. Pushed to `origin/main` on
   2026-12-31, before any project review (Joe). Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **Names and readability in #216's code** (2026-12-31, `cab512c` to `c8f4502`): among them
-  `get_climb_progress`, `get_next_landing_request` and `_prepare_to_close_link`. A movement request
-  is now an arm request or a flight request. No flight behavior changes.
+- **Names and readability in #216's code** (2026-12-31, from `cab512c` on): among them
+  `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link` and `LinkClosure`. A movement request
+  is now an arm request or a flight request. `TickLogger.write` is five steps in one order, so a
+  flight end's line always comes after the behavior's messages. No flight behavior changes.
 - **The laptop froze for 5 to 7 s several times** (2026-12-31), with PyCharm, open for a long
   time, using most of the processor each time. Its memory being nearly full is the likely cause, not
   confirmed. Mock hovers ended by the failsafe: 5 of 98.
@@ -43,7 +44,7 @@ move the item, renumber the list, and update "Last commit" and
   are closed (2026-12-29).
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
   flight state, `MoveTo` (`ebbd4b9`), the decision loop (`b514e7e`) and #216
-  (`e8f2482`, then `4e7b1f4` to `c8f4502`).
+  (`e8f2482`, then everything from `4e7b1f4` on).
 - **Known gap:** after a take-over, a falsely low very first down range reading above
   about 2.6 m can still stop the motors in the air (#23 covers taller spaces). The
   final descent's time limit can also still be too short when every recent down range
@@ -52,6 +53,7 @@ move the item, renumber the list, and update "Last commit" and
 ## In progress
 
 - **Joe is still reviewing pull request #99**, so more findings may come. It stays open.
+  Remind Joe: `loop/tick_plan.py` and `loop/tick_step.py` are next, then Joe expects to move on.
 - **The project review of the commits from `4e7b1f4` on** hasn't run. It comes before the next
   review pull request (number 101 or later).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
@@ -124,7 +126,7 @@ build (`e8f2482`) and records. Joe is still reviewing it, together with the fixe
 findings as they stood on 2026-12-30 at 15:58. Everything after that goes to the next review:
 the fixes' later changes (in `4e7b1f4`: the approved `ARCHITECTURE.md` and glossary texts, and
 wording), `9158e22` and `f81bb2c` (merged from `origin/main`), `c179deb`, `641b55d`, `dd993b0` and
-2026-12-31's commits, `cab512c` to `c8f4502`.
+2026-12-31's commits, from `cab512c` on.
 
 Review queue: the decisions of those fixes and of the changes after them, and E92. The build's
 own decisions and its finding are comments on pull request #99.

@@ -26,9 +26,6 @@ _LOGGING_LEVELS = {
     LogLevel.ERROR: logging.ERROR,
 }
 
-_ENDED_BY_THE_DECISION = (FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, FlightEndReason.NO_COMMAND)
-"""The flight ends that the behavior's decision causes, so their line comes after the behavior's own messages."""
-
 
 class _RefusalCondition(NamedTuple):
     """What makes two refusals the same: the same rule refused the same type of request. Not the message, since it
@@ -54,21 +51,10 @@ class TickLogger:
         """Write this tick's messages. Call it on every tick, also one whose plan holds an error: a streak ends on the
         first tick without its refusal."""
         try:
-            flight_end = _get_new_flight_end(plan)
-            is_flight_end_last = flight_end is not None and flight_end.reason in _ENDED_BY_THE_DECISION
-            if flight_end is not None and not is_flight_end_last:
-                _write_message(_make_flight_end_message(flight_end))
-            if plan.phase_end_reason is not None:
-                _write_message(_make_phase_end_message(plan.phase_end_reason, plan.tick))
+            _write_phase_end(plan)
             self._write_new_refusals(plan)
-            for message in plan.log_messages:
-                _write_message(message)
-            if flight_end is not None and is_flight_end_last:
-                _write_message(_make_flight_end_message(flight_end))
-            if flight_end is not None and plan.next_state.behavior_status is BehaviorStatus.INTERRUPTED:
-                # The behavior state too, so the log says where a stalled behavior was.
-                state = plan.next_state.behavior_state
-                _write_message(LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}"))
+            _write_messages(plan.log_messages)
+            _write_flight_end(plan)
             self._warn_if_a_duration_is_not_finite(plan)
         except Exception:
             logger.exception("Couldn't write this tick's log messages. The flight goes on.")
@@ -98,8 +84,26 @@ class TickLogger:
             self._was_move_duration_finite = is_finite
 
 
-def _write_message(message: LogMessage) -> None:
-    logger.log(_LOGGING_LEVELS[message.level], "%s", message.text)
+def _write_messages(messages: tuple[LogMessage, ...]) -> None:
+    for message in messages:
+        logger.log(_LOGGING_LEVELS[message.level], "%s", message.text)
+
+
+def _write_phase_end(plan: TickPlan[object]) -> None:
+    if plan.phase_end_reason is not None:
+        _write_messages((_make_phase_end_message(plan.phase_end_reason, plan.tick),))
+
+
+def _write_flight_end(plan: TickPlan[object]) -> None:
+    """Why the flight ended, on the tick it was set only, then where that interrupted the behavior."""
+    flight_end = _get_new_flight_end(plan)
+    if flight_end is None:
+        return
+    _write_messages((_make_flight_end_message(flight_end),))
+    if plan.next_state.behavior_status is BehaviorStatus.INTERRUPTED:
+        # The behavior state too, so the log says where a stalled behavior was.
+        state = plan.next_state.behavior_state
+        _write_messages((LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}"),))
 
 
 def _get_new_flight_end(plan: TickPlan[object]) -> FlightEnd | None:

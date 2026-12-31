@@ -136,31 +136,28 @@ def test_each_phase_end_reason_has_its_own_line(reason: PhaseEndReason, caplog: 
 # --- The flight end ---------------------------------------------------------------------
 
 LOW_BATTERY = BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.10 V")
-FLIGHT_END_LINES: dict[FlightEndReason, tuple[int, str, bool]] = {
-    FlightEndReason.PRE_CHECK_FAILED: (WARNING, "Safety pre-check failed: battery at 3.10 V. Landing.", False),
-    FlightEndReason.STOP_REQUEST: (INFO, "The flight is over: a stop request. Landing.", False),
+FLIGHT_END_LINES: dict[FlightEndReason, tuple[int, str]] = {
+    FlightEndReason.PRE_CHECK_FAILED: (WARNING, "Safety pre-check failed: battery at 3.10 V. Landing."),
+    FlightEndReason.STOP_REQUEST: (INFO, "The flight is over: a stop request. Landing."),
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: (
         WARNING,
         "The flight is over: the behavior was done while the drone was possibly flying. Landing.",
-        True,
     ),
     FlightEndReason.NO_COMMAND: (
         WARNING,
         "The flight is over: the behavior sent no command in a phase that needs one. Landing.",
-        True,
     ),
-    FlightEndReason.ERROR: (WARNING, "The flight is over: an error ended the tick loop. Landing.", False),
+    FlightEndReason.ERROR: (WARNING, "The flight is over: an error ended the tick loop. Landing."),
 }
-"""Each one's level and line, and whether the behavior's own decision caused it."""
+"""Each one's level and line."""
 
 
 @pytest.mark.parametrize("reason", FlightEndReason, ids=lambda reason: reason.name)
 def test_the_flight_ends_line_comes_once_after_the_behaviors_messages(
     reason: FlightEndReason, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Only a flight end the decision caused has messages before it: they say why the behavior gave up."""
+    """The behavior's messages say why it gave up, so they come first."""
     caplog.set_level(logging.INFO)
-    level, line, is_caused_by_the_decision = FLIGHT_END_LINES[reason]
     ended = replace(NOTHING_HAPPENED.next_state, flight_end=FlightEnd(reason, NOW, (LOW_BATTERY,)))
     tick_logger = TickLogger()
 
@@ -169,8 +166,18 @@ def test_the_flight_ends_line_comes_once_after_the_behaviors_messages(
     tick_logger.write(replace(NOTHING_HAPPENED, tick=tick_context(later), next_state=ended))
 
     lines = [(record.levelno, record.getMessage()) for record in caplog.records]
-    gave_up = (INFO, "Gave up")
-    assert lines == ([gave_up, (level, line)] if is_caused_by_the_decision else [(level, line), gave_up])
+    assert lines == [(INFO, "Gave up"), FLIGHT_END_LINES[reason]]
+
+
+def test_a_phase_ends_line_comes_before_the_flight_ends_line(caplog: pytest.LogCaptureFixture) -> None:
+    """A climb that ran out of time can end its phase and the flight on the same tick."""
+    caplog.set_level(logging.INFO)
+    phase_end, flight_end = PhaseEndReason.CLIMB_TIME_LIMIT_UP, FlightEndReason.NO_COMMAND
+    ended = replace(NOTHING_HAPPENED.next_state, flight_end=FlightEnd(flight_end, NOW))
+
+    TickLogger().write(replace(NOTHING_HAPPENED, next_state=ended, phase_end_reason=phase_end))
+
+    assert caplog.messages == [PHASE_END_LINES[phase_end][1], FLIGHT_END_LINES[flight_end][1]]
 
 
 def test_the_interrupted_line_names_the_behaviors_state(caplog: pytest.LogCaptureFixture) -> None:
