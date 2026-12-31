@@ -197,7 +197,7 @@ class CrazyflieAdapter:
             return
         try:
             if flight_state is not None and not self._link.is_lost:
-                self._finish_before_closing(flight_state)
+                self._prepare_to_close_link(flight_state)
             if not self._link.is_lost_link_raised:
                 # Lost since the last snapshot, or while disconnecting: the run must still end with an error.
                 self._link.raise_if_lost()
@@ -208,7 +208,7 @@ class CrazyflieAdapter:
             self._log_blocks.stop_log_blocks()
             self._close_link(flight_state)
 
-    def _finish_before_closing(self, flight_state: FlightState) -> None:
+    def _prepare_to_close_link(self, flight_state: FlightState) -> None:
         """Disconnecting with the link up: the last-resort landing for a flight that's still started (ADR-0084).
         Otherwise silence the buzzer and, after a motor stop, wait for not flying (ADR-0058)."""
         closing = choose_closing(flight_state)
