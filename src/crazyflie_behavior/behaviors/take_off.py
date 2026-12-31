@@ -1,8 +1,8 @@
 """Taking off, one step at a time: how the climb is going, and which request it needs on this tick, with the command
 it's sent as (ADR-0125).
 
-Every behavior uses it. Ask for what `start_take_off` returns, then call `climb` on every tick until the drone is at the
-take-off height or the take-off has failed. The safety rules check each step and its numbers.
+Every behavior uses it. Ask for what `start_take_off` returns, then call `get_climb_progress` on every tick until
+the drone is at the take-off height or the take-off has failed. The safety rules check each step and its numbers.
 """
 
 from dataclasses import dataclass
@@ -48,7 +48,7 @@ type ClimbProgress = Climbing | AtTakeOffHeight | TakeOffFailed
 """How a climb is going."""
 
 
-def climb(tick: TickContext, height: float, height_tolerance: float) -> ClimbProgress:
+def get_climb_progress(tick: TickContext, height: float, height_tolerance: float) -> ClimbProgress:
     """How a take-off to `height` is going, on each tick after its `start_take_off`. Within `height_tolerance` of
     `height` counts as there. Both are in meters."""
     match tick.flight_state.phase:

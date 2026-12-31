@@ -28,7 +28,13 @@ from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.landing import land
-from crazyflie_behavior.behaviors.take_off import AtTakeOffHeight, Climbing, TakeOffFailed, climb, start_take_off
+from crazyflie_behavior.behaviors.take_off import (
+    AtTakeOffHeight,
+    Climbing,
+    TakeOffFailed,
+    get_climb_progress,
+    start_take_off,
+)
 from crazyflie_behavior.drone_commands import Tone
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
@@ -271,7 +277,7 @@ class HoverTest(Behavior[_HoverTestState]):
                 if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff():
-                match climb(tick, tuning.take_off_height, tuning.height_tolerance):
+                match get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance):
                     case TakeOffFailed(reason):
                         return _fail(state, reason)
                     case AtTakeOffHeight():

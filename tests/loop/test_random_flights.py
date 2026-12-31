@@ -12,7 +12,7 @@ from tests.type_alias_helpers import classes_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.behaviors.landing import land
-from crazyflie_behavior.behaviors.take_off import Climbing, climb
+from crazyflie_behavior.behaviors.take_off import Climbing, get_climb_progress
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone_commands import DroneCommand
 from crazyflie_behavior.flight_state import is_landing
@@ -59,7 +59,7 @@ def _choose_right(tick: TickContext) -> MovementRequest | None:
         return ArmRequest() if status is None or not status.value.is_armed else make_take_off(0.5)
     if is_landing(flight_state):
         return land(tick)
-    progress = climb(tick, 0.5, height_tolerance=0.0)
+    progress = get_climb_progress(tick, 0.5, height_tolerance=0.0)
     return progress.request if isinstance(progress, Climbing) else None
 
 

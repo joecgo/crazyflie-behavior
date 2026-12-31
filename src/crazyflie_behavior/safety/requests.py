@@ -7,7 +7,7 @@ A request asks, and the command it holds is what's sent once it's approved. `Mov
 layer makes its command, with the behavior's duration or the shortest one allowed (ADR-0126).
 
 A climb and a landing are one request per step. Its type says which step, so the rules know what its command may do.
-Behaviors ask for them through `start_take_off` and `climb` in `behaviors/take_off.py`, and `land` in
+Behaviors ask for them through `start_take_off` and `get_climb_progress` in `behaviors/take_off.py`, and `land` in
 `behaviors/landing.py`, which pick the step for the tick and make its command.
 
 TODO: `SetVelocityRequest` is refused until steering mode has a speed envelope (backlog #211).

@@ -27,12 +27,12 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `drone/crazyflie/log_blocks.py:125`: the take-off block's timer is a class
   of its own. The adapter's `take_snapshot` updates it in plain sight, and making a snapshot
   only copies.
-- 2026-12-30, #216, `safety/rules.py:841`: one function judges everything a behavior asks for
+- 2026-12-30, #216, `safety/rules.py:842`: one function judges everything a behavior asks for
   on a tick, so refusing an estimate reset beside a take-off is a safety rule.
-- 2026-12-30, #216, `safety/rules.py:860`: the check that a behavior isn't done on the tick of
+- 2026-12-30, #216, `safety/rules.py:861`: the check that a behavior isn't done on the tick of
   its own take-off is in `safety/` too. The tick plan calls it and makes the error; it's no
   refusal. Decided while building (my call).
-- 2026-12-30, #216, `safety/rules.py:879`: a request's rules are picked in one function and run
+- 2026-12-30, #216, `safety/rules.py:880`: a request's rules are picked in one function and run
   in one place. A height or a target is a rule too, the last in its list. The answers are the
   same, compared on 150,000 random requests.
 - 2026-12-30, #216, `programs/start_up.py:368`: what the interrupt signal does follows from one
@@ -77,8 +77,9 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `recording/encoding.py:69`: format version 12, for the command in each
   request. In the 39 converted recordings only the version and how requests are written change
   (`c179deb`).
-- 2026-12-30, #216, `behaviors/take_off.py`: `climb` answers how the climb is going: climbing,
-  with the next step, at the take-off height, or failed, with the reason (`641b55d`).
+- 2026-12-30, #216, `behaviors/take_off.py`: `get_climb_progress` answers how the climb is
+  going: climbing, with the next step, at the take-off height, or failed, with the reason
+  (`641b55d`). It was named `climb` there, which sounded like a command (my call, 2026-12-31).
 - 2026-12-30, #216, `behaviors/hover_test.py`: a take-off that doesn't reach the height in time ends
   the hover test failed at once, and the flight end lands the drone (`dd993b0`, amends ADR-0033).
 

@@ -45,7 +45,7 @@ from crazyflie_behavior.behaviors.take_off import (
     Climbing,
     ClimbProgress,
     TakeOffFailed,
-    climb,
+    get_climb_progress,
     start_take_off,
 )
 from crazyflie_behavior.drone_commands import (
@@ -142,7 +142,7 @@ CLIMB_CASES: dict[type, list[ClimbCase]] = {
 @pytest.mark.parametrize("phase_type", one_case_per_class_in(FlightPhase))
 def test_a_climb_says_how_it_is_going_in_each_phase(phase_type: type) -> None:
     for case in CLIMB_CASES[phase_type]:
-        progress = climb(tick_context(case.snapshot, case.flight_state), HEIGHT, HEIGHT_TOLERANCE)
+        progress = get_climb_progress(tick_context(case.snapshot, case.flight_state), HEIGHT, HEIGHT_TOLERANCE)
         assert summarize(progress) == case.progress
 
 
@@ -174,7 +174,9 @@ def test_a_climb_is_done_within_the_tolerance_of_the_height(
     else:
         tick_snapshot = with_estimate(HIGH, position=Vector3(0.0, 0.0, estimated_height))
 
-    assert climb(tick_context(tick_snapshot, IN_THE_HIGH_LEVEL_CLIMB), HEIGHT, HEIGHT_TOLERANCE) == expected
+    assert (
+        get_climb_progress(tick_context(tick_snapshot, IN_THE_HIGH_LEVEL_CLIMB), HEIGHT, HEIGHT_TOLERANCE) == expected
+    )
 
 
 # --- The command in each step ---------------------------------------------------------------
@@ -219,7 +221,7 @@ def test_each_step_of_a_climb_has_its_command(
 ) -> None:
     tick = tick_context(tick_snapshot, flight_state, ALL_DIFFERENT)
 
-    assert climb(tick, HEIGHT, HEIGHT_TOLERANCE) == Climbing(expected)
+    assert get_climb_progress(tick, HEIGHT, HEIGHT_TOLERANCE) == Climbing(expected)
 
 
 def test_a_take_off_starts_with_its_command() -> None:
@@ -235,7 +237,7 @@ def test_a_climb_speed_that_isnt_positive_is_a_bug(speed: float) -> None:
     tuning = replace(DECISION_TUNING, take_off_and_landing=no_speed)
 
     with pytest.raises(ValueError, match="Speed must be positive"):
-        climb(tick_context(HIGH, IN_THE_INITIAL_CLIMB, tuning), HEIGHT, HEIGHT_TOLERANCE)
+        get_climb_progress(tick_context(HIGH, IN_THE_INITIAL_CLIMB, tuning), HEIGHT, HEIGHT_TOLERANCE)
 
 
 UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
@@ -257,7 +259,7 @@ def test_every_step_of_a_climb_passes_the_safety_rules(position: str, tuning: De
         assert get_refusing_rules(judge(judged[-1], tick, None)) == []
     for case in [case for cases in CLIMB_CASES.values() for case in cases]:
         tick = tick_context(UNUSABLE_POSITIONS[position](case.snapshot), case.flight_state, tuning)
-        progress = climb(tick, HEIGHT, HEIGHT_TOLERANCE)
+        progress = get_climb_progress(tick, HEIGHT, HEIGHT_TOLERANCE)
         if isinstance(progress, Climbing) and progress.request is not None:
             judged.append(progress.request)
             assert get_refusing_rules(judge(progress.request, tick, None)) == [], progress.request

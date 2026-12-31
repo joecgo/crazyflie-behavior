@@ -9,7 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-30 (Pacific)
-- **Last commit:** `dd993b0` on this laptop's `main`, then these records. **Nothing after
+- **Last commit:** `dd993b0` on this laptop's `main`, then these records and
+  the rename of `climb` to `get_climb_progress`. **Nothing after
   `fb5839a` (`origin/main`) is pushed**: the push waits for Joe's review.
   Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
@@ -57,7 +58,7 @@ move the item, renumber the list, and update "Last commit" and
 ## Next three
 
 1. Finish the review of the fixes to the climb and landing build and the three changes after
-   them, `e4abb18` to `dd993b0`.
+   them, `e4abb18` to `main`.
    Joe finishes pull request #99 first, and more findings may come. Then `/project-review
    high fresh` on that range, the push, and the next review pull request, each once Joe says
    so. Pull request #100 isn't that one: it was one rename, merged. Its explain-backs are E87 to E92.
