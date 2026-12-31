@@ -6,16 +6,29 @@ from dataclasses import dataclass, replace
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone_commands import Arm, HighLevelDescent
-from crazyflie_behavior.flight_state import FlightState, count_after_send, count_before_send, is_repeated_setpoint
+from crazyflie_behavior.drone_commands import Arm, DroneCommand, HighLevelDescent, StopMotors
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    count_before_send,
+    end_flight_with_motor_stop,
+    is_repeated_setpoint,
+    start_phase,
+)
 from crazyflie_behavior.log_helpers import format_yes_or_no
 from crazyflie_behavior.loop.tick_logger import TickLogger
 from crazyflie_behavior.loop.tick_loop import TickStep
-from crazyflie_behavior.loop.tick_plan import TickPlan, TickStepState, TickTuning, end_flight, is_done, plan_tick
+from crazyflie_behavior.loop.tick_plan import (
+    TickPlan,
+    TickStepState,
+    TickTuning,
+    is_done,
+    plan_tick,
+    request_flight_end,
+)
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, JudgedRequest
+from crazyflie_behavior.safety.approved_commands import ApprovedCommand, ApprovedMovement, ApprovedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason, Refused
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
@@ -62,7 +75,7 @@ class BehaviorTickStep[StateT](TickStep):
     @property
     def result(self) -> RunResult:
         state = self._get_state()
-        return RunResult(state.behavior_status, state.pre_check_failures)
+        return RunResult(state.behavior_status, () if state.flight_end is None else state.flight_end.pre_check_failures)
 
     def connect(self) -> None:
         self._state = TickStepState(self._drone.connect(), self._behavior.start_state)
@@ -71,12 +84,12 @@ class BehaviorTickStep[StateT](TickStep):
         self._drone.disconnect(None if self._state is None else self._state.flight_state)
 
     def request_stop(self) -> None:
-        """Sets the flight end: a flying drone lands inside the tick loop (ADR-0083)."""
-        self._state = end_flight(self._get_state(), FlightEndReason.STOP_REQUEST)
+        """Asks for the flight end: a flying drone lands inside the tick loop (ADR-0083)."""
+        self._state = request_flight_end(self._get_state(), FlightEndReason.STOP_REQUEST)
 
     def stop_after_error(self) -> None:
-        """Sets the flight end, so the second tick loop lands a flying drone."""
-        self._state = end_flight(self._get_state(), FlightEndReason.ERROR)
+        """Asks for the flight end, so the second tick loop lands a flying drone."""
+        self._state = request_flight_end(self._get_state(), FlightEndReason.ERROR)
 
     def run(self, time: float, dt: float) -> bool:
         snapshot = self._drone.take_snapshot(dt)
@@ -87,8 +100,8 @@ class BehaviorTickStep[StateT](TickStep):
         try:
             if plan.error is not None:
                 raise plan.error
-            for judged in plan.requests_to_send:
-                self._send(judged, snapshot)
+            for approved_request in plan.requests_to_send:
+                self._send(approved_request, snapshot)
         finally:
             # Also after an error, so the recording keeps what this tick saw.
             self._record(plan)
@@ -99,22 +112,29 @@ class BehaviorTickStep[StateT](TickStep):
             raise RuntimeError("Not connected: connect() comes before the first tick")
         return self._state
 
-    def _send(self, judged: JudgedRequest, snapshot: Snapshot) -> None:
+    def _send(self, approved_request: ApprovedRequest, snapshot: Snapshot) -> None:
         """The one place that sends commands to the drone (ADR-0132).
 
         The flight state counts a take-off and a movement before the send, and a motor stop and the phase only after it.
         Each errs on the safe side if the send raises: the flight then still has to land.
         """
-        approved = judged.verdict
-        if isinstance(approved, Refused):
-            raise RuntimeError(f"{judged.request} was refused but reached the send")  # only a bug in the tick plan
+        request = approved_request.request
+        approved = approved_request.verdict
         flight_state = self._get_state().flight_state
-        if not is_repeated_setpoint(flight_state, approved.command):
-            _log_send(judged.request, approved, snapshot)
-        tuning = self._decision_tuning.take_off_and_landing
-        self._keep(count_before_send(flight_state, approved.command, snapshot.time, tuning))
-        self._drone.send(approved.command)
-        self._keep(count_after_send(self._get_state().flight_state, approved.command, approved.phase, snapshot.time))
+        match approved:
+            case ApprovedMovement():
+                if not is_repeated_setpoint(flight_state, approved.command, approved.phase):
+                    _log_send(request, approved.command, snapshot)
+                tuning = self._decision_tuning.take_off_and_landing
+                flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
+                self._keep(flight_state)
+                self._drone.send(approved.command)
+                self._keep(start_phase(flight_state, approved.phase))
+            case ApprovedCommand():
+                _log_send(request, approved.command, snapshot)
+                self._drone.send(approved.command)
+                if isinstance(approved.command, StopMotors):
+                    self._keep(end_flight_with_motor_stop(flight_state, snapshot.time))
 
     def _keep(self, flight_state: FlightState) -> None:
         self._state = replace(self._get_state(), flight_state=flight_state)
@@ -122,6 +142,7 @@ class BehaviorTickStep[StateT](TickStep):
     def _record(self, plan: TickPlan[StateT]) -> None:
         if self._recorder is None:
             return
+        flight_end = plan.next_state.flight_end
         self._recorder.record_tick(
             TickStepRecord(
                 snapshot=plan.tick.snapshot,
@@ -129,15 +150,14 @@ class BehaviorTickStep[StateT](TickStep):
                 phase_end_reason=plan.phase_end_reason,
                 attempts=plan.attempts,
                 failsafe_landing=plan.failsafe_landing,
-                pre_check_failures=plan.next_state.pre_check_failures,
-                flight_end_reason=plan.next_state.flight_end_reason,
+                pre_check_failures=() if flight_end is None else flight_end.pre_check_failures,
+                flight_end_reason=None if flight_end is None else flight_end.reason,
             )
         )
 
 
-def _log_send(request: CommandRequest, approved: ApprovedCommand, snapshot: Snapshot) -> None:
+def _log_send(request: CommandRequest, command: DroneCommand, snapshot: Snapshot) -> None:
     """Logged before the call, so the log shows which command a call that hangs was sending (ADR-0129)."""
-    command = approved.command
     level = logging.WARNING if isinstance(command, HighLevelDescent) else logging.INFO  # a descent without a down range
     if request == command:
         logger.log(level, "Sending %s", command)

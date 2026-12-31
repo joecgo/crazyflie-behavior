@@ -1,5 +1,5 @@
-"""The take-off and landing tuning group. It's a shared module, because the safety layer judges the flight state with it
-and the drone package takes off and lands with it."""
+"""The take-off and landing tuning group. It's a shared module: the flight state and the safety layer decide with it,
+and the drone package needs it for the last-resort landing."""
 
 from dataclasses import dataclass
 from typing import ClassVar

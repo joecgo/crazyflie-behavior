@@ -60,7 +60,7 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 
-FORMAT_VERSION = 10
+FORMAT_VERSION = 11
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -205,7 +205,7 @@ class RecordedTick:
     pre_check_failures: tuple[RecordedBrokenRule, ...]
     """Why the safety pre-check failed, on the tick it failed."""
     flight_end_reason: FlightEndReason | None
-    """Only on the tick the flight end was set (glossary: Recording event)."""
+    """Only on the tick the flight end was set."""
     lateness: float
     work_time: float
 
@@ -525,6 +525,7 @@ def _decode_phase(value: object) -> FlightPhase:
 def _encode_sent_movement(movement: SentMovement) -> Json:
     return {
         "command": _encode_movement_command(movement.command),
+        "phase": _encode_phase(movement.phase),
         "first_sent_at": encode_float(movement.first_sent_at),
         "last_sent_at": encode_float(movement.last_sent_at),
         "highest_down_distance": _encode_optional_float(movement.highest_down_distance),
@@ -532,9 +533,10 @@ def _encode_sent_movement(movement: SentMovement) -> Json:
 
 
 def _decode_sent_movement(value: object) -> SentMovement:
-    fields = _get_fields(value, "command", "first_sent_at", "last_sent_at", "highest_down_distance")
+    fields = _get_fields(value, "command", "phase", "first_sent_at", "last_sent_at", "highest_down_distance")
     return SentMovement(
         command=_decode_movement_command(fields["command"]),
+        phase=_decode_phase(fields["phase"]),
         first_sent_at=decode_float(fields["first_sent_at"]),
         last_sent_at=decode_float(fields["last_sent_at"]),
         highest_down_distance=_decode_optional_float(fields["highest_down_distance"]),
@@ -664,7 +666,7 @@ def _decode_unchanged_command(value: object) -> _UnchangedCommand:
             raise ValueError(f"Not a command or a command request: {value!r}")
 
 
-# --- Command requests, verdicts and events -----------------------------------------------
+# --- Command requests and verdicts -------------------------------------------------------
 
 
 def encode_request(command_request: RecordedRequest) -> dict[str, Json]:

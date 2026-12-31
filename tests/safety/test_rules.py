@@ -34,7 +34,14 @@ from tests.safety.safety_test_helpers import (
 from tests.type_alias_helpers import classes_in, one_case_per_class_in
 
 from crazyflie_behavior.drone_commands import HighLevelDescent, LevelSetpoint, MovementCommand
-from crazyflie_behavior.flight_state import FlightState, LandingHover, SentMovement, add_snapshot
+from crazyflie_behavior.flight_state import (
+    FinalDescent,
+    FlightPhase,
+    FlightState,
+    LandingHover,
+    SentMovement,
+    add_snapshot,
+)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
@@ -64,6 +71,7 @@ from crazyflie_behavior.safety.rules import (
     compute_in_flight_velocity_uncertainty_limit,
     get_pre_check_failures,
     judge,
+    judge_requests,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -371,13 +379,16 @@ LONG_AGO = NOW - 60.0
 """Past every time limit of a flight phase."""
 
 
-def with_latest_movement(flight_state: FlightState, command: MovementCommand, sent_at: float) -> FlightState:
-    return replace(flight_state, latest_movement=SentMovement(command, sent_at, sent_at, highest_down_distance=None))
+def with_latest_movement(
+    flight_state: FlightState, command: MovementCommand, sent_for: FlightPhase, sent_at: float
+) -> FlightState:
+    movement = SentMovement(command, sent_for, sent_at, sent_at, highest_down_distance=None)
+    return replace(flight_state, latest_movement=movement)
 
 
 LEVEL_DESCENT = LevelSetpoint(-TAKE_OFF_AND_LANDING_TUNING.final_descent_speed)
-DESCENDING = with_latest_movement(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, NOW - 1.0)
-OUT_OF_TIME = with_latest_movement(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, LONG_AGO)
+DESCENDING = with_latest_movement(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, FinalDescent(is_level=True), NOW - 1.0)
+OUT_OF_TIME = with_latest_movement(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, FinalDescent(is_level=True), LONG_AGO)
 
 
 @pytest.mark.parametrize(
@@ -456,7 +467,12 @@ def test_during_a_landing_a_hover_a_move_and_a_second_approach_are_refused(
         (replace(DESCENDING, down_range_low_since=NOW - 1.0), FLYING, True),
         # The descent's send raised, so the phase never became the final descent: it may never have started.
         (
-            with_latest_movement(IN_THE_LANDING_APPROACH, HighLevelDescent(distance=2.0, duration=5.0), LONG_AGO),
+            with_latest_movement(
+                IN_THE_LANDING_APPROACH,
+                HighLevelDescent(distance=2.0, duration=5.0),
+                FinalDescent(is_level=False),
+                LONG_AGO,
+            ),
             FLYING,
             False,
         ),
@@ -771,3 +787,15 @@ def test_an_estimate_reset_is_approved_only_on_the_floor() -> None:
     assert get_refusing_rules(judge(ResetEstimate(), BEFORE_THE_STATUS_SHOWS_IT, None)) == [SafetyRule.ALREADY_FLYING]
     lifted = with_down_range(snapshot(ON_THE_FLOOR), RangeReading.at_distance(0.3))
     assert get_refusing_rules(judge(ResetEstimate(), tick_context(lifted), None)) == [SafetyRule.NO_FLOOR_READING]
+
+
+def test_an_estimate_reset_beside_a_take_off_is_refused() -> None:
+    """On the floor each is fine alone. Together, the estimate would jump while the drone lifts off (ADR-0132)."""
+    on_the_floor = tick_context(snapshot(ARMED), NO_FLIGHT)
+
+    beside_it = judge_requests((TakeOff(0.5), ResetEstimate()), on_the_floor)
+    alone = judge_requests((ResetEstimate(),), on_the_floor)
+
+    refused = [(refusal.request, get_rules(refusal.broken_rules)) for refusal in beside_it.refusals]
+    assert refused == [(ResetEstimate(), [SafetyRule.TAKING_OFF])]
+    assert alone.refusals == ()

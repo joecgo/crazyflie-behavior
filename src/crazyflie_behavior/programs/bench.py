@@ -49,8 +49,7 @@ OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = ()
 class BenchTickStep(TickStep):
     """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
-    With a recorder, each snapshot is recorded, with the flight state `connect()` returned and no attempts or events
-    (ADR-0088).
+    With a recorder, each snapshot is recorded, with the flight state `connect()` returned and no attempts (ADR-0088).
     """
 
     def __init__(self, drone: DroneInterface, recorder: Recorder | None = None) -> None:

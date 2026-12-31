@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from crazyflie_behavior.drone_commands import LevelSetpoint, RelativeHighLevelMove
-from crazyflie_behavior.flight_state import FinalDescent, FlightState, PhaseEndReason
+from crazyflie_behavior.flight_state import Cruise, FinalDescent, FlightState, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.recording import recorder as recorder_module
 from crazyflie_behavior.recording.encoding import (
@@ -34,7 +34,7 @@ from crazyflie_behavior.recording.recorder import (
     make_code_version_from_git_status,
     read_code_version,
 )
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Attempt, JudgedRequest
+from crazyflie_behavior.safety.approved_commands import ApprovedCommand, ApprovedMovement, Attempt, JudgedRequest
 from crazyflie_behavior.safety.requests import (
     BrokenRule,
     Chirp,
@@ -52,7 +52,7 @@ CODE_VERSION = CodeVersion("0123abc", True)
 FLIGHT_STATE = FlightState(motor_stop_sent_at=-1.0)
 """After an earlier flight, so it isn't the default."""
 HOLD = RelativeHighLevelMove(Vector3.ZERO, 1.0)
-HOVER_ATTEMPT = Attempt((JudgedRequest(Hover(), ApprovedCommand(HOLD, None)),))
+HOVER_ATTEMPT = Attempt((JudgedRequest(Hover(), ApprovedMovement(HOLD, Cruise())),))
 
 
 def snapshot_at(time: float) -> Snapshot:
@@ -107,7 +107,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
     refused_attempt = Attempt(
         (
             JudgedRequest(steering, Refused((BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, no_envelope),))),
-            JudgedRequest(Chirp(), ApprovedCommand(Chirp(), None)),
+            JudgedRequest(Chirp(), ApprovedCommand(Chirp())),
         )
     )
     low_battery = "battery at 3.10 V (land below 3.20 V)"
@@ -120,7 +120,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             snapshot_at(0.05),
             FLIGHT_STATE,
             phase_end_reason=PhaseEndReason.APPROACH_DONE,
-            failsafe_landing=JudgedRequest(DescendLevel(), ApprovedCommand(descent, FinalDescent(is_level=True))),
+            failsafe_landing=JudgedRequest(DescendLevel(), ApprovedMovement(descent, FinalDescent(is_level=True))),
             pre_check_failures=(BrokenRule(SafetyRule.LOW_BATTERY, low_battery),),
             flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
         )
@@ -184,7 +184,7 @@ def test_each_line_is_on_disk_once_its_tick_is_written(tmp_path: Path) -> None:
 
 
 def test_the_flight_end_and_its_broken_rules_are_recorded_only_on_the_tick_they_were_set(tmp_path: Path) -> None:
-    """It's an event (glossary: Recording event), though the tick step hands both over on every tick after."""
+    """The tick step hands both over on every tick after, too."""
     path = tmp_path / "run.jsonl"
     recorder = started_recorder(path)
     crashed = BrokenRule(SafetyRule.CRASHED, "the drone reports a crash")

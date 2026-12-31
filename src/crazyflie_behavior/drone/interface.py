@@ -34,9 +34,10 @@ class DroneInterface:
     `disconnect` first (ADR-0102)."""
 
     take_snapshot: Callable[[float], Snapshot]
-    """Called once per tick, with the seconds since the previous tick started: return this tick's snapshot. It only
-    copies the telemetry and sends no command. The snapshot's time comes from the adapter's clock, read after its values
-    are copied (ADR-0046). Raises `ConnectionError` after a lost link (ADR-0084, ADR-0086)."""
+    """Called once per tick, with the seconds since the previous tick started: return this tick's snapshot, a copy of
+    the latest telemetry. It sends no command, but an adapter may do its own upkeep here, such as stopping telemetry it
+    no longer needs. The snapshot's time comes from the adapter's clock, read after its values are copied (ADR-0046).
+    Raises `ConnectionError` after a lost link (ADR-0084, ADR-0086)."""
 
     send: Callable[[DroneCommand], None]
     """Start one command and return. A setpoint is a stream: send it on every tick, or the drone stops following it."""

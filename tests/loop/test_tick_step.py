@@ -57,6 +57,7 @@ from crazyflie_behavior.safety.requests import (
     MovementRequest,
     MoveTo,
     Refusal,
+    Refused,
     SafetyRule,
     SetVelocity,
 )
@@ -468,7 +469,7 @@ def test_only_what_the_safety_rules_approved_reaches_the_drone(request_type: typ
 
     [record] = recorder.records
     verdict = judge(request, TickContext(record.snapshot, record.flight_state, DECISION_TUNING), None)
-    assert drone.sent_commands == ([verdict.command] if isinstance(verdict, ApprovedCommand) else [])
+    assert drone.sent_commands == ([] if isinstance(verdict, Refused) else [verdict.command])
 
 
 def test_a_chirp_sent_after_a_climb_step_keeps_the_climbs_new_phase(sim_clock: SimClock) -> None:
@@ -605,7 +606,7 @@ def test_a_failed_pre_checks_record_has_its_reasons_the_landing_and_the_flight_e
     [record] = recorder.records
     assert record.attempts == ()
     assert record.pre_check_failures == (BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.00 V (land below 3.20 V)"),)
-    assert record.failsafe_landing == JudgedRequest(StopMotors(), ApprovedCommand(StopMotors(), None))
+    assert record.failsafe_landing == JudgedRequest(StopMotors(), ApprovedCommand(StopMotors()))
     assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
 

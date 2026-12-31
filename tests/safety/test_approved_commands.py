@@ -27,7 +27,6 @@ from tests.type_alias_helpers import one_case_per_class_in
 from crazyflie_behavior.drone_commands import (
     Arm,
     Chirp,
-    DroneCommand,
     HighLevelDescent,
     HighLevelMove,
     LevelSetpoint,
@@ -41,7 +40,6 @@ from crazyflie_behavior.drone_commands import (
 from crazyflie_behavior.flight_state import (
     Cruise,
     FinalDescent,
-    FlightPhase,
     FlightState,
     HighLevelClimb,
     InitialClimb,
@@ -49,7 +47,7 @@ from crazyflie_behavior.flight_state import (
     LandingHover,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand
+from crazyflie_behavior.safety.approved_commands import Approved, ApprovedCommand, ApprovedMovement
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
     ClimbLevel,
@@ -89,8 +87,7 @@ class Case(NamedTuple):
 
     flight_state: FlightState
     snapshot: Snapshot
-    command: DroneCommand
-    phase: FlightPhase
+    approved: Approved
     request: CommandRequest | None = None
     """None: the type's example."""
 
@@ -102,6 +99,8 @@ def flying_at(height: float) -> Snapshot:
 
 
 NO_POSITION = replace(flying_at(0.25), position_estimate=None)
+NAN_POSITION = with_estimate(flying_at(0.25), position=Vector3(math.nan, 0.75, 0.25))
+"""One axis is enough. The height is fine, so the duration alone wouldn't show it."""
 LAST_SEEN_AT_1_M = replace(
     IN_THE_LANDING_APPROACH,
     was_taken_over=False,
@@ -110,69 +109,88 @@ LAST_SEEN_AT_1_M = replace(
     last_down_distance_at=NOW,
 )
 STILL = RelativeHighLevelMove(Vector3.ZERO, 1.5)
+DOWN_FROM_THE_UNKNOWN_HEIGHT = ApprovedMovement(
+    RelativeHighLevelMove(Vector3(0.0, 0.0, -4.0), 64.0), LandingApproach(ends_at=NOW + 67.0)
+)
 
 CASES: dict[type, list[Case]] = {
-    Arm: [Case(NO_FLIGHT, snapshot(), Arm(), None)],
-    TakeOff: [Case(NO_FLIGHT, snapshot(ARMED), StartTakeOff(0.5), InitialClimb())],
-    ClimbLevel: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), LevelSetpoint(0.5), InitialClimb())],
+    Arm: [Case(NO_FLIGHT, snapshot(), ApprovedCommand(Arm()))],
+    TakeOff: [Case(NO_FLIGHT, snapshot(ARMED), ApprovedMovement(StartTakeOff(0.5), InitialClimb()))],
+    ClimbLevel: [
+        Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), ApprovedMovement(LevelSetpoint(0.5), InitialClimb())),
+    ],
     ClimbTo: [
         # 0.5 m at 2 m/s.
         Case(
             IN_THE_INITIAL_CLIMB,
             flying_at(0.25),
-            HighLevelMove(Vector3(0.5, 0.75, 0.75), 0.25),
-            HighLevelClimb(ends_at=NOW + 0.25),
+            ApprovedMovement(HighLevelMove(Vector3(0.5, 0.75, 0.75), 0.25), HighLevelClimb(ends_at=NOW + 0.25)),
             ClimbTo(0.75),
         ),
         # The estimate may read above the target: 0.5 m down at 2 m/s.
         Case(
             IN_THE_INITIAL_CLIMB,
             with_estimate(flying_at(0.25), position=Vector3(0.5, 0.75, 1.25)),
-            HighLevelMove(Vector3(0.5, 0.75, 0.75), 0.25),
-            HighLevelClimb(ends_at=NOW + 0.25),
+            ApprovedMovement(HighLevelMove(Vector3(0.5, 0.75, 0.75), 0.25), HighLevelClimb(ends_at=NOW + 0.25)),
             ClimbTo(0.75),
         ),
-        Case(IN_THE_INITIAL_CLIMB, NO_POSITION, STILL, HighLevelClimb(ends_at=NOW + 1.5)),
+        *(
+            Case(IN_THE_INITIAL_CLIMB, no_usable_position, ApprovedMovement(STILL, HighLevelClimb(ends_at=NOW + 1.5)))
+            for no_usable_position in (NO_POSITION, NAN_POSITION)
+        ),
     ],
-    HoverBeforeLanding: [Case(IN_FLIGHT, flying_at(1.0), STILL, LandingHover(ends_at=NOW + 1.5))],
+    HoverBeforeLanding: [
+        Case(IN_FLIGHT, flying_at(1.0), ApprovedMovement(STILL, LandingHover(ends_at=NOW + 1.5))),
+    ],
     ApproachFloor: [
         # 1 m down to 0.125 m, at 1/16 m/s, then 3 s more.
         Case(
             IN_FLIGHT,
             flying_at(1.125),
-            HighLevelMove(Vector3(0.5, 0.75, 0.125), 16.0),
-            LandingApproach(ends_at=NOW + 19.0),
+            ApprovedMovement(HighLevelMove(Vector3(0.5, 0.75, 0.125), 16.0), LandingApproach(ends_at=NOW + 19.0)),
         ),
         # Already lower than that: it never climbs.
         Case(
             IN_FLIGHT,
             flying_at(0.0625),
-            HighLevelMove(Vector3(0.5, 0.75, 0.0625), 0.125),
-            LandingApproach(ends_at=NOW + 3.125),
+            ApprovedMovement(HighLevelMove(Vector3(0.5, 0.75, 0.0625), 0.125), LandingApproach(ends_at=NOW + 3.125)),
         ),
+        Case(IN_FLIGHT, NO_POSITION, DOWN_FROM_THE_UNKNOWN_HEIGHT),
+        Case(IN_FLIGHT, NAN_POSITION, DOWN_FROM_THE_UNKNOWN_HEIGHT),
+    ],
+    DescendLevel: [
         Case(
-            IN_FLIGHT,
-            NO_POSITION,
-            RelativeHighLevelMove(Vector3(0.0, 0.0, -4.0), 64.0),
-            LandingApproach(ends_at=NOW + 67.0),
+            IN_THE_LANDING_APPROACH,
+            flying_at(0.25),
+            ApprovedMovement(LevelSetpoint(-0.25), FinalDescent(is_level=True)),
         ),
     ],
-    DescendLevel: [Case(IN_THE_LANDING_APPROACH, flying_at(0.25), LevelSetpoint(-0.25), FinalDescent(is_level=True))],
     DescendBlind: [
         # The time limit from the height it was last seen at, or from 4 m: at 1/4 m/s, and 2 s more.
-        Case(LAST_SEEN_AT_1_M, flying_at(0.25), HighLevelDescent(1.5, 6.0), FinalDescent(is_level=False)),
+        Case(
+            LAST_SEEN_AT_1_M,
+            flying_at(0.25),
+            ApprovedMovement(HighLevelDescent(1.5, 6.0), FinalDescent(is_level=False)),
+        ),
         # A level descent may turn into a blind one.
-        Case(IN_THE_FINAL_DESCENT, flying_at(0.25), HighLevelDescent(4.5, 18.0), FinalDescent(is_level=False)),
+        Case(
+            IN_THE_FINAL_DESCENT,
+            flying_at(0.25),
+            ApprovedMovement(HighLevelDescent(4.5, 18.0), FinalDescent(is_level=False)),
+        ),
     ],
-    StopMotors: [Case(replace(IN_THE_FINAL_DESCENT, flight_started_at=None), flying_at(0.0), StopMotors(), None)],
-    Hover: [Case(IN_FLIGHT, flying_at(1.0), STILL, Cruise())],
-    MoveTo: [Case(IN_FLIGHT, flying_at(1.0), HighLevelMove(Vector3(1.0, 0.5, 0.75), 6.0), Cruise())],
+    StopMotors: [
+        Case(replace(IN_THE_FINAL_DESCENT, flight_started_at=None), flying_at(0.0), ApprovedCommand(StopMotors())),
+    ],
+    Hover: [Case(IN_FLIGHT, flying_at(1.0), ApprovedMovement(STILL, Cruise()))],
+    MoveTo: [
+        Case(IN_FLIGHT, flying_at(1.0), ApprovedMovement(HighLevelMove(Vector3(1.0, 0.5, 0.75), 6.0), Cruise())),
+    ],
     SetVelocity: [],  # TODO: refused until steering mode has a speed envelope (backlog #211)
-    # These move nothing, so the climb under way goes on.
-    Chirp: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), Chirp(), InitialClimb())],
-    Tone: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), Tone(523.25), InitialClimb())],
-    Silence: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), Silence(), InitialClimb())],
-    ResetEstimate: [Case(NO_FLIGHT, snapshot(), ResetEstimate(), None)],
+    Chirp: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), ApprovedCommand(Chirp()))],
+    Tone: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), ApprovedCommand(Tone(523.25)))],
+    Silence: [Case(IN_THE_INITIAL_CLIMB, flying_at(0.125), ApprovedCommand(Silence()))],
+    ResetEstimate: [Case(NO_FLIGHT, snapshot(), ApprovedCommand(ResetEstimate()))],
 }
 
 
@@ -183,7 +201,7 @@ def test_each_request_is_sent_as_its_command_and_starts_its_phase(request_type: 
     for case in CASES[request_type]:
         request = case.request or REQUEST_EXAMPLES[request_type]
         verdict = judge(request, tick_context(case.snapshot, case.flight_state, tuning), None)
-        assert verdict == ApprovedCommand(case.command, case.phase)
+        assert verdict == case.approved
 
 
 # --- How long a move takes --------------------------------------------------------------
@@ -210,7 +228,7 @@ def test_every_high_level_move_lasts_at_least_the_minimum(
 
     verdict = judge(command_request, tick_context(already_there, flight_state), None)
 
-    assert isinstance(verdict, ApprovedCommand)
+    assert isinstance(verdict, ApprovedMovement)
     assert isinstance(verdict.command, HighLevelMove)
     assert verdict.command.duration == TAKE_OFF_AND_LANDING_TUNING.min_move_duration
 
@@ -249,7 +267,7 @@ def test_a_move_gets_the_safety_layers_own_duration_unless_it_asks_for_a_longer_
     """A bad duration never refuses the move and never raises: either would end in a landing."""
     verdict = judge(MoveTo(TARGET, asked), tick_context(snapshot(FLYING)), None)
 
-    assert isinstance(verdict, ApprovedCommand)
+    assert isinstance(verdict, ApprovedMovement)
     assert isinstance(verdict.command, HighLevelMove)
     assert verdict.command.position == TARGET
     assert verdict.command.duration == pytest.approx(sent)

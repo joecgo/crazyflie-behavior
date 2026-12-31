@@ -70,7 +70,13 @@ from crazyflie_behavior.recording.encoding import (
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Attempt, JudgedRequest, Verdict
+from crazyflie_behavior.safety.approved_commands import (
+    ApprovedCommand,
+    ApprovedMovement,
+    Attempt,
+    JudgedRequest,
+    Verdict,
+)
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
     BrokenRule,
@@ -134,9 +140,14 @@ def full_flight_state() -> FlightState:
         flight_started_at=8.25,
         was_taken_over=True,
         motor_stop_sent_at=3.5,
-        phase=FinalDescent(is_level=True),
+        phase=LandingApproach(ends_at=13.25),
+        # Sent for another phase than the one under way, as after a send that raised.
         latest_movement=SentMovement(
-            LevelSetpoint(-0.25), first_sent_at=11.0, last_sent_at=12.45, highest_down_distance=0.625
+            LevelSetpoint(-0.25),
+            FinalDescent(is_level=True),
+            first_sent_at=11.0,
+            last_sent_at=12.45,
+            highest_down_distance=0.625,
         ),
         down_range_low_since=12.4,
         down_window_started_at=11.75,
@@ -480,6 +491,7 @@ GOLDEN_FLIGHT_STATE = FlightState(
     phase=HighLevelClimb(ends_at=31.5),
     latest_movement=SentMovement(
         HighLevelMove(Vector3(0.25, -0.125, 0.5), duration=2.5),
+        HighLevelClimb(ends_at=31.5),
         first_sent_at=29.0,
         last_sent_at=31.2,
         highest_down_distance=0.625,
@@ -496,7 +508,7 @@ GOLDEN_FLIGHT_STATE = FlightState(
 
 def golden_flight_state_after(command: MovementCommand, phase: FlightPhase) -> FlightState:
     """In a flight whose down range was never usable, after one movement command."""
-    sent = SentMovement(command, 30.5, 31.0, None)
+    sent = SentMovement(command, phase, 30.5, 31.0, None)
     return FlightState(flight_started_at=24.5, phase=phase, latest_movement=sent, battery_low_since=None)
 
 
@@ -717,11 +729,16 @@ def as_the_tick_step_gives_it(recorded: RecordedJudgedRequest) -> JudgedRequest:
 
 
 def as_judged(verdict: RecordedVerdict) -> Verdict:
-    """The verdict a recorded one came from. The recording doesn't have the phase its command starts."""
+    """The verdict a recorded one came from. The recording doesn't have the phase a movement starts."""
     if isinstance(verdict, RecordedRefused):
         return Refused(as_broken_rules(verdict.broken_rules))
-    assert verdict.command is not None
-    return ApprovedCommand(verdict.command, phase=None)
+    match verdict.command:
+        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
+            return ApprovedCommand(verdict.command)
+        case None:
+            raise AssertionError("only a converted recording has no command")
+        case _:
+            return ApprovedMovement(verdict.command, phase=None)
 
 
 def as_broken_rules(broken_rules: tuple[RecordedBrokenRule, ...]) -> tuple[BrokenRule, ...]:

@@ -12,7 +12,7 @@ import sys
 import threading
 import warnings
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -292,7 +292,12 @@ class FakeTickStep(TickStep):
         self.steps: list[str] = []
 
     def connect(self) -> None:
-        self._note("connect")
+        try:
+            self._note("connect")
+        except BaseException:  # it closes the link itself, as the Crazyflie adapter does
+            self._note("close the link")
+            self.steps.append("link closed")
+            raise
 
     def run(self, time: float, dt: float) -> bool:
         is_over = bool({"stop request", "stop after error"} & set(self.steps))
@@ -343,7 +348,9 @@ def test_the_interrupt_signal_while_the_end_of_a_run_is_logged_is_ignored(
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
 
-@pytest.mark.parametrize("later_signals_at", [(), ("disconnect",)], ids=["one signal", "another during the cleanup"])
+@pytest.mark.parametrize(
+    "later_signals_at", [(), ("close the link", "disconnect")], ids=["one signal", "more during the cleanup"]
+)
 def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnects(
     later_signals_at: tuple[str, ...], log_file: TextIO, sim_clock: SimClock
 ) -> None:
@@ -354,7 +361,27 @@ def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnec
     with pytest.raises(KeyboardInterrupt):
         run_tick_loop(tick_step, sim_clock, log_file, TICK_TUNING.hang_timeout)
 
-    assert tick_step.steps == ["connect", "disconnect", "disconnected"]
+    assert tick_step.steps == ["connect", "close the link", "link closed", "disconnect", "disconnected"]
+
+
+@pytest.mark.parametrize(
+    ("breaks_at", "signal_at"),
+    [(("tick 1",), "tick 2"), ((), "disconnect"), (("connect",), "disconnect")],
+    ids=["landing after an error", "disconnecting after the last tick", "disconnecting after a failed connect"],
+)
+def test_the_interrupt_signal_changes_nothing_once_the_run_is_ending(
+    breaks_at: tuple[str, ...], signal_at: str, log_file: TextIO, caplog: pytest.LogCaptureFixture, sim_clock: SimClock
+) -> None:
+    """The log says it was ignored, not that it made a stop request: nothing would act on one any more."""
+    caplog.set_level(logging.INFO, logger=START_UP_LOGGER)
+    tick_step = FakeTickStep(breaks_at=breaks_at, error=RuntimeError, interrupt_signal_at=(signal_at,))
+
+    with pytest.raises(RuntimeError) if breaks_at else nullcontext():
+        run_without_keyboard_interrupt(tick_step, sim_clock, log_file)
+
+    assert tick_step.steps[-1] == "disconnected"
+    assert "The interrupt signal made the stop request" not in caplog.messages
+    assert any("ignored (times: 1)" in message for message in caplog.messages)
 
 
 def test_the_previous_interrupt_signal_handler_is_back_after_a_run(log_file: TextIO, sim_clock: SimClock) -> None:
@@ -476,7 +503,7 @@ def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_
     assert drone.mock.fake_drone.is_flying == (closing is None)
     log_text = the_log_file_text(tmp_path / "logs")
     assert log_text.rstrip().splitlines()[-1].startswith(error)
-    assert ("A second one ends the flight" in log_text) == (closing is not None)
+    assert ("A second tick loop lands the drone if it's flying." in log_text) == (closing is not None)
 
 
 # --- Running a program (ADR-0028) -----------------------------------------------

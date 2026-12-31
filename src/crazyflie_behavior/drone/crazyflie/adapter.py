@@ -35,7 +35,7 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
 )
 from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
-from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, make_drone_status_from_flags
+from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, TakeOffBlock, make_drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import (
@@ -120,6 +120,8 @@ class CrazyflieAdapter:
         """The log blocks, which own the telemetry buffer (ADR-0093), with no values: the wait for the first telemetry
         can't pass on values from an earlier link (ADR-0031), and it keeps no drone timestamp from an earlier
         link, since the drone may have rebooted and restarted its clock."""
+        self._take_off_block: TakeOffBlock | None = None
+        """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
         self._link = CrazyflieLink(
             self._clock,
             self._uri,
@@ -179,7 +181,7 @@ class CrazyflieAdapter:
             if self._is_take_off_log_enabled:
                 # Last, so it starts just before the first tick: cflib starts a block once it's created, and its run
                 # counts from the first tick (ADR-0065, ADR-0104).
-                self._log_blocks.create_take_off_block()
+                self._take_off_block = self._log_blocks.create_take_off_block()
         except Exception:
             self._close_link(flight_state=None)
             self._raise_if_lost_while_connecting()
@@ -221,7 +223,8 @@ class CrazyflieAdapter:
             )
             return
         # No tick takes a snapshot any more, so nothing else would stop the take-off block (ADR-0065).
-        self._log_blocks.stop_take_off_block()
+        if self._take_off_block is not None:
+            self._take_off_block.stop()
         self._silence_and_keep_the_link_open()
         if closing is Closing.WAIT_FOR_NOT_FLYING:
             # cflib's zero-thrust setpoint at close_link() also locks a drone that still reports flying (ADR-0058).
@@ -231,9 +234,12 @@ class CrazyflieAdapter:
 
     def take_snapshot(self, dt: float) -> Snapshot:
         """Raises after a lost link (ADR-0084). Every tick starts with a snapshot, so nothing else a tick calls
-        needs its own check (ADR-0086)."""
+        needs its own check (ADR-0086). It also stops the take-off block once its run is over."""
         self._link.raise_if_lost()
-        return self._log_blocks.make_snapshot(dt)
+        snapshot = self._log_blocks.make_snapshot(dt)
+        if self._take_off_block is not None:
+            self._take_off_block.update(snapshot.time)
+        return snapshot
 
     def send(self, command: DroneCommand) -> None:
         commands = self._commands
@@ -243,7 +249,9 @@ class CrazyflieAdapter:
             case StartTakeOff():
                 self._log_take_off_warnings()  # before the command, so a send that hangs can't lose them
                 commands.send_level_setpoint(command.vertical_speed)
-                self._log_blocks.start_take_off_block()  # after the take-off's own command (ADR-0065)
+                snapshot = self._log_blocks.latest_snapshot
+                if self._take_off_block is not None and snapshot is not None:
+                    self._take_off_block.start(snapshot.time)  # after the take-off's own command (ADR-0065)
             case LevelSetpoint():
                 commands.send_level_setpoint(command.vertical_speed)
             case VelocitySetpoint():
@@ -473,7 +481,7 @@ class CrazyflieAdapter:
         if drone_status_flags is None:
             return  # can't happen once the first telemetry has arrived (ADR-0031)
         if (drone_status_flags >> BIT_IS_AUTO_ARMED) & 1:
-            logger.info("The drone arms itself (auto-arming is on): a disarm won't last.")
+            logger.info("The drone arms itself (auto-arming is on).")
         else:
             logger.info("The drone doesn't arm itself: it needs an arm request before it can fly.")
 

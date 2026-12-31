@@ -7,6 +7,7 @@ keeps state: the tick plan acts on a failed pre-check, and the decision loop on 
 
 import math
 from collections.abc import Callable
+from functools import partial
 
 from crazyflie_behavior.flight_state import (
     FinalDescent,
@@ -17,7 +18,7 @@ from crazyflie_behavior.flight_state import (
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.safety.approved_commands import Verdict, make_approved_command
+from crazyflie_behavior.safety.approved_commands import Attempt, JudgedRequest, Verdict, make_approved_command
 from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
@@ -61,7 +62,8 @@ from crazyflie_behavior.snapshot import (
 
 # --- Safety rules (ADR-0124) ----------------------------------------------
 # A rule is a small function: the tick context in; the broken rule with its message, or None, out. It stores nothing,
-# and its answer doesn't depend on the rules before it.
+# and its answer doesn't depend on the rules before it. A rule on a value in the request, such as a height, takes that
+# value too: `_get_rules_for` fills it in.
 #
 # The pre-check and a refusal report every broken rule, each once. A rule that needs a value hands an unusable one to
 # the rule that requires it, so the value is reported as unusable and not as something else too: a velocity estimate
@@ -478,11 +480,12 @@ def _require_touchdown(tick: TickContext) -> BrokenRule | None:
     return BrokenRule(SafetyRule.TOUCHDOWN_NOT_CONFIRMED, "the drone is possibly flying, and no touchdown is confirmed")
 
 
-def _require_target_in_flight_box(target: Vector3, safety: SafetyTuning) -> BrokenRule | None:
+def _require_target_in_flight_box(target: Vector3, tick: TickContext) -> BrokenRule | None:
     """A move's target must be finite and inside the flight box (ADR-0123).
 
     Returns the broken rule with its message, or None if neither is broken.
     """
+    safety = tick.tuning.safety
     at = f"({target.x:.3f}, {target.y:.3f}, {target.z:.3f}) m"
     if not target.is_finite():
         return BrokenRule(SafetyRule.TARGET_NOT_FINITE, f"the move's target isn't finite: {at}")
@@ -497,12 +500,13 @@ def _require_target_in_flight_box(target: Vector3, safety: SafetyTuning) -> Brok
     )
 
 
-def _require_height_in_flight_box(height: float, safety: SafetyTuning) -> BrokenRule | None:
+def _require_height_in_flight_box(height: float, tick: TickContext) -> BrokenRule | None:
     """A climb's height must be inside the flight box's height range. The x and y aren't checked: the climb goes up over
     the drone's own, and at the launch point the estimate may be a little outside the box.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
+    safety = tick.tuning.safety
     if safety.is_in_flight_box_height_range(height):
         return None
     return BrokenRule(
@@ -510,6 +514,15 @@ def _require_height_in_flight_box(height: float, safety: SafetyTuning) -> Broken
         f"the height is outside the flight box: {height:.3f} m, must be within "
         f"{safety.flight_box_min_height:g} to {safety.flight_box_max_height:g}",
     )
+
+
+def _require_steering_mode(_tick: TickContext) -> BrokenRule:
+    """Steering mode must have a speed envelope. TODO: it has none yet (backlog #211).
+
+    Always returns the broken rule with its message.
+    """
+    message = "steering mode waits for its speed envelope (backlog #211)"
+    return BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, message)
 
 
 def _require_landing_step_after_flight_end(
@@ -587,7 +600,6 @@ _MOVE_TO_RULES: tuple[_Rule, ...] = (
     _require_no_take_off,
     _require_no_landing,
 )
-"""A move's target has its own rules, in `_require_target_in_flight_box`."""
 
 _HOVER_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_take_off, _require_no_landing)
 
@@ -612,13 +624,11 @@ _DESCEND_BLIND_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_blind_de
 _STOP_MOTORS_RULES: tuple[_Rule, ...] = (_require_touchdown,)
 
 
-def _get_broken_rules(
-    rules: tuple[_Rule, ...], tick: TickContext, broken_value_rule: BrokenRule | None = None
-) -> tuple[BrokenRule, ...]:
-    """Every rule the tick breaks, each once, in the list's order. `broken_value_rule`: the one that a value in the
-    request itself breaks, such as a height, which comes last."""
+def _get_broken_rules(rules: tuple[_Rule, ...], tick: TickContext) -> tuple[BrokenRule, ...]:
+    """Every rule the tick breaks, each once, in the list's order."""
     broken_rules: dict[SafetyRule, BrokenRule] = {}
-    for broken_rule in (*(rule(tick) for rule in rules), broken_value_rule):
+    for rule in rules:
+        broken_rule = rule(tick)
         if broken_rule is not None:
             broken_rules.setdefault(broken_rule.rule, broken_rule)
     return tuple(broken_rules.values())
@@ -646,43 +656,66 @@ def judge(request: CommandRequest, tick: TickContext, flight_end_reason: FlightE
     leave some stale values to it.
     """
     flight_over_rule = _require_landing_step_after_flight_end(request, flight_end_reason)
-    broken_rules = _get_rules_broken_by(request, tick)
+    broken_rules = _get_broken_rules(_get_rules_for(request), tick)
     if flight_over_rule is not None:
         broken_rules = (flight_over_rule, *broken_rules)
     return Refused(broken_rules) if broken_rules else make_approved_command(request, tick)
 
 
-def _get_rules_broken_by(request: CommandRequest, tick: TickContext) -> tuple[BrokenRule, ...]:
-    """Every rule in the request's own list that this tick breaks. Pyright reports a request without a case."""
-    safety = tick.tuning.safety
+def judge_requests(requests: tuple[CommandRequest, ...], tick: TickContext) -> Attempt:
+    """Judge everything a behavior asks for on one tick: each request alone, then beside the others. The flight isn't
+    over yet, since a behavior only decides until then."""
+    judged = tuple(JudgedRequest(request, judge(request, tick, flight_end_reason=None)) for request in requests)
+    if any(isinstance(request, TakeOff) for request in requests):
+        judged = tuple(_judge_beside_a_take_off(judged_request) for judged_request in judged)
+    return Attempt(judged)
+
+
+def _judge_beside_a_take_off(judged: JudgedRequest) -> JudgedRequest:
+    """An estimate reset sent with a take-off would reach a drone that's leaving the floor, so it breaks one more rule
+    (ADR-0132). Anything else keeps its verdict."""
+    if not isinstance(judged.request, ResetEstimate):
+        return judged
+    broken_rules = judged.verdict.broken_rules if isinstance(judged.verdict, Refused) else ()
+    taking_off = BrokenRule(SafetyRule.TAKING_OFF, "a take-off is asked for on the same tick")
+    return JudgedRequest(judged.request, Refused((*broken_rules, taking_off)))
+
+
+def is_run_ending_in_a_take_off(requests: tuple[CommandRequest, ...], is_behavior_done: bool) -> bool:
+    """Whether a behavior is done on the tick it asks for a take-off: the run would end with the drone in the air. It's
+    the behavior's bug, not something to refuse, so the tick plan makes it an error."""
+    return is_behavior_done and any(isinstance(request, TakeOff) for request in requests)
+
+
+def _get_rules_for(request: CommandRequest) -> tuple[_Rule, ...]:
+    """The rules a request is judged by. A value in the request itself is checked last. Pyright reports a request
+    without a case."""
     match request:
         case Arm():
-            return _get_broken_rules(_ARM_RULES, tick)
+            return _ARM_RULES
         case TakeOff():
-            return _get_broken_rules(_TAKE_OFF_RULES, tick, _require_height_in_flight_box(request.height, safety))
+            return (*_TAKE_OFF_RULES, partial(_require_height_in_flight_box, request.height))
         case ClimbLevel():
-            return _get_broken_rules(_CLIMB_LEVEL_RULES, tick)
+            return _CLIMB_LEVEL_RULES
         case ClimbTo():
-            return _get_broken_rules(_CLIMB_TO_RULES, tick, _require_height_in_flight_box(request.height, safety))
+            return (*_CLIMB_TO_RULES, partial(_require_height_in_flight_box, request.height))
         case HoverBeforeLanding():
-            return _get_broken_rules(_HOVER_BEFORE_LANDING_RULES, tick)
+            return _HOVER_BEFORE_LANDING_RULES
         case ApproachFloor():
-            return _get_broken_rules(_APPROACH_FLOOR_RULES, tick)
+            return _APPROACH_FLOOR_RULES
         case DescendLevel():
-            return _get_broken_rules(_DESCEND_LEVEL_RULES, tick)
+            return _DESCEND_LEVEL_RULES
         case DescendBlind():
-            return _get_broken_rules(_DESCEND_BLIND_RULES, tick)
+            return _DESCEND_BLIND_RULES
         case StopMotors():
-            return _get_broken_rules(_STOP_MOTORS_RULES, tick)
+            return _STOP_MOTORS_RULES
         case Hover():
-            return _get_broken_rules(_HOVER_RULES, tick)
+            return _HOVER_RULES
         case MoveTo():
-            return _get_broken_rules(_MOVE_TO_RULES, tick, _require_target_in_flight_box(request.position, safety))
+            return (*_MOVE_TO_RULES, partial(_require_target_in_flight_box, request.position))
         case ResetEstimate():
-            return _get_broken_rules(_RESET_ESTIMATE_RULES, tick)
+            return _RESET_ESTIMATE_RULES
         case SetVelocity():
-            # TODO: refused until steering mode has a speed envelope (backlog #211).
-            message = "steering mode waits for its speed envelope (backlog #211)"
-            return (BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, message),)
+            return (_require_steering_mode,)
         case Chirp() | Tone() | Silence():
             return ()  # nothing in the buzzer path moves the drone (ADR-0053)

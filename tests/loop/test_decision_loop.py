@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import pytest
-from tests.safety.safety_test_helpers import ARMED, FLYING, NO_FLIGHT, get_rules, snapshot, tick_context
+from tests.safety.safety_test_helpers import FLYING, snapshot, tick_context
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.geometry import Vector3
@@ -16,8 +16,6 @@ from crazyflie_behavior.safety.requests import (
     MoveTo,
     Refusal,
     ResetEstimate,
-    SafetyRule,
-    TakeOff,
 )
 
 TICK = tick_context(snapshot(FLYING))
@@ -51,7 +49,7 @@ def test_only_the_last_attempts_requests_are_sent() -> None:
     assert [judged.request for judged in first.judged_requests] == [OUTSIDE, Chirp()]
     assert [refusal.request for refusal in first.refusals] == [OUTSIDE]  # the chirp was approved, but thrown away
     assert [judged.request for judged in last.judged_requests] == [Hover()]
-    assert result.requests_to_send == last.judged_requests
+    assert result.requests_to_send == last.approved_requests
     assert result.decision.next_state == "hovering"
 
 
@@ -96,22 +94,3 @@ def test_a_behavior_still_refused_at_the_attempt_limit_ends_failed_with_nothing_
     assert (len(result.requests_to_send) > 0) == is_approved  # not even the approved chirp
     errors = [message.text for message in result.decision.log_messages]
     assert errors == ([] if is_approved else ["The behavior failed: still refused after 3 attempts"])
-
-
-def test_an_estimate_reset_beside_a_take_off_is_refused() -> None:
-    """On the floor each is fine alone. Together, the estimate would jump while the drone lifts off (ADR-0132)."""
-
-    def reset_beside_a_take_off_then_alone(state: str, refusals: tuple[Refusal, ...]) -> Decision[str]:
-        movement = None if refusals else TakeOff(0.5)
-        return Decision(BehaviorStatus.RUNNING, state, movement=movement, estimate_reset=ResetEstimate())
-
-    on_the_floor = tick_context(snapshot(ARMED), NO_FLIGHT)
-    result = decide_until_approved(
-        ScriptedBehavior(reset_beside_a_take_off_then_alone), "start", on_the_floor, ATTEMPT_LIMIT
-    )
-
-    refused = [
-        [(refusal.request, get_rules(refusal.broken_rules)) for refusal in attempt.refusals]
-        for attempt in result.attempts
-    ]
-    assert refused == [[(ResetEstimate(), [SafetyRule.TAKING_OFF])], []]

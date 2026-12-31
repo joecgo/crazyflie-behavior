@@ -14,7 +14,7 @@ from crazyflie_behavior.flight_state import (
     LandingHover,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Verdict
+from crazyflie_behavior.safety.approved_commands import Verdict
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import BrokenRule, Refused, SafetyRule
 from crazyflie_behavior.safety.tick_context import TickContext
@@ -110,7 +110,7 @@ def tick_context(
 
 
 def is_approved(verdict: Verdict) -> bool:
-    return isinstance(verdict, ApprovedCommand)
+    return not isinstance(verdict, Refused)
 
 
 def get_rules(broken_rules: tuple[BrokenRule, ...]) -> list[SafetyRule]:

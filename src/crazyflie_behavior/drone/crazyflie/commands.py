@@ -22,6 +22,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
     compute_yaw_rate_deg_per_s,
     make_alt_hold_packet_data,
 )
+from crazyflie_behavior.drone_commands import LevelSetpoint, VelocitySetpoint
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import Snapshot
@@ -55,10 +56,11 @@ class CrazyflieCommands:
     def __init__(self, current_crazyflie: Callable[[], Crazyflie], *, reading_limits: ReadingLimits) -> None:
         self._current_crazyflie = current_crazyflie
         self._reading_limits = reading_limits
-        self._is_streaming = False
-        """Low-level setpoints are being sent, velocity or level: a high-level command needs a hand-over."""
-        self._level_vertical_speed: float | None = None
-        """Meters per second, up: the latest level setpoint's, while the stream is level."""
+        self._running_setpoint: LevelSetpoint | VelocitySetpoint | None = None
+        """The setpoint stream's latest setpoint: a high-level command then needs a hand-over. None without a stream.
+
+        It's set before its send, and forgotten only once the setpoint priority's release has gone out. So if a send
+        raises, a stream may be released that never started, but none is left running."""
 
     # --- Setpoints ------------------------------------------------------------
 
@@ -68,17 +70,15 @@ class CrazyflieCommands:
         packet.port = CRTPPort.COMMANDER_GENERIC
         packet.channel = SET_SETPOINT_CHANNEL
         packet.data = make_alt_hold_packet_data(vertical_speed)
+        self._running_setpoint = LevelSetpoint(vertical_speed)
         self._current_crazyflie().send_packet(packet)
-        self._is_streaming = True
-        self._level_vertical_speed = vertical_speed
 
     def send_velocity_setpoint(self, velocity: Vector3, yaw_rate_rad_per_s: float) -> None:
         """One world-frame velocity setpoint."""
+        self._running_setpoint = VelocitySetpoint(velocity, yaw_rate_rad_per_s)
         self._current_crazyflie().commander.send_velocity_world_setpoint(
             velocity.x, velocity.y, velocity.z, compute_yaw_rate_deg_per_s(yaw_rate_rad_per_s)
         )
-        self._is_streaming = True
-        self._level_vertical_speed = None
 
     # --- High-level moves, each handed over from any setpoint stream ----------
 
@@ -107,16 +107,16 @@ class CrazyflieCommands:
         commander plans the command from the drone's current estimate (sources in
         ADR-0056).
         """
+        running_setpoint = self._running_setpoint
         # 1. The level stream's last setpoint.
-        if self._level_vertical_speed is not None:
-            self.send_level_setpoint(self._level_vertical_speed)
+        if isinstance(running_setpoint, LevelSetpoint):
+            self.send_level_setpoint(running_setpoint.vertical_speed)
         # 2. The high-level move: the caller sends it inside its with block.
         yield
         # 3. The setpoint priority's release.
-        if self._is_streaming:
+        if running_setpoint is not None:
             self._current_crazyflie().commander.send_notify_setpoint_stop()
-            self._is_streaming = False
-            self._level_vertical_speed = None
+            self._running_setpoint = None
 
     # --- Motors ---------------------------------------------------------------
 
@@ -128,23 +128,21 @@ class CrazyflieCommands:
         """
         crazyflie = self._current_crazyflie()
         commander = crazyflie.commander
-        if self._is_streaming:
+        if self._running_setpoint is not None:
             commander.send_stop_setpoint()
-            self._is_streaming = False
-            self._level_vertical_speed = None
         crazyflie.high_level_commander.stop()  # stops the trajectory and the motors
         # The release hands the motors to the high-level commander, so it comes after its stop.
         commander.send_notify_setpoint_stop()
+        self._running_setpoint = None
 
     def arm(self) -> None:
         """Send an arming request."""
         self._current_crazyflie().supervisor.send_arming_request(True)
 
     def emergency_stop(self) -> None:
-        """Cut the motors at once, which ends the setpoint stream."""
+        """Cut the motors at once, which ends the setpoint stream: the drone stays locked until it's restarted."""
         self._current_crazyflie().supervisor.send_emergency_stop()
-        self._is_streaming = False
-        self._level_vertical_speed = None
+        self._running_setpoint = None
 
     # --- Buzzer ---------------------------------------------------------------
 

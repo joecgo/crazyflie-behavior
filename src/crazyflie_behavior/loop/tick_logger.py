@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogLevel, LogMessage
 from crazyflie_behavior.flight_state import PhaseEndReason
-from crazyflie_behavior.loop.tick_plan import TickPlan
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan
 from crazyflie_behavior.safety.requests import FlightEndReason, MoveTo, Refusal, SafetyRule, format_broken_rules
 from crazyflie_behavior.safety.tick_context import TickContext
 
@@ -54,19 +54,21 @@ class TickLogger:
         """Write this tick's messages. Call it on every tick, also one whose plan holds an error: a streak ends on the
         first tick without its refusal."""
         try:
-            flight_end = _make_flight_end_message(plan)
-            is_flight_end_last = plan.next_state.flight_end_reason in _ENDED_BY_THE_DECISION
+            flight_end = _get_new_flight_end(plan)
+            is_flight_end_last = flight_end is not None and flight_end.reason in _ENDED_BY_THE_DECISION
             if flight_end is not None and not is_flight_end_last:
-                _write_message(flight_end)
+                _write_message(_make_flight_end_message(flight_end))
             if plan.phase_end_reason is not None:
                 _write_message(_make_phase_end_message(plan.phase_end_reason, plan.tick))
             self._write_new_refusals(plan)
             for message in plan.log_messages:
                 _write_message(message)
             if flight_end is not None and is_flight_end_last:
-                _write_message(flight_end)
+                _write_message(_make_flight_end_message(flight_end))
             if flight_end is not None and plan.next_state.behavior_status is BehaviorStatus.INTERRUPTED:
-                _write_message(_make_interrupted_message(plan))
+                # The behavior state too, so the log says where a stalled behavior was.
+                state = plan.next_state.behavior_state
+                _write_message(LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}"))
             self._warn_if_a_duration_is_not_finite(plan)
         except Exception:
             logger.exception("Couldn't write this tick's log messages. The flight goes on.")
@@ -83,10 +85,10 @@ class TickLogger:
     def _warn_if_a_duration_is_not_finite(self, plan: TickPlan[object]) -> None:
         """A NaN or infinite duration is a behavior's bug, but its move still goes ahead, with the safety layer's own.
         Warned once per streak of such moves (ADR-0020), and only for a move that's sent."""
-        for judged in plan.requests_to_send:
-            if not isinstance(judged.request, MoveTo):
+        for approved in plan.requests_to_send:
+            if not isinstance(approved.request, MoveTo):
                 continue
-            duration = judged.request.duration
+            duration = approved.request.duration
             is_finite = duration is None or math.isfinite(duration)
             if not is_finite and self._was_move_duration_finite:
                 logger.warning(
@@ -100,23 +102,18 @@ def _write_message(message: LogMessage) -> None:
     logger.log(_LOGGING_LEVELS[message.level], "%s", message.text)
 
 
-def _make_flight_end_message(plan: TickPlan[object]) -> LogMessage | None:
-    """Why the flight ended, on the tick it ended only."""
-    state = plan.next_state
-    reason = state.flight_end_reason
-    if reason is None or state.flight_ended_at != plan.tick.snapshot.time:
-        return None
-    if reason is FlightEndReason.PRE_CHECK_FAILED:
-        return LogMessage.warning(f"Safety pre-check failed: {format_broken_rules(state.pre_check_failures)}. Landing.")
-    text = f"The flight is over: {reason.value}. Landing."
-    return LogMessage.info(text) if reason is FlightEndReason.STOP_REQUEST else LogMessage.warning(text)
+def _get_new_flight_end(plan: TickPlan[object]) -> FlightEnd | None:
+    """The flight end, on the tick it was set only."""
+    flight_end = plan.next_state.flight_end
+    return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
 
 
-def _make_interrupted_message(plan: TickPlan[object]) -> LogMessage:
-    """Names the behavior state too, so the log says where a stalled behavior was."""
-    state = plan.next_state
-    reason = "" if state.flight_end_reason is None else state.flight_end_reason.value
-    return LogMessage.info(f"The behavior was interrupted in {state.behavior_state}: {reason}")
+def _make_flight_end_message(flight_end: FlightEnd) -> LogMessage:
+    if flight_end.reason is FlightEndReason.PRE_CHECK_FAILED:
+        broken_rules = format_broken_rules(flight_end.pre_check_failures)
+        return LogMessage.warning(f"Safety pre-check failed: {broken_rules}. Landing.")
+    text = f"The flight is over: {flight_end.reason.value}. Landing."
+    return LogMessage.info(text) if flight_end.reason is FlightEndReason.STOP_REQUEST else LogMessage.warning(text)
 
 
 def _make_phase_end_message(reason: PhaseEndReason, tick: TickContext) -> LogMessage:

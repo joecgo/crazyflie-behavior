@@ -17,6 +17,7 @@ import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
+from enum import Enum
 from pathlib import Path
 from types import FrameType, TracebackType
 from typing import Any, Self, TextIO
@@ -364,6 +365,19 @@ def quick_edit_off() -> Generator[None]:
             logger.warning("Couldn't turn QuickEdit back on (Windows error %d)", ctypes.get_last_error())
 
 
+class _RunStage(Enum):
+    """Where a run is, which decides what the interrupt signal does."""
+
+    CONNECTING = "connecting"
+    """Stops the program."""
+    RUNNING = "running"
+    """Makes a stop request."""
+    LANDING_AFTER_AN_ERROR = "landing after an error"
+    """Ignored: the flight is over already."""
+    STOPPING = "stopping"
+    """Ignored: a signal stopped the run already, or it's disconnecting."""
+
+
 class _InterruptSignalHandler:
     """The interrupt signal during one run: an error while connecting, then a stop request (ADR-0026).
 
@@ -371,18 +385,17 @@ class _InterruptSignalHandler:
     is: ADR-0038), so the first signal raises KeyboardInterrupt, as Python does
     by default, and the program stops. (The Crazyflie adapter waits in short
     slices while connecting, so this works on Windows too: ADR-0029.) Once
-    connected, the first signal makes a stop request instead. During a second
-    tick loop's landing it changes nothing: the flight is over already.
-    Every later signal is ignored, so it can't cut the landing, or the cleanup
-    after a failed connect, short. The handler never logs: a log write that a
-    signal interrupts can fail with a "reentrant call" error. Python runs
-    signal handlers on the main thread, so this must be used there.
+    connected, the first signal makes a stop request instead. Every other signal
+    is ignored, so it can't cut the landing, or disconnecting, short.
+    The handler never logs: a log write that a signal interrupts can fail with a
+    "reentrant call" error. Python runs signal handlers on the main thread, so
+    this must be used there.
     """
 
     def __init__(self, tick_loop: TickLoop) -> None:
         self._tick_loop = tick_loop
-        self._makes_stop_requests = False
-        self._has_interrupted = False
+        self._stage = _RunStage.CONNECTING
+        # For the two log lines. Only a signal changes them, so setting the stage can't undo what a signal noted.
         self._has_made_stop_request = False
         self._ignored_signal_count = 0
         self._previous_handler: _SignalHandler = None
@@ -402,27 +415,28 @@ class _InterruptSignalHandler:
             logger.info("The interrupt signal made the stop request")
         if self._ignored_signal_count > 0:
             logger.warning(
-                "The interrupt signal came again while stopping and was ignored (times: %d), "
-                "so stopping wasn't cut short",
+                "The interrupt signal came while stopping and was ignored (times: %d), so stopping wasn't cut short",
                 self._ignored_signal_count,
             )
         # None means the old handler wasn't set from Python; the default stands in.
         previous_handler = self._previous_handler
         signal.signal(signal.SIGINT, previous_handler if previous_handler is not None else signal.SIG_DFL)
 
-    def start_making_stop_requests(self) -> None:
-        """From now on, the interrupt signal makes a stop request instead of raising KeyboardInterrupt."""
-        self._makes_stop_requests = True
+    def set_stage(self, stage: _RunStage) -> None:
+        """What the interrupt signal does from now on."""
+        self._stage = stage
 
     def _on_interrupt_signal(self, _signal_number: int, _frame: FrameType | None) -> None:
-        if self._has_interrupted or self._has_made_stop_request:
-            self._ignored_signal_count += 1
-        elif self._makes_stop_requests:
-            self._has_made_stop_request = True
-            self._tick_loop.request_stop()
-        else:
-            self._has_interrupted = True
-            raise KeyboardInterrupt
+        match self._stage:
+            case _RunStage.CONNECTING:
+                self._stage = _RunStage.STOPPING
+                raise KeyboardInterrupt
+            case _RunStage.RUNNING:
+                self._stage = _RunStage.STOPPING
+                self._has_made_stop_request = True
+                self._tick_loop.request_stop()
+            case _RunStage.LANDING_AFTER_AN_ERROR | _RunStage.STOPPING:
+                self._ignored_signal_count += 1
 
 
 def run_tick_loop(
@@ -456,16 +470,18 @@ def run_tick_loop(
     with _InterruptSignalHandler(tick_loop) as interrupt_signal_handler:
         try:
             tick_step.connect()
-            interrupt_signal_handler.start_making_stop_requests()
+            interrupt_signal_handler.set_stage(_RunStage.RUNNING)
             try:
                 tick_loop.run()
             except ConnectionError:
                 raise
             except BaseException:
+                interrupt_signal_handler.set_stage(_RunStage.LANDING_AFTER_AN_ERROR)
                 # Logged at once, in case the landing hangs.
-                logger.exception("An error ended the tick loop. A second one ends the flight.")
+                logger.exception("An error ended the tick loop. A second tick loop lands the drone if it's flying.")
                 tick_step.stop_after_error()
                 make_tick_loop().run()
                 raise
         finally:
+            interrupt_signal_handler.set_stage(_RunStage.STOPPING)
             tick_step.disconnect()

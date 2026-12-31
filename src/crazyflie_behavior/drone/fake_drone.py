@@ -12,12 +12,11 @@ FLOOR_HEIGHT = 0.01
 # From the firmware source. VERIFY at the bench that the drone's firmware
 # matches (ADR-0011).
 SETPOINT_LEVEL_OUT_AFTER = 0.5
-"""Seconds without a set_velocity before the drone levels out: it keeps the setpoint's vertical speed, as the
+"""Seconds without a velocity setpoint before the drone levels out: it keeps the setpoint's vertical speed, as the
 firmware does. The mock also drops the horizontal speed at once, a simplification: the firmware only levels the
 drone."""
 SETPOINT_CUT_MOTORS_AFTER = 2.0
-"""Seconds without a setpoint (set_velocity, or a level setpoint) before the motors are cut
-and the drone drops."""
+"""Seconds without a velocity or level setpoint before the motors are cut and the drone drops."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +62,7 @@ class FakeDrone:
         """The high-level move it's flying or holding the target of; None while following a setpoint or on the
         floor."""
         self._last_velocity_setpoint_time: float | None = None
-        """When the last set_velocity arrived; None when not in steering mode."""
+        """When the last velocity setpoint arrived; None when not in steering mode."""
         self._last_level_setpoint_time: float | None = None
         """When the last level setpoint arrived; None when not following level setpoints."""
 

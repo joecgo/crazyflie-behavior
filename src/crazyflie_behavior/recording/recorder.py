@@ -209,8 +209,8 @@ class Recorder:
                 lateness=lateness,
                 work_time=work_time,
             )
-        # The flight end is an event: recorded on the tick it was set, with the broken rules that set it, and not on
-        # every tick after.
+        # The flight end is recorded on the tick it was set, with the broken rules that set it, and not on every tick
+        # after.
         is_flight_end_new = record.flight_end_reason is not None and not self._is_flight_end_recorded
         self._is_flight_end_recorded = record.flight_end_reason is not None
         landing = record.failsafe_landing

@@ -40,8 +40,9 @@ from crazyflie_behavior.safety.tick_context import (
 def take_off(tick: TickContext, height: float) -> ClimbRequest | PhaseEndReason | None:
     """The next step of a take-off to `height` meters, None when there's nothing to ask for, or why the climb failed.
 
-    None means the drone is on its way up or already there: compare its height to see which. After a failed climb the
-    drone needs a landing, so end the behavior failed (the flight end lands the drone) or go on with `land`.
+    None means the drone is on its way up, already there or landing: compare its height to see whether it's there. After
+    a failed climb the drone needs a landing, so end the behavior failed (the flight end lands the drone) or go on with
+    `land`.
     """
     match tick.flight_state.phase:
         case InitialClimb():

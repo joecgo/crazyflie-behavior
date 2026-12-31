@@ -5,10 +5,16 @@ from dataclasses import replace
 from tests.default_tuning import DECISION_TUNING, READING_LIMITS, SAFETY_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogLevel, LogMessage
-from crazyflie_behavior.flight_state import FlightState, add_snapshot, count_after_send, count_before_send
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    add_snapshot,
+    count_before_send,
+    end_flight_with_motor_stop,
+    start_phase,
+)
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.approved_commands import make_approved_command
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, Refusal
+from crazyflie_behavior.safety.approved_commands import ApprovedMovement, make_approved_command
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, Refusal, StopMotors
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
@@ -70,13 +76,17 @@ class BehaviorRunner[StateT]:
         )
         tick = TickContext(snapshot, flight_state, DECISION_TUNING)
         decision = self._decide(tick, ())
-        if self.refuse_with is not None and (requests := get_requests(decision)):
-            decision = self._decide(tick, tuple(Refusal(request, (self.refuse_with,)) for request in requests))
-            assert get_requests(decision) == [], "asked again after a refusal"
-        for request in get_requests(decision):
+        if self.refuse_with is not None and decision.requests:
+            refusals = tuple(Refusal(request, (self.refuse_with,)) for request in decision.requests)
+            decision = self._decide(tick, refusals)
+            assert decision.requests == (), "asked again after a refusal"
+        for request in decision.requests:
             approved = make_approved_command(request, tick)
-            flight_state = count_before_send(flight_state, approved.command, snapshot.time, tuning)
-            flight_state = count_after_send(flight_state, approved.command, approved.phase, snapshot.time)
+            if isinstance(approved, ApprovedMovement):
+                flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
+                flight_state = start_phase(flight_state, approved.phase)
+            elif isinstance(approved.command, StopMotors):
+                flight_state = end_flight_with_motor_stop(flight_state, snapshot.time)
         self._flight_state = flight_state
         self._state = decision.next_state
         self.log_messages += decision.log_messages
@@ -85,10 +95,5 @@ class BehaviorRunner[StateT]:
     def _decide(self, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[StateT]:
         decision = self._behavior.decide(self._state, tick, refusals)
         assert self._behavior.decide(self._state, tick, refusals) == decision, "the behavior isn't pure"
-        self.requests += get_requests(decision)
+        self.requests += decision.requests
         return decision
-
-
-def get_requests[StateT](decision: Decision[StateT]) -> list[CommandRequest]:
-    requests = (decision.movement, decision.buzzer, decision.estimate_reset)
-    return [request for request in requests if request is not None]

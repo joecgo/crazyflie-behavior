@@ -12,18 +12,12 @@ from tests.limit_test_helpers import limit_cases_in_seconds
 from tests.type_alias_helpers import one_case_per_class_in
 
 from crazyflie_behavior.drone_commands import (
-    Arm,
-    Chirp,
-    DroneCommand,
     HighLevelDescent,
     HighLevelMove,
     LevelSetpoint,
+    MovementCommand,
     RelativeHighLevelMove,
-    ResetEstimate,
-    Silence,
     StartTakeOff,
-    StopMotors,
-    Tone,
     VelocitySetpoint,
 )
 from crazyflie_behavior.flight_state import (
@@ -41,7 +35,6 @@ from crazyflie_behavior.flight_state import (
     add_movement,
     add_snapshot,
     compute_final_descent_time_limit,
-    count_after_send,
     count_before_send,
     end_flight_with_motor_stop,
     get_fresh_down_distance,
@@ -55,6 +48,7 @@ from crazyflie_behavior.flight_state import (
     is_possibly_flying,
     is_taking_off,
     start_flight,
+    start_phase,
     take_over_flight,
 )
 from crazyflie_behavior.geometry import Vector3
@@ -70,6 +64,8 @@ WITH_FLOW = READING_LIMITS.flow_velocity_uncertainty / 3
 """Meters per second: a velocity uncertainty with flow arriving."""
 LEVEL_DESCENT = LevelSetpoint(-TUNING.final_descent_speed)
 HIGH_LEVEL_DESCENT = HighLevelDescent(distance=1.0, duration=1.0 / TUNING.final_descent_speed)
+LEVEL = FinalDescent(is_level=True)
+BLIND = FinalDescent(is_level=False)
 
 
 def snapshot_with(
@@ -126,7 +122,7 @@ def after(flight_state: FlightState, *snapshots: Snapshot) -> FlightState:
 
 def descending_from(time: float) -> FlightState:
     """In a level final descent first sent at `time`, with no down range yet."""
-    return replace(add_movement(FLYING, LEVEL_DESCENT, time, TUNING), phase=FinalDescent(is_level=True))
+    return replace(add_movement(FLYING, LEVEL_DESCENT, LEVEL, time, TUNING), phase=LEVEL)
 
 
 # --- The flight -------------------------------------------------------------------------
@@ -189,7 +185,7 @@ def test_a_take_off_and_a_motor_stop_keep_the_batterys_part(
         was_taken_over=True,
         motor_stop_sent_at=2.0,
         phase=Cruise(),
-        latest_movement=SentMovement(LEVEL_DESCENT, 3.0, 3.0, highest_down_distance=1.5),
+        latest_movement=SentMovement(LEVEL_DESCENT, LEVEL, 3.0, 3.0, highest_down_distance=1.5),
         down_range_low_since=4.0,
         down_window_started_at=5.0,
         current_highest_down_distance=1.5,
@@ -201,31 +197,25 @@ def test_a_take_off_and_a_motor_stop_keep_the_batterys_part(
     assert change(previous, NOW) == expected
 
 
-@pytest.mark.parametrize("command_type", one_case_per_class_in(DroneCommand))
-def test_a_take_off_and_a_movement_count_before_the_send_a_motor_stop_and_the_phase_after_it(
-    command_type: type,
-) -> None:
+@pytest.mark.parametrize("command_type", one_case_per_class_in(StartTakeOff | MovementCommand))
+def test_a_take_off_and_a_movement_count_before_the_send_and_the_phase_after_it(command_type: type) -> None:
     """A send that raises may have gone out or not, so the flight state always takes the side that still lands."""
     command = COMMAND_EXAMPLES[command_type]
     new_phase = LandingApproach(ends_at=NOW + 1.0)
+    assert isinstance(
+        command,
+        StartTakeOff | LevelSetpoint | VelocitySetpoint | HighLevelMove | RelativeHighLevelMove | HighLevelDescent,
+    )
 
-    before = count_before_send(FLYING, command, NOW, TUNING)
-    after = count_after_send(before, command, new_phase, NOW)
+    before = count_before_send(FLYING, command, new_phase, NOW, TUNING)
+    after = start_phase(before, new_phase)
 
-    match command:
-        case StartTakeOff():
-            climb = LevelSetpoint(command.vertical_speed)
-            assert before == add_movement(start_flight(FLYING, NOW), climb, NOW, TUNING)
-            assert after == replace(before, phase=new_phase)
-        case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
-            assert before == replace(FLYING, latest_movement=SentMovement(command, NOW, NOW, None))
-            assert after == replace(before, phase=new_phase)
-        case StopMotors():
-            assert before == FLYING
-            assert after == end_flight_with_motor_stop(FLYING, NOW)
-        case Arm() | ResetEstimate() | Chirp() | Tone() | Silence():
-            assert before == FLYING
-            assert after == FLYING
+    if isinstance(command, StartTakeOff):
+        climb = SentMovement(LevelSetpoint(command.vertical_speed), new_phase, NOW, NOW, None)
+        assert before == replace(start_flight(FLYING, NOW), latest_movement=climb)
+    else:
+        assert before == replace(FLYING, latest_movement=SentMovement(command, new_phase, NOW, NOW, None))
+    assert after == replace(before, phase=new_phase)
 
 
 # --- The flight phase -------------------------------------------------------------------
@@ -259,6 +249,19 @@ def test_the_cruise_starts_when_the_climbs_time_is_up_and_at_a_take_over(time: f
 
     assert later.phase == (Cruise() if is_over else climb)
     assert take_over_flight(time).phase == Cruise()
+
+
+def test_a_phase_whose_end_time_is_nan_is_over() -> None:
+    """No time is ever at or past NaN, so the landing would never go on."""
+    hovering = replace(FLYING, phase=LandingHover(ends_at=math.nan))
+    approaching = replace(FLYING, phase=LandingApproach(ends_at=math.nan))
+    climbing = replace(FLYING, phase=HighLevelClimb(ends_at=math.nan))
+    now = snapshot_at(NOW)
+
+    assert get_phase_end_reason(hovering, now, READING_LIMITS, TUNING) is PhaseEndReason.LANDING_HOVER_DONE
+    assert get_phase_end_reason(approaching, now, READING_LIMITS, TUNING) is PhaseEndReason.APPROACH_BACKUP_TIME_UP
+    after_the_climb = add_snapshot(climbing, now, READING_LIMITS, TUNING, SAFETY_TUNING.low_battery_voltage)
+    assert after_the_climb.phase == Cruise()
 
 
 # Timed from 0.0, so each limit comes out exact.
@@ -481,17 +484,23 @@ def test_a_final_descent_starts_the_hold_over_from_the_reading_it_was_decided_on
 ) -> None:
     # A landing right after a take-off has floor readings from before it: they can't show that it came down.
     on_the_floor = after(FLYING, *[low_reading_at(time) for time in (-3.0, -2.0, -1.0, 0.0)])
-    descending = add_movement(on_the_floor, LEVEL_DESCENT, 0.0, TUNING)
+    descending = add_movement(on_the_floor, LEVEL_DESCENT, LEVEL, 0.0, TUNING)
     low = low_reading_at(time_since)
 
     assert has_touched_down(after(descending, low), low, TUNING) == has_landed
 
 
-def test_only_a_final_descent_can_touch_down() -> None:
+def test_only_a_movement_sent_for_the_final_descent_counts_as_one() -> None:
+    """The landing approach could stream the same setpoint down. Touchdown and the time limit stop the motors, so both
+    count from the final descent, not from there."""
     low = low_reading_at(TUNING.touchdown_hold)
-    climbing = add_movement(FLYING, LevelSetpoint(TUNING.initial_climb_speed), 0.0, TUNING)
+    approaching = add_movement(FLYING, LEVEL_DESCENT, LandingApproach(ends_at=NOW), 0.0, TUNING)
+    descending = add_movement(approaching, LEVEL_DESCENT, LEVEL, 5.0, TUNING)
 
-    assert not has_touched_down(after(climbing, low_reading_at(0.0), low), low, TUNING)
+    assert not has_touched_down(after(approaching, low_reading_at(0.0), low), low, TUNING)
+    ends_at = 5.0 + compute_final_descent_time_limit(None, TUNING)
+    assert not is_final_descent_time_limit_up(descending, snapshot_at(ends_at - 0.01), TUNING)
+    assert is_final_descent_time_limit_up(descending, snapshot_at(ends_at + 0.01), TUNING)
 
 
 def test_a_height_estimate_alone_never_confirms() -> None:
@@ -564,7 +573,7 @@ def test_with_no_usable_down_range_for_the_window_the_time_limit_assumes_the_unk
     time: float, is_unknown: bool
 ) -> None:
     height = 0.9
-    descending = add_movement(after(FLYING, down_reading_at(height, 0.0)), HIGH_LEVEL_DESCENT, time, TUNING)
+    descending = add_movement(after(FLYING, down_reading_at(height, 0.0)), HIGH_LEVEL_DESCENT, BLIND, time, TUNING)
 
     ends_at = time + compute_final_descent_time_limit(None if is_unknown else height, TUNING)
     assert not is_final_descent_time_limit_up(descending, snapshot_at(ends_at - 0.01), TUNING)
@@ -573,8 +582,8 @@ def test_with_no_usable_down_range_for_the_window_the_time_limit_assumes_the_unk
 
 def test_a_high_level_move_sent_again_starts_its_time_limit_again() -> None:
     # The drone starts the move over, so the first send's time limit would stop the motors in the air.
-    first = add_movement(FLYING, HIGH_LEVEL_DESCENT, 0.0, TUNING)
-    again = add_movement(first, HIGH_LEVEL_DESCENT, 5.0, TUNING)
+    first = add_movement(FLYING, HIGH_LEVEL_DESCENT, BLIND, 0.0, TUNING)
+    again = add_movement(first, HIGH_LEVEL_DESCENT, BLIND, 5.0, TUNING)
 
     first_ends_at = compute_final_descent_time_limit(None, TUNING)
     assert not is_final_descent_time_limit_up(again, snapshot_at(first_ends_at + 0.01), TUNING)
@@ -585,7 +594,7 @@ def test_a_repeated_level_setpoint_keeps_the_time_limit_of_its_first_send() -> N
     ends_at = compute_final_descent_time_limit(None, TUNING)
 
     for time in (ends_at / 3, ends_at * 2 / 3, ends_at):
-        descending = add_movement(descending, LEVEL_DESCENT, time, TUNING)
+        descending = add_movement(descending, LEVEL_DESCENT, LEVEL, time, TUNING)
 
     assert is_final_descent_time_limit_up(descending, snapshot_at(ends_at + 0.01), TUNING)
     assert descending.latest_movement is not None

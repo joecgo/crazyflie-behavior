@@ -82,8 +82,8 @@ the drone: the Bench field test, propellers on
 the mock adapter. The console shows a summary every second, with how old each
 value is, which also goes to a log file in `logs/`; every snapshot is in the run's
 recording in `recordings/`. (With the mock
-adapter every value is 0 ms old: it streams them all again with each
-snapshot.) In PyCharm, use the **bench** or **bench (Crazyflie)** run
+adapter every value is one tick old, about 50 ms: it streams them all again
+right after each snapshot.) In PyCharm, use the **bench** or **bench (Crazyflie)** run
 configuration.
 
 Stop it with Ctrl+C in a terminal, or PyCharm's Stop button. To see what the
@@ -105,8 +105,8 @@ override range, such as the hover duration above
 `--crazyflie` it flies the mock adapter. Every command goes through the
 safety layer, whose pre-check lands the drone on stale data, a low battery or
 a crash ([ADR-0030](docs/decisions/0030-minimal-safety-layer-for-first-flight.md)).
-The console shows each step and each command sent, and the log file gets
-every snapshot. In a terminal, Ctrl+C lands the drone. In PyCharm, use the **hover** or
+The console shows each step and each command sent; every snapshot is in the
+run's recording in `recordings/`. In a terminal, Ctrl+C lands the drone. In PyCharm, use the **hover** or
 **hover (Crazyflie)** run configuration.
 
 ## Failsafe program

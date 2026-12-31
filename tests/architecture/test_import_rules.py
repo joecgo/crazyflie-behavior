@@ -361,6 +361,7 @@ def test_the_safety_package_and_the_tick_plan_never_log_and_never_import_the_dro
 
 SAFETY_RULES_IMPORTS = {
     "collections.abc",
+    "functools",
     "math",
     "crazyflie_behavior.flight_state",
     "crazyflie_behavior.geometry",
@@ -438,8 +439,10 @@ def files_that_name(name: str) -> set[Path]:
 
 
 def test_only_the_decision_loop_and_the_tick_plan_judge() -> None:
-    """ADR-0128: the decision loop has a behavior's requests judged, and the tick plan the failsafe landing's."""
-    assert files_that_name("judge") == {DECISION_LOOP, TICK_PLAN}
+    """ADR-0128: the decision loop has a behavior's requests judged, all of a tick's together, and the tick plan the
+    failsafe landing's."""
+    assert files_that_name("judge_requests") == {DECISION_LOOP}
+    assert files_that_name("judge") == {SAFETY_RULES, TICK_PLAN}
 
 
 def test_only_the_tick_step_mentions_a_drones_send() -> None:
@@ -464,6 +467,7 @@ def makers_of(class_name: str) -> set[Path]:
 
 def test_only_approved_commands_makes_an_approved_command() -> None:
     """And only the safety rules ask it for one, after judging the request. So nothing unjudged can be sent."""
+    assert makers_of("ApprovedMovement") == {APPROVED_COMMANDS}
     assert makers_of("ApprovedCommand") == {APPROVED_COMMANDS}
     assert files_that_name("make_approved_command") == {SAFETY_RULES}
 

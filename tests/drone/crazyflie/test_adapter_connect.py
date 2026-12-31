@@ -126,7 +126,7 @@ def test_connecting_logs_that_the_drone_arms_itself(
         adapter.connect()
 
     assert [r.getMessage() for r in caplog.records if "arms itself" in r.getMessage()] == [
-        "The drone arms itself (auto-arming is on): a disarm won't last."
+        "The drone arms itself (auto-arming is on)."
     ]
 
 

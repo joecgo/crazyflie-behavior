@@ -32,9 +32,11 @@ Logs are long, and every step re-reads the conversation.
 - Snapshots come from the recording (`read_recording`): text logs from after
   2026-12-15 have no snapshot line, so `flightlog.py` finds only their events
   and debug blocks (ADR-0092).
-- Build on the existing helpers (`drafts/ff3/flightlog.py`'s parser,
-  `drafts/ff4/ff4.py`'s `event()` and friends) rather than writing a new
-  parser.
+- Build on the existing helpers rather than writing a new parser:
+  `drafts/flight_parts.py` (not in the repository) for a flight's parts, from
+  its recording. For a flight whose recording has no flight states,
+  `drafts/ff3/flightlog.py`'s parser and `drafts/ff4/ff4.py`'s `event()` and
+  friends.
 - Check `get_usage` halfway. Past about 100k tokens of Messages, `/handoff`
   with the scripts' paths and the findings done so far.
 
@@ -67,9 +69,12 @@ Logs are long, and every step re-reads the conversation.
      computes, its logs and its time base (such as seconds from the take-off
      send, drone clock), as `drafts/ff5/ff5.py` does.
    - The parts of a flight (the initial climb, the hover, the final descent)
-     are bounded by the lines the code logs at each step. A script that relies
-     on a log line first checks, in the source, that the code writes it in
-     every case the script covers, a mock run and a flight.
+     come from the flight phase its recording holds on each tick:
+     `drafts/flight_parts.py` gives each part's start, length, end reason and
+     ticks. A recording converted from an older format has none, so there the
+     log's lines bound them. A script that relies on a log line first checks,
+     in the source, that the code writes it in every case the script covers, a
+     mock run and a flight.
    - Where the cause of a finding can be checked by replay, replay it: the
      logged snapshots through the real code, as
      `drafts/replays/replay_touchdown.py` does.

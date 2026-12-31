@@ -69,9 +69,12 @@ CAME_DOWN_BY_ITSELF = snapshot(ARMED)
 """The drone status says not flying."""
 
 
-def after_sending(flight_state: FlightState, command: MovementCommand, seconds_ago: float = 0.5) -> FlightState:
+def after_sending(
+    flight_state: FlightState, command: MovementCommand, sent_for: FlightPhase, seconds_ago: float = 0.5
+) -> FlightState:
     sent_at = NOW - seconds_ago
-    return replace(flight_state, latest_movement=SentMovement(command, sent_at, sent_at, highest_down_distance=None))
+    movement = SentMovement(command, sent_for, sent_at, sent_at, highest_down_distance=None)
+    return replace(flight_state, latest_movement=movement)
 
 
 class TakeOffCase(NamedTuple):
@@ -119,6 +122,7 @@ class LandingCase(NamedTuple):
 
 MOVE = HighLevelMove(Vector3(1.0, 1.0, 0.5), duration=2.0)
 LEVEL_DESCENT = LevelSetpoint(-0.3)
+LEVEL = FinalDescent(is_level=True)
 HOVER_IS_DONE = replace(IN_THE_LANDING_HOVER, phase=LandingHover(ends_at=NOW))
 BACKUP_TIME_IS_UP = replace(IN_THE_LANDING_APPROACH, phase=LandingApproach(ends_at=NOW))
 
@@ -145,16 +149,16 @@ LANDING_CASES: dict[type, list[LandingCase]] = {
         LandingCase(IN_FLIGHT, LOW, DescendLevel()),
         LandingCase(IN_FLIGHT, NO_DISTANCE, ApproachFloor()),
         LandingCase(IN_FLIGHT, CAME_DOWN_BY_ITSELF, StopMotors()),
-        LandingCase(after_sending(IN_FLIGHT, MOVE), HIGH, HoverBeforeLanding()),
-        LandingCase(after_sending(IN_FLIGHT, MOVE), LOW, DescendLevel()),
-        LandingCase(after_sending(IN_FLIGHT, MOVE, seconds_ago=MOVE.duration), HIGH, ApproachFloor()),
+        LandingCase(after_sending(IN_FLIGHT, MOVE, Cruise()), HIGH, HoverBeforeLanding()),
+        LandingCase(after_sending(IN_FLIGHT, MOVE, Cruise()), LOW, DescendLevel()),
+        LandingCase(after_sending(IN_FLIGHT, MOVE, Cruise(), seconds_ago=MOVE.duration), HIGH, ApproachFloor()),
     ],
     LandingHover: [
         LandingCase(IN_THE_LANDING_HOVER, HIGH, None),
         LandingCase(HOVER_IS_DONE, HIGH, ApproachFloor()),
         LandingCase(HOVER_IS_DONE, LOW, DescendLevel()),
         # A descent's send raised after it went out: its setpoint stream must be fed, or the motors cut out.
-        LandingCase(after_sending(IN_THE_LANDING_HOVER, LEVEL_DESCENT), HIGH, DescendLevel()),
+        LandingCase(after_sending(IN_THE_LANDING_HOVER, LEVEL_DESCENT, LEVEL), HIGH, DescendLevel()),
     ],
     LandingApproach: [
         LandingCase(IN_THE_LANDING_APPROACH, HIGH, None),
@@ -162,17 +166,17 @@ LANDING_CASES: dict[type, list[LandingCase]] = {
         LandingCase(IN_THE_LANDING_APPROACH, LOW, DescendLevel()),
         LandingCase(BACKUP_TIME_IS_UP, HIGH, DescendLevel()),
         LandingCase(BACKUP_TIME_IS_UP, NO_DISTANCE, DescendBlind()),
-        LandingCase(after_sending(IN_THE_LANDING_APPROACH, LEVEL_DESCENT), HIGH, DescendLevel()),
+        LandingCase(after_sending(IN_THE_LANDING_APPROACH, LEVEL_DESCENT, LEVEL), HIGH, DescendLevel()),
     ],
     FinalDescent: [
         LandingCase(IN_THE_FINAL_DESCENT, LOW, DescendLevel()),
         LandingCase(IN_THE_FINAL_DESCENT, NO_DISTANCE, DescendLevel()),
         LandingCase(IN_A_BLIND_DESCENT, NO_DISTANCE, None),
-        LandingCase(after_sending(IN_A_BLIND_DESCENT, LEVEL_DESCENT), NO_DISTANCE, DescendLevel()),
+        LandingCase(after_sending(IN_A_BLIND_DESCENT, LEVEL_DESCENT, LEVEL), NO_DISTANCE, DescendLevel()),
         # Out of time, and by touchdown.
-        LandingCase(after_sending(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, seconds_ago=60.0), LOW, StopMotors()),
+        LandingCase(after_sending(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, LEVEL, seconds_ago=60.0), LOW, StopMotors()),
         LandingCase(
-            replace(after_sending(IN_THE_FINAL_DESCENT, LEVEL_DESCENT), down_range_low_since=NOW - 0.5),
+            replace(after_sending(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, LEVEL), down_range_low_since=NOW - 0.5),
             LOW,
             StopMotors(),
         ),

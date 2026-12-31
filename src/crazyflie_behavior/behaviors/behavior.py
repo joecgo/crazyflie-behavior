@@ -2,8 +2,8 @@
 
 A behavior is a pure function: from its behavior state and the tick context, it
 decides which command requests to make (ADR-0128). The decision loop has the
-safety rules judge them. A behavior never commands the drone itself: only the
-safety layer does (ADR-0008).
+safety rules judge them. A behavior never commands the drone itself: the tick
+step sends what was approved (ADR-0008).
 """
 
 from abc import ABC, abstractmethod
@@ -13,6 +13,7 @@ from typing import Self
 
 from crazyflie_behavior.safety.requests import (
     BuzzerRequest,
+    CommandRequest,
     MovementRequest,
     Refusal,
     ResetEstimate,
@@ -75,6 +76,12 @@ class Decision[StateT]:
     log_messages: tuple[LogMessage, ...] = ()
     """What the behavior tells the operator, such as the step it just started or why it failed. Logged in this order,
     and only if every request in this decision is approved."""
+
+    @property
+    def requests(self) -> tuple[CommandRequest, ...]:
+        """Everything it asks for, in the order it would be sent."""
+        requests = (self.movement, self.buzzer, self.estimate_reset)
+        return tuple(request for request in requests if request is not None)
 
 
 class Behavior[StateT](ABC):

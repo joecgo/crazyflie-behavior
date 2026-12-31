@@ -10,38 +10,15 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from crazyflie_behavior.drone_commands import (
-    Arm,
-    Chirp,
-    DroneCommand,
-    HighLevelDescent,
     HighLevelMove,
     LevelSetpoint,
     MovementCommand,
-    RelativeHighLevelMove,
-    ResetEstimate,
-    Silence,
     StartTakeOff,
-    StopMotors,
-    Tone,
     VelocitySetpoint,
 )
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stale, Stamped, get_unusable_reason, is_value_usable
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
-
-
-@dataclass(frozen=True, slots=True)
-class SentMovement:
-    """The latest movement command, with when it was sent."""
-
-    command: MovementCommand
-    first_sent_at: float
-    """The time of the snapshot it was first sent on. Repeating a setpoint keeps it."""
-    last_sent_at: float
-    highest_down_distance: float | None
-    """Meters: how high the drone could be when the command was first sent, for the final descent's time limit. None if
-    the down range couldn't tell."""
-
 
 # --- The flight phase -----------------------------------------------------
 
@@ -117,6 +94,21 @@ class PhaseEndReason(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class SentMovement:
+    """The latest movement command, with the phase it was sent for and when it was sent."""
+
+    command: MovementCommand
+    phase: FlightPhase
+    """The one its send starts. The flight state's own `phase` changes only once that send has returned."""
+    first_sent_at: float
+    """The time of the snapshot it was first sent on. Repeating a setpoint keeps it."""
+    last_sent_at: float
+    highest_down_distance: float | None
+    """Meters: how high the drone could be when the command was first sent, for the final descent's time limit. None if
+    the down range couldn't tell."""
+
+
+@dataclass(frozen=True, slots=True)
 class FlightState:
     """What our code remembers about the current flight. Every time in it is a snapshot's time or a value's arrival
     time."""
@@ -164,44 +156,29 @@ def take_over_flight(time: float) -> FlightState:
 
 
 def end_flight_with_motor_stop(previous: FlightState, time: float) -> FlightState:
-    """The flight state once a motor stop was sent. Only the battery's part carries over."""
+    """The flight state once a motor stop's send has returned. Not before: a flight that a failed motor stop ended would
+    never be landed. Only the battery's part carries over."""
     return FlightState(motor_stop_sent_at=time, battery_low_since=previous.battery_low_since)
 
 
 def count_before_send(
-    previous: FlightState, command: DroneCommand, time: float, tuning: TakeOffAndLandingTuning
+    previous: FlightState,
+    command: StartTakeOff | MovementCommand,
+    phase: FlightPhase,
+    time: float,
+    tuning: TakeOffAndLandingTuning,
 ) -> FlightState:
-    """The flight state right before a command is sent. A take-off and a movement count from here, since each may go out
-    even if its send raises: a take-off that's forgotten would drop the drone when the link closes."""
-    match command:
-        case StartTakeOff():
-            return add_movement(start_flight(previous, time), LevelSetpoint(command.vertical_speed), time, tuning)
-        case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
-            return add_movement(previous, command, time, tuning)
-        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
-            return previous
+    """The flight state right before a take-off or a movement command is sent, for `phase`. It counts from here, since
+    it may go out even if its send raises: a take-off that's forgotten would drop the drone when the link closes."""
+    if isinstance(command, StartTakeOff):
+        return add_movement(start_flight(previous, time), LevelSetpoint(command.vertical_speed), phase, time, tuning)
+    return add_movement(previous, command, phase, time, tuning)
 
 
-def count_after_send(previous: FlightState, command: DroneCommand, phase: FlightPhase, time: float) -> FlightState:
-    """The flight state once a command's send has returned: a motor stop ends the flight, and a movement starts `phase`.
-    Don't merge it with `count_before_send`: a phase that a failed send started would only be waited for, and a flight
-    that a failed motor stop ended would never be landed.
-
-    A chirp or another command that moves nothing changes nothing, whatever `phase` it was approved in."""
-    match command:
-        case StopMotors():
-            return end_flight_with_motor_stop(previous, time)
-        case (
-            StartTakeOff()
-            | LevelSetpoint()
-            | VelocitySetpoint()
-            | HighLevelMove()
-            | RelativeHighLevelMove()
-            | HighLevelDescent()
-        ):
-            return replace(previous, phase=phase)
-        case Arm() | ResetEstimate() | Chirp() | Tone() | Silence():
-            return previous
+def start_phase(previous: FlightState, phase: FlightPhase) -> FlightState:
+    """The flight state once the send that starts `phase` has returned. Don't merge it with `count_before_send`: a phase
+    that a failed send started would only be waited for."""
+    return replace(previous, phase=phase)
 
 
 def add_snapshot(
@@ -216,25 +193,26 @@ def add_snapshot(
     flight_state = add_down_range(previous, snapshot, reading_limits, tuning)
     flight_state = add_battery_voltage(flight_state, snapshot, low_battery_voltage)
     phase = flight_state.phase
-    if isinstance(phase, HighLevelClimb) and snapshot.time >= phase.ends_at:
+    # Not `>=`: an end time that's NaN would then never come.
+    if isinstance(phase, HighLevelClimb) and not snapshot.time < phase.ends_at:
         return replace(flight_state, phase=Cruise())
     return flight_state
 
 
 def add_movement(
-    previous: FlightState, command: MovementCommand, time: float, tuning: TakeOffAndLandingTuning
+    previous: FlightState, command: MovementCommand, phase: FlightPhase, time: float, tuning: TakeOffAndLandingTuning
 ) -> FlightState:
-    """The flight state once a movement command is sent.
+    """The flight state once a movement command is sent for `phase`.
 
     A repeated setpoint is still the same movement. A high-level move sent again is a new one: the drone starts it over,
     so a final descent's time limit has to start over too.
     """
     latest = previous.latest_movement
-    if latest is not None and is_repeated_setpoint(previous, command):
+    if latest is not None and is_repeated_setpoint(previous, command, phase):
         return replace(previous, latest_movement=replace(latest, last_sent_at=time))
-    movement = SentMovement(command, time, time, get_highest_down_distance(previous, time, tuning))
+    movement = SentMovement(command, phase, time, time, get_highest_down_distance(previous, time, tuning))
     low_since = previous.down_range_low_since
-    if _is_final_descent(command) and low_since is not None:
+    if isinstance(phase, FinalDescent) and low_since is not None:
         low_since = previous.last_down_distance_at
     return replace(previous, latest_movement=movement, down_range_low_since=low_since)
 
@@ -342,7 +320,7 @@ def get_phase_end_reason(
     """Why the flight phase under way is over, or None while it goes on (glossary: Phase end reason).
 
     `flight_state` already has `snapshot` added. The first case that matches wins, so moving one can change what the
-    drone does: the order is part of the decision.
+    drone does: the order is part of the decision. A phase whose end time is NaN is over, so a landing still goes on.
     """
     phase = flight_state.phase
     match phase:
@@ -356,11 +334,11 @@ def get_phase_end_reason(
             return PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY
         case InitialClimb():
             return PhaseEndReason.CLIMB_WITHOUT_FLOW
-        case LandingHover() if snapshot.time >= phase.ends_at:
+        case LandingHover() if not snapshot.time < phase.ends_at:
             return PhaseEndReason.LANDING_HOVER_DONE
         case LandingApproach() if is_at_final_descent_height(snapshot, reading_limits, tuning):
             return PhaseEndReason.APPROACH_DONE
-        case LandingApproach() if snapshot.time >= phase.ends_at:
+        case LandingApproach() if not snapshot.time < phase.ends_at:
             return PhaseEndReason.APPROACH_BACKUP_TIME_UP
         case FinalDescent() if has_touched_down(flight_state, snapshot, tuning):
             return PhaseEndReason.TOUCHDOWN_CONFIRMED
@@ -391,10 +369,18 @@ def is_streaming(flight_state: FlightState) -> bool:
     return movement is not None and isinstance(movement.command, LevelSetpoint | VelocitySetpoint)
 
 
-def is_repeated_setpoint(flight_state: FlightState, command: DroneCommand) -> bool:
-    """Whether `command` is the setpoint the drone already follows, sent again to keep the stream going."""
+def is_repeated_setpoint(
+    flight_state: FlightState, command: StartTakeOff | MovementCommand, phase: FlightPhase
+) -> bool:
+    """Whether `command` is the setpoint the drone already follows in `phase`, sent again to keep the stream going. The
+    same setpoint for a new phase is a new movement, so a final descent's time limit starts with the descent."""
     latest = flight_state.latest_movement
-    return isinstance(command, LevelSetpoint | VelocitySetpoint) and latest is not None and latest.command == command
+    return (
+        isinstance(command, LevelSetpoint | VelocitySetpoint)
+        and latest is not None
+        and latest.command == command
+        and latest.phase == phase
+    )
 
 
 def is_move_under_way(flight_state: FlightState, time: float) -> bool:
@@ -511,16 +497,6 @@ def _is_velocity_uncertainty_stale(snapshot: Snapshot, reading_limits: ReadingLi
 
 
 def _get_final_descent(flight_state: FlightState) -> SentMovement | None:
-    """The latest movement if it's a final descent, or None."""
+    """The latest movement if it was sent for a final descent, or None."""
     movement = flight_state.latest_movement
-    return movement if movement is not None and _is_final_descent(movement.command) else None
-
-
-def _is_final_descent(command: MovementCommand) -> bool:
-    match command:
-        case LevelSetpoint():
-            return command.vertical_speed < 0.0
-        case HighLevelDescent():
-            return True
-        case VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove():
-            return False
+    return movement if movement is not None and isinstance(movement.phase, FinalDescent) else None

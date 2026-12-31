@@ -263,11 +263,10 @@ each.
   thread, so only copy data here").
 - **Everyday words keep their everyday sense.** A word in its ordinary
   English meaning (run, arm, link, part, hold, drone time) needs no glossary
-  row, and neither does a word only one docstring uses and explains
-  (`_is_drone_state_unknown`). Where a glossary term says the same thing, use
-  it: the tick period, not a tick's length. A word the code defines for itself
-  keeps its meaning: a step in `time_limit.py` is a piece of work that can be
-  abandoned, not just a call.
+  row, and neither does a word only one docstring uses and explains. Where a
+  glossary term says the same thing, use it: the tick period, not a tick's
+  length. A word the code defines for itself keeps its meaning: a step in
+  `time_limit.py` is a piece of work that can be abandoned, not just a call.
 - **A comment describes the code it's on.** A fact another module or the
   glossary owns gets a pointer there, not a copy that can go stale.
 - **Name both places in a contrast.** A comment that contrasts with another

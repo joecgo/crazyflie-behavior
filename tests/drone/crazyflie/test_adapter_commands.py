@@ -135,6 +135,43 @@ def test_a_motor_stop_ends_the_setpoint_stream_and_releases_the_setpoint_priorit
     assert sent(fake_cflib) == ["commander.send_stop_setpoint()", *stop, *stop, *SENDS[HighLevelMove]]
 
 
+VELOCITY_SETPOINT = VelocitySetpoint(Vector3(0.2, 0.0, 0.0), 0.0)
+
+
+@pytest.mark.parametrize(
+    ("stream", "command", "raising_call", "sent_again"),
+    [
+        ([], LevelSetpoint(0.4), "send_packet", [level(0.4)]),
+        ([], VELOCITY_SETPOINT, "commander.send_velocity_world_setpoint", []),
+        ([VELOCITY_SETPOINT], StopMotors(), "commander.send_notify_setpoint_stop", []),
+        ([VELOCITY_SETPOINT], COMMAND_EXAMPLES[HighLevelMove], "commander.send_notify_setpoint_stop", []),
+    ],
+    ids=["a level setpoint", "a velocity setpoint", "a motor stop's release", "a high-level move's release"],
+)
+def test_after_a_send_that_raised_the_next_high_level_move_still_releases_the_setpoint_stream(
+    stream: list[DroneCommand],
+    command: DroneCommand,
+    raising_call: str,
+    sent_again: list[str],
+    adapter: CrazyflieAdapter,
+    fake_cflib: FakeCflib,
+) -> None:
+    """The drone may have received the setpoint, or not the release. It ignores a high-level move until the stream is
+    released, so it would never start to land."""
+    for setpoint in stream:
+        adapter.send(setpoint)
+    crazyflie = fake_cflib.link.cf
+    crazyflie.configure_mock(**{f"{raising_call}.side_effect": RuntimeError("the send broke")})
+    with pytest.raises(RuntimeError, match="the send broke"):
+        adapter.send(command)
+    crazyflie.configure_mock(**{f"{raising_call}.side_effect": None})
+    fake_cflib.mark_calls()
+
+    adapter.send(COMMAND_EXAMPLES[HighLevelMove])
+
+    assert sent(fake_cflib) == [*sent_again, *SENDS[HighLevelMove], RELEASE]
+
+
 def test_an_emergency_stop_cuts_the_motors_and_ends_the_setpoint_stream(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:

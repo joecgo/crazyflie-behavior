@@ -13,8 +13,8 @@ from crazyflie_behavior.drone_commands import HighLevelMove
 from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_logger import TickLogger
-from crazyflie_behavior.loop.tick_plan import TickPlan, TickStepState
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, Attempt, JudgedRequest
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState
+from crazyflie_behavior.safety.approved_commands import ApprovedMovement, ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
     Arm,
@@ -162,9 +162,7 @@ def test_the_flight_ends_line_comes_once_after_the_behaviors_messages(
     """Only a flight end the decision caused has messages before it: they say why the behavior gave up."""
     caplog.set_level(logging.INFO)
     level, line, is_caused_by_the_decision = FLIGHT_END_LINES[reason]
-    ended = replace(
-        NOTHING_HAPPENED.next_state, flight_end_reason=reason, flight_ended_at=NOW, pre_check_failures=(LOW_BATTERY,)
-    )
+    ended = replace(NOTHING_HAPPENED.next_state, flight_end=FlightEnd(reason, NOW, (LOW_BATTERY,)))
     tick_logger = TickLogger()
 
     tick_logger.write(replace(NOTHING_HAPPENED, next_state=ended, log_messages=(LogMessage.info("Gave up"),)))
@@ -181,8 +179,7 @@ def test_the_interrupted_line_names_the_behaviors_state(caplog: pytest.LogCaptur
     interrupted = replace(
         NOTHING_HAPPENED.next_state,
         behavior_status=BehaviorStatus.INTERRUPTED,
-        flight_end_reason=FlightEndReason.STOP_REQUEST,
-        flight_ended_at=NOW,
+        flight_end=FlightEnd(FlightEndReason.STOP_REQUEST, NOW),
     )
 
     TickLogger().write(replace(NOTHING_HAPPENED, next_state=interrupted))
@@ -193,9 +190,9 @@ def test_the_interrupted_line_names_the_behaviors_state(caplog: pytest.LogCaptur
 # --- A move's duration --------------------------------------------------------------------
 
 
-def move_lasting(duration: float | None) -> JudgedRequest:
+def move_lasting(duration: float | None) -> ApprovedRequest:
     target = Vector3(1.0, 0.5, 0.75)
-    return JudgedRequest(MoveTo(target, duration), ApprovedCommand(HighLevelMove(target, 2.5), Cruise()))
+    return ApprovedRequest(MoveTo(target, duration), ApprovedMovement(HighLevelMove(target, 2.5), Cruise()))
 
 
 NAN_MOVE = move_lasting(math.nan)
@@ -205,18 +202,19 @@ NAN_MOVE = move_lasting(math.nan)
     ("sent_per_tick", "warning_count"),
     [
         ([NAN_MOVE, move_lasting(math.inf), move_lasting(None), move_lasting(3.0), NAN_MOVE], 2),
-        ([JudgedRequest(ApproachFloor(), NAN_MOVE.verdict)], 0),
+        ([ApprovedRequest(ApproachFloor(), NAN_MOVE.verdict)], 0),
     ],
     ids=["a streak of two, two that are fine, a new streak", "the failsafe landing took the move's place"],
 )
 def test_a_moves_duration_that_isnt_finite_is_warned_about_once_per_streak(
-    sent_per_tick: list[JudgedRequest], warning_count: int, caplog: pytest.LogCaptureFixture
+    sent_per_tick: list[ApprovedRequest], warning_count: int, caplog: pytest.LogCaptureFixture
 ) -> None:
     """It's a behavior's bug, and the move still goes ahead, so nothing in the flight shows it."""
     tick_logger = TickLogger()
+    asked = Attempt((JudgedRequest(NAN_MOVE.request, NAN_MOVE.verdict),))
 
     for sent in sent_per_tick:
-        tick_logger.write(replace(NOTHING_HAPPENED, attempts=(Attempt((NAN_MOVE,)),), requests_to_send=(sent,)))
+        tick_logger.write(replace(NOTHING_HAPPENED, attempts=(asked,), requests_to_send=(sent,)))
 
     warnings = [message.split(":")[0] for message in caplog.messages]
     assert warnings == ["A move's duration isn't finite (nan)"] * warning_count

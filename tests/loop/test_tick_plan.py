@@ -38,7 +38,7 @@ from crazyflie_behavior.flight_state import (
     SentMovement,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.loop.tick_plan import TickPlan, TickStepState, end_flight, plan_tick
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState, plan_tick, request_flight_end
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
     ApproachFloor,
@@ -125,8 +125,10 @@ def test_an_error_keeps_the_flight_end_and_the_attempts_before_it_and_sends_noth
     assert [refusal.request for refusal in attempt.refusals] == [OUTSIDE]
     assert refused_then_broke.requests_to_send == ()
     assert str(broke_the_landing.error) == "Speed must be positive: 0.0"
-    assert broke_the_landing.next_state.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
-    assert get_rules(broke_the_landing.next_state.pre_check_failures) == [SafetyRule.LOW_BATTERY]
+    flight_end = broke_the_landing.next_state.flight_end
+    assert flight_end is not None
+    assert flight_end.reason is FlightEndReason.PRE_CHECK_FAILED
+    assert get_rules(flight_end.pre_check_failures) == [SafetyRule.LOW_BATTERY]
     assert broke_the_landing.requests_to_send == ()
     assert str(broke_it_after_the_behavior.error) == "Speed must be positive: 0.0"
     assert broke_it_after_the_behavior.requests_to_send == ()  # not the chirp either
@@ -155,8 +157,7 @@ def test_a_drone_still_flying_at_the_flight_ends_time_limit_is_an_error(
     over = TickStepState(
         IN_FLIGHT,
         0,
-        flight_end_reason=FlightEndReason.STOP_REQUEST,
-        flight_ended_at=NOW - seconds_since_the_flight_end,
+        flight_end=FlightEnd(FlightEndReason.STOP_REQUEST, NOW - seconds_since_the_flight_end),
     )
     on_the_floor = replace(over, flight_state=NO_FLIGHT)
 
@@ -169,7 +170,9 @@ def test_a_drone_still_flying_at_the_flight_ends_time_limit_is_an_error(
 
 # --- The flight end (ADR-0083) --------------------------------------------------------------
 
-BLIND_DESCENT_STARTED = SentMovement(HighLevelDescent(2.6, 8.7), NOW - 60.0, NOW - 60.0, highest_down_distance=None)
+BLIND_DESCENT_STARTED = SentMovement(
+    HighLevelDescent(2.6, 8.7), FinalDescent(is_level=False), NOW - 60.0, NOW - 60.0, highest_down_distance=None
+)
 NEEDS_A_COMMAND: dict[type, list[tuple[FlightState, Snapshot, bool]]] = {
     type(None): [(NO_FLIGHT, snapshot(ARMED), False), (JUST_TOOK_OFF, LOW, False)],
     InitialClimb: [(IN_THE_INITIAL_CLIMB, LOW, True), (IN_THE_INITIAL_CLIMB, HIGH, True)],
@@ -198,9 +201,12 @@ def test_a_phase_that_needed_a_command_and_got_none_ends_the_flight_and_lands_on
         landing = only_chirps.failsafe_landing
         assert only_chirps.error is None
         assert (landing is not None) == is_command_needed
-        assert only_chirps.next_state.flight_end_reason is (FlightEndReason.NO_COMMAND if is_command_needed else None)
+        expected_end = FlightEnd(FlightEndReason.NO_COMMAND, NOW) if is_command_needed else None
+        assert only_chirps.next_state.flight_end == expected_end
         chirp = only_chirps.attempts[0].judged_requests[0]
-        assert only_chirps.requests_to_send == ((chirp,) if landing is None else (landing, chirp))
+        sent = [(approved.request, approved.verdict) for approved in only_chirps.requests_to_send]
+        expected = [chirp] if landing is None else [landing, chirp]
+        assert sent == [(judged.request, judged.verdict) for judged in expected]
 
 
 def test_arming_isnt_the_command_a_phase_needs() -> None:
@@ -211,7 +217,7 @@ def test_arming_isnt_the_command_a_phase_needs() -> None:
     only_arms = plan(never_lifted, snapshot(ARMED), AsksFor(Arm()))
 
     assert [refusal.request for refusal in only_arms.attempts[0].refusals] == []
-    assert only_arms.next_state.flight_end_reason is FlightEndReason.NO_COMMAND
+    assert only_arms.next_state.flight_end == FlightEnd(FlightEndReason.NO_COMMAND, NOW)
 
 
 def test_a_flight_ends_landing_takes_the_place_of_the_movement() -> None:
@@ -221,22 +227,34 @@ def test_a_flight_ends_landing_takes_the_place_of_the_movement() -> None:
     assert [judged.request for judged in done_in_the_air.requests_to_send] == [ApproachFloor(), Chirp()]
 
 
+def test_a_flight_end_asked_for_between_ticks_starts_on_the_next_one_and_the_first_stays() -> None:
+    """A stop request, then an error before the next tick. It comes before that tick's safety pre-check, so a low
+    battery can't count as the failsafe, and the landing's time limit counts from that tick."""
+    asked = request_flight_end(TickStepState(IN_FLIGHT, 0), FlightEndReason.STOP_REQUEST)
+    asked = request_flight_end(asked, FlightEndReason.ERROR)
+
+    landing = plan_tick(asked, LOW_BATTERY, AsksFor(Hover()), DECISION_TUNING, TICK_TUNING)
+
+    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, LOW_BATTERY.time)
+    assert [approved.request for approved in landing.requests_to_send] == [ApproachFloor()]
+
+
 @pytest.mark.parametrize("first_reason", FlightEndReason, ids=lambda reason: reason.name)
 def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: FlightEndReason) -> None:
     """Whatever comes after it, and the behavior never runs again. So a low battery after a stop request can't count as
     the failsafe, which the failsafe program's pass needs (ADR-0041)."""
-    state = end_flight(TickStepState(IN_FLIGHT, 0, has_behavior_ticked=True), first_reason)
+    first = FlightEnd(first_reason, NOW - 1.0)
+    state = TickStepState(IN_FLIGHT, 0, has_behavior_ticked=True, flight_end=first)
     not_over_yet = plan(IN_FLIGHT, LOW_BATTERY, AsksFor(Hover()))
-    assert not_over_yet.next_state.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED  # so it could fail below too
+    assert not_over_yet.next_state.flight_end is not None  # the pre-check fails, so it could below too
 
     for tick_snapshot in (LOW_BATTERY, HIGH, HIGH):
         for other_reason in FlightEndReason:
-            state = end_flight(state, other_reason)
+            state = request_flight_end(state, other_reason)
         tick_plan = plan_tick(state, tick_snapshot, AsksFor(Hover()), DECISION_TUNING, TICK_TUNING)
         state = tick_plan.next_state
 
-        assert state.flight_end_reason is first_reason
-        assert state.pre_check_failures == ()
+        assert state.flight_end == first
         assert state.behavior_status is BehaviorStatus.INTERRUPTED
         assert tick_plan.attempts == ()
         assert [judged.request for judged in tick_plan.requests_to_send] == [ApproachFloor()]
