@@ -25,10 +25,14 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.behaviors.take_off_and_landing import take_off
-from crazyflie_behavior.drone_commands import Arm
+from crazyflie_behavior.behaviors.take_off import start_take_off, take_off
 from crazyflie_behavior.flight_state import PhaseEndReason
-from crazyflie_behavior.safety.requests import Refusal, TakeOff, format_refusals
+from crazyflie_behavior.safety.requests import (
+    ArmRequest,
+    Refusal,
+    TakeOffRequest,
+    format_refusals,
+)
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
 
@@ -143,7 +147,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                 return Decision(
                     BehaviorStatus.RUNNING,
                     _Arming(deadline=now + tuning.arm_time_limit),
-                    movement=Arm(),
+                    movement=ArmRequest(),
                     log_messages=(LogMessage.info("Failsafe test: arming"),),
                 )
             case _Arming():
@@ -152,7 +156,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                     return Decision(
                         BehaviorStatus.RUNNING,
                         _TakingOff(deadline=now + tuning.take_off_time_limit),
-                        movement=TakeOff(tuning.take_off_height),
+                        movement=start_take_off(tick, tuning.take_off_height),
                         log_messages=(message,),
                     )
                 if now > state.deadline:
@@ -161,7 +165,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                 step = take_off(tick, tuning.take_off_height)
                 if isinstance(step, PhaseEndReason):
                     return _fail(state, step.value)
-                if isinstance(step, TakeOff):  # a second one, which a test never wants
+                if isinstance(step, TakeOffRequest):  # a second one, which a test never wants
                     return _fail(state, "the drone came down by itself during the take-off")
                 if step is None and is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
                     return Decision(

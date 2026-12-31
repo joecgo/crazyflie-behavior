@@ -10,9 +10,14 @@ from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
-from crazyflie_behavior.drone_commands import StopMotors
 from crazyflie_behavior.flight_state import take_over_flight
-from crazyflie_behavior.safety.requests import ApproachFloor, BrokenRule, DescendLevel, SafetyRule
+from crazyflie_behavior.safety.requests import (
+    ApproachFloorRequest,
+    BrokenRule,
+    DescendLevelRequest,
+    SafetyRule,
+    StopMotorsRequest,
+)
 
 
 def make_runner(refuse_with: BrokenRule | None = None) -> BehaviorRunner[Any]:
@@ -27,7 +32,7 @@ def test_it_starts_the_landing_on_its_first_tick_then_waits_while_the_drone_come
     statuses = [runner.tick(snapshot(time, FLYING, height=0.5)) for time in (100.0, 100.05, 100.10)]
 
     assert statuses == [BehaviorStatus.RUNNING] * 3
-    assert runner.requests == [ApproachFloor()]
+    assert [type(request) for request in runner.requests] == [ApproachFloorRequest]
 
 
 def test_it_succeeds_once_the_motors_are_stopped_and_the_drone_no_longer_reports_flying() -> None:
@@ -38,7 +43,7 @@ def test_it_succeeds_once_the_motors_are_stopped_and_the_drone_no_longer_reports
     still_reported_flying = runner.tick(snapshot(0.5, FLYING))
     status = runner.tick(snapshot(0.75, ARMED))
 
-    assert runner.requests == [DescendLevel(), StopMotors()]
+    assert [type(request) for request in runner.requests] == [DescendLevelRequest, StopMotorsRequest]
     assert before_the_motor_stop is still_reported_flying is BehaviorStatus.RUNNING
     assert status is BehaviorStatus.SUCCEEDED
     assert runner.log_messages[-1].text.endswith("Done.")
@@ -50,8 +55,8 @@ def test_a_refused_landing_ends_it_with_an_error_naming_the_message() -> None:
     status = runner.tick(snapshot(0.0, FLYING))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.errors == ["Rescue landing failed: DescendLevel() was refused: the flight is over"]
-    assert runner.requests == [DescendLevel()]  # it doesn't ask again
+    [descent] = runner.requests  # it doesn't ask again
+    assert runner.errors == [f"Rescue landing failed: {descent} was refused: the flight is over"]
 
 
 @pytest.mark.parametrize(

@@ -9,9 +9,12 @@ import math
 from collections.abc import Callable
 from functools import partial
 
+from crazyflie_behavior.drone_commands import HighLevelDescent, HighLevelMove, LevelSetpoint, RelativeHighLevelMove
 from crazyflie_behavior.flight_state import (
     FinalDescent,
     PhaseEndReason,
+    compute_final_descent_time_limit,
+    get_highest_down_distance,
     is_in_initial_climb,
     is_landing,
     is_taking_off,
@@ -21,27 +24,27 @@ from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.safety.approved_commands import Attempt, JudgedRequest, Verdict, make_approved_command
 from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.safety.requests import (
-    ApproachFloor,
-    Arm,
+    ApproachFloorRequest,
+    ArmRequest,
     BrokenRule,
-    Chirp,
-    ClimbLevel,
-    ClimbTo,
+    ChirpRequest,
+    ClimbLevelRequest,
+    ClimbToRequest,
     CommandRequest,
-    DescendBlind,
-    DescendLevel,
+    DescendBlindRequest,
+    DescendLevelRequest,
     FlightEndReason,
-    Hover,
-    HoverBeforeLanding,
-    MoveTo,
+    HoverBeforeLandingRequest,
+    HoverRequest,
+    MoveToRequest,
     Refused,
-    ResetEstimate,
+    ResetEstimateRequest,
     SafetyRule,
-    SetVelocity,
-    Silence,
-    StopMotors,
-    TakeOff,
-    Tone,
+    SetVelocityRequest,
+    SilenceRequest,
+    StopMotorsRequest,
+    TakeOffRequest,
+    ToneRequest,
 )
 from crazyflie_behavior.safety.tick_context import (
     TickContext,
@@ -525,6 +528,172 @@ def _require_steering_mode(_tick: TickContext) -> BrokenRule:
     return BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, message)
 
 
+# The rules for the command in a hover or in a climb's or a landing's step. `take_off` and `land` make commands that
+# pass them: a refused step of the failsafe landing is an error. Each comparison is written so that NaN breaks the rule.
+
+
+def _require_climb_speed(speed: float, tick: TickContext) -> BrokenRule | None:
+    """The initial climb must go up, no faster than its tuning value.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    fastest = tick.tuning.take_off_and_landing.initial_climb_speed
+    if 0.0 < speed <= fastest:
+        return None
+    return BrokenRule(
+        SafetyRule.WRONG_CLIMB_SPEED, f"the climb goes up at {speed:g} m/s, must be above 0 and at most {fastest:g}"
+    )
+
+
+def _require_level_descent_speed(setpoint: LevelSetpoint, tick: TickContext) -> BrokenRule | None:
+    """A level descent must go down at exactly `final_descent_speed`: the final descent's time limit counts on it.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    speed = tick.tuning.take_off_and_landing.final_descent_speed
+    if setpoint.vertical_speed == -speed:
+        return None
+    return BrokenRule(
+        SafetyRule.WRONG_DESCENT_SPEED, f"the descent goes at {setpoint.vertical_speed:g} m/s, must be {-speed:g}"
+    )
+
+
+def _require_blind_descent_speed(descent: HighLevelDescent, tick: TickContext) -> BrokenRule | None:
+    """As `_require_level_descent_speed`, for a descent given as a distance and a duration.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    speed = tick.tuning.take_off_and_landing.final_descent_speed
+    if math.isclose(descent.distance, speed * descent.duration):
+        return None
+    return BrokenRule(
+        SafetyRule.WRONG_DESCENT_SPEED,
+        f"the descent goes {descent.distance:.2f} m down in {descent.duration:.2f} s, must be at {speed:g} m/s",
+    )
+
+
+def _require_blind_descent_until_time_limit(descent: HighLevelDescent, tick: TickContext) -> BrokenRule | None:
+    """A blind descent must last until the final descent's time limit stops the motors, or the drone could hang in the
+    air until then.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    tuning = tick.tuning.take_off_and_landing
+    highest = get_highest_down_distance(tick.flight_state, tick.snapshot.time, tuning)
+    time_limit = compute_final_descent_time_limit(highest, tuning)
+    if time_limit <= descent.duration < math.inf:
+        return None
+    return BrokenRule(
+        SafetyRule.BLIND_DESCENT_TOO_SHORT,
+        f"the descent takes {descent.duration:.2f} s, must be at least the time limit, {time_limit:.2f} s, and finite",
+    )
+
+
+def _require_hover(move: RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """A hover must go nowhere, and last at least as long as the drone takes to settle.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    shortest = tick.tuning.take_off_and_landing.hover_settle_duration
+    if move.offset == Vector3.ZERO and shortest <= move.duration < math.inf:
+        return None
+    offset = move.offset
+    return BrokenRule(
+        SafetyRule.NOT_A_HOVER,
+        f"the hover moves by ({offset.x:.3f}, {offset.y:.3f}, {offset.z:.3f}) m in {move.duration:g} s, must stay in "
+        f"place for at least {shortest:g} s",
+    )
+
+
+def _get_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> Vector3 | BrokenRule:
+    """How far the move goes from where the drone is, or the broken rule when that isn't known or isn't finite. A stale
+    estimate counts, since the failsafe landing goes straight down from one."""
+    if isinstance(move, RelativeHighLevelMove):
+        offset = move.offset
+    else:
+        estimate = tick.snapshot.position_estimate
+        if estimate is None:
+            return BrokenRule(SafetyRule.UNUSABLE_POSITION_ESTIMATE, "no position estimate yet")
+        if not estimate.value.is_finite():
+            return BrokenRule(SafetyRule.UNUSABLE_POSITION_ESTIMATE, "the position estimate isn't finite")
+        offset = move.position - estimate.value
+    if not offset.is_finite():
+        return BrokenRule(SafetyRule.TARGET_NOT_FINITE, "the move's target isn't finite")
+    return offset
+
+
+def _require_known_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """A move must go to a finite point, from a position that's known. Without both, only this rule is broken.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    offset = _get_move_offset(move, tick)
+    return offset if isinstance(offset, BrokenRule) else None
+
+
+def _require_no_sideways_move(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """A climb's or a landing's move must go straight up or down.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    offset = _get_move_offset(move, tick)
+    if isinstance(offset, BrokenRule) or (offset.x == 0.0 and offset.y == 0.0):
+        return None
+    return BrokenRule(SafetyRule.MOVES_SIDEWAYS, f"the move goes ({offset.x:.3f}, {offset.y:.3f}) m sideways")
+
+
+def _require_no_move_up(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """A landing approach must never go up.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    offset = _get_move_offset(move, tick)
+    if isinstance(offset, BrokenRule) or offset.z <= 0.0:
+        return None
+    return BrokenRule(SafetyRule.LANDING_GOES_UP, f"the landing approach goes {offset.z:.3f} m up")
+
+
+def _require_take_off_height_speed(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """The climb to the take-off height must be no faster than its tuning value.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    return _require_move_speed(move, tick.tuning.take_off_and_landing.take_off_height_speed, tick)
+
+
+def _require_landing_approach_speed(
+    move: HighLevelMove | RelativeHighLevelMove, tick: TickContext
+) -> BrokenRule | None:
+    """The landing approach must be no faster than its tuning value.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    return _require_move_speed(move, tick.tuning.take_off_and_landing.landing_approach_speed, tick)
+
+
+def _require_move_speed(
+    move: HighLevelMove | RelativeHighLevelMove, fastest: float, tick: TickContext
+) -> BrokenRule | None:
+    """A move must average at most `fastest` meters per second up or down, and never take less than the
+    shortest duration.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    offset = _get_move_offset(move, tick)
+    if isinstance(offset, BrokenRule):
+        return None
+    distance, longest_distance = abs(offset.z), fastest * move.duration
+    shortest = tick.tuning.take_off_and_landing.min_move_duration
+    is_slow_enough = distance <= longest_distance or math.isclose(distance, longest_distance)
+    if is_slow_enough and shortest <= move.duration < math.inf:
+        return None
+    return BrokenRule(
+        SafetyRule.MOVE_TOO_FAST,
+        f"the move goes {distance:.2f} m in {move.duration:g} s, must be at most {fastest:g} m/s and take at least "
+        f"{shortest:g} s",
+    )
+
+
 def _require_landing_step_after_flight_end(
     request: CommandRequest, flight_end_reason: FlightEndReason | None
 ) -> BrokenRule | None:
@@ -536,20 +705,26 @@ def _require_landing_step_after_flight_end(
     if flight_end_reason is None:
         return None
     match request:
-        case HoverBeforeLanding() | ApproachFloor() | DescendLevel() | DescendBlind() | StopMotors():
+        case (
+            HoverBeforeLandingRequest()
+            | ApproachFloorRequest()
+            | DescendLevelRequest()
+            | DescendBlindRequest()
+            | StopMotorsRequest()
+        ):
             return None
         case (
-            Arm()
-            | TakeOff()
-            | ClimbLevel()
-            | ClimbTo()
-            | Hover()
-            | SetVelocity()
-            | MoveTo()
-            | Chirp()
-            | Tone()
-            | Silence()
-            | ResetEstimate()
+            ArmRequest()
+            | TakeOffRequest()
+            | ClimbLevelRequest()
+            | ClimbToRequest()
+            | HoverRequest()
+            | SetVelocityRequest()
+            | MoveToRequest()
+            | ChirpRequest()
+            | ToneRequest()
+            | SilenceRequest()
+            | ResetEstimateRequest()
         ):
             return BrokenRule(SafetyRule.FLIGHT_OVER, f"the flight is over: {flight_end_reason.value}")
 
@@ -649,7 +824,8 @@ def get_pre_check_failures(tick: TickContext) -> tuple[BrokenRule, ...]:
 
 
 def judge(request: CommandRequest, tick: TickContext, flight_end_reason: FlightEndReason | None) -> Verdict:
-    """Approve or refuse a command request (ADR-0030, ADR-0124): the command it's sent as, or every broken rule.
+    """Approve or refuse a command request (ADR-0030, ADR-0124): the command it asks for with the phase
+    it starts, or every broken rule.
 
     `flight_end_reason`: why the flight is over, or None while it isn't. It isn't in the tick context because it can be
     set on this same tick. A behavior's request is judged only on a tick that passed the safety pre-check: the rules
@@ -666,7 +842,7 @@ def judge_requests(requests: tuple[CommandRequest, ...], tick: TickContext) -> A
     """Judge everything a behavior asks for on one tick: each request alone, then beside the others. The flight isn't
     over yet, since a behavior only decides until then."""
     judged = tuple(JudgedRequest(request, judge(request, tick, flight_end_reason=None)) for request in requests)
-    if any(isinstance(request, TakeOff) for request in requests):
+    if any(isinstance(request, TakeOffRequest) for request in requests):
         judged = tuple(_judge_beside_a_take_off(judged_request) for judged_request in judged)
     return Attempt(judged)
 
@@ -674,7 +850,7 @@ def judge_requests(requests: tuple[CommandRequest, ...], tick: TickContext) -> A
 def _judge_beside_a_take_off(judged: JudgedRequest) -> JudgedRequest:
     """An estimate reset sent with a take-off would reach a drone that's leaving the floor, so it breaks one more rule
     (ADR-0132). Anything else keeps its verdict."""
-    if not isinstance(judged.request, ResetEstimate):
+    if not isinstance(judged.request, ResetEstimateRequest):
         return judged
     broken_rules = judged.verdict.broken_rules if isinstance(judged.verdict, Refused) else ()
     taking_off = BrokenRule(SafetyRule.TAKING_OFF, "a take-off is asked for on the same tick")
@@ -684,38 +860,65 @@ def _judge_beside_a_take_off(judged: JudgedRequest) -> JudgedRequest:
 def is_run_ending_in_a_take_off(requests: tuple[CommandRequest, ...], is_behavior_done: bool) -> bool:
     """Whether a behavior is done on the tick it asks for a take-off: the run would end with the drone in the air. It's
     the behavior's bug, not something to refuse, so the tick plan makes it an error."""
-    return is_behavior_done and any(isinstance(request, TakeOff) for request in requests)
+    return is_behavior_done and any(isinstance(request, TakeOffRequest) for request in requests)
+
+
+def _get_climb_move_rules(move: HighLevelMove | RelativeHighLevelMove) -> tuple[_Rule, ...]:
+    """The rules for the move of a climb to the take-off height. It goes down if the estimate reads above that height.
+    Without a position estimate it's a hover."""
+    if isinstance(move, RelativeHighLevelMove):
+        return (partial(_require_hover, move),)
+    return (
+        partial(_require_height_in_flight_box, move.position.z),
+        partial(_require_known_move_offset, move),
+        partial(_require_no_sideways_move, move),
+        partial(_require_take_off_height_speed, move),
+    )
 
 
 def _get_rules_for(request: CommandRequest) -> tuple[_Rule, ...]:
     """The rules a request is judged by. A value in the request itself is checked last. Pyright reports a request
     without a case."""
     match request:
-        case Arm():
+        case ArmRequest():
             return _ARM_RULES
-        case TakeOff():
-            return (*_TAKE_OFF_RULES, partial(_require_height_in_flight_box, request.height))
-        case ClimbLevel():
-            return _CLIMB_LEVEL_RULES
-        case ClimbTo():
-            return (*_CLIMB_TO_RULES, partial(_require_height_in_flight_box, request.height))
-        case HoverBeforeLanding():
-            return _HOVER_BEFORE_LANDING_RULES
-        case ApproachFloor():
-            return _APPROACH_FLOOR_RULES
-        case DescendLevel():
-            return _DESCEND_LEVEL_RULES
-        case DescendBlind():
-            return _DESCEND_BLIND_RULES
-        case StopMotors():
+        case TakeOffRequest():
+            return (
+                *_TAKE_OFF_RULES,
+                partial(_require_height_in_flight_box, request.height),
+                partial(_require_climb_speed, request.command.vertical_speed),
+            )
+        case ClimbLevelRequest():
+            return (*_CLIMB_LEVEL_RULES, partial(_require_climb_speed, request.command.vertical_speed))
+        case ClimbToRequest():
+            return (*_CLIMB_TO_RULES, *_get_climb_move_rules(request.command))
+        case HoverBeforeLandingRequest():
+            return (*_HOVER_BEFORE_LANDING_RULES, partial(_require_hover, request.command))
+        case ApproachFloorRequest():
+            return (
+                *_APPROACH_FLOOR_RULES,
+                partial(_require_known_move_offset, request.command),
+                partial(_require_no_sideways_move, request.command),
+                partial(_require_landing_approach_speed, request.command),
+                partial(_require_no_move_up, request.command),
+            )
+        case DescendLevelRequest():
+            return (*_DESCEND_LEVEL_RULES, partial(_require_level_descent_speed, request.command))
+        case DescendBlindRequest():
+            return (
+                *_DESCEND_BLIND_RULES,
+                partial(_require_blind_descent_speed, request.command),
+                partial(_require_blind_descent_until_time_limit, request.command),
+            )
+        case StopMotorsRequest():
             return _STOP_MOTORS_RULES
-        case Hover():
-            return _HOVER_RULES
-        case MoveTo():
+        case HoverRequest():
+            return (*_HOVER_RULES, partial(_require_hover, request.command))
+        case MoveToRequest():
             return (*_MOVE_TO_RULES, partial(_require_target_in_flight_box, request.position))
-        case ResetEstimate():
+        case ResetEstimateRequest():
             return _RESET_ESTIMATE_RULES
-        case SetVelocity():
+        case SetVelocityRequest():
             return (_require_steering_mode,)
-        case Chirp() | Tone() | Silence():
+        case ChirpRequest() | ToneRequest() | SilenceRequest():
             return ()  # nothing in the buzzer path moves the drone (ADR-0053)

@@ -26,9 +26,9 @@ from crazyflie_behavior.loop.tick_plan import (
     request_flight_end,
 )
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, ApprovedMovement, ApprovedRequest
+from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, ApprovedPlainCommand, ApprovedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason, MoveToRequest
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
@@ -122,16 +122,16 @@ class BehaviorTickStep[StateT](TickStep):
         approved = approved_request.verdict
         flight_state = self._get_state().flight_state
         match approved:
-            case ApprovedMovement():
+            case ApprovedFlightCommand():
                 if not is_repeated_setpoint(flight_state, approved.command, approved.phase):
-                    _log_send(request, approved.command, snapshot)
+                    _log_flight_command(request, approved.command)
                 tuning = self._decision_tuning.take_off_and_landing
                 flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
                 self._keep(flight_state)
                 self._drone.send(approved.command)
                 self._keep(start_phase(flight_state, approved.phase))
-            case ApprovedCommand():
-                _log_send(request, approved.command, snapshot)
+            case ApprovedPlainCommand():
+                _log_plain_command(approved.command, snapshot)
                 self._drone.send(approved.command)
                 if isinstance(approved.command, StopMotors):
                     self._keep(end_flight_with_motor_stop(flight_state, snapshot.time))
@@ -156,13 +156,20 @@ class BehaviorTickStep[StateT](TickStep):
         )
 
 
-def _log_send(request: CommandRequest, command: DroneCommand, snapshot: Snapshot) -> None:
-    """Logged before the call, so the log shows which command a call that hangs was sending (ADR-0129)."""
+# Both log before the call, so the log shows which command a call that hangs was sending (ADR-0129).
+
+
+def _log_flight_command(request: CommandRequest, command: DroneCommand) -> None:
     level = logging.WARNING if isinstance(command, HighLevelDescent) else logging.INFO  # a descent without a down range
-    if request == command:
-        logger.log(level, "Sending %s", command)
-    else:
+    if isinstance(request, MoveToRequest):
+        # The only one that doesn't hold its command: the safety layer sets the duration.
         logger.log(level, "Sending %s as %s", request, command)
+    else:
+        logger.log(level, "Sending %s", request)
+
+
+def _log_plain_command(command: DroneCommand, snapshot: Snapshot) -> None:
+    logger.info("Sending %s", command)
     if isinstance(command, Arm):
         _log_drone_status_at_arm(snapshot)
 

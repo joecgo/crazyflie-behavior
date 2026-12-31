@@ -55,7 +55,7 @@ def test_the_failsafe_lands_the_drone_after_the_forged_low_battery(
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
     assert f"Failsafe program, the mock adapter, {test_name} (0.5 m)" in log_text
-    assert "Sending TakeOff(height=0.5)" in log_text
+    assert "Sending TakeOffRequest(height=0.5, " in log_text
     assert log_text.count("FAULT INJECTED: battery voltage forged") == 1
     assert log_text.count("Safety pre-check failed") == 1
     assert "Safety pre-check failed: battery at 3.00 V (land below 3.20 V). Landing." in log_text
@@ -227,7 +227,8 @@ def test_a_battery_below_the_take_off_voltage_is_refused_on_the_floor_and_fails_
 
     assert exit_code == 1
     log_text = the_log_file_text(tmp_path / "logs")
-    assert "TakeOff(height=0.5) was refused: battery at 3.50 V (take off from 3.62 V)" in log_text
+    assert "TakeOffRequest(height=0.5, " in log_text
+    assert " was refused: battery at 3.50 V (take off from 3.62 V)" in log_text
     assert drone.commands == [Arm()]
     assert "FAULT INJECTED" not in log_text
 

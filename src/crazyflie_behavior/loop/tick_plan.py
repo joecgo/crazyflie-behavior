@@ -9,21 +9,21 @@ from dataclasses import dataclass, replace
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, LogMessage
-from crazyflie_behavior.behaviors.take_off_and_landing import land
+from crazyflie_behavior.behaviors.landing import land
 from crazyflie_behavior.flight_state import FlightState, PhaseEndReason, add_snapshot, is_command_needed
 from crazyflie_behavior.loop.decision_loop import Decided, Raised, decide_until_approved
 from crazyflie_behavior.safety.approved_commands import ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
-    Arm,
+    ArmRequest,
     BrokenRule,
-    Chirp,
+    ChirpRequest,
     CommandRequest,
     FlightEndReason,
     Refused,
-    ResetEstimate,
-    Silence,
-    Tone,
+    ResetEstimateRequest,
+    SilenceRequest,
+    ToneRequest,
     format_broken_rules,
 )
 from crazyflie_behavior.safety.rules import get_pre_check_failures, is_run_ending_in_a_take_off, judge
@@ -247,9 +247,9 @@ def _interrupt_running_behavior[StateT](state: TickStepState[StateT]) -> TickSte
 
 def _is_movement_request(request: CommandRequest) -> bool:
     """Whether it takes the movement slot."""
-    return not isinstance(request, Chirp | Tone | Silence | ResetEstimate)
+    return not isinstance(request, ChirpRequest | ToneRequest | SilenceRequest | ResetEstimateRequest)
 
 
 def _moves_the_drone(request: CommandRequest) -> bool:
     """Whether it feeds a phase that needs a command. Arming doesn't, though it takes the movement slot."""
-    return _is_movement_request(request) and not isinstance(request, Arm)
+    return _is_movement_request(request) and not isinstance(request, ArmRequest)

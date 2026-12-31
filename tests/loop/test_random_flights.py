@@ -6,16 +6,21 @@ from random import Random
 from typing import cast
 
 import pytest
-from tests.command_examples import REQUEST_EXAMPLES
+from tests.command_examples import REQUEST_EXAMPLES, make_take_off
 from tests.loop.flight_test_helpers import TICK_PERIOD, WatchedDrone, connect
 from tests.type_alias_helpers import classes_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off_and_landing import land, take_off
+from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.connection_helpers import Closing
-from crazyflie_behavior.drone_commands import Arm, DroneCommand
+from crazyflie_behavior.drone_commands import DroneCommand
 from crazyflie_behavior.flight_state import PhaseEndReason, is_landing
-from crazyflie_behavior.safety.requests import MovementRequest, Refusal, TakeOff
+from crazyflie_behavior.safety.requests import (
+    ArmRequest,
+    MovementRequest,
+    Refusal,
+)
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.timing.clock import SimClock
@@ -51,7 +56,7 @@ class OftenWrong(Behavior[None]):
 def _choose_right(tick: TickContext) -> MovementRequest | None:
     flight_state, status = tick.flight_state, tick.snapshot.drone_status
     if flight_state.flight_started_at is None:
-        return Arm() if status is None or not status.value.is_armed else TakeOff(0.5)
+        return ArmRequest() if status is None or not status.value.is_armed else make_take_off(0.5)
     step = land(tick) if is_landing(flight_state) else take_off(tick, 0.5)
     return None if isinstance(step, PhaseEndReason) else step
 

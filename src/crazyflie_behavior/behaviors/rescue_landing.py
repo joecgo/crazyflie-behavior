@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.behaviors.take_off_and_landing import land
+from crazyflie_behavior.behaviors.landing import land
 from crazyflie_behavior.safety.requests import Refusal, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.tuning import TuningGroup

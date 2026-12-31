@@ -294,10 +294,13 @@ BEHAVIOR_IMPORTS = {
     "itertools",
     "typing",
     "crazyflie_behavior.behaviors.behavior",
+    "crazyflie_behavior.behaviors.high_level_moves",
     "crazyflie_behavior.behaviors.hover_test",
-    "crazyflie_behavior.behaviors.take_off_and_landing",
+    "crazyflie_behavior.behaviors.landing",
+    "crazyflie_behavior.behaviors.take_off",
     "crazyflie_behavior.drone_commands",
     "crazyflie_behavior.flight_state",
+    "crazyflie_behavior.geometry",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.tick_context",
     "crazyflie_behavior.snapshot",
@@ -363,6 +366,7 @@ SAFETY_RULES_IMPORTS = {
     "collections.abc",
     "functools",
     "math",
+    "crazyflie_behavior.drone_commands",
     "crazyflie_behavior.flight_state",
     "crazyflie_behavior.geometry",
     "crazyflie_behavior.reading_limits",
@@ -379,7 +383,6 @@ APPROVED_COMMANDS_IMPORTS = {
     "math",
     "crazyflie_behavior.drone_commands",
     "crazyflie_behavior.flight_state",
-    "crazyflie_behavior.geometry",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.tick_context",
 }
@@ -398,7 +401,7 @@ TICK_PLAN_IMPORTS = {
     "dataclasses",
     "typing",
     "crazyflie_behavior.behaviors.behavior",
-    "crazyflie_behavior.behaviors.take_off_and_landing",
+    "crazyflie_behavior.behaviors.landing",
     "crazyflie_behavior.flight_state",
     "crazyflie_behavior.loop.decision_loop",
     "crazyflie_behavior.safety.approved_commands",
@@ -467,8 +470,8 @@ def makers_of(class_name: str) -> set[Path]:
 
 def test_only_approved_commands_makes_an_approved_command() -> None:
     """And only the safety rules ask it for one, after judging the request. So nothing unjudged can be sent."""
-    assert makers_of("ApprovedMovement") == {APPROVED_COMMANDS}
-    assert makers_of("ApprovedCommand") == {APPROVED_COMMANDS}
+    assert makers_of("ApprovedFlightCommand") == {APPROVED_COMMANDS}
+    assert makers_of("ApprovedPlainCommand") == {APPROVED_COMMANDS}
     assert files_that_name("make_approved_command") == {SAFETY_RULES}
 
 
@@ -644,7 +647,7 @@ def test_the_import_scanner_sees_real_imports() -> None:
     assert files_loaded_with(TICK_PLAN) >= {
         PACKAGE_ROOT / "__init__.py",
         DECISION_LOOP,
-        BEHAVIORS_ROOT / "take_off_and_landing.py",
+        BEHAVIORS_ROOT / "landing.py",
         SAFETY_RULES,
         APPROVED_COMMANDS,
         PACKAGE_ROOT / "geometry.py",

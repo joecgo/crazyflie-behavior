@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
+from tests.command_examples import HOVER
 from tests.default_tuning import (
     DECISION_TUNING,
     TAKE_OFF_AND_LANDING_TUNING,
@@ -24,11 +25,12 @@ from tests.drone.crazyflie.adapter_test_helpers import describe_call
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off_and_landing import land, take_off
+from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
 from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
-from crazyflie_behavior.safety.requests import Hover, MovementRequest, Refusal
+from crazyflie_behavior.safety.requests import MovementRequest, Refusal
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.timing.clock import SimClock
 from crazyflie_behavior.timing.tick_rate import TICK_RATE
@@ -165,7 +167,7 @@ class ScriptedFlight:
         self.tick_until(lambda: not self.cflib.is_running("take_off"))
         self.take_off()
         self.tick_until(lambda: self.pilot.is_cruising and not self.cflib.is_running("take_off"))
-        self.pilot.step = lambda _tick: Hover()
+        self.pilot.step = lambda _tick: HOVER
         self.tick()
         self.pilot.step = wait
 

@@ -9,13 +9,23 @@ from tests.default_tuning import FAILSAFE_TEST_TUNING
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
-from crazyflie_behavior.drone_commands import Arm
-from crazyflie_behavior.safety.requests import BrokenRule, ClimbTo, SafetyRule, TakeOff
+from crazyflie_behavior.drone_commands import HighLevelMove
+from crazyflie_behavior.safety.requests import (
+    ArmRequest,
+    BrokenRule,
+    ClimbToRequest,
+    SafetyRule,
+    TakeOffRequest,
+)
 
 HEIGHT = 0.75
 """Meters: a take-off height other than the default, so a test that ignores its setting fails."""
 FAILSAFE_TEST = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
-WHOLE_TAKE_OFF = [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT)]
+WHOLE_TAKE_OFF = [ArmRequest, TakeOffRequest, ClimbToRequest]
+
+
+def get_steps(runner: BehaviorRunner[Any]) -> list[type]:
+    return [type(request) for request in runner.requests]
 
 
 def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
@@ -28,7 +38,12 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
         runner.tick(snapshot(0.75, FLYING, HEIGHT)),
     ]
 
-    assert runner.requests == WHOLE_TAKE_OFF
+    assert get_steps(runner) == WHOLE_TAKE_OFF
+    _, take_off, climb = runner.requests
+    assert isinstance(take_off, TakeOffRequest)
+    assert isinstance(climb, ClimbToRequest)
+    assert isinstance(climb.command, HighLevelMove)
+    assert take_off.height == climb.command.position.z == HEIGHT
     assert statuses == [BehaviorStatus.RUNNING] * 4
 
 
@@ -81,7 +96,7 @@ def test_a_refused_request_ends_the_test_with_an_error_naming_the_message() -> N
     status = runner.tick(snapshot(0.0, FLYING, HEIGHT))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.errors == ["Failsafe test failed: Arm() was refused: the drone is already flying"]
+    assert runner.errors == ["Failsafe test failed: ArmRequest(command=Arm()) was refused: the drone is already flying"]
 
 
 def test_arming_may_take_up_to_and_exactly_the_time_limit() -> None:
@@ -102,7 +117,7 @@ def test_the_take_off_may_take_up_to_and_exactly_the_time_limit() -> None:
     status = runner.tick(snapshot(FAILSAFE_TEST_TUNING.take_off_time_limit, FLYING, 0.2))
 
     assert status is BehaviorStatus.RUNNING
-    assert runner.requests == WHOLE_TAKE_OFF  # no landing
+    assert get_steps(runner) == WHOLE_TAKE_OFF  # no landing
 
 
 def test_arming_too_slowly_ends_the_test_at_once() -> None:
@@ -112,7 +127,7 @@ def test_arming_too_slowly_ends_the_test_at_once() -> None:
     status = runner.tick(snapshot(FAILSAFE_TEST_TUNING.arm_time_limit + 0.1, ON_THE_FLOOR))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.requests == [Arm()]  # nothing flies, so no landing
+    assert runner.requests == [ArmRequest()]  # nothing flies, so no landing
     assert runner.errors == ["Failsafe test failed: the drone didn't report armed within 2 s"]
 
 
@@ -125,7 +140,7 @@ def test_a_take_off_that_doesnt_reach_the_height_fails_the_test_at_once() -> Non
     status = runner.tick(snapshot(0.25 + FAILSAFE_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.2))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.requests == WHOLE_TAKE_OFF
+    assert get_steps(runner) == WHOLE_TAKE_OFF
     assert runner.errors == ["Failsafe test failed: not at 0.75 m after 5 s (at 0.20 m)"]
 
 

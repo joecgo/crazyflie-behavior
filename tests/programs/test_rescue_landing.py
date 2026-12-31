@@ -38,10 +38,10 @@ def test_the_rescue_landing_program_lands_the_hovering_mock_drone(
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Rescue landing program, the mock adapter" in log_text
-    assert "Sending ApproachFloor() as HighLevelMove(" in log_text
+    assert "Sending ApproachFloorRequest(command=HighLevelMove(" in log_text
     assert "Rescue landing: the drone reports it's no longer flying. Done." in log_text
     assert "Sending Arm()" not in log_text  # it never arms or takes off
-    assert "Sending TakeOff" not in log_text
+    assert "Sending TakeOffRequest" not in log_text
 
 
 def test_the_rescue_landing_program_takes_over_the_flight_and_lands_before_disconnecting(

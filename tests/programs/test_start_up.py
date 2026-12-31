@@ -23,11 +23,10 @@ from tests.default_tuning import DECISION_TUNING, SAFETY_TUNING, TICK_TUNING
 from tests.loop.flight_test_helpers import WatchedDrone
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off_and_landing import take_off
+from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.drone_commands import Arm
 from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.loop import tick_plan
 from crazyflie_behavior.loop.tick_loop import TickStep
@@ -54,7 +53,10 @@ from crazyflie_behavior.recording.encoding import (
     read_recording,
 )
 from crazyflie_behavior.recording.recorder import Recorder
-from crazyflie_behavior.safety.requests import Refusal
+from crazyflie_behavior.safety.requests import (
+    ArmRequest,
+    Refusal,
+)
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.timing.clock import SimClock
 
@@ -424,7 +426,7 @@ class TakesOffThen(Behavior[None]):
         assert status is not None
         assert position is not None
         if not status.value.is_armed:
-            return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else Arm())
+            return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else ArmRequest())
         if position.value.z >= 0.5:
             self.in_the_air()
         step = take_off(tick, 0.5)

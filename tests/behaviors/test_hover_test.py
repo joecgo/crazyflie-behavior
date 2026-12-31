@@ -5,19 +5,25 @@ from typing import Any, NamedTuple
 
 import pytest
 from tests.behaviors.behavior_test_helpers import ARMED, FLYING, ON_THE_FLOOR, BehaviorRunner, snapshot
+from tests.command_examples import make_take_off
 from tests.default_tuning import HOVER_TEST_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, HoverTestTuning, compute_note_pitch
-from crazyflie_behavior.drone_commands import Arm, Chirp, Silence, StopMotors, Tone
+from crazyflie_behavior.drone_commands import HighLevelMove, Tone
 from crazyflie_behavior.safety.requests import (
-    ApproachFloor,
+    ApproachFloorRequest,
+    ArmRequest,
     BrokenRule,
-    ClimbTo,
+    ChirpRequest,
+    ClimbToRequest,
     CommandRequest,
-    DescendLevel,
+    DescendLevelRequest,
     SafetyRule,
-    TakeOff,
+    SilenceRequest,
+    StopMotorsRequest,
+    TakeOffRequest,
+    ToneRequest,
 )
 from crazyflie_behavior.tuning import get_override_range_for
 
@@ -28,6 +34,16 @@ HOVER_DURATION = 2.0
 
 def tuning(hover_duration: float = HOVER_DURATION) -> HoverTestTuning:
     return replace(HOVER_TEST_TUNING, take_off_height=HEIGHT, hover_duration=hover_duration)
+
+
+def get_steps(requests: list[CommandRequest]) -> list[type]:
+    return [type(request) for request in requests]
+
+
+def get_climb_height(request: CommandRequest) -> float:
+    assert isinstance(request, ClimbToRequest)
+    assert isinstance(request.command, HighLevelMove)
+    return request.command.position.z
 
 
 def tick_until_hovering() -> BehaviorRunner[Any]:
@@ -48,8 +64,8 @@ def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
     requests_before_armed = list(runner.requests)
     runner.tick(snapshot(0.5, ARMED))
 
-    assert requests_before_armed == [Arm()]
-    assert runner.requests == [Arm(), TakeOff(HEIGHT)]
+    assert requests_before_armed == [ArmRequest()]
+    assert runner.requests == [ArmRequest(), make_take_off(HEIGHT)]
 
 
 def test_it_stops_if_the_drone_never_reports_armed() -> None:
@@ -61,7 +77,7 @@ def test_it_stops_if_the_drone_never_reports_armed() -> None:
 
     assert still_waiting is BehaviorStatus.RUNNING
     assert status is BehaviorStatus.FAILED
-    assert runner.requests == [Arm()]
+    assert runner.requests == [ArmRequest()]
     assert runner.errors == ["Hover test failed: the drone didn't report armed within 2 s"]
 
 
@@ -76,8 +92,9 @@ def test_it_starts_hovering_once_close_to_the_take_off_height() -> None:
     requests_when_it_got_there = list(runner.requests)
     runner.tick(snapshot(1.0, FLYING, height=HEIGHT))
 
-    assert requests_when_it_got_there == [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT)]
-    assert runner.requests[-1] == ApproachFloor()  # hovered for 0 s, so it lands
+    assert get_steps(requests_when_it_got_there) == [ArmRequest, TakeOffRequest, ClimbToRequest]
+    assert get_climb_height(requests_when_it_got_there[-1]) == HEIGHT
+    assert isinstance(runner.requests[-1], ApproachFloorRequest)  # hovered for 0 s, so it lands
 
 
 def test_it_hovers_for_the_hover_duration_then_lands() -> None:
@@ -87,8 +104,8 @@ def test_it_hovers_for_the_hover_duration_then_lands() -> None:
     requests_before_the_end = list(runner.requests)
     runner.tick(snapshot(0.5 + HOVER_DURATION, FLYING, HEIGHT))
 
-    assert requests_before_the_end == [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT)]
-    assert runner.requests[-1] == ApproachFloor()
+    assert get_steps(requests_before_the_end) == [ArmRequest, TakeOffRequest, ClimbToRequest]
+    assert isinstance(runner.requests[-1], ApproachFloorRequest)
 
 
 def test_it_succeeds_once_the_drone_reports_it_landed() -> None:
@@ -102,8 +119,14 @@ def test_it_succeeds_once_the_drone_reports_it_landed() -> None:
 
     assert still_reported_flying is BehaviorStatus.RUNNING
     assert status is BehaviorStatus.SUCCEEDED
-    landing = [ApproachFloor(), DescendLevel(), StopMotors()]
-    assert runner.requests == [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT), *landing]
+    assert get_steps(runner.requests) == [
+        ArmRequest,
+        TakeOffRequest,
+        ClimbToRequest,
+        ApproachFloorRequest,
+        DescendLevelRequest,
+        StopMotorsRequest,
+    ]
 
 
 def tick_a_slow_take_off() -> BehaviorRunner[Any]:
@@ -123,7 +146,7 @@ def test_a_take_off_that_does_not_reach_the_height_in_time_has_failed_even_once_
 
     status = runner.tick(snapshot(2.0 + HOVER_TEST_TUNING.take_off_time_limit, ARMED, 0.0))
 
-    assert runner.requests[-1] == StopMotors()
+    assert runner.requests[-1] == StopMotorsRequest()
     assert status is BehaviorStatus.FAILED
 
 
@@ -133,8 +156,8 @@ def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time() -> None:
 
     runner.tick(snapshot(0.5 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25))
 
-    assert requests_at_the_limit == [Arm(), TakeOff(HEIGHT), ClimbTo(HEIGHT)]
-    assert runner.requests[-1] == ApproachFloor()
+    assert get_steps(requests_at_the_limit) == [ArmRequest, TakeOffRequest, ClimbToRequest]
+    assert isinstance(runner.requests[-1], ApproachFloorRequest)
     assert runner.errors == ["Hover test failed: not at 0.75 m after 5 s (at 0.25 m). Landing."]
 
 
@@ -146,7 +169,7 @@ def test_a_refused_request_ends_the_hover_test() -> None:
     status = runner.tick(snapshot(0.0, ON_THE_FLOOR))
 
     assert status is BehaviorStatus.FAILED
-    assert runner.errors == ["Hover test failed: Arm() was refused: the drone is already flying"]
+    assert runner.errors == ["Hover test failed: ArmRequest(command=Arm()) was refused: the drone is already flying"]
 
 
 @pytest.mark.parametrize("missing", ["drone_status", "position_estimate"])
@@ -215,14 +238,14 @@ class ScriptedFlight:
         for command_request in self.runner.requests[requests_before:]:
             self.timeline.append(TimedRequest(time, command_request))
             match command_request:
-                case Arm():
+                case ArmRequest():
                     self._status = ARMED
-                case TakeOff():
+                case TakeOffRequest():
                     self._status = FLYING
                     self._height = command_request.height
-                case ApproachFloor():
+                case ApproachFloorRequest():
                     self._height = 0.0
-                case StopMotors():
+                case StopMotorsRequest():
                     self._motors_stopped_at = time + TICK
                 case _:
                     pass
@@ -237,7 +260,9 @@ class ScriptedFlight:
         return time
 
     def buzzer_requests(self) -> list[TimedRequest]:
-        return [timed for timed in self.timeline if isinstance(timed.request, Chirp | Tone | Silence)]
+        return [
+            timed for timed in self.timeline if isinstance(timed.request, ChirpRequest | ToneRequest | SilenceRequest)
+        ]
 
 
 def on_its_tick(time: float, due: float) -> bool:
@@ -250,8 +275,8 @@ def test_with_chirps_it_arms_once_the_floor_wait_is_over() -> None:
 
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
 
-    assert flight.timeline[0] == TimedRequest(0.0, Chirp())
-    assert on_its_tick(flight.time_of(Arm()), due=HOVER_TEST_TUNING.floor_chirp_wait)
+    assert flight.timeline[0] == TimedRequest(0.0, ChirpRequest())
+    assert on_its_tick(flight.time_of(ArmRequest()), due=HOVER_TEST_TUNING.floor_chirp_wait)
 
 
 def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_status_says_landed() -> None:
@@ -262,9 +287,11 @@ def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_st
 
     flight.run(until=60.0)
 
-    take_off = flight.time_of(TakeOff(HEIGHT))
-    landed = flight.time_of(StopMotors()) + TICK  # the stand-in drone's status says landed a tick after the request
-    chirps_in_flight = [time for time in flight.times_of(Chirp()) if take_off <= time < landed]
+    take_off = flight.time_of(make_take_off(HEIGHT))
+    landed = (
+        flight.time_of(StopMotorsRequest()) + TICK
+    )  # the stand-in drone's status says landed a tick after the request
+    chirps_in_flight = [time for time in flight.times_of(ChirpRequest()) if take_off <= time < landed]
     assert len(chirps_in_flight) == 2  # in 12 s of hover
     for number, time in enumerate(chirps_in_flight, start=1):
         assert on_its_tick(time, due=take_off + number * chirp_period)
@@ -276,9 +303,9 @@ def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flyin
 
     flight.run(until=60.0)
 
-    take_off = flight.time_of(TakeOff(HEIGHT))
-    landed = flight.time_of(StopMotors()) + TICK + 8.0
-    chirps_in_flight = [time for time in flight.times_of(Chirp()) if take_off <= time < landed]
+    take_off = flight.time_of(make_take_off(HEIGHT))
+    landed = flight.time_of(StopMotorsRequest()) + TICK + 8.0
+    chirps_in_flight = [time for time in flight.times_of(ChirpRequest()) if take_off <= time < landed]
     assert len(chirps_in_flight) == 1
     assert on_its_tick(chirps_in_flight[0], due=take_off + HOVER_TEST_TUNING.chirp_period)
 
@@ -288,17 +315,17 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
 
     flight.run(until=60.0)
 
-    landed = flight.time_of(StopMotors()) + TICK
+    landed = flight.time_of(StopMotorsRequest()) + TICK
     chirp_after_landing, *charge_notes, silence = [timed for timed in flight.buzzer_requests() if timed.time >= landed]
-    assert chirp_after_landing.request == Chirp()
+    assert chirp_after_landing.request == ChirpRequest()
     assert on_its_tick(chirp_after_landing.time, due=landed + HOVER_TEST_TUNING.landed_chirp_delay)
     note_start = chirp_after_landing.time + HOVER_TEST_TUNING.charge_melody_wait
     assert len(charge_notes) == len(CHARGE)
     for timed, note in zip(charge_notes, CHARGE, strict=True):
-        assert timed.request == Tone(compute_note_pitch(note.name, 4 + note.octaves_up))
+        assert timed.request == ToneRequest(Tone(compute_note_pitch(note.name, 4 + note.octaves_up)))
         assert on_its_tick(timed.time, due=note_start)
         note_start += note.length
-    assert silence.request == Silence()
+    assert silence.request == SilenceRequest()
     assert on_its_tick(silence.time, due=note_start)
 
 
@@ -308,8 +335,8 @@ def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
     flight.run(until=60.0)
 
     assert flight.done_at is not None
-    assert on_its_tick(flight.done_at, due=flight.time_of(Silence()) + HOVER_TEST_TUNING.silence_hold)
-    assert flight.timeline[-1].request == Silence()
+    assert on_its_tick(flight.done_at, due=flight.time_of(SilenceRequest()) + HOVER_TEST_TUNING.silence_hold)
+    assert flight.timeline[-1].request == SilenceRequest()
     assert flight.behavior_status is BehaviorStatus.SUCCEEDED
 
 
@@ -318,14 +345,14 @@ def test_with_chirps_a_refused_request_after_landing_still_fails_the_test() -> N
     # The whole flight takes half a second here, so the chirp after landing isn't due yet.
     after_landing = HOVER_TEST_TUNING.floor_chirp_wait + HOVER_TEST_TUNING.landed_chirp_delay
     flight.run(until=after_landing)
-    assert flight.runner.requests[-1] == StopMotors()
+    assert flight.runner.requests[-1] == StopMotorsRequest()
 
     flight.runner.refuse_with = BrokenRule(SafetyRule.FLIGHT_OVER, "made-up message")
     flight.run(start=after_landing + TICK, until=60.0)
 
     assert flight.done_at is not None
     assert flight.behavior_status is BehaviorStatus.FAILED
-    assert flight.runner.errors == ["Hover test failed: Chirp() was refused: made-up message"]
+    assert flight.runner.errors == ["Hover test failed: ChirpRequest(command=Chirp()) was refused: made-up message"]
 
 
 def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
@@ -345,19 +372,22 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
 
     replay.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
 
-    assert [timed.request for timed in replay.timeline[-2:]] == [first_note.request, Tone(compute_note_pitch("G", 5))]
+    assert [timed.request for timed in replay.timeline[-2:]] == [
+        first_note.request,
+        ToneRequest(Tone(compute_note_pitch("G", 5))),
+    ]
 
 
 def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_instead_of_catching_up() -> None:
     flight = ScriptedFlight(HoverTest(tuning(hover_duration=60.0), should_chirp=True))
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
-    take_off = flight.time_of(TakeOff(HEIGHT))
+    take_off = flight.time_of(make_take_off(HEIGHT))
     late_tick = take_off + 2.5 * HOVER_TEST_TUNING.chirp_period  # two chirps late
 
     flight.tick(late_tick)
     flight.run(start=late_tick + TICK, until=late_tick + 1.5 * HOVER_TEST_TUNING.chirp_period)
 
-    chirps_after_the_gap = [time for time in flight.times_of(Chirp()) if time >= late_tick]
+    chirps_after_the_gap = [time for time in flight.times_of(ChirpRequest()) if time >= late_tick]
     assert len(chirps_after_the_gap) == 2
     assert chirps_after_the_gap[0] == late_tick
     assert on_its_tick(chirps_after_the_gap[1], due=late_tick + HOVER_TEST_TUNING.chirp_period)

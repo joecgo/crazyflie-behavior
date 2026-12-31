@@ -16,7 +16,7 @@ from crazyflie_behavior.safety.requests import (
     CommandRequest,
     MovementRequest,
     Refusal,
-    ResetEstimate,
+    ResetEstimateRequest,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 
@@ -71,7 +71,7 @@ class Decision[StateT]:
     next_state: StateT
     movement: MovementRequest | None = None
     buzzer: BuzzerRequest | None = None
-    estimate_reset: ResetEstimate | None = None
+    estimate_reset: ResetEstimateRequest | None = None
     """It has no command slot (ADR-0054)."""
     log_messages: tuple[LogMessage, ...] = ()
     """What the behavior tells the operator, such as the step it just started or why it failed. Logged in this order,

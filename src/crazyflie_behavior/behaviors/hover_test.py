@@ -28,10 +28,21 @@ from itertools import accumulate
 from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.behaviors.take_off_and_landing import land, take_off
-from crazyflie_behavior.drone_commands import Arm, Chirp, Silence, Tone
+from crazyflie_behavior.behaviors.landing import land
+from crazyflie_behavior.behaviors.take_off import start_take_off, take_off
+from crazyflie_behavior.drone_commands import Tone
 from crazyflie_behavior.flight_state import PhaseEndReason
-from crazyflie_behavior.safety.requests import BuzzerRequest, MovementRequest, Refusal, TakeOff, format_refusals
+from crazyflie_behavior.safety.requests import (
+    ArmRequest,
+    BuzzerRequest,
+    ChirpRequest,
+    MovementRequest,
+    Refusal,
+    SilenceRequest,
+    TakeOffRequest,
+    ToneRequest,
+    format_refusals,
+)
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
@@ -111,7 +122,7 @@ def compute_note_pitch(name: str, octave: int) -> float:
 
 # Built on import, and `Tone` raises for a pitch the buzzer can't play, so such a note fails every run, not just a
 # flight with chirps.
-_CHARGE_TONES = [Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up)) for note in CHARGE]
+_CHARGE_TONES = [ToneRequest(Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up))) for note in CHARGE]
 _CHARGE_NOTE_STARTS = list(accumulate((note.length for note in CHARGE[:-1]), initial=0.0))
 """Seconds from the start of "Charge" to each note."""
 _CHARGE_LENGTH = sum(note.length for note in CHARGE)
@@ -252,12 +263,12 @@ class HoverTest(Behavior[_HoverTestState]):
         match state:
             case _Start() if self.should_chirp:
                 message = LogMessage.info(f"Hover test: chirp on the floor. Arming in {tuning.floor_chirp_wait:g} s")
-                return _keep_running(_FloorChirpWait(now + tuning.floor_chirp_wait), message, buzzer=Chirp())
+                return _keep_running(_FloorChirpWait(now + tuning.floor_chirp_wait), message, buzzer=ChirpRequest())
             case _FloorChirpWait() if now < state.ends_at:
                 return _keep_running(state)
             case _Start() | _FloorChirpWait():
                 message = LogMessage.info("Hover test: arming")
-                return _keep_running(_Arming(now + tuning.arm_time_limit), message, movement=Arm())
+                return _keep_running(_Arming(now + tuning.arm_time_limit), message, movement=ArmRequest())
             case _Arming():
                 if status.value.is_armed:
                     message = LogMessage.info(f"Hover test: armed. Taking off to {tuning.take_off_height:.2f} m")
@@ -265,7 +276,7 @@ class HoverTest(Behavior[_HoverTestState]):
                         deadline=now + tuning.take_off_time_limit,
                         next_chirp_at=now + tuning.chirp_period if self.should_chirp else None,
                     )
-                    return _keep_running(taking_off, message, movement=TakeOff(tuning.take_off_height))
+                    return _keep_running(taking_off, message, movement=start_take_off(tick, tuning.take_off_height))
                 if now > state.deadline:
                     message = _make_error(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
                     return _finish(state, message, has_failed=True)
@@ -273,7 +284,7 @@ class HoverTest(Behavior[_HoverTestState]):
                 step = take_off(tick, tuning.take_off_height)
                 if isinstance(step, PhaseEndReason):
                     return _finish(state, _make_error(step.value), has_failed=True)
-                if isinstance(step, TakeOff):  # a second one, which a test never wants
+                if isinstance(step, TakeOffRequest):  # a second one, which a test never wants
                     message = _make_error("the drone came down by itself during the take-off")
                     return _finish(state, message, has_failed=True)
                 if step is None and abs(height - tuning.take_off_height) <= tuning.height_tolerance:
@@ -306,7 +317,9 @@ class HoverTest(Behavior[_HoverTestState]):
                         f'Hover test: chirp after landing. "Charge" in {tuning.charge_melody_wait:g} s'
                     )
                     return _keep_running(
-                        _ChargeMelodyWait(now + tuning.charge_melody_wait, state.has_failed), message, buzzer=Chirp()
+                        _ChargeMelodyWait(now + tuning.charge_melody_wait, state.has_failed),
+                        message,
+                        buzzer=ChirpRequest(),
                     )
             case _ChargeMelodyWait():
                 if now >= state.ends_at:
@@ -332,7 +345,7 @@ class HoverTest(Behavior[_HoverTestState]):
         next_chirp_at = due_at + self.tuning.chirp_period
         if next_chirp_at <= snapshot.time:
             next_chirp_at = snapshot.time + self.tuning.chirp_period
-        return replace(decision, next_state=replace(in_flight, next_chirp_at=next_chirp_at), buzzer=Chirp())
+        return replace(decision, next_state=replace(in_flight, next_chirp_at=next_chirp_at), buzzer=ChirpRequest())
 
     def _play_charge(
         self, playing: _PlayingCharge, snapshot: Snapshot, *log_messages: LogMessage
@@ -345,7 +358,7 @@ class HoverTest(Behavior[_HoverTestState]):
         time_in_charge = snapshot.time - playing.started_at
         if time_in_charge >= _CHARGE_LENGTH:
             silence_hold = _SilenceHold(ends_at=snapshot.time + self.tuning.silence_hold, has_failed=playing.has_failed)
-            return _keep_running(silence_hold, *log_messages, buzzer=Silence())
+            return _keep_running(silence_hold, *log_messages, buzzer=SilenceRequest())
         note_due = bisect_right(_CHARGE_NOTE_STARTS, time_in_charge) - 1
         if note_due == playing.last_note_index:
             return _keep_running(playing, *log_messages)

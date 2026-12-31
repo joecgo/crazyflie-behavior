@@ -78,11 +78,11 @@ step.
 | `drone/crazyflie/` | The Crazyflie adapter, the only code that imports cflib (ADR-0002), and inside it only `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0093): the link, the log blocks, unit conversion and every send. It decides nothing about a flight: it sends the commands it's given, and the last-resort landing. The adapter's tuning groups are in `adapter_tuning.py` (ADR-0115). Crazyflie-only concepts stop here (ADR-0006). |
 | `drone/fake_drone.py` | The mock adapter's fake drone: no physics, it follows each setpoint at once and flies each high-level move in a straight line, and models the firmware's setpoint timeout (ADR-0011, ADR-0118). |
 | `drone/mock_adapter.py` | A fake drone behind the same interface and the same buffer (ADR-0010, ADR-0011, ADR-0052, ADR-0118). |
-| `safety/requests.py` | The command request types, `Refused`, `Refusal` (a refused request with its broken rules), `SafetyRule`, the safety rules' names, and the flight end reasons. A behavior may import this module, `limits.py` and `tick_context.py`, and nothing else from `safety/` (ADR-0132). |
+| `safety/requests.py` | The command request types, whose names end in `Request`. Each holds the command it asks for, except a velocity and a move to a point. Also `Refused`, `Refusal` (a refused request with its broken rules), `SafetyRule`, the safety rules' names, and the flight end reasons. A behavior may import this module, `limits.py` and `tick_context.py`, and nothing else from `safety/` (ADR-0132). |
 | `safety/limits.py`, `safety/tick_context.py` | `DecisionTuning`: the three tuning groups a tick decides with, `SafetyTuning` and the two shared ones. `TickContext`: one tick's snapshot, flight state and decision tuning, frozen (ADR-0132). |
 | `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists. `judge` answers one request, with what it's sent as or every broken rule. `judge_requests` answers everything a behavior asks for on one tick. And the check that a behavior isn't done on the tick of its own take-off. Each rule takes the tick context, and the request where it checks one of its values (ADR-0124, ADR-0130). |
-| `safety/approved_commands.py` | What an approved request is sent as, with its numbers: an `ApprovedMovement`, with the phase it starts, or an `ApprovedCommand`, which starts none. The only code that makes either. Also `Verdict`: one of them or a refusal, `JudgedRequest` (a request with its verdict), `ApprovedRequest` (one that's approved, so it may be sent) and `Attempt` (one attempt's judged requests). |
-| `behaviors/` | Decisions: a tick context in, command requests out, by a pure function on a frozen object (ADR-0128). Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). `behavior.py` has what they share: `Behavior`, `Decision` and `LogMessage`. `take_off_and_landing.py` picks each step of a climb and a landing, for every behavior and for the failsafe landing (ADR-0125). |
+| `safety/approved_commands.py` | What an approved request is sent as: its own command, unchanged, as an `ApprovedFlightCommand`, with the phase it starts, or an `ApprovedPlainCommand`, which starts none. The only code that makes either. The one exception is a behavior's request to move to a point: its command is made here, with its duration clamped to the minimum allowed (ADR-0126). Also `Verdict`: one of them or a refusal, `JudgedRequest` (a request with its verdict), `ApprovedRequest` (one that's approved, so it may be sent) and `Attempt` (one attempt's judged requests). |
+| `behaviors/` | Decisions: a tick context in, command requests out, by a pure function on a frozen object (ADR-0128). Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). `behavior.py` has what they share: `Behavior`, `Decision` and `LogMessage`. `take_off.py` and `landing.py` pick each step of a climb and a landing and make its command, for every behavior and for the failsafe landing (ADR-0125). `high_level_moves.py` makes the moves they share. |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/decision_loop.py` | The decision loop, as one pure function: a behavior decides, every request is judged, and it decides again with the refusals so far, until all are approved or the attempt limit is reached. It returns every attempt, the decision to act on, and the error if the behavior raised one (ADR-0128). |
 | `loop/tick_plan.py` | What one tick does, worked out by one pure function before anything is sent: the safety pre-check, the behavior's attempts, the flight end and the failsafe landing. Also the tick step's state, with the flight state. |
@@ -162,13 +162,13 @@ layer, then the drone, then the shared values.
 | `drone/mock_adapter.py` | the same rows and `drone.fake_drone`, and nothing from `drone/crazyflie/` **[fitness]** |
 | `safety/limits.py` | `tuning`, `reading_limits`, `take_off_and_landing_tuning`, `geometry` |
 | `safety/tick_context.py` | `safety.limits`, `snapshot`, `flight_state` |
-| `safety/rules.py` | `safety.requests`, `safety.approved_commands`, `safety.limits`, `safety.tick_context`, `snapshot`, `flight_state`, `geometry`, `reading_limits` **[fitness]** |
-| `safety/approved_commands.py` | `safety.requests`, `safety.tick_context`, `drone_commands`, `flight_state`, `geometry` **[fitness]** |
+| `safety/rules.py` | `safety.requests`, `safety.approved_commands`, `safety.limits`, `safety.tick_context`, `drone_commands`, `snapshot`, `flight_state`, `geometry`, `reading_limits` **[fitness]** |
+| `safety/approved_commands.py` | `safety.requests`, `safety.tick_context`, `drone_commands`, `flight_state` **[fitness]** |
 | `behaviors/` | `safety.requests`, `safety.limits`, `safety.tick_context` (ADR-0132), `flight_state`, `drone_commands`, `snapshot`, `geometry`, `tuning`, other behaviors **[fitness]** |
 | `recording/` | `snapshot`, `flight_state`, `drone_commands`, `geometry`, `safety` |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
 | `loop/decision_loop.py` | `behaviors.behavior`, `safety.requests`, `safety.approved_commands`, `safety.rules`, `safety.tick_context` **[fitness]** |
-| `loop/tick_plan.py` | `loop.decision_loop`, `behaviors.behavior`, `behaviors.take_off_and_landing`, `safety`, `snapshot`, `flight_state`, `tuning` **[fitness]** |
+| `loop/tick_plan.py` | `loop.decision_loop`, `behaviors.behavior`, `behaviors.landing`, `safety`, `snapshot`, `flight_state`, `tuning` **[fitness]** |
 | `loop/tick_logger.py` | `loop.tick_plan`, `behaviors.behavior`, `safety.requests`, `safety.tick_context`, `flight_state`, for the phase end reasons |
 | `loop/tick_step.py` | `loop.tick_loop`, `loop.tick_logger`, `loop.tick_plan`, `behaviors.behavior`, `safety`, `drone.interface`, `drone_commands`, `flight_state`, `snapshot`, `recording`, `tuning`, `log_helpers` |
 | `programs/` | anything in `src/` |
@@ -186,7 +186,7 @@ Forbidden:
 4. `judge_requests` called from anywhere but `loop/decision_loop.py`, `judge`
    from anywhere but `safety/rules.py` and `loop/tick_plan.py`, `drone.send`
    mentioned anywhere but `loop/tick_step.py` and `drone/`, or an
-   `ApprovedMovement` or `ApprovedCommand` made anywhere but
+   `ApprovedFlightCommand` or `ApprovedPlainCommand` made anywhere but
    `safety/approved_commands.py` (ADR-0008, ADR-0030). **[fitness]**, all
    four. One exception, the kill switch: KILL in the field test app, then
    `tools/emergency_stop.py` (ADR-0120).

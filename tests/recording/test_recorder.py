@@ -34,16 +34,22 @@ from crazyflie_behavior.recording.recorder import (
     make_code_version_from_git_status,
     read_code_version,
 )
-from crazyflie_behavior.safety.approved_commands import ApprovedCommand, ApprovedMovement, Attempt, JudgedRequest
+from crazyflie_behavior.safety.approved_commands import (
+    ApprovedFlightCommand,
+    ApprovedPlainCommand,
+    Attempt,
+    JudgedRequest,
+)
 from crazyflie_behavior.safety.requests import (
     BrokenRule,
     Chirp,
-    DescendLevel,
+    ChirpRequest,
+    DescendLevelRequest,
     FlightEndReason,
-    Hover,
+    HoverRequest,
     Refused,
     SafetyRule,
-    SetVelocity,
+    SetVelocityRequest,
 )
 from crazyflie_behavior.snapshot import RangeReading, RangeReadings, Snapshot, Stamped
 
@@ -52,7 +58,7 @@ CODE_VERSION = CodeVersion("0123abc", True)
 FLIGHT_STATE = FlightState(motor_stop_sent_at=-1.0)
 """After an earlier flight, so it isn't the default."""
 HOLD = RelativeHighLevelMove(Vector3.ZERO, 1.0)
-HOVER_ATTEMPT = Attempt((JudgedRequest(Hover(), ApprovedMovement(HOLD, Cruise())),))
+HOVER_ATTEMPT = Attempt((JudgedRequest(HoverRequest(HOLD), ApprovedFlightCommand(HOLD, Cruise())),))
 
 
 def snapshot_at(time: float) -> Snapshot:
@@ -103,11 +109,11 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
     path = tmp_path / "recordings" / "run.jsonl"
     recorder = started_recorder(path)
     no_envelope = "no speed envelope yet"
-    steering = SetVelocity(Vector3(0.5, 0.0, 0.0))
+    steering = SetVelocityRequest(Vector3(0.5, 0.0, 0.0))
     refused_attempt = Attempt(
         (
             JudgedRequest(steering, Refused((BrokenRule(SafetyRule.STEERING_MODE_UNAVAILABLE, no_envelope),))),
-            JudgedRequest(Chirp(), ApprovedCommand(Chirp())),
+            JudgedRequest(ChirpRequest(), ApprovedPlainCommand(Chirp())),
         )
     )
     low_battery = "battery at 3.10 V (land below 3.20 V)"
@@ -120,7 +126,9 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             snapshot_at(0.05),
             FLIGHT_STATE,
             phase_end_reason=PhaseEndReason.APPROACH_DONE,
-            failsafe_landing=JudgedRequest(DescendLevel(), ApprovedMovement(descent, FinalDescent(is_level=True))),
+            failsafe_landing=JudgedRequest(
+                DescendLevelRequest(descent), ApprovedFlightCommand(descent, FinalDescent(is_level=True))
+            ),
             pre_check_failures=(BrokenRule(SafetyRule.LOW_BATTERY, low_battery),),
             flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
         )
@@ -143,9 +151,9 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
                     RecordedJudgedRequest(
                         steering, RecordedRefused((RecordedBrokenRule("steering_mode_unavailable", no_envelope),))
                     ),
-                    RecordedJudgedRequest(Chirp(), RecordedApproved(Chirp())),
+                    RecordedJudgedRequest(ChirpRequest(), RecordedApproved(Chirp())),
                 ),
-                (RecordedJudgedRequest(Hover(), RecordedApproved(HOLD)),),
+                (RecordedJudgedRequest(HoverRequest(HOLD), RecordedApproved(HOLD)),),
             ),
             failsafe_landing=None,
             pre_check_failures=(),
@@ -159,7 +167,7 @@ def test_a_run_reads_back_as_it_was_recorded(tmp_path: Path) -> None:
             flight_state=FLIGHT_STATE,
             phase_end_reason=PhaseEndReason.APPROACH_DONE,
             attempts=(),
-            failsafe_landing=RecordedJudgedRequest(DescendLevel(), RecordedApproved(descent)),
+            failsafe_landing=RecordedJudgedRequest(DescendLevelRequest(descent), RecordedApproved(descent)),
             pre_check_failures=(RecordedBrokenRule("low_battery", low_battery),),
             flight_end_reason=FlightEndReason.PRE_CHECK_FAILED,
             lateness=0.0005,

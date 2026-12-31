@@ -5,6 +5,7 @@ import math
 from dataclasses import replace
 
 import pytest
+from tests.command_examples import APPROACH_FLOOR, make_take_off
 from tests.safety.safety_test_helpers import FLYING as STATUS_FLYING
 from tests.safety.safety_test_helpers import IN_FLIGHT, NOW, snapshot, tick_context
 
@@ -14,17 +15,15 @@ from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_logger import TickLogger
 from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState
-from crazyflie_behavior.safety.approved_commands import ApprovedMovement, ApprovedRequest, Attempt, JudgedRequest
+from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.requests import (
-    ApproachFloor,
-    Arm,
+    ArmRequest,
     BrokenRule,
     CommandRequest,
     FlightEndReason,
-    MoveTo,
+    MoveToRequest,
     Refused,
     SafetyRule,
-    TakeOff,
 )
 
 NOTHING_HAPPENED = TickPlan(tick_context(snapshot(STATUS_FLYING)), TickStepState(IN_FLIGHT, behavior_state="hovering"))
@@ -42,13 +41,13 @@ AT_3_49_V = BrokenRule(SafetyRule.BATTERY_BELOW_TAKE_OFF_LIMIT, "battery at 3.49
 OUTSIDE = BrokenRule(SafetyRule.OUTSIDE_FLIGHT_BOX, "outside the flight box")
 LANDING = BrokenRule(SafetyRule.LANDING, "the drone is landing")
 
-ARM = refuse(Arm(), FLYING)
-TAKE_OFF = refuse(TakeOff(0.5), FLYING)
-MOVE_OUTSIDE = refuse(MoveTo(Vector3(9.0, 0.0, 0.5)), OUTSIDE)
-MOVE_WHILE_LANDING = refuse(MoveTo(Vector3(0.0, 0.0, 0.5)), LANDING)
+ARM = refuse(ArmRequest(), FLYING)
+TAKE_OFF = refuse(make_take_off(0.5), FLYING)
+MOVE_OUTSIDE = refuse(MoveToRequest(Vector3(9.0, 0.0, 0.5)), OUTSIDE)
+MOVE_WHILE_LANDING = refuse(MoveToRequest(Vector3(0.0, 0.0, 0.5)), LANDING)
 
-ARM_LINE = "Refused Arm(): the drone is flying"
-TAKE_OFF_LINE = "Refused TakeOff(height=0.5): the drone is flying"
+ARM_LINE = "Refused ArmRequest(command=Arm()): the drone is flying"
+TAKE_OFF_LINE = f"Refused {make_take_off(0.5)}: the drone is flying"
 
 
 @pytest.mark.parametrize(
@@ -60,21 +59,21 @@ TAKE_OFF_LINE = "Refused TakeOff(height=0.5): the drone is flying"
         pytest.param([(ARM, ARM, ARM)], [ARM_LINE], id="three attempts of one tick"),
         pytest.param([(ARM,), (), (ARM,)], [ARM_LINE, ARM_LINE], id="stops for a tick and comes back"),
         pytest.param(
-            [(refuse(TakeOff(0.5), AT_3_50_V),), (refuse(TakeOff(0.5), AT_3_49_V),)],
-            ["Refused TakeOff(height=0.5): battery at 3.50 V"],
+            [(refuse(make_take_off(0.5), AT_3_50_V),), (refuse(make_take_off(0.5), AT_3_49_V),)],
+            [f"Refused {make_take_off(0.5)}: battery at 3.50 V"],
             id="a new number in the message",
         ),
         pytest.param(
-            [(TAKE_OFF,), (refuse(TakeOff(0.5), FLYING, AT_3_50_V),)],
-            [TAKE_OFF_LINE, "Refused TakeOff(height=0.5): the drone is flying; battery at 3.50 V"],
+            [(TAKE_OFF,), (refuse(make_take_off(0.5), FLYING, AT_3_50_V),)],
+            [TAKE_OFF_LINE, f"{TAKE_OFF_LINE}; battery at 3.50 V"],
             id="a second rule joins on the next tick",
         ),
         # The same type of request, so the rule is what tells them apart.
         pytest.param(
             [(MOVE_WHILE_LANDING, MOVE_OUTSIDE)],
             [
-                "Refused MoveTo(position=Vector3(x=0.0, y=0.0, z=0.5), duration=None): the drone is landing",
-                "Refused MoveTo(position=Vector3(x=9.0, y=0.0, z=0.5), duration=None): outside the flight box",
+                "Refused MoveToRequest(position=Vector3(x=0.0, y=0.0, z=0.5), duration=None): the drone is landing",
+                "Refused MoveToRequest(position=Vector3(x=9.0, y=0.0, z=0.5), duration=None): outside the flight box",
             ],
             id="two new refusals on one tick",
         ),
@@ -192,7 +191,7 @@ def test_the_interrupted_line_names_the_behaviors_state(caplog: pytest.LogCaptur
 
 def move_lasting(duration: float | None) -> ApprovedRequest:
     target = Vector3(1.0, 0.5, 0.75)
-    return ApprovedRequest(MoveTo(target, duration), ApprovedMovement(HighLevelMove(target, 2.5), Cruise()))
+    return ApprovedRequest(MoveToRequest(target, duration), ApprovedFlightCommand(HighLevelMove(target, 2.5), Cruise()))
 
 
 NAN_MOVE = move_lasting(math.nan)
@@ -202,7 +201,7 @@ NAN_MOVE = move_lasting(math.nan)
     ("sent_per_tick", "warning_count"),
     [
         ([NAN_MOVE, move_lasting(math.inf), move_lasting(None), move_lasting(3.0), NAN_MOVE], 2),
-        ([ApprovedRequest(ApproachFloor(), NAN_MOVE.verdict)], 0),
+        ([ApprovedRequest(APPROACH_FLOOR, NAN_MOVE.verdict)], 0),
     ],
     ids=["a streak of two, two that are fine, a new streak", "the failsafe landing took the move's place"],
 )

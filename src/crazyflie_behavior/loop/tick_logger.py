@@ -10,7 +10,7 @@ from typing import NamedTuple
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogLevel, LogMessage
 from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan
-from crazyflie_behavior.safety.requests import FlightEndReason, MoveTo, Refusal, SafetyRule, format_broken_rules
+from crazyflie_behavior.safety.requests import FlightEndReason, MoveToRequest, Refusal, SafetyRule, format_broken_rules
 from crazyflie_behavior.safety.tick_context import TickContext
 
 logger = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ class TickLogger:
         """A NaN or infinite duration is a behavior's bug, but its move still goes ahead, with the safety layer's own.
         Warned once per streak of such moves (ADR-0020), and only for a move that's sent."""
         for approved in plan.requests_to_send:
-            if not isinstance(approved.request, MoveTo):
+            if not isinstance(approved.request, MoveToRequest):
                 continue
             duration = approved.request.duration
             is_finite = duration is None or math.isfinite(duration)

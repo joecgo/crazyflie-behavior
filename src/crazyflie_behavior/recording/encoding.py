@@ -45,22 +45,28 @@ from crazyflie_behavior.flight_state import (
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
-    ApproachFloor,
-    ClimbLevel,
-    ClimbTo,
+    ApproachFloorRequest,
+    ArmRequest,
+    ChirpRequest,
+    ClimbLevelRequest,
+    ClimbToRequest,
     CommandRequest,
-    DescendBlind,
-    DescendLevel,
+    DescendBlindRequest,
+    DescendLevelRequest,
     FlightEndReason,
-    Hover,
-    HoverBeforeLanding,
-    MoveTo,
-    SetVelocity,
-    TakeOff,
+    HoverBeforeLandingRequest,
+    HoverRequest,
+    MoveToRequest,
+    ResetEstimateRequest,
+    SetVelocityRequest,
+    SilenceRequest,
+    StopMotorsRequest,
+    TakeOffRequest,
+    ToneRequest,
 )
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 
-FORMAT_VERSION = 11
+FORMAT_VERSION = 12
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -156,19 +162,28 @@ class RecordedApproved:
     """An approved verdict."""
 
     command: DroneCommand | None
-    """What the request was sent as. None in a converted recording, whose format didn't have it."""
+    """What was sent: the request's own command, or for a move, the one the safety layer made. None in a converted
+    recording, whose format didn't have it."""
 
 
 type RecordedVerdict = RecordedApproved | RecordedRefused
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedTakeOff:
+    """A `take_off` request, in converted recordings only. Until format version 10 it was one request for a whole
+    take-off, which the adapter then ran by itself."""
+
+    height: float
+    """Meters."""
+
+
+@dataclass(frozen=True, slots=True)
 class RecordedLand:
-    """A `land` request, in converted recordings only. Until format version 10 it was one request for a whole landing,
-    which the adapter then ran by itself."""
+    """A `land` request, in converted recordings only. Like `RecordedTakeOff`, one request for a whole landing."""
 
 
-type RecordedRequest = CommandRequest | RecordedLand
+type RecordedRequest = CommandRequest | RecordedTakeOff | RecordedLand
 
 
 @dataclass(frozen=True, slots=True)
@@ -596,8 +611,8 @@ def _decode_movement_command(value: object) -> MovementCommand:
 
 # --- The other commands ------------------------------------------------------------------
 
-type _UnchangedCommand = Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
-"""The commands sent as they were asked for, so a command request and a command are the same value."""
+type _PlainCommand = Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
+"""The commands that start no flight phase."""
 
 
 def _encode_command(command: DroneCommand) -> dict[str, Json]:
@@ -608,7 +623,7 @@ def _encode_command(command: DroneCommand) -> dict[str, Json]:
         case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
             return _encode_movement_command(command)
         case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
-            return _encode_unchanged_command(command)
+            return _encode_plain_command(command)
 
 
 def _decode_command(value: object) -> DroneCommand:
@@ -624,10 +639,10 @@ def _decode_command(value: object) -> DroneCommand:
         ):
             return _decode_movement_command(value)
         case _:
-            return _decode_unchanged_command(value)
+            return _decode_plain_command(value)
 
 
-def _encode_unchanged_command(command: _UnchangedCommand) -> dict[str, Json]:
+def _encode_plain_command(command: _PlainCommand) -> dict[str, Json]:
     match command:
         case Arm():
             return {"type": "arm"}
@@ -643,7 +658,7 @@ def _encode_unchanged_command(command: _UnchangedCommand) -> dict[str, Json]:
             return {"type": "silence"}
 
 
-def _decode_unchanged_command(value: object) -> _UnchangedCommand:
+def _decode_plain_command(value: object) -> _PlainCommand:
     match _get_object(value).get("type"):
         case "arm":
             _get_fields(value, "type")
@@ -663,7 +678,7 @@ def _decode_unchanged_command(value: object) -> _UnchangedCommand:
             _get_fields(value, "type")
             return Silence()
         case _:
-            raise ValueError(f"Not a command or a command request: {value!r}")
+            raise ValueError(f"Not a command: {value!r}")
 
 
 # --- Command requests and verdicts -------------------------------------------------------
@@ -672,70 +687,108 @@ def _decode_unchanged_command(value: object) -> _UnchangedCommand:
 def encode_request(command_request: RecordedRequest) -> dict[str, Json]:
     """A command request, with its type's name in `type`."""
     match command_request:
-        case TakeOff():
-            return {"type": "take_off", "height": encode_float(command_request.height)}
-        case ClimbLevel():
-            return {"type": "climb_level"}
-        case ClimbTo():
-            return {"type": "climb_to", "height": encode_float(command_request.height)}
-        case HoverBeforeLanding():
-            return {"type": "hover_before_landing"}
-        case ApproachFloor():
-            return {"type": "approach_floor"}
-        case DescendLevel():
-            return {"type": "descend_level"}
-        case DescendBlind():
-            return {"type": "descend_blind"}
-        case Hover():
-            return {"type": "hover"}
-        case SetVelocity():
+        case TakeOffRequest():
+            return {
+                "type": "take_off",
+                "height": encode_float(command_request.height),
+                "command": _encode_command(command_request.command),
+            }
+        case ClimbLevelRequest():
+            return {"type": "climb_level", "command": _encode_command(command_request.command)}
+        case ClimbToRequest():
+            return {"type": "climb_to", "command": _encode_command(command_request.command)}
+        case HoverBeforeLandingRequest():
+            return {"type": "hover_before_landing", "command": _encode_command(command_request.command)}
+        case ApproachFloorRequest():
+            return {"type": "approach_floor", "command": _encode_command(command_request.command)}
+        case DescendLevelRequest():
+            return {"type": "descend_level", "command": _encode_command(command_request.command)}
+        case DescendBlindRequest():
+            return {"type": "descend_blind", "command": _encode_command(command_request.command)}
+        case HoverRequest():
+            return {"type": "hover", "command": _encode_command(command_request.command)}
+        case SetVelocityRequest():
             return {"type": "set_velocity", "velocity": encode_vector3(command_request.velocity)}
-        case MoveTo():
+        case MoveToRequest():
             return {
                 "type": "move_to",
                 "position": encode_vector3(command_request.position),
                 "duration": _encode_optional_float(command_request.duration),
             }
+        case RecordedTakeOff():
+            return {"type": "whole_take_off", "height": encode_float(command_request.height)}
         case RecordedLand():
             return {"type": "land"}
-        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
-            return _encode_unchanged_command(command_request)
+        case ArmRequest():
+            return {"type": "arm", "command": _encode_command(command_request.command)}
+        case StopMotorsRequest():
+            return {"type": "stop_motors", "command": _encode_command(command_request.command)}
+        case ResetEstimateRequest():
+            return {"type": "reset_estimate", "command": _encode_command(command_request.command)}
+        case ChirpRequest():
+            return {"type": "chirp", "command": _encode_command(command_request.command)}
+        case ToneRequest():
+            return {"type": "tone", "command": _encode_command(command_request.command)}
+        case SilenceRequest():
+            return {"type": "silence", "command": _encode_command(command_request.command)}
 
 
 def decode_request(value: object) -> RecordedRequest:
     match _get_object(value).get("type"):
         case "take_off":
-            return TakeOff(decode_float(_get_fields(value, "type", "height")["height"]))
+            fields = _get_fields(value, "type", "height", "command")
+            return TakeOffRequest(decode_float(fields["height"]), _decode_command_of(fields["command"], StartTakeOff))
         case "climb_level":
-            _get_fields(value, "type")
-            return ClimbLevel()
+            return ClimbLevelRequest(_decode_only_command(value, LevelSetpoint))
         case "climb_to":
-            return ClimbTo(decode_float(_get_fields(value, "type", "height")["height"]))
+            return ClimbToRequest(_decode_only_command(value, HighLevelMove, RelativeHighLevelMove))
         case "hover_before_landing":
-            _get_fields(value, "type")
-            return HoverBeforeLanding()
+            return HoverBeforeLandingRequest(_decode_only_command(value, RelativeHighLevelMove))
         case "approach_floor":
-            _get_fields(value, "type")
-            return ApproachFloor()
+            return ApproachFloorRequest(_decode_only_command(value, HighLevelMove, RelativeHighLevelMove))
         case "descend_level":
-            _get_fields(value, "type")
-            return DescendLevel()
+            return DescendLevelRequest(_decode_only_command(value, LevelSetpoint))
         case "descend_blind":
-            _get_fields(value, "type")
-            return DescendBlind()
+            return DescendBlindRequest(_decode_only_command(value, HighLevelDescent))
         case "hover":
-            _get_fields(value, "type")
-            return Hover()
+            return HoverRequest(_decode_only_command(value, RelativeHighLevelMove))
         case "set_velocity":
-            return SetVelocity(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
+            return SetVelocityRequest(decode_vector3(_get_fields(value, "type", "velocity")["velocity"]))
         case "move_to":
             fields = _get_fields(value, "type", "position", "duration")
-            return MoveTo(decode_vector3(fields["position"]), _decode_optional_float(fields["duration"]))
+            return MoveToRequest(decode_vector3(fields["position"]), _decode_optional_float(fields["duration"]))
+        case "whole_take_off":
+            return RecordedTakeOff(decode_float(_get_fields(value, "type", "height")["height"]))
         case "land":
             _get_fields(value, "type")
             return RecordedLand()
+        case "arm":
+            return ArmRequest(_decode_only_command(value, Arm))
+        case "stop_motors":
+            return StopMotorsRequest(_decode_only_command(value, StopMotors))
+        case "reset_estimate":
+            return ResetEstimateRequest(_decode_only_command(value, ResetEstimate))
+        case "chirp":
+            return ChirpRequest(_decode_only_command(value, Chirp))
+        case "tone":
+            return ToneRequest(_decode_only_command(value, Tone))
+        case "silence":
+            return SilenceRequest(_decode_only_command(value, Silence))
         case _:
-            return _decode_unchanged_command(value)
+            raise ValueError(f"Not a command request: {value!r}")
+
+
+def _decode_only_command[T: DroneCommand](value: object, *command_types: type[T]) -> T:
+    """The command of a request that has no other field."""
+    return _decode_command_of(_get_fields(value, "type", "command")["command"], *command_types)
+
+
+def _decode_command_of[T: DroneCommand](value: object, *command_types: type[T]) -> T:
+    """A command that must be one of `command_types`, the ones its request can hold."""
+    command = _decode_command(value)
+    if not isinstance(command, command_types):
+        raise ValueError(f"Not a command this request can hold: {value!r}")
+    return command
 
 
 def _encode_broken_rule(broken_rule: RecordedBrokenRule) -> Json:

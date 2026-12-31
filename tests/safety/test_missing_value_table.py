@@ -10,10 +10,10 @@ from dataclasses import fields, replace
 from typing import Literal, NamedTuple, cast
 
 import pytest
+from tests.command_examples import make_take_off
 from tests.safety.safety_test_helpers import IN_FLIGHT, NO_FLIGHT, is_approved, tick_context
 
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.requests import TakeOff
 from crazyflie_behavior.safety.rules import get_pre_check_failures, judge
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
@@ -163,7 +163,7 @@ def test_the_pre_check_and_a_take_off_do_what_the_missing_value_table_says(row: 
     in_flight = tick_context(with_one_value_changed(good_snapshot(is_flying=True), row), IN_FLIGHT)
     does_pre_check_pass = not get_pre_check_failures(on_the_floor)
     # After a failed pre-check no behavior runs, so a take-off that `judge` alone would approve can't happen either.
-    is_take_off_possible = does_pre_check_pass and is_approved(judge(TakeOff(1.0), on_the_floor, None))
+    is_take_off_possible = does_pre_check_pass and is_approved(judge(make_take_off(1.0), on_the_floor, None))
 
     assert (
         "passes" if does_pre_check_pass else "fails",

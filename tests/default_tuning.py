@@ -60,3 +60,20 @@ def crazyflie_adapter_with_defaults(
         take_over_flight=take_over_flight,
         is_take_off_log_enabled=is_take_off_log_enabled,
     )
+
+
+ALL_DIFFERENT_TAKE_OFF_AND_LANDING_TUNING = TakeOffAndLandingTuning(
+    initial_climb_speed=0.5,
+    final_descent_speed=0.25,
+    final_descent_height=0.25,
+    landing_approach_aim_below=0.125,
+    landing_approach_backup_time=3.0,
+    landing_approach_speed=0.0625,
+    take_off_height_speed=2.0,
+    hover_settle_duration=1.5,
+    min_move_duration=0.125,
+    final_descent_time_margin=2.0,
+    height_if_unknown=4.0,
+)
+"""No two speeds or times alike, so reading the wrong one fails. Every value is exact in binary, and so is every number
+computed from them."""

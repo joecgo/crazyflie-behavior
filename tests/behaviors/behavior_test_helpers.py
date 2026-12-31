@@ -13,7 +13,7 @@ from crazyflie_behavior.flight_state import (
     start_phase,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.safety.approved_commands import ApprovedMovement, make_approved_command
+from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, make_approved_command
 from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, Refusal, StopMotors
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
@@ -82,7 +82,7 @@ class BehaviorRunner[StateT]:
             assert decision.requests == (), "asked again after a refusal"
         for request in decision.requests:
             approved = make_approved_command(request, tick)
-            if isinstance(approved, ApprovedMovement):
+            if isinstance(approved, ApprovedFlightCommand):
                 flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
                 flight_state = start_phase(flight_state, approved.phase)
             elif isinstance(approved.command, StopMotors):

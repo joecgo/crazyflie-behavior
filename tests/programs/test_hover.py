@@ -119,7 +119,7 @@ def test_a_link_lost_in_flight_ends_the_run_at_once_with_1_and_says_the_drone_is
     assert f"Tick loop summary: ticks: {len(drone.snapshots) + 1}," in log_text  # the next tick's first call raised
     assert "The radio link to the drone was lost" in log_text
     assert "Closing without landing: the link is lost and the drone is possibly still flying." in log_text
-    assert "ApproachFloor()" not in log_text
+    assert "ApproachFloorRequest(" not in log_text
     assert drone.mock.closing is None
 
 
@@ -239,7 +239,7 @@ def test_a_set_take_off_height_reaches_the_hover_test_and_the_log(
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
     assert "hovering 0 s at 0.75 m" in log_text
-    assert "Sending TakeOff(height=0.75)" in log_text
+    assert "Sending TakeOffRequest(height=0.75, " in log_text
     assert "Hover test: landed. Done." in log_text  # it reached that height
 
 

@@ -17,7 +17,7 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from tests.safety.safety_test_helpers import get_rules
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off_and_landing import take_off
+from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep

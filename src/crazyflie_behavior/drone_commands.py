@@ -1,11 +1,11 @@
 """The commands sent to the drone, as frozen values (glossary: Command).
 
-The safety layer works out one for each approved command request, the tick step hands it to the drone interface, and
-each adapter sends it. The module is beside the packages because `safety/` and `drone/` both use it, and `drone/` may
-not import `safety/`.
+A behavior's command request holds one, the safety rules check it, the tick step hands it to the drone interface, and
+each adapter sends it. The module is beside the packages because every layer uses it, and `drone/` may not import
+`safety/`.
 
-`Arm`, `StopMotors`, `ResetEstimate`, `Chirp`, `Tone` and `Silence` are sent as they were asked for, so a behavior's
-request and the command are the same value.
+`Arm`, `StopMotors`, `ResetEstimate`, `Chirp`, `Tone` and `Silence` need no rule about their numbers, so a behavior's
+request is the command itself.
 """
 
 from dataclasses import dataclass

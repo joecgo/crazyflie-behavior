@@ -3,15 +3,16 @@
 import math
 
 import pytest
+from tests.command_examples import make_take_off
 
 from crazyflie_behavior.drone_commands import MAX_TONE_PITCH, MIN_TONE_PITCH, Tone
-from crazyflie_behavior.safety.requests import Refused, SafetyRule, TakeOff
+from crazyflie_behavior.safety.requests import Refused, SafetyRule
 
 
 @pytest.mark.parametrize("height", [0.0, -0.5, math.nan, math.inf])
 def test_a_take_off_height_that_isnt_positive_is_a_bug(height: float) -> None:
     with pytest.raises(ValueError, match="height"):
-        TakeOff(height)
+        make_take_off(height)
 
 
 def test_a_tone_from_the_lowest_to_the_highest_pitch_people_hear_is_allowed() -> None:
@@ -53,6 +54,13 @@ RECORDED_RULE_NAMES = {
     "in_initial_climb",
     "already_descending",
     "touchdown_not_confirmed",
+    "wrong_climb_speed",
+    "wrong_descent_speed",
+    "blind_descent_too_short",
+    "moves_sideways",
+    "landing_goes_up",
+    "move_too_fast",
+    "not_a_hover",
     "not_flying",
     "taking_off",
     "landing",
