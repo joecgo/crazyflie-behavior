@@ -140,9 +140,11 @@ def _make_high_level_climb(height: float, tick: TickContext) -> ApprovedCommand:
     if position is None:
         move = _make_hover(tick)  # no estimate yet, which connect() rules out: hold where it is
     else:
-        here = position.value
-        duration = _compute_move_duration(height - here.z, tuning.take_off_height_speed, tuning.min_move_duration)
-        move = HighLevelMove(Vector3(here.x, here.y, height), duration)
+        estimated_position = position.value
+        duration = _compute_move_duration(
+            height - estimated_position.z, tuning.take_off_height_speed, tuning.min_move_duration
+        )
+        move = HighLevelMove(Vector3(estimated_position.x, estimated_position.y, height), duration)
     return ApprovedCommand(move, HighLevelClimb(ends_at=tick.snapshot.time + move.duration))
 
 
@@ -162,10 +164,10 @@ def _make_landing_approach(tick: TickContext) -> ApprovedCommand:
             Vector3(0.0, 0.0, -drop), _compute_move_duration(drop, speed, tuning.min_move_duration)
         )
     else:
-        here = position.value
-        height = min(here.z, tuning.final_descent_height - tuning.landing_approach_aim_below)
-        duration = _compute_move_duration(here.z - height, speed, tuning.min_move_duration)
-        move = HighLevelMove(Vector3(here.x, here.y, height), duration)
+        estimated_position = position.value
+        height = min(estimated_position.z, tuning.final_descent_height - tuning.landing_approach_aim_below)
+        duration = _compute_move_duration(estimated_position.z - height, speed, tuning.min_move_duration)
+        move = HighLevelMove(Vector3(estimated_position.x, estimated_position.y, height), duration)
     ends_at = tick.snapshot.time + move.duration + tuning.landing_approach_backup_time
     return ApprovedCommand(move, LandingApproach(ends_at))
 
