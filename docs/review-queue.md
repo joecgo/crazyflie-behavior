@@ -38,7 +38,7 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `programs/start_up.py:368`: what the interrupt signal does follows from one
   state: connecting, running, landing after an error or stopping. The log no longer says it made
   a stop request that nothing received.
-- 2026-12-30, #216, `loop/tick_plan.py:54`: a flight end is one value with its reason, its time
+- 2026-12-30, #216, `loop/tick_plan.py:50`: a flight end is one value with its reason, its time
   and the failed pre-check's rules. What's asked for between two ticks waits, and the next tick
   makes the whole flight end. The last tick's time would do for the time limit, but there may be
   no last tick, and the tick logger looks for this tick's time.
@@ -82,6 +82,20 @@ left unticked or skipped), or Claude's detail.
   (`641b55d`). It was named `climb` there, which sounded like a command (my call, 2026-12-31).
 - 2026-12-30, #216, `behaviors/hover_test.py`: a take-off that doesn't reach the height in time ends
   the hover test failed at once, and the flight end lands the drone (`dd993b0`, amends ADR-0033).
+- 2026-12-31, #216, `behaviors/hover_test.py` and `behaviors/failsafe_test.py`: the climb's progress
+  gets a name and its fields are read from it, and the take-off's time limit is an `if` inside one
+  `Climbing` case, which reads more easily (my call; `5a65757`, `5a8e645`).
+- 2026-12-31, #216, `behaviors/landing.py:45`: `land` is `get_next_landing_request`, since it only
+  picks the next step to ask for (my call; `50cb9b2`). `_is_low` is
+  `_is_at_final_descent_height_this_tick` (my call; `2285767`).
+- 2026-12-31, #216, `docs/coding-style.md`: a function that only returns a value is named for it, not
+  as if the drone acts. The new functions that broke this are renamed (my call; `6326638`).
+- 2026-12-31, #216, `safety/requests.py:179`: a movement request is an arm request or a flight
+  request, defined as types, so the tick plan needs no function with exceptions (my call;
+  `d572109`). Bug planting found no test for a landing step beside the flight end's landing, so
+  `tests/loop/test_tick_plan.py` has that case now.
+- 2026-12-31, #216, `drone/crazyflie/adapter.py:211`: `_finish_before_closing` is
+  `_prepare_to_close_link` (my call; `c8f4502`).
 
 ## Project reviews
 
