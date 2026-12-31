@@ -57,7 +57,7 @@ class RescueLanding(Behavior[_RescueLandingState]):
         self, state: _RescueLandingState, tick: TickContext, refusals: tuple[Refusal, ...]
     ) -> Decision[_RescueLandingState]:
         if refusals:
-            return _fail(state, format_refusals(refusals))
+            return _make_failed_decision(state, format_refusals(refusals))
         status = tick.snapshot.drone_status
         if status is None:
             raise RuntimeError("decide ran without a drone status: the safety pre-check should rule this out")
@@ -76,11 +76,11 @@ class RescueLanding(Behavior[_RescueLandingState]):
                     return Decision(BehaviorStatus.SUCCEEDED, state, log_messages=(message,))
                 time_limit = self.tuning.landing_time_limit
                 if now - state.requested_at > time_limit:
-                    return _fail(
+                    return _make_failed_decision(
                         state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
                     )
                 return Decision(BehaviorStatus.RUNNING, state, movement=get_next_landing_request(tick))
 
 
-def _fail(state: _RescueLandingState, message: str) -> Decision[_RescueLandingState]:
+def _make_failed_decision(state: _RescueLandingState, message: str) -> Decision[_RescueLandingState]:
     return Decision(BehaviorStatus.FAILED, state, log_messages=(LogMessage.error(f"Rescue landing failed: {message}"),))

@@ -24,7 +24,7 @@ from crazyflie_behavior.flight_state import (
     get_highest_down_distance,
     is_at_final_descent_height,
     is_move_under_way,
-    is_streaming,
+    is_streaming_setpoints,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
@@ -61,19 +61,23 @@ def get_next_landing_request(tick: TickContext) -> LandingRequest | None:
         case LandingHover() | LandingApproach() if reason is None:
             # Waiting for the move to end. But a setpoint stream may be running, if a descent's send raised after it
             # went out, and one that isn't fed cuts the motors.
-            return _descend(tick) if is_streaming(flight_state) else None
+            return _make_final_descent_request(tick) if is_streaming_setpoints(flight_state) else None
         case Cruise() if is_move_under_way(
             flight_state, tick.snapshot.time
         ) and not _is_at_final_descent_height_this_tick(tick):
             return HoverBeforeLandingRequest(make_hover(tick))
         case None | HighLevelClimb() | Cruise() | LandingHover():
-            return _descend(tick) if _is_at_final_descent_height_this_tick(tick) else _approach_floor(tick)
+            return (
+                _make_final_descent_request(tick)
+                if _is_at_final_descent_height_this_tick(tick)
+                else _make_approach_floor_request(tick)
+            )
         case InitialClimb() | LandingApproach():
-            return _descend(tick)
+            return _make_final_descent_request(tick)
         case FinalDescent() if reason is not None:
             return StopMotorsRequest()
         case FinalDescent():
-            return _descend_level(tick) if phase.is_level or is_streaming(flight_state) else None
+            return _make_descend_level_request(tick) if phase.is_level or is_streaming_setpoints(flight_state) else None
 
 
 def _is_at_final_descent_height_this_tick(tick: TickContext) -> bool:
@@ -81,13 +85,13 @@ def _is_at_final_descent_height_this_tick(tick: TickContext) -> bool:
     return is_at_final_descent_height(tick.snapshot, tick.tuning.reading_limits, tick.tuning.take_off_and_landing)
 
 
-def _descend(tick: TickContext) -> LandingRequest:
+def _make_final_descent_request(tick: TickContext) -> LandingRequest:
     """The final descent: level, or blind without a fresh down range distance."""
     distance = get_fresh_down_distance(tick.snapshot, tick.tuning.reading_limits)
-    return _descend_blind(tick) if distance is None else _descend_level(tick)
+    return _make_descend_blind_request(tick) if distance is None else _make_descend_level_request(tick)
 
 
-def _approach_floor(tick: TickContext) -> ApproachFloorRequest:
+def _make_approach_floor_request(tick: TickContext) -> ApproachFloorRequest:
     """A high-level move straight down, aimed below the final descent height. The drone trails it, so the down range
     ends the approach, not the move's end; the backup time ends it without a down range.
 
@@ -105,11 +109,11 @@ def _approach_floor(tick: TickContext) -> ApproachFloorRequest:
     return ApproachFloorRequest(make_vertical_move(position, height, speed, tick))
 
 
-def _descend_level(tick: TickContext) -> DescendLevelRequest:
+def _make_descend_level_request(tick: TickContext) -> DescendLevelRequest:
     return DescendLevelRequest(LevelSetpoint(-tick.tuning.take_off_and_landing.final_descent_speed))
 
 
-def _descend_blind(tick: TickContext) -> DescendBlindRequest:
+def _make_descend_blind_request(tick: TickContext) -> DescendBlindRequest:
     """Straight down until the final descent's time limit, past the floor if need be. Unlike streamed setpoints, it
     keeps going if ticks stop."""
     tuning = tick.tuning.take_off_and_landing

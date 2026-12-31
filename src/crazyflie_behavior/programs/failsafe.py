@@ -118,7 +118,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         clock,
         tuning,
         recorder,
-        lambda: _report_run_result(test_name, forged_low_battery.has_forged, tick_step.result),
+        lambda: _report_run_result(test_name, forged_low_battery.has_forged, tick_step.run_result),
     )
 
 

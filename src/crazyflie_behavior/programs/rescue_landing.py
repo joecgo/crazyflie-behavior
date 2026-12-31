@@ -67,7 +67,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if exit_code != EXIT_OK:
         return exit_code
     # A rescue that failed or was cut short fails the program, even though the program itself ran fine.
-    is_failed = tick_step.result.behavior_status in (BehaviorStatus.FAILED, BehaviorStatus.INTERRUPTED)
+    is_failed = tick_step.run_result.behavior_status in (BehaviorStatus.FAILED, BehaviorStatus.INTERRUPTED)
     return EXIT_ERROR if is_failed else EXIT_OK
 
 

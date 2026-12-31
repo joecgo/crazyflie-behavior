@@ -99,11 +99,17 @@ durations, and commands that have no snapshot.
   decorator is read after `with` or `@`, so it's named after the state it
   holds, such as `quick_edit_off`. A method that overrides a library's
   keeps the library's name.
+  A verb says what the function itself does, not what the drone or the
+  behavior does because of it. A function that only returns a request or a
+  decision is named for that value. One that returns a changed copy of what
+  it's given may use the verb for the change, such as `start_phase`.
 
   Verbs for function names:
   - **Reading and questions:** `get_` reads a value, or picks one from
-    what it holds or is given, with no math beyond a check; `is_`, `has_`,
-    `can_` and `should_` ask a yes-or-no question (the next bullet).
+    what it holds or is given, with no math beyond a check. It may also pick
+    the answer and have other functions build it, such as
+    `get_climb_progress`. `is_`, `has_`, `can_` and `should_` ask a yes-or-no
+    question (the next bullet).
   - **Text:** `format_` puts values into the text that shows them.
   - **Math and search:** `compute_` or `calculate_` derives a value from
     its inputs; `find_` searches and returns a match, often None;

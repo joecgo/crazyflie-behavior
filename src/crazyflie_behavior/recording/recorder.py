@@ -186,7 +186,10 @@ class Recorder:
         if self._file is None:
             return
         try:
-            self._write(encode_tick(self._make_recorded_tick(tick_number, record, lateness, work_time)))
+            recorded_tick = self._make_recorded_tick(tick_number, record, lateness, work_time)
+            if record is not None:
+                self._is_flight_end_recorded = record.flight_end_reason is not None
+            self._write(encode_tick(recorded_tick))
         except Exception:
             logger.exception(
                 "Couldn't write tick %d to the recording. Recording stopped; the flight goes on.", tick_number
@@ -212,7 +215,6 @@ class Recorder:
         # The flight end is recorded on the tick it was set, with the broken rules that set it, and not on every tick
         # after.
         is_flight_end_new = record.flight_end_reason is not None and not self._is_flight_end_recorded
-        self._is_flight_end_recorded = record.flight_end_reason is not None
         landing = record.failsafe_landing
         return RecordedTick(
             tick_number=tick_number,

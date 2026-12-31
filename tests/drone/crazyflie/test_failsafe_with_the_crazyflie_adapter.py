@@ -74,5 +74,5 @@ def test_a_low_battery_after_a_take_off_lands_or_stops_the_motors_of_a_drone_tha
     fake_cflib.send("battery")
     tick_step.run(clock.now(), TICK)
 
-    assert get_rules(tick_step.result.pre_check_failures) == [SafetyRule.LOW_BATTERY]
+    assert get_rules(tick_step.run_result.pre_check_failures) == [SafetyRule.LOW_BATTERY]
     assert fake_cflib.call_names_since_mark() == sent

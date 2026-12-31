@@ -91,7 +91,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
         return exit_code
     # Only a hover test that succeeded passes: a failed or interrupted one exits 1 even though the program itself
     # ran fine (ADR-0062, ADR-0122).
-    return EXIT_OK if tick_step.result.behavior_status is BehaviorStatus.SUCCEEDED else EXIT_ERROR
+    return EXIT_OK if tick_step.run_result.behavior_status is BehaviorStatus.SUCCEEDED else EXIT_ERROR
 
 
 if __name__ == "__main__":

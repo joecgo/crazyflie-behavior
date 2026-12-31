@@ -2,7 +2,7 @@
 
 import math
 
-from crazyflie_behavior.behaviors.take_off import Climbing, TakeOffFailed, get_climb_progress, start_take_off
+from crazyflie_behavior.behaviors.take_off import Climbing, TakeOffFailed, get_climb_progress, make_take_off_request
 from crazyflie_behavior.drone_commands import (
     Arm,
     Chirp,
@@ -103,7 +103,7 @@ COMMAND_EXAMPLES: dict[type, DroneCommand] = {type(command): command for command
 def make_take_off_step(tick: TickContext, height: float) -> ClimbRequest | None:
     """What a take-off to `height` asks for on this tick, from the floor on, for a test's own behavior."""
     if tick.flight_state.flight_started_at is None:
-        return start_take_off(tick, height)
+        return make_take_off_request(tick, height)
     progress = get_climb_progress(tick, height, height_tolerance=0.0)
-    assert not isinstance(progress, TakeOffFailed), progress.reason
+    assert not isinstance(progress, TakeOffFailed), progress.message
     return progress.request if isinstance(progress, Climbing) else None

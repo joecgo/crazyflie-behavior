@@ -46,7 +46,7 @@ from crazyflie_behavior.behaviors.take_off import (
     ClimbProgress,
     TakeOffFailed,
     get_climb_progress,
-    start_take_off,
+    make_take_off_request,
 )
 from crazyflie_behavior.drone_commands import (
     HighLevelMove,
@@ -227,7 +227,7 @@ def test_each_step_of_a_climb_has_its_command(
 def test_a_take_off_starts_with_its_command() -> None:
     tick = tick_context(snapshot(ARMED), NO_FLIGHT, ALL_DIFFERENT)
 
-    assert start_take_off(tick, HEIGHT) == TakeOffRequest(HEIGHT, StartTakeOff(0.5))
+    assert make_take_off_request(tick, HEIGHT) == TakeOffRequest(HEIGHT, StartTakeOff(0.5))
 
 
 @pytest.mark.parametrize("speed", [0.0, -0.5])
@@ -255,7 +255,7 @@ def test_every_step_of_a_climb_passes_the_safety_rules(position: str, tuning: De
     judged: list[ClimbRequest] = []
     if position == "fine":  # a drone on the floor needs a usable estimate, and stays there without one
         tick = tick_context(snapshot(ARMED), NO_FLIGHT, tuning)
-        judged.append(start_take_off(tick, HEIGHT))
+        judged.append(make_take_off_request(tick, HEIGHT))
         assert get_refusing_rules(judge(judged[-1], tick, None)) == []
     for case in [case for cases in CLIMB_CASES.values() for case in cases]:
         tick = tick_context(UNUSABLE_POSITIONS[position](case.snapshot), case.flight_state, tuning)

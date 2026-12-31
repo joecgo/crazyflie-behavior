@@ -8,7 +8,7 @@ from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Deci
 from crazyflie_behavior.flight_state import (
     FlightState,
     add_snapshot,
-    count_before_send,
+    count_movement_before_send,
     end_flight_with_motor_stop,
     start_phase,
 )
@@ -83,7 +83,9 @@ class BehaviorRunner[StateT]:
         for request in decision.requests:
             approved = make_approved_command(request, tick)
             if isinstance(approved, ApprovedFlightCommand):
-                flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
+                flight_state = count_movement_before_send(
+                    flight_state, approved.command, approved.phase, snapshot.time, tuning
+                )
                 flight_state = start_phase(flight_state, approved.phase)
             elif isinstance(approved.command, StopMotors):
                 flight_state = end_flight_with_motor_stop(flight_state, snapshot.time)

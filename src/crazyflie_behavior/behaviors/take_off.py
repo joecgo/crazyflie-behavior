@@ -1,8 +1,8 @@
 """Taking off, one step at a time: how the climb is going, and which request it needs on this tick, with the command
 it's sent as (ADR-0125).
 
-Every behavior uses it. Ask for what `start_take_off` returns, then call `get_climb_progress` on every tick until
-the drone is at the take-off height or the take-off has failed. The safety rules check each step and its numbers.
+Every behavior uses it. Ask for what `make_take_off_request` returns, then call `get_climb_progress` on every tick
+until the drone is at the take-off height or the take-off has failed. The safety rules check each step and its numbers.
 """
 
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from crazyflie_behavior.safety.tick_context import (
 )
 
 
-def start_take_off(tick: TickContext, height: float) -> TakeOffRequest:
+def make_take_off_request(tick: TickContext, height: float) -> TakeOffRequest:
     """The first step of a take-off to `height` meters, for a drone on the floor."""
     return TakeOffRequest(height, StartTakeOff(tick.tuning.take_off_and_landing.initial_climb_speed))
 
@@ -41,8 +41,8 @@ class TakeOffFailed:
     """The climb is over early. End the behavior failed (the flight end lands the drone) or go on with
     `get_next_landing_request`."""
 
-    reason: str
-    """For a log message."""
+    message: str
+    """Why, for the log."""
 
 
 type ClimbProgress = Climbing | AtTakeOffHeight | TakeOffFailed
@@ -50,7 +50,7 @@ type ClimbProgress = Climbing | AtTakeOffHeight | TakeOffFailed
 
 
 def get_climb_progress(tick: TickContext, height: float, height_tolerance: float) -> ClimbProgress:
-    """How a take-off to `height` is going, on each tick after its `start_take_off`. Within `height_tolerance` of
+    """How a take-off to `height` is going, on each tick after its `make_take_off_request`. Within `height_tolerance` of
     `height` counts as there. Both are in meters."""
     match tick.flight_state.phase:
         case InitialClimb():
@@ -58,7 +58,7 @@ def get_climb_progress(tick: TickContext, height: float, height_tolerance: float
             if reason is None:
                 return Climbing(ClimbLevelRequest(LevelSetpoint(tick.tuning.take_off_and_landing.initial_climb_speed)))
             if reason is PhaseEndReason.CLIMB_DONE:
-                return Climbing(_climb_to(height, tick))
+                return Climbing(_make_climb_to_request(height, tick))
             return TakeOffFailed(reason.value)
         case None | Cruise() if not is_possibly_flying_this_tick(tick):
             # From the cruise too: a drone that came down by itself has no phase of its own for that.
@@ -75,7 +75,7 @@ def is_at_take_off_height(height: float, take_off_height: float, height_toleranc
     return abs(height - take_off_height) <= height_tolerance
 
 
-def _climb_to(height: float, tick: TickContext) -> ClimbToRequest:
+def _make_climb_to_request(height: float, tick: TickContext) -> ClimbToRequest:
     """One high-level move straight up or down to `height`, over the estimated x and y."""
     position = get_estimated_position(tick)
     if position is None:

@@ -606,7 +606,7 @@ def _require_hover(move: RelativeHighLevelMove, tick: TickContext) -> BrokenRule
     )
 
 
-def _get_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> Vector3 | BrokenRule:
+def _compute_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> Vector3 | BrokenRule:
     """How far the move goes from where the drone is, or the broken rule when that isn't known or isn't finite. A stale
     estimate counts, since the failsafe landing goes straight down from one."""
     if isinstance(move, RelativeHighLevelMove):
@@ -628,7 +628,7 @@ def _require_known_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    offset = _get_move_offset(move, tick)
+    offset = _compute_move_offset(move, tick)
     return offset if isinstance(offset, BrokenRule) else None
 
 
@@ -637,7 +637,7 @@ def _require_no_sideways_move(move: HighLevelMove | RelativeHighLevelMove, tick:
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    offset = _get_move_offset(move, tick)
+    offset = _compute_move_offset(move, tick)
     if isinstance(offset, BrokenRule) or (offset.x == 0.0 and offset.y == 0.0):
         return None
     return BrokenRule(SafetyRule.MOVES_SIDEWAYS, f"the move goes ({offset.x:.3f}, {offset.y:.3f}) m sideways")
@@ -648,7 +648,7 @@ def _require_no_move_up(move: HighLevelMove | RelativeHighLevelMove, tick: TickC
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    offset = _get_move_offset(move, tick)
+    offset = _compute_move_offset(move, tick)
     if isinstance(offset, BrokenRule) or offset.z <= 0.0:
         return None
     return BrokenRule(SafetyRule.LANDING_GOES_UP, f"the landing approach goes {offset.z:.3f} m up")
@@ -680,7 +680,7 @@ def _require_move_speed(
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    offset = _get_move_offset(move, tick)
+    offset = _compute_move_offset(move, tick)
     if isinstance(offset, BrokenRule):
         return None
     distance, longest_distance = abs(offset.z), fastest * move.duration

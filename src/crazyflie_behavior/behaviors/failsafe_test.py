@@ -30,7 +30,7 @@ from crazyflie_behavior.behaviors.take_off import (
     Climbing,
     TakeOffFailed,
     get_climb_progress,
-    start_take_off,
+    make_take_off_request,
 )
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
@@ -131,7 +131,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
         self, state: _FailsafeTestState, tick: TickContext, refusals: tuple[Refusal, ...]
     ) -> Decision[_FailsafeTestState]:
         if refusals:
-            return _fail(state, format_refusals(refusals))
+            return _make_failed_decision(state, format_refusals(refusals))
         status = tick.snapshot.drone_status
         position = tick.snapshot.position_estimate
         if status is None or position is None:
@@ -155,16 +155,18 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                     return Decision(
                         BehaviorStatus.RUNNING,
                         _TakingOff(deadline=now + tuning.take_off_time_limit),
-                        movement=start_take_off(tick, tuning.take_off_height),
+                        movement=make_take_off_request(tick, tuning.take_off_height),
                         log_messages=(message,),
                     )
                 if now > state.deadline:
-                    return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
+                    return _make_failed_decision(
+                        state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s"
+                    )
             case _TakingOff():
                 progress = get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance)
                 match progress:
                     case TakeOffFailed():
-                        return _fail(state, progress.reason)
+                        return _make_failed_decision(state, progress.message)
                     case AtTakeOffHeight():
                         return Decision(
                             BehaviorStatus.RUNNING,
@@ -173,7 +175,7 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                         )
                     case Climbing():
                         if now > state.deadline:
-                            return _fail(
+                            return _make_failed_decision(
                                 state,
                                 f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                                 f"(at {height:.2f} m)",
@@ -182,11 +184,11 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
             case _Hovering():
                 if now > state.deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.
-                    return _fail(
+                    return _make_failed_decision(
                         state, f"the failsafe didn't land the drone within {tuning.hover_time_limit:g} s of hovering"
                     )
         return Decision(BehaviorStatus.RUNNING, state)
 
 
-def _fail(state: _FailsafeTestState, message: str) -> Decision[_FailsafeTestState]:
+def _make_failed_decision(state: _FailsafeTestState, message: str) -> Decision[_FailsafeTestState]:
     return Decision(BehaviorStatus.FAILED, state, log_messages=(LogMessage.error(f"Failsafe test failed: {message}"),))

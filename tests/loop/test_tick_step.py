@@ -183,7 +183,7 @@ def test_a_behavior_done_on_the_floor_ends_the_run_with_no_flight_end(sim_clock:
     fly(tick_step, sim_clock)
 
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
-    assert tick_step.result.behavior_status is BehaviorStatus.SUCCEEDED
+    assert tick_step.run_result.behavior_status is BehaviorStatus.SUCCEEDED
     assert recorder.records[-1].flight_end_reason is None
 
 
@@ -199,7 +199,7 @@ def test_a_low_battery_mid_hover_lands_the_drone_before_the_run_ends(
 
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
     assert not drone.fake_drone.is_flying
-    assert get_rules(tick_step.result.pre_check_failures) == [SafetyRule.LOW_BATTERY]
+    assert get_rules(tick_step.run_result.pre_check_failures) == [SafetyRule.LOW_BATTERY]
     assert "battery at 3.10 V" in caplog.text
 
 
@@ -236,8 +236,8 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 
     assert len(behavior.states) == decisions_before_the_stop_request
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
-    assert tick_step.result.behavior_status is BehaviorStatus.INTERRUPTED  # the flight end cut it off while it ran
-    assert tick_step.result.pre_check_failures == ()  # so it can't count as the failsafe program's pass
+    assert tick_step.run_result.behavior_status is BehaviorStatus.INTERRUPTED  # the flight end cut it off while it ran
+    assert tick_step.run_result.pre_check_failures == ()  # so it can't count as the failsafe program's pass
     [interruption] = [message for message in caplog.messages if "interrupted" in message]
     assert interruption == "The behavior was interrupted in climbing: a stop request"
     [landing] = [message for message in caplog.messages if message.startswith("Sending ApproachFloorRequest(")]
@@ -255,7 +255,7 @@ def test_a_stop_request_on_the_floor_sends_a_motor_stop_and_ends_the_run_on_that
     assert is_done
     assert drone.sent_commands == [StopMotors()]
     assert behavior.states == []
-    assert tick_step.result.behavior_status is BehaviorStatus.RUNNING  # it never ran
+    assert tick_step.run_result.behavior_status is BehaviorStatus.RUNNING  # it never ran
 
 
 def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_before_the_run_ends(
@@ -271,7 +271,7 @@ def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_befor
     assert recorder.records[-1].flight_end_reason is FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
     assert "cruising" not in behavior.states  # it never ran again
-    assert tick_step.result.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
+    assert tick_step.run_result.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,7 +344,7 @@ def test_a_rescue_landing_starts_from_the_flight_state_connect_returned(sim_cloc
 
     assert drone.stops_in_the_air == []
     assert get_steps(drone.commands) == [HighLevelMove, LevelSetpoint, StopMotors]
-    assert tick_step.result.behavior_status is BehaviorStatus.SUCCEEDED
+    assert tick_step.run_result.behavior_status is BehaviorStatus.SUCCEEDED
 
 
 def test_disconnecting_after_a_failed_connect_says_theres_no_flight_state(sim_clock: SimClock) -> None:

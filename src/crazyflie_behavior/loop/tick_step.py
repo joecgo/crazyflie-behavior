@@ -9,7 +9,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import Arm, DroneCommand, HighLevelDescent, StopMotors
 from crazyflie_behavior.flight_state import (
     FlightState,
-    count_before_send,
+    count_movement_before_send,
     end_flight_with_motor_stop,
     is_repeated_setpoint,
     start_phase,
@@ -21,7 +21,7 @@ from crazyflie_behavior.loop.tick_plan import (
     TickPlan,
     TickStepState,
     TickTuning,
-    is_done,
+    is_run_done,
     plan_tick,
     request_flight_end,
 )
@@ -73,7 +73,7 @@ class BehaviorTickStep[StateT](TickStep):
         """None until `connect()` has returned."""
 
     @property
-    def result(self) -> RunResult:
+    def run_result(self) -> RunResult:
         state = self._get_state()
         return RunResult(state.behavior_status, () if state.flight_end is None else state.flight_end.pre_check_failures)
 
@@ -105,7 +105,7 @@ class BehaviorTickStep[StateT](TickStep):
         finally:
             # Also after an error, so the recording keeps what this tick saw.
             self._record(plan)
-        return is_done(self._get_state())
+        return is_run_done(self._get_state())
 
     def _get_state(self) -> TickStepState[StateT]:
         if self._state is None:
@@ -126,17 +126,19 @@ class BehaviorTickStep[StateT](TickStep):
                 if not is_repeated_setpoint(flight_state, approved.command, approved.phase):
                     _log_flight_command(request, approved.command)
                 tuning = self._decision_tuning.take_off_and_landing
-                flight_state = count_before_send(flight_state, approved.command, approved.phase, snapshot.time, tuning)
-                self._keep(flight_state)
+                flight_state = count_movement_before_send(
+                    flight_state, approved.command, approved.phase, snapshot.time, tuning
+                )
+                self._set_flight_state(flight_state)
                 self._drone.send(approved.command)
-                self._keep(start_phase(flight_state, approved.phase))
+                self._set_flight_state(start_phase(flight_state, approved.phase))
             case ApprovedPlainCommand():
                 _log_plain_command(approved.command, snapshot)
                 self._drone.send(approved.command)
                 if isinstance(approved.command, StopMotors):
-                    self._keep(end_flight_with_motor_stop(flight_state, snapshot.time))
+                    self._set_flight_state(end_flight_with_motor_stop(flight_state, snapshot.time))
 
-    def _keep(self, flight_state: FlightState) -> None:
+    def _set_flight_state(self, flight_state: FlightState) -> None:
         self._state = replace(self._get_state(), flight_state=flight_state)
 
     def _record(self, plan: TickPlan[StateT]) -> None:

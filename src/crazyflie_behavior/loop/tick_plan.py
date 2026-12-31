@@ -142,7 +142,7 @@ def request_flight_end[StateT](state: TickStepState[StateT], reason: FlightEndRe
     return state if state.requested_flight_end is not None else replace(state, requested_flight_end=reason)
 
 
-def is_done[StateT](state: TickStepState[StateT]) -> bool:
+def is_run_done[StateT](state: TickStepState[StateT]) -> bool:
     """Whether the run is done, once a tick's commands are sent. Without a flight end, when the behavior is. With one,
     when no flight is started any more, so a landing is done on the tick of its motor stop. Not when the drone "isn't
     possibly flying": a take-off that never lifted would then end with its flight still started."""
@@ -208,7 +208,7 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
     if is_behavior_done and flight_state.flight_started_at is not None:
         state = _end_flight(state, FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, time)
     elif is_command_needed(flight_state.phase, plan.phase_end_reason) and not any(
-        _moves_the_drone(approved.request) for approved in result.requests_to_send
+        _is_flight_request(approved.request) for approved in result.requests_to_send
     ):
         state = _end_flight(state, FlightEndReason.NO_COMMAND, time)
     return replace(plan, next_state=state, requests_to_send=result.requests_to_send)
@@ -251,6 +251,6 @@ def _is_movement_request(request: CommandRequest) -> bool:
     return not isinstance(request, ChirpRequest | ToneRequest | SilenceRequest | ResetEstimateRequest)
 
 
-def _moves_the_drone(request: CommandRequest) -> bool:
-    """Whether it feeds a phase that needs a command. Arming doesn't, though it takes the movement slot."""
+def _is_flight_request(request: CommandRequest) -> bool:
+    """Whether the request controls the drone in flight: any movement request except arming."""
     return _is_movement_request(request) and not isinstance(request, ArmRequest)

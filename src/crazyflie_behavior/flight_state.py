@@ -161,7 +161,7 @@ def end_flight_with_motor_stop(previous: FlightState, time: float) -> FlightStat
     return FlightState(motor_stop_sent_at=time, battery_low_since=previous.battery_low_since)
 
 
-def count_before_send(
+def count_movement_before_send(
     previous: FlightState,
     command: StartTakeOff | MovementCommand,
     phase: FlightPhase,
@@ -176,8 +176,8 @@ def count_before_send(
 
 
 def start_phase(previous: FlightState, phase: FlightPhase) -> FlightState:
-    """The flight state once the send that starts `phase` has returned. Don't merge it with `count_before_send`: a phase
-    that a failed send started would only be waited for."""
+    """The flight state once the send that starts `phase` has returned. Don't merge it with
+    `count_movement_before_send`: a phase that a failed send started would only be waited for."""
     return replace(previous, phase=phase)
 
 
@@ -362,7 +362,7 @@ def is_command_needed(phase: FlightPhase, phase_end_reason: PhaseEndReason | Non
             return False
 
 
-def is_streaming(flight_state: FlightState) -> bool:
+def is_streaming_setpoints(flight_state: FlightState) -> bool:
     """Whether the latest movement is a setpoint, which the firmware drops unless it's fed. In a phase that only waits,
     that's a setpoint whose send raised after it went out."""
     movement = flight_state.latest_movement
