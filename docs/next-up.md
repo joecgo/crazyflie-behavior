@@ -9,19 +9,23 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-30 (Pacific)
-- **Last commit:** `e4abb18`, records, after the climb and landing build (`e8f2482`), all
-  on `main`. Then the records of opening pull request #99. `origin/main` is ahead, at `fb5839a`:
-  don't pull before the fixes are committed (their work order has the steps).
-  Uncommitted: the fixes to that build (below), and edits to the records of #213, #217 and #221.
+- **Last commit:** `dd993b0` on this laptop's `main`, then these records. **Nothing after
+  `fb5839a` (`origin/main`) is pushed**: the push waits for Joe's review.
+  Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#216's fixes from pull request #99's findings are built** (2026-12-30), not committed:
+- **Three more changes to #216 are built** (2026-12-30), each a commit of its own. Behaviors make
+  their commands and the safety layer only approves them (`c179deb`, recording format 12). A
+  climb says how it is going (`641b55d`). The flight end lands a hover test whose take-off runs
+  out of time (`dd993b0`). ruff, pyright and the tests pass at each.
+- **#216's fixes from pull request #99's findings are built** (`4e7b1f4`, 2026-12-30):
   findings 1 to 8, 11 and 12, and one place that runs a request's safety rules. Findings 9
   and 10 are skipped (Joe). Recording format 11. ruff, pyright, the tests and bug planting
-  pass. What's left is under "Next three". The plan, with each answer and what differs from
-  it, is `drafts/216-fixes-plan.md` (not in the repository).
+  pass. The plan, with each answer and what differs from it, is `drafts/216-fixes-plan.md`
+  (not in the repository).
+- **None of these commits has had a project review, and none has flown.**
 - **#216 is built** (`e8f2482`, 2026-12-29): behaviors and the failsafe landing ask for each
   step of a climb and a landing, the safety layer judges each one, and the tick step holds
   the flight state and is the only sender. The adapters decide nothing. Recording format
@@ -33,7 +37,8 @@ move the item, renumber the list, and update "Last commit" and
   and the decision loop lets one decide again after a refusal. Pull requests #96, #97 and #98
   are closed (2026-12-29).
 - **Built since the last flight, not flown:** the safety rules as rule lists, the
-  flight state, `MoveTo` (`ebbd4b9`), the decision loop (`b514e7e`) and #216 (`e8f2482`).
+  flight state, `MoveTo` (`ebbd4b9`), the decision loop (`b514e7e`) and #216
+  (`e8f2482`, then `4e7b1f4` to `dd993b0`).
 - **Known gap:** after a take-over, a falsely low very first down range reading above
   about 2.6 m can still stop the motors in the air (#23 covers taller spaces). The
   final descent's time limit can also still be too short when every recent down range
@@ -41,8 +46,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The project review of the fixes to the climb and landing build**, then their commits and
-  the next review pull request: `drafts/216-fixes-review-handoff.md` (not in the repository).
+- **Joe is still reviewing pull request #99**, so more findings may come. It stays open.
+- **The project review of the commits after `e4abb18`** hasn't run. Joe reviews them on this
+  laptop, and the push comes after that.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -50,12 +56,14 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Follow `drafts/216-fixes-review-handoff.md`. It reviews the fixes to the climb and landing
-   build, then commits them and opens the next review pull request, each once Joe says so.
-   Joe reads that one instead of pull request #99, and answers E87 to E92. Pull request #100
-   isn't that review: it was one rename, merged, and the fixes have it too. All before the
-   flights, since the fixes change the safety layer, the Crazyflie adapter and the tick loop.
-   Opus, high.
+1. Finish the review of the fixes to the climb and landing build and the three changes after
+   them, `e4abb18` to `dd993b0`.
+   Joe finishes pull request #99 first, and more findings may come. Then `/project-review
+   high fresh` on that range, the push, and the next review pull request, each once Joe says
+   so. Pull request #100 isn't that one: it was one rename, merged. Its explain-backs are E87 to E92.
+   `drafts/216-fixes-review-handoff.md` has the steps and what's decided (not in the
+   repository), but its commit steps are done. All before the flights, since these commits
+   change the safety layer, the Crazyflie adapter and the tick loop. Opus, high.
 2. The next field-test session (`/field-session`): Hover first, then Failsafe low and
    Failsafe high (#212). The first flights on the new safety rules, the flight state, the
    `MoveTo` build, the decision loop and the climb and landing build. Then the velocity
@@ -106,8 +114,10 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 `b96d1fb`, 2026-12-29 (pull request #98): the last row of `REVIEW.md`'s review log.
 Pull request #99 is open for everything after it, up to `e4abb18`: the climb and landing
-build (`e8f2482`) and records. Joe asked for changes on it (2026-12-30), so another review
-pull request comes next.
+build (`e8f2482`) and records. Joe is still reviewing it, together with the fixes to its
+findings as they stood on 2026-12-30 at 15:58. Everything after that goes to the next review:
+the fixes' later changes (in `4e7b1f4`: the approved `ARCHITECTURE.md` and glossary texts, and
+wording), `9158e22` and `f81bb2c` (merged from `origin/main`), `c179deb`, `641b55d` and `dd993b0`.
 
-Review queue: the decisions of those fixes, and E92. The build's own decisions and its
-finding are comments on pull request #99.
+Review queue: the decisions of those fixes and of the three changes, and E92. The build's
+own decisions and its finding are comments on pull request #99.

@@ -21,18 +21,18 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `flight_state.py:97`: a sent movement holds the phase it was sent for, so a
   final descent is told by its phase, not guessed from its speed. The same setpoint for another
   phase is a new movement.
-- 2026-12-30, #216, `flight_state.py:337` and `safety/approved_commands.py:154`: a phase whose
+- 2026-12-30, #216, `flight_state.py:337` and `behaviors/high_level_moves.py:32`: a phase whose
   end time is NaN is over, and no move is worked out from a position that isn't finite, so a
   landing goes on with a NaN estimate.
 - 2026-12-30, #216, `drone/crazyflie/log_blocks.py:125`: the take-off block's timer is a class
   of its own. The adapter's `take_snapshot` updates it in plain sight, and making a snapshot
   only copies.
-- 2026-12-30, #216, `safety/rules.py:665`: one function judges everything a behavior asks for
+- 2026-12-30, #216, `safety/rules.py:841`: one function judges everything a behavior asks for
   on a tick, so refusing an estimate reset beside a take-off is a safety rule.
-- 2026-12-30, #216, `safety/rules.py:684`: the check that a behavior isn't done on the tick of
+- 2026-12-30, #216, `safety/rules.py:860`: the check that a behavior isn't done on the tick of
   its own take-off is in `safety/` too. The tick plan calls it and makes the error; it's no
   refusal. Decided while building (my call).
-- 2026-12-30, #216, `safety/rules.py:690`: a request's rules are picked in one function and run
+- 2026-12-30, #216, `safety/rules.py:879`: a request's rules are picked in one function and run
   in one place. A height or a target is a rule too, the last in its list. The answers are the
   same, compared on 150,000 random requests.
 - 2026-12-30, #216, `programs/start_up.py:368`: what the interrupt signal does follows from one
@@ -42,10 +42,10 @@ left unticked or skipped), or Claude's detail.
   and the failed pre-check's rules. What's asked for between two ticks waits, and the next tick
   makes the whole flight end. The last tick's time would do for the time limit, but there may be
   no last tick, and the tick logger looks for this tick's time.
-- 2026-12-30, #216, `safety/approved_commands.py:61`: an approved movement has a type of its
-  own, with the phase it starts. Nothing else carries a phase, and only approved requests are
-  sent.
-- 2026-12-30, #216, `recording/encoding.py:63`: format version 11, for the sent movement's
+- 2026-12-30, #216, `safety/approved_commands.py:60`: an approved movement has a type of its
+  own (now `ApprovedFlightCommand`), with the phase it starts. Nothing else carries a phase, and
+  only approved requests are sent.
+- 2026-12-30, #216, `recording/encoding.py:69`: format version 11 (12 since then), for the sent movement's
   phase. In the 39 converted recordings only the version number changes.
 - 2026-12-30, #216, no code: two findings on pull request #99 are left as they are. A level
   descent in the middle of a blind one is still approved, and there's no test double with
@@ -55,9 +55,9 @@ left unticked or skipped), or Claude's detail.
   Decided while building (my call).
 - 2026-12-30, #216, `behaviors/behavior.py:81`: `Decision.requests` lists everything a behavior
   asks for, in the order it would be sent. Decided while building (my call).
-- 2026-12-30, #216, `safety/approved_commands.py:170`: the drone's estimated position is named
+- 2026-12-30, #216, `behaviors/high_level_moves.py:28`: the drone's estimated position is named
   after what it holds, `estimated_position` instead of `here`, as in pull request #100 (my
-  call).
+  call). `get_estimated_position` since the commands moved to the behaviors.
 - 2026-12-30, #216, `tests/test_flight_state.py`: `test_only_a_final_descent_can_touch_down`
   goes. The new test on a movement sent for the final descent catches its bug and a harder one.
   Decided while building (my call).
@@ -68,6 +68,19 @@ left unticked or skipped), or Claude's detail.
   (Claude's detail).
 - 2026-12-30, #216, `programs/start_up.py:486`: during the cleanup after a failed connect, the
   first interrupt signal is ignored too, not only a later one (Claude's detail).
+- 2026-12-30, #216, `safety/requests.py:52`: a request holds the command it asks for. Behaviors
+  make the commands, and the safety rules check the step and its numbers. An approved request is
+  sent as its own command, unchanged, but for a move to a point: its command is made in
+  `safety/approved_commands.py`, with its duration clamped to the minimum allowed (`c179deb`).
+- 2026-12-30, #216, `behaviors/take_off.py`: `take_off_and_landing.py` is split into `take_off.py`,
+  `landing.py` and `high_level_moves.py`, and every request type's name ends in `Request` (`c179deb`).
+- 2026-12-30, #216, `recording/encoding.py:69`: format version 12, for the command in each
+  request. In the 39 converted recordings only the version and how requests are written change
+  (`c179deb`).
+- 2026-12-30, #216, `behaviors/take_off.py`: `climb` answers how the climb is going: climbing,
+  with the next step, at the take-off height, or failed, with the reason (`641b55d`).
+- 2026-12-30, #216, `behaviors/hover_test.py`: a take-off that doesn't reach the height in time ends
+  the hover test failed at once, and the flight end lands the drone (`dd993b0`, amends ADR-0033).
 
 ## Project reviews
 
