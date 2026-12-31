@@ -148,8 +148,8 @@ def test_a_climb_says_how_it_is_going_in_each_phase(phase_type: type) -> None:
 
 def summarize(progress: ClimbProgress) -> type | AtTakeOffHeight | TakeOffFailed | None:
     match progress:
-        case Climbing(request):
-            return None if request is None else type(request)
+        case Climbing():
+            return None if progress.request is None else type(progress.request)
         case AtTakeOffHeight() | TakeOffFailed():
             return progress
 
