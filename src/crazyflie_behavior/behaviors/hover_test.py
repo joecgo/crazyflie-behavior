@@ -277,22 +277,23 @@ class HoverTest(Behavior[_HoverTestState]):
                 if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff():
-                match get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance):
-                    case TakeOffFailed(reason):
-                        return _fail(state, reason)
+                progress = get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance)
+                match progress:
+                    case TakeOffFailed():
+                        return _fail(state, progress.reason)
                     case AtTakeOffHeight():
                         message = LogMessage.info(
                             f"{HOVER_START_TEXT}{height:.2f} m. Hovering for {tuning.hover_duration:g} s"
                         )
                         return _keep_running(_Hovering(now + tuning.hover_duration, state.next_chirp_at), message)
-                    case Climbing(request):
+                    case Climbing():
                         if now > state.deadline:
                             return _fail(
                                 state,
                                 f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                                 f"(at {height:.2f} m)",
                             )
-                        return _keep_running(state, movement=request)
+                        return _keep_running(state, movement=progress.request)
             case _Hovering():
                 if now >= state.ends_at:
                     message = LogMessage.info(f"{HOVER_END_TEXT}{tuning.hover_duration:g} s. Landing.")

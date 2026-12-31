@@ -161,23 +161,24 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                 if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff():
-                match get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance):
-                    case TakeOffFailed(reason):
-                        return _fail(state, reason)
+                progress = get_climb_progress(tick, tuning.take_off_height, tuning.height_tolerance)
+                match progress:
+                    case TakeOffFailed():
+                        return _fail(state, progress.reason)
                     case AtTakeOffHeight():
                         return Decision(
                             BehaviorStatus.RUNNING,
                             _Hovering(deadline=now + tuning.hover_time_limit),
                             log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
                         )
-                    case Climbing(request):
+                    case Climbing():
                         if now > state.deadline:
                             return _fail(
                                 state,
                                 f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
                                 f"(at {height:.2f} m)",
                             )
-                        return Decision(BehaviorStatus.RUNNING, state, movement=request)
+                        return Decision(BehaviorStatus.RUNNING, state, movement=progress.request)
             case _Hovering():
                 if now > state.deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.
