@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 import pytest
-from tests.command_examples import HOVER, REQUEST_EXAMPLES
+from tests.command_examples import HOVER, REQUEST_EXAMPLES, make_take_off_step
 from tests.default_tuning import DECISION_TUNING, HOVER_TEST_TUNING, RESCUE_LANDING_TUNING, TICK_TUNING
 from tests.loop.flight_test_helpers import (
     TICK_PERIOD,
@@ -25,7 +25,6 @@ from tests.type_alias_helpers import one_case_per_class_in
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTest
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
-from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.drone_commands import (
@@ -109,8 +108,7 @@ class TakesOff(Behavior[str]):
         if not status.value.is_armed:
             movement = ArmRequest() if state == "on the floor" else None
             return Decision(BehaviorStatus.RUNNING, "arming", movement=movement)
-        step = take_off(tick, 0.5)
-        assert not isinstance(step, PhaseEndReason)
+        step = make_take_off_step(tick, 0.5)
         if step is not None:
             return Decision(BehaviorStatus.RUNNING, "climbing", movement=step, buzzer=self.buzzer)
         is_up = position.value.z >= 0.5

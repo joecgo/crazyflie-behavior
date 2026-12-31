@@ -19,15 +19,14 @@ from types import SimpleNamespace
 from typing import TextIO
 
 import pytest
+from tests.command_examples import make_take_off_step
 from tests.default_tuning import DECISION_TUNING, SAFETY_TUNING, TICK_TUNING
 from tests.loop.flight_test_helpers import WatchedDrone
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.interface import DroneInterface
-from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.loop import tick_plan
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
@@ -429,8 +428,7 @@ class TakesOffThen(Behavior[None]):
             return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else ArmRequest())
         if position.value.z >= 0.5:
             self.in_the_air()
-        step = take_off(tick, 0.5)
-        assert not isinstance(step, PhaseEndReason)
+        step = make_take_off_step(tick, 0.5)
         return Decision(BehaviorStatus.RUNNING, state, movement=step)
 
 

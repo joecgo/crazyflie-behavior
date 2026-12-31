@@ -25,12 +25,10 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
-from crazyflie_behavior.behaviors.take_off import start_take_off, take_off
-from crazyflie_behavior.flight_state import PhaseEndReason
+from crazyflie_behavior.behaviors.take_off import AtTakeOffHeight, Climbing, TakeOffFailed, climb, start_take_off
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
     Refusal,
-    TakeOffRequest,
     format_refusals,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
@@ -81,11 +79,6 @@ class FailsafeTestTuning(TuningGroup):
     than the forged low battery drone's default wait before it forges the battery (`hover_duration_before_fault`
     in `programs/faults/forged_low_battery.py`, ADR-0041): `tests/programs/faults/test_forged_low_battery.py`
     checks that it stays longer."""
-
-
-def is_at_take_off_height(height: float, take_off_height: float, height_tolerance: float) -> bool:
-    """Whether `height` is within `height_tolerance` of `take_off_height` (meters)."""
-    return abs(height - take_off_height) <= height_tolerance
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,24 +155,23 @@ class FailsafeTest(Behavior[_FailsafeTestState]):
                 if now > state.deadline:
                     return _fail(state, f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
             case _TakingOff():
-                step = take_off(tick, tuning.take_off_height)
-                if isinstance(step, PhaseEndReason):
-                    return _fail(state, step.value)
-                if isinstance(step, TakeOffRequest):  # a second one, which a test never wants
-                    return _fail(state, "the drone came down by itself during the take-off")
-                if step is None and is_at_take_off_height(height, tuning.take_off_height, tuning.height_tolerance):
-                    return Decision(
-                        BehaviorStatus.RUNNING,
-                        _Hovering(deadline=now + tuning.hover_time_limit),
-                        log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
-                    )
-                if now > state.deadline:
-                    return _fail(
-                        state,
-                        f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
-                        f"(at {height:.2f} m)",
-                    )
-                return Decision(BehaviorStatus.RUNNING, state, movement=step)
+                match climb(tick, tuning.take_off_height, tuning.height_tolerance):
+                    case TakeOffFailed(reason):
+                        return _fail(state, reason)
+                    case AtTakeOffHeight():
+                        return Decision(
+                            BehaviorStatus.RUNNING,
+                            _Hovering(deadline=now + tuning.hover_time_limit),
+                            log_messages=(LogMessage.info(f"Failsafe test: hovering at {height:.2f} m"),),
+                        )
+                    case Climbing() if now > state.deadline:
+                        return _fail(
+                            state,
+                            f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                            f"(at {height:.2f} m)",
+                        )
+                    case Climbing(request):
+                        return Decision(BehaviorStatus.RUNNING, state, movement=request)
             case _Hovering():
                 if now > state.deadline:
                     # The injected fault never took effect, so the flight end lands the drone normally.

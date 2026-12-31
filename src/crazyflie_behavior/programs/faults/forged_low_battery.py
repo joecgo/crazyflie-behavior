@@ -18,7 +18,8 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import ClassVar
 
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning, is_at_take_off_height
+from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning
+from crazyflie_behavior.behaviors.take_off import is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot

@@ -29,9 +29,8 @@ from typing import ClassVar, NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.landing import land
-from crazyflie_behavior.behaviors.take_off import start_take_off, take_off
+from crazyflie_behavior.behaviors.take_off import AtTakeOffHeight, Climbing, TakeOffFailed, climb, start_take_off
 from crazyflie_behavior.drone_commands import Tone
-from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
     BuzzerRequest,
@@ -39,7 +38,6 @@ from crazyflie_behavior.safety.requests import (
     MovementRequest,
     Refusal,
     SilenceRequest,
-    TakeOffRequest,
     ToneRequest,
     format_refusals,
 )
@@ -281,24 +279,23 @@ class HoverTest(Behavior[_HoverTestState]):
                     message = _make_error(f"the drone didn't report armed within {tuning.arm_time_limit:g} s")
                     return _finish(state, message, has_failed=True)
             case _TakingOff():
-                step = take_off(tick, tuning.take_off_height)
-                if isinstance(step, PhaseEndReason):
-                    return _finish(state, _make_error(step.value), has_failed=True)
-                if isinstance(step, TakeOffRequest):  # a second one, which a test never wants
-                    message = _make_error("the drone came down by itself during the take-off")
-                    return _finish(state, message, has_failed=True)
-                if step is None and abs(height - tuning.take_off_height) <= tuning.height_tolerance:
-                    message = LogMessage.info(
-                        f"{HOVER_START_TEXT}{height:.2f} m. Hovering for {tuning.hover_duration:g} s"
-                    )
-                    return _keep_running(_Hovering(now + tuning.hover_duration, state.next_chirp_at), message)
-                if now > state.deadline:
-                    message = _make_error(
-                        f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
-                        f"(at {height:.2f} m). Landing."
-                    )
-                    return _keep_running(_Landing(state.next_chirp_at, has_failed=True), message, movement=land(tick))
-                return _keep_running(state, movement=step)
+                match climb(tick, tuning.take_off_height, tuning.height_tolerance):
+                    case TakeOffFailed(reason):
+                        return _finish(state, _make_error(reason), has_failed=True)
+                    case AtTakeOffHeight():
+                        message = LogMessage.info(
+                            f"{HOVER_START_TEXT}{height:.2f} m. Hovering for {tuning.hover_duration:g} s"
+                        )
+                        return _keep_running(_Hovering(now + tuning.hover_duration, state.next_chirp_at), message)
+                    case Climbing() if now > state.deadline:
+                        message = _make_error(
+                            f"not at {tuning.take_off_height:.2f} m after {tuning.take_off_time_limit:g} s "
+                            f"(at {height:.2f} m). Landing."
+                        )
+                        landing = _Landing(state.next_chirp_at, has_failed=True)
+                        return _keep_running(landing, message, movement=land(tick))
+                    case Climbing(request):
+                        return _keep_running(state, movement=request)
             case _Hovering():
                 if now >= state.ends_at:
                     message = LogMessage.info(f"{HOVER_END_TEXT}{tuning.hover_duration:g} s. Landing.")

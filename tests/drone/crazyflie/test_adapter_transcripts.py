@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
-from tests.command_examples import HOVER
+from tests.command_examples import HOVER, make_take_off_step
 from tests.default_tuning import (
     DECISION_TUNING,
     TAKE_OFF_AND_LANDING_TUNING,
@@ -26,9 +26,8 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.behaviors.landing import land
-from crazyflie_behavior.behaviors.take_off import take_off
 from crazyflie_behavior.drone.crazyflie.conversions import OUT_OF_RANGE_THRESHOLD_MM
-from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
+from crazyflie_behavior.flight_state import Cruise
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.safety.requests import MovementRequest, Refusal
 from crazyflie_behavior.safety.tick_context import TickContext
@@ -103,7 +102,7 @@ class FakeDrone:
         self._cflib.timestamp_ms = round(self._clock.now() * 1000.0)
 
 
-type Step = Callable[[TickContext], MovementRequest | PhaseEndReason | None]
+type Step = Callable[[TickContext], MovementRequest | None]
 
 
 def wait(_tick: TickContext) -> None:
@@ -122,9 +121,7 @@ class Pilot(Behavior[None]):
     def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
         assert refusals == ()
         self.is_cruising = isinstance(tick.flight_state.phase, Cruise)
-        movement = self.step(tick)
-        assert not isinstance(movement, PhaseEndReason)
-        return Decision(BehaviorStatus.RUNNING, state, movement)
+        return Decision(BehaviorStatus.RUNNING, state, self.step(tick))
 
 
 class ScriptedFlight:
@@ -155,7 +152,7 @@ class ScriptedFlight:
             self.tick()
 
     def take_off(self) -> None:
-        self.pilot.step = lambda tick: take_off(tick, TAKE_OFF_HEIGHT)
+        self.pilot.step = lambda tick: make_take_off_step(tick, TAKE_OFF_HEIGHT)
         self.tick()
         self.drone.is_flying = True
         self.drone.move(TAKE_OFF_HEIGHT, TAKE_OFF_AND_LANDING_TUNING.initial_climb_speed)

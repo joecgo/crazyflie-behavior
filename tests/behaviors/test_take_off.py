@@ -1,5 +1,5 @@
-"""Which step a climb asks for in each flight phase, the command in each, and what a field test's behavior does with a
-take-off that goes wrong."""
+"""How a climb is going and which step it asks for in each flight phase, the command in each, and what a field test's
+behavior does with a take-off that goes wrong."""
 
 import math
 from collections.abc import Callable
@@ -40,7 +40,14 @@ from tests.type_alias_helpers import classes_in, one_case_per_class_in
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
 from crazyflie_behavior.behaviors.hover_test import HoverTest
-from crazyflie_behavior.behaviors.take_off import take_off
+from crazyflie_behavior.behaviors.take_off import (
+    AtTakeOffHeight,
+    Climbing,
+    ClimbProgress,
+    TakeOffFailed,
+    climb,
+    start_take_off,
+)
 from crazyflie_behavior.drone_commands import (
     HighLevelMove,
     LevelSetpoint,
@@ -64,13 +71,13 @@ from crazyflie_behavior.safety.requests import (
     ClimbLevelRequest,
     ClimbRequest,
     ClimbToRequest,
-    CommandRequest,
     TakeOffRequest,
 )
 from crazyflie_behavior.safety.rules import judge
 from crazyflie_behavior.snapshot import RangeReading, Snapshot
 
 HEIGHT = 0.75
+HEIGHT_TOLERANCE = 0.125
 HIGH = snapshot(FLYING)
 """At 0.5 m by the down range, with flow."""
 LOW = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.1))
@@ -80,42 +87,94 @@ CAME_DOWN_BY_ITSELF = snapshot(ARMED)
 """The drone status says not flying."""
 
 
-class TakeOffCase(NamedTuple):
+CAME_DOWN = "the drone came down by itself during the take-off"
+
+
+class ClimbCase(NamedTuple):
     flight_state: FlightState
     snapshot: Snapshot
-    step: type[ClimbRequest] | PhaseEndReason | None
+    progress: type[ClimbLevelRequest | ClimbToRequest] | AtTakeOffHeight | TakeOffFailed | None
+    """The type of the step a climb still going on asks for, or None if it asks for nothing. Otherwise how it ended."""
 
 
-TAKE_OFF_CASES: dict[type, list[TakeOffCase]] = {
+def at_the_height(tick_snapshot: Snapshot) -> Snapshot:
+    return with_estimate(tick_snapshot, position=Vector3(0.0, 0.0, HEIGHT))
+
+
+CLIMB_CASES: dict[type, list[ClimbCase]] = {
     type(None): [
-        TakeOffCase(NO_FLIGHT, snapshot(ARMED), TakeOffRequest),
         # Its take-off's send raised: it may be on its way up.
-        TakeOffCase(JUST_TOOK_OFF, snapshot(ARMED), None),
+        ClimbCase(JUST_TOOK_OFF, snapshot(ARMED), None),
+        ClimbCase(NO_FLIGHT, snapshot(ARMED), TakeOffFailed(CAME_DOWN)),
     ],
     InitialClimb: [
-        TakeOffCase(IN_THE_INITIAL_CLIMB, LOW, ClimbLevelRequest),
-        TakeOffCase(IN_THE_INITIAL_CLIMB, HIGH, ClimbToRequest),
-        TakeOffCase(IN_THE_INITIAL_CLIMB, replace(HIGH, velocity_uncertainty=None), PhaseEndReason.CLIMB_WITHOUT_FLOW),
-        TakeOffCase(
-            replace(IN_THE_INITIAL_CLIMB, flight_started_at=NOW - 60.0), LOW, PhaseEndReason.CLIMB_TIME_LIMIT_UP
+        ClimbCase(IN_THE_INITIAL_CLIMB, LOW, ClimbLevelRequest),
+        ClimbCase(IN_THE_INITIAL_CLIMB, HIGH, ClimbToRequest),
+        # At the height already, but the initial climb must end with the move there.
+        ClimbCase(IN_THE_INITIAL_CLIMB, at_the_height(LOW), ClimbLevelRequest),
+        ClimbCase(IN_THE_INITIAL_CLIMB, at_the_height(HIGH), ClimbToRequest),
+        ClimbCase(
+            IN_THE_INITIAL_CLIMB,
+            replace(HIGH, velocity_uncertainty=None),
+            TakeOffFailed(PhaseEndReason.CLIMB_WITHOUT_FLOW.value),
+        ),
+        ClimbCase(
+            replace(IN_THE_INITIAL_CLIMB, flight_started_at=NOW - 60.0),
+            LOW,
+            TakeOffFailed(PhaseEndReason.CLIMB_TIME_LIMIT_UP.value),
         ),
     ],
-    HighLevelClimb: [TakeOffCase(IN_THE_HIGH_LEVEL_CLIMB, HIGH, None)],
-    Cruise: [
-        TakeOffCase(IN_FLIGHT, HIGH, None),
-        TakeOffCase(IN_FLIGHT, CAME_DOWN_BY_ITSELF, TakeOffRequest),
+    HighLevelClimb: [
+        ClimbCase(IN_THE_HIGH_LEVEL_CLIMB, HIGH, None),
+        ClimbCase(IN_THE_HIGH_LEVEL_CLIMB, at_the_height(HIGH), AtTakeOffHeight()),
     ],
-    LandingHover: [TakeOffCase(IN_THE_LANDING_HOVER, HIGH, None)],
-    LandingApproach: [TakeOffCase(IN_THE_LANDING_APPROACH, HIGH, None)],
-    FinalDescent: [TakeOffCase(IN_THE_FINAL_DESCENT, LOW, None)],
+    Cruise: [
+        ClimbCase(IN_FLIGHT, HIGH, None),
+        ClimbCase(IN_FLIGHT, at_the_height(HIGH), AtTakeOffHeight()),
+        ClimbCase(IN_FLIGHT, at_the_height(CAME_DOWN_BY_ITSELF), TakeOffFailed(CAME_DOWN)),
+    ],
+    LandingHover: [ClimbCase(IN_THE_LANDING_HOVER, HIGH, None)],
+    LandingApproach: [ClimbCase(IN_THE_LANDING_APPROACH, HIGH, None)],
+    FinalDescent: [ClimbCase(IN_THE_FINAL_DESCENT, LOW, None)],
 }
 
 
 @pytest.mark.parametrize("phase_type", one_case_per_class_in(FlightPhase))
-def test_a_take_off_asks_for_the_step_its_phase_needs(phase_type: type) -> None:
-    for case in TAKE_OFF_CASES[phase_type]:
-        step = take_off(tick_context(case.snapshot, case.flight_state), HEIGHT)
-        assert (step if step is None or isinstance(step, PhaseEndReason) else type(step)) == case.step
+def test_a_climb_says_how_it_is_going_in_each_phase(phase_type: type) -> None:
+    for case in CLIMB_CASES[phase_type]:
+        progress = climb(tick_context(case.snapshot, case.flight_state), HEIGHT, HEIGHT_TOLERANCE)
+        assert summarize(progress) == case.progress
+
+
+def summarize(progress: ClimbProgress) -> type | AtTakeOffHeight | TakeOffFailed | None:
+    match progress:
+        case Climbing(request):
+            return None if request is None else type(request)
+        case AtTakeOffHeight() | TakeOffFailed():
+            return progress
+
+
+@pytest.mark.parametrize(
+    ("estimated_height", "expected"),
+    [
+        (HEIGHT - HEIGHT_TOLERANCE, AtTakeOffHeight()),
+        (HEIGHT + HEIGHT_TOLERANCE, AtTakeOffHeight()),
+        (HEIGHT - HEIGHT_TOLERANCE - 0.0625, Climbing(None)),
+        (HEIGHT + HEIGHT_TOLERANCE + 0.0625, Climbing(None)),
+        (math.nan, Climbing(None)),
+        (None, Climbing(None)),
+    ],
+    ids=["just low enough", "just high enough", "too low", "too high", "NaN estimate", "no estimate"],
+)
+def test_a_climb_is_done_within_the_tolerance_of_the_height(
+    estimated_height: float | None, expected: ClimbProgress
+) -> None:
+    if estimated_height is None:
+        tick_snapshot = replace(HIGH, position_estimate=None)
+    else:
+        tick_snapshot = with_estimate(HIGH, position=Vector3(0.0, 0.0, estimated_height))
+
+    assert climb(tick_context(tick_snapshot, IN_THE_HIGH_LEVEL_CLIMB), HEIGHT, HEIGHT_TOLERANCE) == expected
 
 
 # --- The command in each step ---------------------------------------------------------------
@@ -133,7 +192,6 @@ def estimated_at(height: float) -> Snapshot:
 @pytest.mark.parametrize(
     ("flight_state", "tick_snapshot", "expected"),
     [
-        (NO_FLIGHT, snapshot(ARMED), TakeOffRequest(HEIGHT, StartTakeOff(0.5))),
         (IN_THE_INITIAL_CLIMB, LOW, ClimbLevelRequest(LevelSetpoint(0.5))),
         # 0.5 m at 2 m/s. The estimate may read above the target.
         (IN_THE_INITIAL_CLIMB, estimated_at(0.25), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.25))),
@@ -148,7 +206,6 @@ def estimated_at(height: float) -> Snapshot:
         (IN_THE_INITIAL_CLIMB, estimated_at(math.nan), ClimbToRequest(RelativeHighLevelMove(Vector3.ZERO, 1.5))),
     ],
     ids=[
-        "take-off",
         "level climb",
         "up to the height",
         "down to the height",
@@ -158,9 +215,17 @@ def estimated_at(height: float) -> Snapshot:
     ],
 )
 def test_each_step_of_a_climb_has_its_command(
-    flight_state: FlightState, tick_snapshot: Snapshot, expected: ClimbRequest
+    flight_state: FlightState, tick_snapshot: Snapshot, expected: ClimbLevelRequest | ClimbToRequest
 ) -> None:
-    assert take_off(tick_context(tick_snapshot, flight_state, ALL_DIFFERENT), HEIGHT) == expected
+    tick = tick_context(tick_snapshot, flight_state, ALL_DIFFERENT)
+
+    assert climb(tick, HEIGHT, HEIGHT_TOLERANCE) == Climbing(expected)
+
+
+def test_a_take_off_starts_with_its_command() -> None:
+    tick = tick_context(snapshot(ARMED), NO_FLIGHT, ALL_DIFFERENT)
+
+    assert start_take_off(tick, HEIGHT) == TakeOffRequest(HEIGHT, StartTakeOff(0.5))
 
 
 @pytest.mark.parametrize("speed", [0.0, -0.5])
@@ -170,7 +235,7 @@ def test_a_climb_speed_that_isnt_positive_is_a_bug(speed: float) -> None:
     tuning = replace(DECISION_TUNING, take_off_and_landing=no_speed)
 
     with pytest.raises(ValueError, match="Speed must be positive"):
-        take_off(tick_context(HIGH, IN_THE_INITIAL_CLIMB, tuning), HEIGHT)
+        climb(tick_context(HIGH, IN_THE_INITIAL_CLIMB, tuning), HEIGHT, HEIGHT_TOLERANCE)
 
 
 UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
@@ -184,17 +249,18 @@ UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
 @pytest.mark.parametrize("position", UNUSABLE_POSITIONS)
 @pytest.mark.parametrize("tuning", [DECISION_TUNING, ALL_DIFFERENT], ids=["default tuning", "all different"])
 def test_every_step_of_a_climb_passes_the_safety_rules(position: str, tuning: DecisionTuning) -> None:
-    """A refused step ends the flight, so what `take_off` makes and what the rules allow must not drift apart."""
-    judged: list[CommandRequest] = []
-    for case in [case for cases in TAKE_OFF_CASES.values() for case in cases]:
+    """A refused step ends the flight, so what the climb asks for and what the rules allow must not drift apart."""
+    judged: list[ClimbRequest] = []
+    if position == "fine":  # a drone on the floor needs a usable estimate, and stays there without one
+        tick = tick_context(snapshot(ARMED), NO_FLIGHT, tuning)
+        judged.append(start_take_off(tick, HEIGHT))
+        assert get_refusing_rules(judge(judged[-1], tick, None)) == []
+    for case in [case for cases in CLIMB_CASES.values() for case in cases]:
         tick = tick_context(UNUSABLE_POSITIONS[position](case.snapshot), case.flight_state, tuning)
-        step = take_off(tick, HEIGHT)
-        if step is None or isinstance(step, PhaseEndReason):
-            continue
-        if isinstance(step, TakeOffRequest) and position != "fine":
-            continue  # a drone on the floor needs a usable estimate, and stays there without one
-        judged.append(step)
-        assert get_refusing_rules(judge(step, tick, None)) == [], step
+        progress = climb(tick, HEIGHT, HEIGHT_TOLERANCE)
+        if isinstance(progress, Climbing) and progress.request is not None:
+            judged.append(progress.request)
+            assert get_refusing_rules(judge(progress.request, tick, None)) == [], progress.request
 
     assert {type(step) for step in judged} >= classes_in(ClimbRequest) - {TakeOffRequest}
 

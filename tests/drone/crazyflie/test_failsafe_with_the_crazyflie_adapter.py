@@ -5,6 +5,7 @@ anyway. A drone that never lifted gets a motor stop instead.
 """
 
 import pytest
+from tests.command_examples import make_take_off_step
 from tests.default_tuning import (
     DECISION_TUNING,
     SAFETY_TUNING,
@@ -17,8 +18,6 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from tests.safety.safety_test_helpers import get_rules
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
-from crazyflie_behavior.behaviors.take_off import take_off
-from crazyflie_behavior.flight_state import PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.safety.requests import Refusal, SafetyRule
@@ -42,8 +41,7 @@ class TakesOff(Behavior[None]):
     start_state = None
 
     def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
-        step = take_off(tick, 0.5)
-        assert not isinstance(step, PhaseEndReason)
+        step = make_take_off_step(tick, 0.5)
         return Decision(BehaviorStatus.RUNNING, state, movement=step)
 
 

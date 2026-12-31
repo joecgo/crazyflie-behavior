@@ -12,10 +12,10 @@ from tests.type_alias_helpers import classes_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.behaviors.landing import land
-from crazyflie_behavior.behaviors.take_off import take_off
+from crazyflie_behavior.behaviors.take_off import Climbing, climb
 from crazyflie_behavior.drone.connection_helpers import Closing
 from crazyflie_behavior.drone_commands import DroneCommand
-from crazyflie_behavior.flight_state import PhaseEndReason, is_landing
+from crazyflie_behavior.flight_state import is_landing
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
     MovementRequest,
@@ -57,8 +57,10 @@ def _choose_right(tick: TickContext) -> MovementRequest | None:
     flight_state, status = tick.flight_state, tick.snapshot.drone_status
     if flight_state.flight_started_at is None:
         return ArmRequest() if status is None or not status.value.is_armed else make_take_off(0.5)
-    step = land(tick) if is_landing(flight_state) else take_off(tick, 0.5)
-    return None if isinstance(step, PhaseEndReason) else step
+    if is_landing(flight_state):
+        return land(tick)
+    progress = climb(tick, 0.5, height_tolerance=0.0)
+    return progress.request if isinstance(progress, Climbing) else None
 
 
 class FlakyDrone(WatchedDrone):
