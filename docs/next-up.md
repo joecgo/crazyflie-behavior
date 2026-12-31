@@ -8,13 +8,20 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2026-12-29 (Pacific)
-- **Last commit:** `e8f2482`, the climb and landing build, then the records, all on `main`.
-  Uncommitted: nothing.
+- **Date:** 2026-12-30 (Pacific)
+- **Last commit:** `e4abb18`, records, after the climb and landing build (`e8f2482`), all
+  on `main`. Then the records of opening pull request #99. `origin/main` is ahead, at `fb5839a`:
+  don't pull before the fixes are committed (their work order has the steps).
+  Uncommitted: the fixes to that build (below), and edits to the records of #213, #217 and #221.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **#216's fixes from pull request #99's findings are built** (2026-12-30), not committed:
+  findings 1 to 8, 11 and 12, and one place that runs a request's safety rules. Findings 9
+  and 10 are skipped (Joe). Recording format 11. ruff, pyright, the tests and bug planting
+  pass. What's left is under "Next three". The plan, with each answer and what differs from
+  it, is `drafts/216-fixes-plan.md` (not in the repository).
 - **#216 is built** (`e8f2482`, 2026-12-29): behaviors and the failsafe landing ask for each
   step of a climb and a landing, the safety layer judges each one, and the tick step holds
   the flight state and is the only sender. The adapters decide nothing. Recording format
@@ -34,6 +41,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
+- **The project review of the fixes to the climb and landing build**, then their commits and
+  the next review pull request: `drafts/216-fixes-review-handoff.md` (not in the repository).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -41,10 +50,12 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The review pull request of the climb and landing build (`e8f2482`), for Joe to read:
-   `/review-packet`, then the pull request, once Joe says so. Its project review is done,
-   with nothing left open. Before the flights, since it changes the safety layer, the
-   Crazyflie adapter and the tick loop. Sonnet, medium.
+1. Follow `drafts/216-fixes-review-handoff.md`. It reviews the fixes to the climb and landing
+   build, then commits them and opens the next review pull request, each once Joe says so.
+   Joe reads that one instead of pull request #99, and answers E87 to E92. Pull request #100
+   isn't that review: it was one rename, merged, and the fixes have it too. All before the
+   flights, since the fixes change the safety layer, the Crazyflie adapter and the tick loop.
+   Opus, high.
 2. The next field-test session (`/field-session`): Hover first, then Failsafe low and
    Failsafe high (#212). The first flights on the new safety rules, the flight state, the
    `MoveTo` build, the decision loop and the climb and landing build. Then the velocity
@@ -64,8 +75,11 @@ request #90's review summary, part of it fixed in `c9d0054`.
     go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
     becomes a function, becomes a frozen dataclass of functions, or stays.
     Before the tour rebuild, since the tour shows some of them (Joe,
-    2026-12-27). The choices are prepared in `drafts/221-choices.md` (not in
-    the repository). Opus, high.
+    2026-12-27). With them, six more candidates that aren't base classes (Joe,
+    2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks` (after the
+    next field tests), `CrazyflieCommands` (with #217 or right after),
+    `DroneInterface.emergency_stop` and `TickLogger` (low priority). The choices are prepared in
+    `drafts/221-choices.md` (not in the repository). Opus, high.
 5. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
     flown, and #221 is settled with its changes in: the overview, chapters 1 to
     3 and the Flight Viewer, on a newer commit. Not earlier: #217 changes
@@ -91,7 +105,9 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 ## Last reviewed
 
 `b96d1fb`, 2026-12-29 (pull request #98): the last row of `REVIEW.md`'s review log.
-The next code review covers everything after it: the climb and landing build (`e8f2482`).
+Pull request #99 is open for everything after it, up to `e4abb18`: the climb and landing
+build (`e8f2482`) and records. Joe asked for changes on it (2026-12-30), so another review
+pull request comes next.
 
-Review queue: that build's decisions, its project review and the finding it fixed
-(`docs/review-queue.md`).
+Review queue: the decisions of those fixes, and E92. The build's own decisions and its
+finding are comments on pull request #99.
