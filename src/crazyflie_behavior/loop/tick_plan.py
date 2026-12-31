@@ -1,8 +1,9 @@
 """What one tick does, worked out by one pure function before anything is sent (glossary: Tick plan).
 
-`plan_tick` takes the tick step's state and a snapshot, and returns the next state and the commands to send. It sends,
-logs and records nothing: the tick step does that, from the plan. So a whole tick can be tested without a drone, and the
-same state and snapshot always give the same plan.
+`plan_tick` takes the tick step's state and a snapshot, and returns a plan: the next state and the commands to send.
+The tick step then stores that state and sends the commands. `plan_tick` itself sends, logs and records nothing: the
+tick step does that, from the plan. So a whole tick can be tested without a drone, and the same state and snapshot
+always give the same plan.
 """
 
 from dataclasses import dataclass, replace
