@@ -1,6 +1,6 @@
 ---
 name: review-packet
-description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings and decisions as comments on the review's pull request: the reading order of the source files with the scale of each change, what changed in each and why, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, after /project-review, whose findings it takes from docs/review-queue.md. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
+description: "Writes the review packet for one of the user's code reviews in the crazyflie-behavior repo, to drafts/review-packets/<date>.md, and posts the findings and decisions as comments on the review's pull request: the reading order of the source files with the scale of each change, the files, classes and methods removed, added, moved or renamed, what changed in each and why, new log messages, new and changed test names, the findings with their lines, and explain-back questions. Short and plain, for the user to read beside the pull request. Use it before one of the user's code reviews, after /project-review, whose findings it takes from docs/review-queue.md. It also works on a range no project review covered, and says so. Argument: a commit range (default: from the last reviewed commit in REVIEW.md's review log to main)."
 ---
 
 # Review packet
@@ -15,7 +15,7 @@ explain-back questions show whether they can defend the change.
 - Plain sentences. No REVIEW.md question numbers, work-session names, or bare
   decision letters ("your C2"): say what was chosen.
 - Ask the user to read only `.py` files outside `tests/`. Tests are read by
-  their names (section 4); docs aren't read at review.
+  their names (section 5); docs aren't read at review.
 - Findings sit at their lines, as comments on the pull request, so PyCharm
   shows each one where the user is reading.
 
@@ -47,17 +47,22 @@ the packet: say so, as step 1 does, and let the user choose.
    which questions are waiting. If a report on the
    range is also in this conversation (its `ReportFindings` call), use its
    fuller wording.
-   - If the listed reviews cover the range, its findings are section 5. If
-     they cover only part, section 5 says which part.
+   - If the listed reviews cover the range, its findings are section 6. If
+     they cover only part, section 6 says which part.
    - If none covers any of it, the packet's first line says so: "No project
      review is listed for this range; run `/project-review` first for a full
-     list." Section 5 then lists the queue's findings in the range and the
+     list." Section 6 then lists the queue's findings in the range and the
      fixes the commits' messages describe. Suggest `/project-review` to the
      user in the reply too.
 2. **Read, in one batch:** `git log --oneline` and `git diff --stat` over the
    range; the test names added or changed in `tests/`; the added lines that
    log or print; the project imports of each touched `.py` file; and, for each finding and each
    decision with a `file:line`, the line it points at in the range's last commit, with line numbers.
+   In the same batch, list the names for section 2:
+
+   ```bash
+   .venv/Scripts/python .claude/skills/review-packet/list_names.py <old commit>..<new commit>
+   ```
 3. **Write the packet** to `drafts/review-packets/<date>.md` (Pacific date).
    Open it with three lines: the range, the pull request (or the branch it
    will come from, since `REVIEW.md` writes the packet first), and which
@@ -70,17 +75,26 @@ the packet: say so, as step 1 does, and let the user choose.
       file's, "the same change as `hover.py`", never a bare "the same". No
       instruction on how to read it. A file comes after the project files it
       imports.
-   2. **What changed.** Two plain lines per file in the reading order, and why,
+   2. **Removed, new, moved and renamed.** Every file, and every class,
+      function and method outside `tests/`, from `list_names.py`'s output,
+      grouped by file. Renames come first, old name beside new, then moves
+      with both files, then what's removed, then what's new. A name is in
+      one group only. The script only guesses at renames and moves: check
+      each in the code, and look for ones it missed, where the body was
+      rewritten too. List a class that's wholly removed or new by its name
+      alone, without its methods. Say so when a name now means something
+      else, or is another kind of thing. Leave out an empty group.
+   3. **What changed.** Two plain lines per file in the reading order, and why,
       under the same rule against a bare "the same". Then one line for each new
       class or module-level object: whether it stays in its module by
       ARCHITECTURE.md's "When to split a module".
-   3. **New log messages**, each beside the condition that prints it.
-   4. **New and changed tests**, by name, grouped by file. The user reads
+   4. **New log messages**, each beside the condition that prints it.
+   5. **New and changed tests**, by name, grouped by file. The user reads
       them as a spec.
-   5. **Findings.** A table: the finding in a few plain words, where it is
+   6. **Findings.** A table: the finding in a few plain words, where it is
       (`file:line`), and what happened to it. Each one is also a comment on
       the pull request (step 4).
-   6. **Explain-back questions:** one for each significant change, with a few
+   7. **Explain-back questions:** one for each significant change, with a few
       words on why it counted. Use only glossary terms, and put no answers in
       the packet or the comments. At most two parts each, in concrete words,
       with the code it needs quoted in it (`CLAUDE.local.md`'s Teaching mode).
