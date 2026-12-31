@@ -1,6 +1,6 @@
 # 0033: Behaviors written for field tests choose their own failure rule
 
-- **Status:** Accepted. Amends [ADR-0020](0020-failures-degrade-gracefully.md) for behaviors written for field tests.
+- **Status:** Accepted. Amends [ADR-0020](0020-failures-degrade-gracefully.md) for behaviors written for field tests. Amended 2026-12-30: a hover test whose take-off doesn't reach the height in time ends failed at once, and the flight end lands the drone.
 - **Date:** 2026-11-01
 - **Origin:** Mixed. Letting each field test choose whether to stop or retry, depending on what it tests, and the hover test stopping at its first refused request: mine. Keeping ADR-0020's other two parts for every field test, and each test's docstring saying which rule it uses: AI recommendations accepted. Claude first chose the hover test's rule without asking; my second code review caught it.
 

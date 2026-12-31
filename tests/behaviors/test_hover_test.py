@@ -129,36 +129,21 @@ def test_it_succeeds_once_the_drone_reports_it_landed() -> None:
     ]
 
 
-def tick_a_slow_take_off() -> BehaviorRunner[Any]:
-    """A hover test that took off at 0.25 s and is still at 0.25 m when its take-off's time is up."""
-    runner = BehaviorRunner[Any](HoverTest(tuning()))
+def test_a_take_off_that_does_not_reach_the_height_in_time_fails_at_once() -> None:
+    """The flight end lands the drone, so the hover test asks for nothing more (ADR-0033)."""
+    time_limit_up_at = 0.25 + HOVER_TEST_TUNING.take_off_time_limit
+    runner = BehaviorRunner(HoverTest(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
-    runner.tick(snapshot(0.25, ARMED))
+    runner.tick(snapshot(0.25, ARMED))  # takes off
     runner.tick(snapshot(0.5, FLYING, 0.25))  # the end of the initial climb
-    runner.tick(snapshot(0.25 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25))
-    return runner
 
+    status_at_the_limit = runner.tick(snapshot(time_limit_up_at, FLYING, 0.25))
+    status = runner.tick(snapshot(time_limit_up_at + 0.25, FLYING, 0.25))
 
-def test_a_take_off_that_does_not_reach_the_height_in_time_has_failed_even_once_landed() -> None:
-    runner = tick_a_slow_take_off()
-    for seconds, height in ((0.5, 0.25), (1.0, 0.0), (1.5, 0.0)):  # lands, down to the touchdown
-        runner.tick(snapshot(seconds + HOVER_TEST_TUNING.take_off_time_limit, FLYING, height))
-
-    status = runner.tick(snapshot(2.0 + HOVER_TEST_TUNING.take_off_time_limit, ARMED, 0.0))
-
-    assert runner.requests[-1] == StopMotorsRequest()
+    assert status_at_the_limit is BehaviorStatus.RUNNING
     assert status is BehaviorStatus.FAILED
-
-
-def test_it_lands_if_the_take_off_does_not_reach_the_height_in_time() -> None:
-    runner = tick_a_slow_take_off()
-    requests_at_the_limit = list(runner.requests)
-
-    runner.tick(snapshot(0.5 + HOVER_TEST_TUNING.take_off_time_limit, FLYING, 0.25))
-
-    assert get_steps(requests_at_the_limit) == [ArmRequest, TakeOffRequest, ClimbToRequest]
-    assert isinstance(runner.requests[-1], ApproachFloorRequest)
-    assert runner.errors == ["Hover test failed: not at 0.75 m after 5 s (at 0.25 m). Landing."]
+    assert get_steps(runner.requests) == [ArmRequest, TakeOffRequest, ClimbToRequest]
+    assert runner.errors == ["Hover test failed: not at 0.75 m after 5 s (at 0.25 m)"]
 
 
 def test_a_refused_request_ends_the_hover_test() -> None:
