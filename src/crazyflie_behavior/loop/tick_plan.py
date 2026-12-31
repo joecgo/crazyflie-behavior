@@ -64,10 +64,9 @@ class TickStepState[StateT]:
 
     flight_state: FlightState
     behavior_state: StateT
-    behavior_status: BehaviorStatus = BehaviorStatus.RUNNING
-    """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122)."""
-    has_behavior_ticked: bool = False
-    """True once the behavior has finished a tick. A flight end only interrupts a behavior that has."""
+    behavior_status: BehaviorStatus | None = None
+    """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122). None until it has finished
+    a tick."""
     requested_flight_end: FlightEndReason | None = None
     """The first one asked for between two ticks: a stop request, or an error that ended the tick loop. The next tick
     makes it the flight end, unless the flight is over already."""
@@ -145,7 +144,7 @@ def is_run_done[StateT](state: TickStepState[StateT]) -> bool:
     when no flight is started any more, so a landing is done on the tick of its motor stop. Not when the drone "isn't
     possibly flying": a take-off that never lifted would then end with its flight still started."""
     if state.flight_end is None:
-        return state.behavior_status is not BehaviorStatus.RUNNING
+        return state.behavior_status not in (None, BehaviorStatus.RUNNING)
     return state.flight_state.flight_started_at is None
 
 
@@ -199,7 +198,6 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
         plan.next_state,
         behavior_state=decision.next_state,
         behavior_status=decision.status,
-        has_behavior_ticked=True,
     )
     flight_state = state.flight_state
     time = plan.tick.snapshot.time
@@ -239,6 +237,6 @@ def _plan_failsafe_landing[StateT](
 
 def _interrupt_running_behavior[StateT](state: TickStepState[StateT]) -> TickStepState[StateT]:
     """Once the flight is over, a behavior that was still running is interrupted (ADR-0122)."""
-    if state.behavior_status is not BehaviorStatus.RUNNING or not state.has_behavior_ticked:
+    if state.behavior_status is not BehaviorStatus.RUNNING:
         return state
     return replace(state, behavior_status=BehaviorStatus.INTERRUPTED)

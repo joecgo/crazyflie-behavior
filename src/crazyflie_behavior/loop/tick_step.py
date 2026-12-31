@@ -38,9 +38,9 @@ logger = logging.getLogger(__name__)
 class RunResult:
     """What a program asks about its run once it's over."""
 
-    behavior_status: BehaviorStatus
+    behavior_status: BehaviorStatus | None
     """The behavior's last status: running until it decides otherwise, and interrupted if the flight end cut it off
-    while it ran. A behavior that never ran stays running (ADR-0122)."""
+    while it ran. None if it never finished a tick (ADR-0122)."""
     pre_check_failures: tuple[BrokenRule, ...]
     """The rules the safety pre-check failed on. Empty if it didn't: after a stop request or a behavior done in flight,
     it never does."""

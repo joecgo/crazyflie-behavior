@@ -39,7 +39,14 @@ from crazyflie_behavior.flight_state import (
     SentMovement,
 )
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState, plan_tick, request_flight_end
+from crazyflie_behavior.loop.tick_plan import (
+    FlightEnd,
+    TickPlan,
+    TickStepState,
+    is_run_done,
+    plan_tick,
+    request_flight_end,
+)
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
@@ -104,6 +111,10 @@ def test_the_same_values_give_the_same_plan() -> None:
     again = [plan(*tick) for tick in reversed(ticks)]
 
     assert again[::-1] == plans
+
+
+def test_a_run_isnt_done_before_the_behavior_has_finished_a_tick() -> None:
+    assert not is_run_done(TickStepState(NO_FLIGHT, 0))
 
 
 # --- An error -----------------------------------------------------------------------------
@@ -245,7 +256,7 @@ def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: Flig
     """Whatever comes after it, and the behavior never runs again. So a low battery after a stop request can't count as
     the failsafe, which the failsafe program's pass needs (ADR-0041)."""
     first = FlightEnd(first_reason, NOW - 1.0)
-    state = TickStepState(IN_FLIGHT, 0, has_behavior_ticked=True, flight_end=first)
+    state = TickStepState(IN_FLIGHT, 0, behavior_status=BehaviorStatus.RUNNING, flight_end=first)
     not_over_yet = plan(IN_FLIGHT, LOW_BATTERY, AsksFor(HOVER))
     assert not_over_yet.next_state.flight_end is not None  # the pre-check fails, so it could below too
 

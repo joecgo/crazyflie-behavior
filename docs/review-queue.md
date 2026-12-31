@@ -101,9 +101,12 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-31, #216, `loop/tick_logger.py:50`: `TickLogger.write` is five steps in one fixed order. A
   flight end's line now always comes after the phase end's line and the behavior's messages, so the
   two orders it had before are gone (my call).
-- 2026-12-31, #216, `loop/tick_plan.py:91`: `failsafe_landing` is `failsafe_landing_request`, in the
+- 2026-12-31, #216, `loop/tick_plan.py:90`: `failsafe_landing` is `failsafe_landing_request`, in the
   tick plan and the tick step record. The recording's own field keeps its name, so the format
   stays 12 (my call).
+- 2026-12-31, #216, `loop/tick_plan.py:67`: the behavior's status is None until it has finished a
+  tick, so one field says how the behavior is doing and `has_behavior_ticked` is gone (my call,
+  amends ADR-0122).
 
 ## Project reviews
 

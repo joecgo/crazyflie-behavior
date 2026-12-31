@@ -255,7 +255,7 @@ def test_a_stop_request_on_the_floor_sends_a_motor_stop_and_ends_the_run_on_that
     assert is_done
     assert drone.sent_commands == [StopMotors()]
     assert behavior.states == []
-    assert tick_step.run_result.behavior_status is BehaviorStatus.RUNNING  # it never ran
+    assert tick_step.run_result.behavior_status is None  # it never ran
 
 
 def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_before_the_run_ends(
