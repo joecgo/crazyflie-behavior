@@ -9,7 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** `c7b13f9`, then these records, all pushed to `origin/main` on 2027-01-01. Uncommitted: nothing.
+- **Last commit:** `a09c7db`, pushed to `origin/main` on 2027-01-01, then the new flight order, not pushed. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -54,7 +54,7 @@ move the item, renumber the list, and update "Last commit" and
   10, with the 39 version-3 recordings converted. Its project review is done, and the bug
   it found is fixed: a behavior that's done on the tick it asks for a take-off is an error
   now (Joe). Not flown.
-- **The field-test session waits until after #216** (Joe, 2026-12-29).
+- **The field-test session waits until after #217 and #221** (Joe, 2027-01-01).
 - **#218 is built** (`b514e7e`, 2026-12-28) and reviewed: behaviors are pure decide functions,
   and the decision loop lets one decide again after a refusal. Pull requests #96, #97 and #98
   are closed (2026-12-29).
@@ -81,32 +81,34 @@ move the item, renumber the list, and update "Last commit" and
 1. Joe reads the pull request from `review/2027-01-01`. Then fix what comes up on `main`, close
    the pull request without merging it, and give it a row in `REVIEW.md`'s review log. Before the
    flights, since these commits change the safety layer and the tick loop. Opus, high.
-2. The next field-test session (`/field-session`). Before the first flight, restart the laptop,
-   keep PyCharm closed, and fly about 20 mock hovers to compare with 5 failsafe endings in 98: a
-   freeze stops the tick loop too. Hover first, then Failsafe low and
-   Failsafe high (#212). The first flights on the new safety rules, the flight state, the
-   `MoveTo` build, the decision loop and the climb and landing build. Then the velocity
-   cap's first flight: look at the speed on a take-off to 1 m and its landing. The pause
-   at about 0.28 m will still be there (#217 waits). Before Fetch's first flight (Joe,
-   2026-12-20). Sonnet, medium, then Opus, high for `/debrief`.
-3. `/decide #217`, what's still open in it, then build it: the climb's pause at the
+2. `/decide #217`, what's still open in it, then build it: the climb's pause at the
    hand-over, and the landing. Option C is decided for both (Joe, 2026-12-29). Read
    `docs/decision-backlog/217.md` first. Then `/project-review`. Opus, Extra.
+3. `/decide #221`, then build what it changes: which of the base classes left
+   go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
+   becomes a function, becomes a frozen dataclass of functions, or stays.
+   Before the flights (Joe, 2027-01-01) and the tour rebuild, since the tour shows some of
+   them (Joe, 2026-12-27). With them, six more candidates that aren't base classes (Joe,
+   2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks`, `CrazyflieCommands` (with #217
+   or right after), `DroneInterface.emergency_stop` and `TickLogger` (low priority). The
+   choices are prepared in `drafts/221-choices.md` (not in the repository). Opus, high.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. `/decide #221`, then build what it changes: which of the base classes left
-    go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
-    becomes a function, becomes a frozen dataclass of functions, or stays.
-    Before the tour rebuild, since the tour shows some of them (Joe,
-    2026-12-27). With them, six more candidates that aren't base classes (Joe,
-    2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks` (after the
-    next field tests), `CrazyflieCommands` (with #217 or right after),
-    `DroneInterface.emergency_stop` and `TickLogger` (low priority). The choices are prepared in
-    `drafts/221-choices.md` (not in the repository). Opus, high.
+4. The next field-test session (`/field-session`), after #217 and #221 (Joe, 2027-01-01). Before
+    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
+    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
+    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
+    speed under the velocity cap. Before Fetch's first flight (Joe, 2026-12-20). Sonnet, medium,
+    then Opus, high for `/debrief`.
+    **All of this flies for the first time together:** the safety rules, the flight state, the
+    `MoveTo` build, the decision loop, the climb and landing build, the velocity cap,
+    #217's new climb and landing, and #221's changes. The old order gave the velocity cap a
+    flight before #217, and #221's `LogBlocks` change came after the flights, since it runs on
+    the real drone. So a problem in the air will be harder to trace to one change.
 5. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
     flown, and #221 is settled with its changes in: the overview, chapters 1 to
     3 and the Flight Viewer, on a newer commit. Not earlier: #217 changes
