@@ -33,9 +33,9 @@ from crazyflie_behavior.flight_state import (
     SentMovement,
     add_down_range,
     add_movement,
+    add_movement_before_send,
     add_snapshot,
     compute_final_descent_time_limit,
-    count_movement_before_send,
     end_flight_with_motor_stop,
     get_fresh_down_distance,
     get_highest_down_distance,
@@ -207,7 +207,7 @@ def test_a_take_off_and_a_movement_count_before_the_send_and_the_phase_after_it(
         StartTakeOff | LevelSetpoint | VelocitySetpoint | HighLevelMove | RelativeHighLevelMove | HighLevelDescent,
     )
 
-    before = count_movement_before_send(FLYING, command, new_phase, NOW, TUNING)
+    before = add_movement_before_send(FLYING, command, new_phase, NOW, TUNING)
     after = start_phase(before, new_phase)
 
     if isinstance(command, StartTakeOff):

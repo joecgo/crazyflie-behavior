@@ -9,7 +9,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import Arm, DroneCommand, HighLevelDescent, StopMotors
 from crazyflie_behavior.flight_state import (
     FlightState,
-    count_movement_before_send,
+    add_movement_before_send,
     end_flight_with_motor_stop,
     is_repeated_setpoint,
     start_phase,
@@ -115,7 +115,7 @@ class BehaviorTickStep[StateT](TickStep):
     def _send(self, approved_request: ApprovedRequest, snapshot: Snapshot) -> None:
         """The one place that sends commands to the drone (ADR-0132).
 
-        The flight state counts a take-off and a movement before the send, and a motor stop and the phase only after it.
+        A take-off or a movement is added to the flight state before the send, a motor stop and the phase only after it.
         Each errs on the safe side if the send raises: the flight then still has to land.
         """
         request = approved_request.request
@@ -126,7 +126,7 @@ class BehaviorTickStep[StateT](TickStep):
                 if not is_repeated_setpoint(flight_state, approved.command, approved.phase):
                     _log_flight_command(request, approved.command)
                 tuning = self._decision_tuning.take_off_and_landing
-                flight_state = count_movement_before_send(
+                flight_state = add_movement_before_send(
                     flight_state, approved.command, approved.phase, snapshot.time, tuning
                 )
                 self._set_flight_state(flight_state)

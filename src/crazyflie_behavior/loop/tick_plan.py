@@ -188,7 +188,8 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
         return replace(plan, error=RuntimeError(message))
     is_behavior_done = decision.status is not BehaviorStatus.RUNNING
     if is_run_ending_in_a_take_off(decision.requests, is_behavior_done):
-        # The flight state counts a take-off only from its send, so the check for a flight end below can't see this one.
+        # A take-off is added to the flight state only right before its send, so the check for a flight end below can't
+        # see this one.
         message = (
             f"A behavior reported {decision.status.value} on the tick it asked for a take-off, which would end the run "
             "in the air. The take-off wasn't sent."

@@ -22,6 +22,9 @@ left unticked or skipped), or Claude's detail.
 - 2027-01-01, #216, `safety/rules.py:75`: every rule that needs a value gives the requiring rule's answer
   when it's missing, where eight functions said nothing before. Which rules to exempt is then no
   question. What's reported is the same: 460,000 random cases agree (my call).
+- 2027-01-01, #216, `flight_state.py:164`: `count_movement_before_send` is `add_movement_before_send`,
+  since it adds the movement to the flight state. Its docstring and `start_phase`'s (line 184) are
+  reworded (my call). No project review ran: it's a rename and docstrings.
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The

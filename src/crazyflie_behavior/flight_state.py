@@ -121,7 +121,7 @@ class FlightState:
     motor_stop_sent_at: float | None = None
     """When the latest motor stop was sent. None once a flight starts after it."""
     phase: FlightPhase = None
-    """A phase begins once its command's send has returned, but the latest movement counts from before the send. So
+    """A phase begins once its command's send has returned, but the latest movement is added before the send. So
     after a send that raised, the two disagree on purpose: the next landing step then sends a descent again instead of
     waiting for it."""
     latest_movement: SentMovement | None = None
@@ -161,23 +161,32 @@ def end_flight_with_motor_stop(previous: FlightState, time: float) -> FlightStat
     return FlightState(motor_stop_sent_at=time, battery_low_since=previous.battery_low_since)
 
 
-def count_movement_before_send(
+def add_movement_before_send(
     previous: FlightState,
     command: StartTakeOff | MovementCommand,
     phase: FlightPhase,
     time: float,
     tuning: TakeOffAndLandingTuning,
 ) -> FlightState:
-    """The flight state right before a take-off or a movement command is sent, for `phase`. It counts from here, since
-    it may go out even if its send raises: a take-off that's forgotten would drop the drone when the link closes."""
+    """The flight state with a take-off or a movement added, right before its command is sent.
+
+    `phase`: the flight phase the command belongs to, such as the final descent.
+
+    It's added before the send because a send can raise an error after the command has reached the drone. Without the
+    take-off in the flight state, the code would think the drone is still on the floor, and the drone would drop when
+    the link closes.
+    """
     if isinstance(command, StartTakeOff):
         return add_movement(start_flight(previous, time), LevelSetpoint(command.vertical_speed), phase, time, tuning)
     return add_movement(previous, command, phase, time, tuning)
 
 
 def start_phase(previous: FlightState, phase: FlightPhase) -> FlightState:
-    """The flight state once the send that starts `phase` has returned. Don't merge it with
-    `count_movement_before_send`: a phase that a failed send started would only be waited for."""
+    """The flight state with `phase` started, right after its command was sent without an error.
+
+    It's a separate step from `add_movement_before_send` because a send can fail. If the phase had already started, a
+    landing would wait for a move the drone may never have received, instead of sending a command again.
+    """
     return replace(previous, phase=phase)
 
 
