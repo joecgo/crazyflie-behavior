@@ -29,6 +29,9 @@ left unticked or skipped), or Claude's detail.
 - 2027-01-01, #216, `safety/approved_commands.py:54`: a command "belongs to" its flight phase, where the
   docstrings, the glossary and `ARCHITECTURE.md` said it was "sent for" it, which was hard to read
   (my call).
+- 2027-01-01, #216, `safety/rules.py:893`: `_judge_beside_a_take_off` is
+  `_refuse_estimate_reset_with_take_off`, since the old name read as judging whatever isn't a take-off
+  (my call). No project review ran: it's a rename and a docstring.
 - 2027-01-01, `tests/`: no test uses a private name any more, with no change to `src/`, and
   `docs/coding-style.md` says so for tests too (my call).
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in

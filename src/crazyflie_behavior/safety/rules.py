@@ -886,13 +886,13 @@ def judge_requests(requests: tuple[CommandRequest, ...], tick: TickContext) -> A
     over yet, since a behavior only decides until then."""
     judged = tuple(JudgedRequest(request, judge(request, tick, flight_end_reason=None)) for request in requests)
     if any(isinstance(request, TakeOffRequest) for request in requests):
-        judged = tuple(_judge_beside_a_take_off(judged_request) for judged_request in judged)
+        judged = tuple(_refuse_estimate_reset_with_take_off(judged_request) for judged_request in judged)
     return Attempt(judged)
 
 
-def _judge_beside_a_take_off(judged: JudgedRequest) -> JudgedRequest:
-    """An estimate reset sent with a take-off would reach a drone that's leaving the floor, so it breaks one more rule
-    (ADR-0132). Anything else keeps its verdict."""
+def _refuse_estimate_reset_with_take_off(judged: JudgedRequest) -> JudgedRequest:
+    """Refuse an estimate reset that's asked for on the same tick as a take-off: the position estimate would jump while
+    the drone lifts off (ADR-0132). Any other request keeps its verdict."""
     if not isinstance(judged.request, ResetEstimateRequest):
         return judged
     broken_rules = judged.verdict.broken_rules if isinstance(judged.verdict, Refused) else ()
