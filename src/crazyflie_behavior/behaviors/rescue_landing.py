@@ -11,20 +11,16 @@ logged as an error with its reason.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
 from crazyflie_behavior.safety.requests import Refusal, format_refusals
 from crazyflie_behavior.safety.tick_context import TickContext
-from crazyflie_behavior.tuning import TuningGroup
 
 
 @dataclass(frozen=True, slots=True)
-class RescueLandingTuning(TuningGroup):
+class RescueLandingTuning:
     """The rescue landing's tuning values (ADR-0115)."""
-
-    NAME: ClassVar[str] = "rescue_landing"
 
     landing_time_limit: float = 30.0
     """Seconds after the landing was requested that the drone may still report flying."""

@@ -21,7 +21,6 @@ fault that fires during that landing can't turn the failure into a pass.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.hover_test import HoverTestTuning
@@ -38,7 +37,7 @@ from crazyflie_behavior.safety.requests import (
     format_refusals,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
-from crazyflie_behavior.tuning import OverrideRange, TuningGroup, get_override_range_for, make_overridable_field
+from crazyflie_behavior.tuning import OverrideRange, get_override_range_for, make_overridable_field
 
 _HOVER_TEST_DEFAULTS = HoverTestTuning()
 """The hover test's defaults. The failsafe test's tuning copies values from them, such as its take-off height."""
@@ -57,11 +56,9 @@ _HOVER_TAKE_OFF_HEIGHT_OVERRIDE_RANGE = _get_hover_take_off_height_override_rang
 
 
 @dataclass(frozen=True, slots=True)
-class FailsafeTestTuning(TuningGroup):
+class FailsafeTestTuning:
     """The failsafe test's tuning values (ADR-0115). Its take-off height, `arm_time_limit` and `take_off_time_limit`
     default to the hover test's."""
-
-    NAME: ClassVar[str] = "failsafe_test"
 
     take_off_height: float = make_overridable_field(
         _HOVER_TEST_DEFAULTS.take_off_height,

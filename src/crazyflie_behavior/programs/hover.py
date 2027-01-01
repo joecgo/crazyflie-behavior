@@ -23,6 +23,7 @@ cut short (ADR-0062). The log shows the cause, not the exit code (ADR-0066).
 
 import argparse
 import sys
+from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.hover_test import HoverTest, HoverTestTuning
@@ -41,7 +42,7 @@ from crazyflie_behavior.programs.start_up import (
 from crazyflie_behavior.timing.clock import Clock, RealClock
 from crazyflie_behavior.tuning import TuningGroup
 
-OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = (HoverTestTuning(),)
+OWN_TUNING_DEFAULTS: Mapping[str, TuningGroup] = {"hover_test": HoverTestTuning()}
 """The hover program's own tuning groups, with their defaults (ADR-0115)."""
 
 

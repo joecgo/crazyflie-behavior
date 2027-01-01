@@ -16,7 +16,7 @@ does (ADR-0063, ADR-0065).
 import argparse
 import logging
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.flight_state import FlightState
@@ -42,7 +42,7 @@ logger = logging.getLogger("crazyflie_behavior.programs.bench")
 
 SUMMARY_PERIOD = 1.0
 """Seconds between snapshot summaries on the console."""
-OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = ()
+OWN_TUNING_DEFAULTS: Mapping[str, TuningGroup] = {}
 """The bench program has no tuning groups of its own (ADR-0115)."""
 
 

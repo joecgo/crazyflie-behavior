@@ -10,6 +10,7 @@ import ast
 import importlib
 import pkgutil
 import re
+from dataclasses import fields, is_dataclass
 from pathlib import Path
 from types import ModuleType
 
@@ -128,6 +129,18 @@ def every_module() -> list[ModuleType]:
     ]
 
 
+def is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def is_tuning_group(value: object) -> bool:
+    """Whether `value` is a class with a tuning group's shape: a dataclass with fields, all numbers with a default.
+    Nothing else marks one, so this also finds a group its author forgot to list in a run."""
+    if not isinstance(value, type) or not is_dataclass(value):
+        return False
+    return len(fields(value)) > 0 and all(is_number(value_field.default) for value_field in fields(value))
+
+
 def test_every_tuning_group_is_in_a_run() -> None:
     """In the shared groups or a program's own: a group no run builds is never logged, recorded or set."""
     modules = every_module()
@@ -135,17 +148,14 @@ def test_every_tuning_group_is_in_a_run() -> None:
         value
         for module in modules
         for value in vars(module).values()
-        if isinstance(value, type)
-        and issubclass(value, TuningGroup)
-        and value is not TuningGroup
-        and value.__module__ == module.__name__
+        if is_tuning_group(value) and value.__module__ == module.__name__
     }
-    own_groups: tuple[TuningGroup, ...] = tuple(
-        group for module in modules for group in getattr(module, "OWN_TUNING_DEFAULTS", ())
-    )
-    in_a_run = {type(group) for group in (*SharedFlightTuning().get_groups(), *own_groups)}
+    own_groups: list[TuningGroup] = [
+        group for module in modules for group in getattr(module, "OWN_TUNING_DEFAULTS", {}).values()
+    ]
+    in_a_run = {type(group) for group in (*SharedFlightTuning().get_groups().values(), *own_groups)}
 
-    assert every_group, "the scan found no tuning group"
+    assert in_a_run <= every_group, "the scan missed a group that a run has"
     assert every_group - in_a_run == set()
 
 

@@ -1,19 +1,14 @@
 """The Crazyflie adapter's tuning groups: the link, the log periods and the drone profile."""
 
 from dataclasses import dataclass
-from typing import ClassVar
-
-from crazyflie_behavior.tuning import TuningGroup
 
 
 @dataclass(frozen=True, slots=True)
-class LinkTuning(TuningGroup):
+class LinkTuning:
     """The time limits for connecting (ADR-0029, ADR-0031, ADR-0038) and closing (ADR-0058, ADR-0085, ADR-0114).
 
     VERIFY: chosen, not measured on the drone.
     """
-
-    NAME: ClassVar[str] = "link"
 
     open_link_time_limit: float = 15.0
     """Seconds to open the link and get the drone's variable lists. A first connect,
@@ -36,11 +31,9 @@ class LinkTuning(TuningGroup):
 
 
 @dataclass(frozen=True, slots=True)
-class LogPeriods(TuningGroup):
+class LogPeriods:
     """Telemetry periods (ADR-0023). The state block and the down range stream faster than the 20 Hz tick, so
     a snapshot's latest value from either is at most about 20 ms old."""
-
-    NAME: ClassVar[str] = "log_periods"
 
     state_period_ms: int = 20
     """Position, velocity and drone status. The estimate itself updates at 100 Hz (ADR-0023)."""
@@ -61,10 +54,8 @@ class LogPeriods(TuningGroup):
 
 
 @dataclass(frozen=True, slots=True)
-class DroneProfile(TuningGroup):
+class DroneProfile:
     """Values set for this one drone."""
-
-    NAME: ClassVar[str] = "drone_profile"
 
     thrust_base: int = 43_000
     """Written to the drone at connect, near this drone's hover thrust (ADR-0061). VERIFY from each hover's

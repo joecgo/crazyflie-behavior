@@ -16,23 +16,20 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import ClassVar
 
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning
 from crazyflie_behavior.behaviors.take_off import is_at_take_off_height
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.safety.limits import SafetyTuning
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot
-from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
+from crazyflie_behavior.tuning import make_overridable_field
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
-class ForgedLowBatteryTuning(TuningGroup):
+class ForgedLowBatteryTuning:
     """The forged low battery's tuning values (ADR-0115)."""
-
-    NAME: ClassVar[str] = "forged_low_battery"
 
     hover_duration_before_fault: float = make_overridable_field(3.0, lowest=0.0, unit="s")
     """Seconds the drone hovers at the take-off height before the battery voltage is forged. Its override range

@@ -24,7 +24,7 @@ the safety layer or a stop request cuts short, at any step, doesn't pass either
 from bisect import bisect_right
 from dataclasses import KW_ONLY, dataclass, replace
 from itertools import accumulate
-from typing import ClassVar, NamedTuple
+from typing import NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
@@ -48,7 +48,7 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
+from crazyflie_behavior.tuning import make_overridable_field
 
 HOVER_START_TEXT = "Hover test: at "
 """How the log line for the hover's start begins. `programs/log_file_check.py` finds the hover by it."""
@@ -57,10 +57,8 @@ HOVER_END_TEXT = "Hover test: hovered "
 
 
 @dataclass(frozen=True, slots=True)
-class HoverTestTuning(TuningGroup):
+class HoverTestTuning:
     """The hover test's tuning values (ADR-0115)."""
-
-    NAME: ClassVar[str] = "hover_test"
 
     take_off_height: float = make_overridable_field(0.5, lowest=0.4, highest=1.0, unit="m")
     """Meters: the height the run takes off to and hovers at. The default is the Hover field test's. Its override

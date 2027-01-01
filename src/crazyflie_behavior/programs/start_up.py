@@ -14,7 +14,7 @@ import platform
 import signal
 import sys
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from enum import Enum
@@ -118,7 +118,7 @@ def add_set_option(parser: argparse.ArgumentParser) -> None:
 
 
 def build_tuning_for_run(
-    parser: argparse.ArgumentParser, set_arguments: list[str], own: tuple[TuningGroup, ...]
+    parser: argparse.ArgumentParser, set_arguments: list[str], own: Mapping[str, TuningGroup]
 ) -> FlightTuning:
     """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
     connecting (ADR-0116)."""
@@ -209,15 +209,15 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: FlightTuning) -> 
         platform.python_version(),
         _get_cflib_version(),
     )
-    for group in tuning.get_groups():
+    for group_name, group in tuning.get_groups().items():
         lines = "\n".join(
-            _format_tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
+            _format_tuning_value_line(tuning, group_name, name, value) for name, value in get_tuning_values_for(group)
         )
-        logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
+        logger.debug("Tuning values, %s:\n%s", group_name, lines)
 
 
-def _format_tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
-    override = tuning.get_override_for(group.NAME, name)
+def _format_tuning_value_line(tuning: FlightTuning, group_name: str, name: str, value: float | int) -> str:
+    override = tuning.get_override_for(group_name, name)
     marker = "" if override is None else f" (default {override.default!r})"
     return f"    {name} = {value!r}{marker}"
 

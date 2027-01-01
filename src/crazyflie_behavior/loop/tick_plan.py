@@ -7,7 +7,6 @@ always give the same plan.
 """
 
 from dataclasses import dataclass, replace
-from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
@@ -26,15 +25,13 @@ from crazyflie_behavior.safety.requests import (
 from crazyflie_behavior.safety.rules import get_pre_check_failures, is_run_ending_in_a_take_off, judge
 from crazyflie_behavior.safety.tick_context import TickContext, get_phase_end_reason_this_tick
 from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
+from crazyflie_behavior.tuning import make_overridable_field
 
 
 @dataclass(frozen=True, slots=True)
-class TickTuning(TuningGroup):
+class TickTuning:
     """The tick's limits (ADR-0115). The tick loop takes `hang_timeout` as a number: it imports only the
     clock (ADR-0026)."""
-
-    NAME: ClassVar[str] = "tick"
 
     flight_end_time_limit: float = 60.0
     """Seconds from the flight end until a flight that is still on is an error: the tick step raises, and the

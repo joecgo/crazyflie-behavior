@@ -20,6 +20,7 @@ slide something soft under the drone first.
 
 import argparse
 import sys
+from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.rescue_landing import RescueLanding, RescueLandingTuning
@@ -36,7 +37,7 @@ from crazyflie_behavior.programs.start_up import (
 from crazyflie_behavior.timing.clock import Clock, RealClock
 from crazyflie_behavior.tuning import TuningGroup
 
-OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = (RescueLandingTuning(),)
+OWN_TUNING_DEFAULTS: Mapping[str, TuningGroup] = {"rescue_landing": RescueLandingTuning()}
 """The rescue landing program's own tuning groups, with their defaults (ADR-0115)."""
 
 

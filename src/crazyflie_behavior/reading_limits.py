@@ -2,16 +2,11 @@
 
 import math
 from dataclasses import dataclass
-from typing import ClassVar
-
-from crazyflie_behavior.tuning import TuningGroup
 
 
 @dataclass(frozen=True, slots=True)
-class ReadingLimits(TuningGroup):
+class ReadingLimits:
     """The limits the safety layer and the adapters share (ADR-0115): one object, so they can't disagree."""
-
-    NAME: ClassVar[str] = "reading_limits"
 
     stale_after: float = 0.25
     """Seconds. The age limit of every value but the battery voltage (ADR-0081)."""

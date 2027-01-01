@@ -520,7 +520,7 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(
     fake_cflib.link.open_link.assert_called_once_with()  # the Crazyflie adapter's, not the mock adapter's
 
 
-TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
+TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), {})
 """The default tuning groups, but for one value, so a test can tell the run's values from the defaults."""
 
 

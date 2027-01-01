@@ -2,16 +2,11 @@
 and the drone package needs it for the last-resort landing."""
 
 from dataclasses import dataclass
-from typing import ClassVar
-
-from crazyflie_behavior.tuning import TuningGroup
 
 
 @dataclass(frozen=True, slots=True)
-class TakeOffAndLandingTuning(TuningGroup):
+class TakeOffAndLandingTuning:
     """Take-off and landing: crossing the bad-flow zone level, going up and down above it, and touchdown."""
-
-    NAME: ClassVar[str] = "take_off_and_landing"
 
     # Crossing the bad-flow zone level (ADR-0048, ADR-0056, ADR-0077).
     initial_climb_speed: float = 0.4

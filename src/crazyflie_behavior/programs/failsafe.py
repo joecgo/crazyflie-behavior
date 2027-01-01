@@ -35,6 +35,7 @@ and the test hasn't passed.
 import argparse
 import logging
 import sys
+from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
 from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, FailsafeTestTuning
@@ -60,7 +61,10 @@ from crazyflie_behavior.tuning import TuningGroup
 # Not __name__, which is __main__ when this runs as a program: that's outside the project's loggers.
 logger = logging.getLogger("crazyflie_behavior.programs.failsafe")
 
-OWN_TUNING_DEFAULTS: tuple[TuningGroup, ...] = (FailsafeTestTuning(), ForgedLowBatteryTuning())
+OWN_TUNING_DEFAULTS: Mapping[str, TuningGroup] = {
+    "failsafe_test": FailsafeTestTuning(),
+    "forged_low_battery": ForgedLowBatteryTuning(),
+}
 """The failsafe program's own tuning groups, with their defaults (ADR-0115): the failsafe test's and the forged low
 battery's."""
 TEST_NAMES = {FaultTrigger.CLIMB: "Failsafe low", FaultTrigger.HOVER: "Failsafe high"}

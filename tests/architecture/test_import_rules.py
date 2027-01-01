@@ -397,7 +397,6 @@ DECISION_LOOP_IMPORTS = {
 
 TICK_PLAN_IMPORTS = {
     "dataclasses",
-    "typing",
     "crazyflie_behavior.behaviors.behavior",
     "crazyflie_behavior.behaviors.landing",
     "crazyflie_behavior.flight_state",
