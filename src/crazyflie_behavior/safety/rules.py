@@ -470,6 +470,17 @@ def _require_no_blind_descent(tick: TickContext) -> BrokenRule | None:
     return BrokenRule(SafetyRule.ALREADY_DESCENDING, "the drone is already in a descent without the down range")
 
 
+def _require_no_finished_descent(tick: TickContext) -> BrokenRule | None:
+    """Once touchdown is confirmed or the time limit is up, the motors must stop. Another descent would keep them
+    running on the floor.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    if not isinstance(tick.flight_state.phase, FinalDescent) or get_phase_end_reason_this_tick(tick) is None:
+        return None
+    return BrokenRule(SafetyRule.DESCENT_OVER, "the final descent is over")
+
+
 def _require_touchdown(tick: TickContext) -> BrokenRule | None:
     """The motors may stop only on a drone that isn't possibly flying, or in a final descent that's over: touchdown is
     confirmed, or the time limit is up. The phase counts, not the latest movement: a descent whose send raised may never
@@ -604,6 +615,45 @@ def _require_hover(move: RelativeHighLevelMove, tick: TickContext) -> BrokenRule
         SafetyRule.NOT_A_HOVER,
         f"the hover moves by ({offset.x:.3f}, {offset.y:.3f}, {offset.z:.3f}) m in {move.duration:g} s, must stay in "
         f"place for at least {shortest:g} s",
+    )
+
+
+def _require_short_landing_hover(move: RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
+    """The hover before a landing must not last longer than the drone takes to settle: the failsafe landing waits for
+    it. An infinite one breaks `_require_hover` instead.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    longest = tick.tuning.take_off_and_landing.hover_settle_duration
+    if not math.isfinite(move.duration) or move.duration <= longest or math.isclose(move.duration, longest):
+        return None
+    return BrokenRule(
+        SafetyRule.LANDING_STEP_TOO_LONG,
+        f"the hover before the landing takes {move.duration:g} s, must take at most {longest:g} s",
+    )
+
+
+def _require_short_landing_approach(
+    move: HighLevelMove | RelativeHighLevelMove, tick: TickContext
+) -> BrokenRule | None:
+    """A landing approach must average at least its tuning value, or take the shortest duration: the failsafe landing
+    waits for it. An infinite one breaks `_require_landing_approach_speed` instead.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
+    offset = _compute_move_offset(move, tick)
+    if isinstance(offset, BrokenRule) or not math.isfinite(move.duration):
+        return None
+    tuning = tick.tuning.take_off_and_landing
+    speed, shortest = tuning.landing_approach_speed, tuning.min_move_duration
+    distance, shortest_distance = abs(offset.z), speed * move.duration
+    is_fast_enough = distance >= shortest_distance or math.isclose(distance, shortest_distance)
+    if is_fast_enough or move.duration <= shortest:
+        return None
+    return BrokenRule(
+        SafetyRule.LANDING_STEP_TOO_LONG,
+        f"the landing approach goes {distance:.2f} m in {move.duration:g} s, must be at least {speed:g} m/s or take at "
+        f"most {shortest:g} s",
     )
 
 
@@ -772,9 +822,9 @@ _APPROACH_FLOOR_RULES: tuple[_Rule, ...] = (
 )
 """Approved during the high-level climb: a landing may cut that short."""
 
-_DESCEND_LEVEL_RULES: tuple[_Rule, ...] = (_require_flying,)
+_DESCEND_LEVEL_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_finished_descent)
 
-_DESCEND_BLIND_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_blind_descent)
+_DESCEND_BLIND_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_blind_descent, _require_no_finished_descent)
 
 _STOP_MOTORS_RULES: tuple[_Rule, ...] = (_require_touchdown,)
 
@@ -873,13 +923,18 @@ def _get_rules_for(request: CommandRequest) -> tuple[_Rule, ...]:
         case ClimbToRequest():
             return (*_CLIMB_TO_RULES, *_get_climb_move_rules(request.command))
         case HoverBeforeLandingRequest():
-            return (*_HOVER_BEFORE_LANDING_RULES, partial(_require_hover, request.command))
+            return (
+                *_HOVER_BEFORE_LANDING_RULES,
+                partial(_require_hover, request.command),
+                partial(_require_short_landing_hover, request.command),
+            )
         case ApproachFloorRequest():
             return (
                 *_APPROACH_FLOOR_RULES,
                 partial(_require_known_move_offset, request.command),
                 partial(_require_no_sideways_move, request.command),
                 partial(_require_landing_approach_speed, request.command),
+                partial(_require_short_landing_approach, request.command),
                 partial(_require_no_move_up, request.command),
             )
         case DescendLevelRequest():

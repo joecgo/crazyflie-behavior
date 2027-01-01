@@ -696,8 +696,11 @@ CLIMB = Step(ClimbToRequest, END_OF_THE_INITIAL_CLIMB, 1.0)
 APPROACH = Step(ApproachFloorRequest, CRUISING, -1.0)
 
 
-def move_by(x: float, y: float, z: float, duration: float = 10.0) -> HighLevelMove:
-    """From (0, 0, 0.5), where the drone is in `CLIMB` and `APPROACH`."""
+def move_by(x: float, y: float, z: float, duration: float | None = None) -> HighLevelMove:
+    """From (0, 0, 0.5), where the drone is in `CLIMB` and `APPROACH`. Without a `duration`, at the climb's and the
+    approach's top speed."""
+    if duration is None:
+        duration = max(abs(z) / TUNING.landing_approach_speed, TUNING.min_move_duration)
     return HighLevelMove(Vector3(x, y, 0.5 + z), duration)
 
 
@@ -716,9 +719,9 @@ def move_by(x: float, y: float, z: float, duration: float = 10.0) -> HighLevelMo
         (APPROACH, move_by(0.0, 0.0, 0.01), [SafetyRule.LANDING_GOES_UP]),
         (APPROACH, move_by(0.01, 0.0, -0.25), [SafetyRule.MOVES_SIDEWAYS]),
         (APPROACH, move_by(0.0, 0.0, -math.inf), [SafetyRule.TARGET_NOT_FINITE]),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, -0.25), 10.0), []),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, 0.01), 10.0), [SafetyRule.LANDING_GOES_UP]),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.01, -0.25), 10.0), [SafetyRule.MOVES_SIDEWAYS]),
+        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, -0.3), 1.0), []),
+        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, 0.01), 0.5), [SafetyRule.LANDING_GOES_UP]),
+        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.01, -0.3), 1.0), [SafetyRule.MOVES_SIDEWAYS]),
     ],
 )
 def test_a_climb_and_a_landing_approach_go_straight_and_an_approach_never_up(
@@ -752,7 +755,6 @@ def test_a_step_to_a_height_is_refused_when_nothing_says_where_the_drone_is(
         # 0.3 m at 0.3 m/s, then no distance at all in the shortest duration.
         pytest.param(0.3, 0.99, True, id="just too fast"),
         pytest.param(0.3, 1.0, False, id="at the fastest"),
-        pytest.param(0.3, 1.01, False, id="slower"),
         pytest.param(0.0, TUNING.min_move_duration - 0.01, True, id="just too short"),
         pytest.param(0.0, TUNING.min_move_duration, False, id="at the shortest"),
         pytest.param(0.3, -1.0, True, id="negative"),
@@ -774,10 +776,10 @@ def test_a_climb_and_a_landing_approach_each_have_their_own_top_speed() -> None:
     one_speed_each = replace(TUNING, take_off_height_speed=0.2, landing_approach_speed=0.4)
     tuning = replace(DECISION_TUNING, take_off_and_landing=one_speed_each)
     climb = judge(
-        ClimbToRequest(move_by(0.0, 0.0, 0.3, duration=1.0)), replace(END_OF_THE_INITIAL_CLIMB, tuning=tuning), None
+        ClimbToRequest(move_by(0.0, 0.0, 0.3, duration=0.75)), replace(END_OF_THE_INITIAL_CLIMB, tuning=tuning), None
     )
     approach = judge(
-        ApproachFloorRequest(move_by(0.0, 0.0, -0.3, duration=1.0)), replace(CRUISING, tuning=tuning), None
+        ApproachFloorRequest(move_by(0.0, 0.0, -0.3, duration=0.75)), replace(CRUISING, tuning=tuning), None
     )
 
     assert get_refusing_rules(climb) == [SafetyRule.MOVE_TOO_FAST]
@@ -790,14 +792,13 @@ def test_a_climb_and_a_landing_approach_each_have_their_own_top_speed() -> None:
     [
         (Vector3.ZERO, TUNING.hover_settle_duration - 0.01, True),
         (Vector3.ZERO, TUNING.hover_settle_duration, False),
-        (Vector3.ZERO, TUNING.hover_settle_duration + 0.01, False),
         (Vector3.ZERO, math.nan, True),
         (Vector3.ZERO, math.inf, True),
-        (Vector3(0.01, 0.0, 0.0), 10.0, True),
-        (Vector3(0.0, 0.0, -0.01), 10.0, True),
-        (Vector3(0.0, math.nan, 0.0), 10.0, True),
+        (Vector3(0.01, 0.0, 0.0), 1.0, True),
+        (Vector3(0.0, 0.0, -0.01), 1.0, True),
+        (Vector3(0.0, math.nan, 0.0), 1.0, True),
     ],
-    ids=["just too short", "at the shortest", "longer", "NaN", "never ends", "sideways", "down", "NaN offset"],
+    ids=["just too short", "at the shortest", "NaN", "never ends", "sideways", "down", "NaN offset"],
 )
 def test_a_hover_goes_nowhere_and_lasts_long_enough_to_settle(
     make_request: Callable[[RelativeHighLevelMove], CommandRequest], offset: Vector3, duration: float, is_refused: bool
@@ -805,6 +806,75 @@ def test_a_hover_goes_nowhere_and_lasts_long_enough_to_settle(
     rules = get_refusing_rules(judge(make_request(RelativeHighLevelMove(offset, duration)), CRUISING, None))
 
     assert rules == ([SafetyRule.NOT_A_HOVER] if is_refused else [])
+
+
+def hover_before_landing_for(duration: float) -> CommandRequest:
+    return HoverBeforeLandingRequest(RelativeHighLevelMove(Vector3.ZERO, duration))
+
+
+def approach_by(distance: float) -> Callable[[float], CommandRequest]:
+    return lambda duration: ApproachFloorRequest(move_by(0.0, 0.0, -distance, duration))
+
+
+def approach_without_an_estimate(duration: float) -> CommandRequest:
+    return ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.3), duration))
+
+
+@pytest.mark.parametrize(
+    ("make_request", "longest"),
+    [
+        (hover_before_landing_for, TUNING.hover_settle_duration),
+        (approach_by(0.4), 0.4 / TUNING.landing_approach_speed),
+        (approach_by(0.03), TUNING.min_move_duration),
+        (approach_without_an_estimate, 0.3 / TUNING.landing_approach_speed),
+    ],
+    ids=["landing hover", "approach", "short approach", "approach without an estimate"],
+)
+def test_a_landing_hover_and_a_landing_approach_have_a_longest_duration(
+    make_request: Callable[[float], CommandRequest], longest: float
+) -> None:
+    """The failsafe landing waits for one that's under way, so a long one would keep the drone in the air."""
+    for duration, is_refused in ((longest, False), (longest + 0.01, True), (600.0, True)):
+        rules = get_refusing_rules(judge(make_request(duration), CRUISING, None))
+        assert rules == ([SafetyRule.LANDING_STEP_TOO_LONG] if is_refused else [])
+
+
+def test_a_hover_and_a_climb_may_take_longer() -> None:
+    """A landing doesn't wait for either."""
+    hover = judge(HoverRequest(RelativeHighLevelMove(Vector3.ZERO, 600.0)), CRUISING, None)
+    climb = judge(ClimbToRequest(move_by(0.0, 0.0, 0.3, duration=10.0)), END_OF_THE_INITIAL_CLIMB, None)
+
+    assert is_approved(hover)
+    assert is_approved(climb)
+
+
+BLIND_DESCENT = HighLevelDescent(distance=3.0, duration=10.0)
+DESCENDING_BLIND = with_latest_movement(IN_A_BLIND_DESCENT, BLIND_DESCENT, FinalDescent(is_level=False), NOW - 1.0)
+
+
+@pytest.mark.parametrize(
+    ("flight_state", "level_rules", "blind_rules"),
+    [
+        (DESCENDING, [], []),
+        (replace(DESCENDING, down_range_low_since=NOW - 1.0), [SafetyRule.DESCENT_OVER], [SafetyRule.DESCENT_OVER]),
+        (OUT_OF_TIME, [SafetyRule.DESCENT_OVER], [SafetyRule.DESCENT_OVER]),
+        (DESCENDING_BLIND, [], [SafetyRule.ALREADY_DESCENDING]),
+        (
+            with_latest_movement(IN_A_BLIND_DESCENT, BLIND_DESCENT, FinalDescent(is_level=False), LONG_AGO),
+            [SafetyRule.DESCENT_OVER],
+            [SafetyRule.ALREADY_DESCENDING, SafetyRule.DESCENT_OVER],
+        ),
+    ],
+    ids=["level", "level, touched down", "level, out of time", "blind", "blind, out of time"],
+)
+def test_a_final_descent_thats_over_doesnt_go_on(
+    flight_state: FlightState, level_rules: list[SafetyRule], blind_rules: list[SafetyRule]
+) -> None:
+    """Only the motor stop comes next. A level descent may still take over from a blind one that isn't over."""
+    tick = tick_context(snapshot(FLYING), flight_state)
+
+    assert get_refusing_rules(judge(DESCEND_LEVEL, tick, None)) == level_rules
+    assert get_refusing_rules(judge(DESCEND_BLIND, tick, None)) == blind_rules
 
 
 # --- Judging buzzer requests (ADR-0053) ------------------------------------------------

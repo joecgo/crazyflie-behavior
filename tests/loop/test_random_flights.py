@@ -111,19 +111,21 @@ def test_random_flights_never_stop_the_motors_in_the_air(
     tick_step = connect(drone, OftenWrong(random, sense=random.choice([0.0, 0.5, 0.9, 0.97])))
     stop_request_at = random.randrange(40, 240)
 
-    is_done, errors = False, 0
-    while not is_done and errors < 2:  # a second loop flies on after one error, as in a program
+    is_done = False
+    errors: list[str] = []
+    while not is_done and len(errors) < 2:  # a second loop flies on after one error, as in a program
         assert len(drone.snapshots) < GIVE_UP_AFTER_TICKS, "the flight never ends"
         if len(drone.snapshots) == stop_request_at:
             tick_step.request_stop()
         try:
             is_done = tick_step.run(sim_clock.now(), TICK_PERIOD)
-        except (RuntimeError, TimeoutError):
+        except (RuntimeError, TimeoutError) as error:
             tick_step.stop_after_error()
-            errors += 1
+            errors.append(str(error))
         sim_clock.advance(TICK_PERIOD)
     tick_step.disconnect()
 
+    assert not [error for error in errors if "The failsafe landing's" in error]  # no step of it is ever refused
     assert drone.stops_in_the_air == []
     assert drone.longest_setpoint_pause < 2.5 * TICK_PERIOD
     is_down = not drone.mock.fake_drone.is_flying

@@ -226,6 +226,8 @@ class SafetyRule(Enum):
     IN_INITIAL_CLIMB = "in_initial_climb"
     ALREADY_DESCENDING = "already_descending"
     """A second blind descent would start its time limit over."""
+    DESCENT_OVER = "descent_over"
+    """The final descent has a phase end reason, so the motors stop next."""
     TOUCHDOWN_NOT_CONFIRMED = "touchdown_not_confirmed"
     """Neither the down range nor the final descent's time limit says the drone is on the floor."""
 
@@ -238,6 +240,8 @@ class SafetyRule(Enum):
     MOVES_SIDEWAYS = "moves_sideways"
     LANDING_GOES_UP = "landing_goes_up"
     MOVE_TOO_FAST = "move_too_fast"
+    LANDING_STEP_TOO_LONG = "landing_step_too_long"
+    """The failsafe landing waits for a hover or an approach under way, so a long one would keep the drone up."""
     NOT_A_HOVER = "not_a_hover"
 
     # A hover, a move and the steps of a landing.

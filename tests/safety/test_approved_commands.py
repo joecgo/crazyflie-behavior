@@ -84,7 +84,7 @@ CASES: dict[type, list[Case]] = {
     ClimbLevelRequest: [Case(IN_THE_INITIAL_CLIMB, LOW, InitialClimb())],
     ClimbToRequest: [Case(IN_THE_INITIAL_CLIMB, HIGH, HighLevelClimb(ends_at=NOW + 10.0))],
     HoverBeforeLandingRequest: [Case(IN_FLIGHT, HIGH, LandingHover(ends_at=NOW + 1.0))],
-    ApproachFloorRequest: [Case(IN_FLIGHT, HIGH, LandingApproach(ends_at=NOW + 1.5 + BACKUP_TIME))],
+    ApproachFloorRequest: [Case(IN_FLIGHT, HIGH, LandingApproach(ends_at=NOW + 1.25 + BACKUP_TIME))],
     DescendLevelRequest: [Case(IN_THE_LANDING_APPROACH, LOW, FinalDescent(is_level=True))],
     # A level descent may turn into a blind one.
     DescendBlindRequest: [Case(IN_THE_FINAL_DESCENT, LOW, FinalDescent(is_level=False))],

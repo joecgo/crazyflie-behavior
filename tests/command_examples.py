@@ -55,7 +55,7 @@ def make_climb_to(height: float, start: Vector3 = Vector3.ZERO) -> ClimbToReques
 STILL = RelativeHighLevelMove(Vector3.ZERO, duration=1.0)
 CLIMB_LEVEL = ClimbLevelRequest(LevelSetpoint(0.4))
 HOVER_BEFORE_LANDING = HoverBeforeLandingRequest(STILL)
-APPROACH_FLOOR = ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.375), duration=1.5))
+APPROACH_FLOOR = ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.375), duration=1.25))
 DESCEND_LEVEL = DescendLevelRequest(LevelSetpoint(-0.3))
 DESCEND_BLIND = DescendBlindRequest(HighLevelDescent(distance=3.0, duration=10.0))
 HOVER = HoverRequest(STILL)
