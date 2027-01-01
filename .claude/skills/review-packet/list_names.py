@@ -39,6 +39,13 @@ def run_git(*arguments: str) -> str:
     return subprocess.run(["git", *arguments], capture_output=True, check=True).stdout.decode("utf-8")
 
 
+def is_union(node: ast.Assign) -> bool:
+    """Whether it names a union without the `type` keyword, such as `LandingRequest = A | B`."""
+    target, value = node.targets[0], node.value
+    is_type_name = isinstance(target, ast.Name) and target.id.lstrip("_")[:1].isupper() and not target.id.isupper()
+    return is_type_name and isinstance(value, ast.BinOp) and isinstance(value.op, ast.BitOr)
+
+
 def read_names(commit: str, path: str) -> dict[str, Name]:
     names: dict[str, Name] = {}
 
@@ -54,6 +61,8 @@ def read_names(commit: str, path: str) -> dict[str, Name]:
                 add(node, prefix + node.name, "method" if prefix else "function")
             elif isinstance(node, ast.TypeAlias):
                 add(node, prefix + node.name.id, "type alias")
+            elif isinstance(node, ast.Assign) and is_union(node):
+                add(node, prefix + ast.unparse(node.targets[0]), "type alias")
             elif prefix and isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                 if ast.unparse(node.annotation).startswith("Callable["):
                     add(node, prefix + node.target.id, "function field")
