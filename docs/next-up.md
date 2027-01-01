@@ -9,7 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** `a09c7db`, pushed to `origin/main` on 2027-01-01, then the new flight order, not pushed. Uncommitted: nothing.
+- **Last commit:** `cd282e4`, then these records, all pushed to `origin/main` on 2027-01-01. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -17,7 +17,7 @@ move the item, renumber the list, and update "Last commit" and
 - **Simpler safety code, from Joe's reading of pull request #101** (2027-01-01): plain commands are the
   default case where a command is approved or recorded (`457fc48`, `630431e`), and every rule that
   needs a value reports it when it's missing (`3761e7f`). What's reported is the same.
-  `count_movement_before_send` is merged into `add_movement` (`5d2f23c`). Reviewed, not flown, and not in pull request #101: it goes in the next review.
+  `count_movement_before_send` is merged into `add_movement` (`5d2f23c`). Reviewed, not flown.
 - **The project review's findings are fixed** (2026-12-31; `ed6c574`, `9da27a0`, `46e60a5`), all 18
   but the last, which stays (Joe). The review covered `e4abb18..d6007a5`. Two fixes change what the
   safety rules approve: a landing hover or approach that takes too long, and a final descent that's
@@ -26,8 +26,10 @@ move the item, renumber the list, and update "Last commit" and
 - **Two more changes, each reviewed** (2026-12-31): `is_command_needed` is
   `is_flight_request_needed` (`21537ff`), and the rule after a flight end is one check
   (`d6007a5`). No flight behavior changes.
-- **Pull request #101 is reviewed and closed**, not merged (Joe, 2027-01-01), with its explain-backs
-  done. So is pull request #99 (Joe, 2026-12-31).
+- **Pull request #102 is reviewed and closed**, not merged (Joe, 2027-01-01). Its project review found
+  no bug. Eight small findings are fixed, all wording (`a7c3049`, `09328c6`, `cd282e4`), and four stay.
+- **Pull requests #101 and #99 are reviewed and closed** too (Joe, 2027-01-01 and 2026-12-31), with
+  the explain-backs done.
 - **Names and readability in #216's code** (2026-12-31, from `cab512c` on): among them
   `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link`, `LinkClosure` and
   `failsafe_landing_request` (`7c23691`). A movement request
@@ -68,9 +70,6 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The next review waits for Joe**: everything after `3c1e397`, for reading only, as a pull request
-  from `review/2027-01-01` into `review-base/2027-01-01`. It has no review packet (Joe, 2027-01-01).
-  Nothing in it has flown.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -78,13 +77,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Joe reads the pull request from `review/2027-01-01`. Then fix what comes up on `main`, close
-   the pull request without merging it, and give it a row in `REVIEW.md`'s review log. Before the
-   flights, since these commits change the safety layer and the tick loop. Opus, high.
-2. `/decide #217`, what's still open in it, then build it: the climb's pause at the
+1. `/decide #217`, what's still open in it, then build it: the climb's pause at the
    hand-over, and the landing. Option C is decided for both (Joe, 2026-12-29). Read
    `docs/decision-backlog/217.md` first. Then `/project-review`. Opus, Extra.
-3. `/decide #221`, then build what it changes: which of the base classes left
+2. `/decide #221`, then build what it changes: which of the base classes left
    go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
    becomes a function, becomes a frozen dataclass of functions, or stays.
    Before the flights (Joe, 2027-01-01) and the tour rebuild, since the tour shows some of
@@ -92,30 +88,30 @@ move the item, renumber the list, and update "Last commit" and
    2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks`, `CrazyflieCommands` (with #217
    or right after), `DroneInterface.emergency_stop` and `TickLogger` (low priority). The
    choices are prepared in `drafts/221-choices.md` (not in the repository). Opus, high.
+3. The next field-test session (`/field-session`), after #217 and #221 (Joe, 2027-01-01). Before
+   the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
+   compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
+   Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
+   speed under the velocity cap. Before Fetch's first flight (Joe, 2026-12-20). Sonnet, medium,
+   then Opus, high for `/debrief`.
+   **All of this flies for the first time together:** the safety rules, the flight state, the
+   `MoveTo` build, the decision loop, the climb and landing build, the velocity cap,
+   #217's new climb and landing, and #221's changes. The old order gave the velocity cap a
+   flight before #217, and #221's `LogBlocks` change came after the flights, since it runs on
+   the real drone. So a problem in the air will be harder to trace to one change.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. The next field-test session (`/field-session`), after #217 and #221 (Joe, 2027-01-01). Before
-    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
-    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
-    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
-    speed under the velocity cap. Before Fetch's first flight (Joe, 2026-12-20). Sonnet, medium,
-    then Opus, high for `/debrief`.
-    **All of this flies for the first time together:** the safety rules, the flight state, the
-    `MoveTo` build, the decision loop, the climb and landing build, the velocity cap,
-    #217's new climb and landing, and #221's changes. The old order gave the velocity cap a
-    flight before #217, and #221's `LogBlocks` change came after the flights, since it runs on
-    the real drone. So a problem in the air will be harder to trace to one change.
-5. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
+4. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
     flown, and #221 is settled with its changes in: the overview, chapters 1 to
     3 and the Flight Viewer, on a newer commit. Not earlier: #217 changes
     the climb and the landing that chapter 1 shows. Opus, high.
-6. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+5. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
-7. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+6. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
@@ -133,7 +129,8 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`3c1e397`, 2027-01-01 (pull request #101): the last filled row of `REVIEW.md`'s review log.
-Everything after it is in the next review, `review/2027-01-01`.
+`a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
+Everything after it goes to the next review: the new flight order and the fixes of that pull
+request's findings, so far.
 
-Review queue: the decisions and findings of 2027-01-01's commits, which belong to that review.
+Review queue: its first paragraph says which entries were read in pull request #102.

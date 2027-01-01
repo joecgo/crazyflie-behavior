@@ -7,8 +7,9 @@ pull request, puts the explain-backs in the review packet, then empties all
 four lists.
 One writer at a time (`CLAUDE.md`, "One writer").
 
-Everything below up to 2027-01-01 belongs to the pull request from `review/2027-01-01`, which covers
-all commits after `3c1e397`. It has no review packet (my call).
+**Already read, so not for the next review:** the decisions of 2027-01-01 below, the first two project
+reviews and the first three findings. They belong to pull request #102, `3c1e397` to `a09c7db`, which
+I've read. The next review starts after `a09c7db`.
 
 ## Decisions
 
@@ -59,6 +60,8 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
   and two small findings.
 - 2027-01-01, `add_movement`'s merge, uncommitted on top of `85e6593`, high. No bug found, and three small
   findings. Two were hard or inexact words, fixed before the commit.
+- 2027-01-01, `3c1e397..a09c7db` (pull request #102), high, `fresh`. No bug found, and 12 small findings:
+  eight fixed, all wording, and four left. Not covered: most of `start_up.py`, and the recorder's tests about git.
 
 ## Findings
 
@@ -72,8 +75,29 @@ One line each: date, `file:line`, the finding in a few words, its outcome
   pull request #24 almost all are closed unmerged. Fixed: it says they're closed without merging (my
   call, 2027-01-01).
 - 2027-01-01, `flight_state.py:191`: `add_movement` also starts a new flight for a take-off, which its
-  name doesn't say, though the coding style asks for that. Open. I chose the merge, and the
+  name doesn't say, though the coding style asks for that. Left: I chose the merge, and the
   docstring says it.
+- 2027-01-01, `docs/coding-style.md:146`: the rule that tests use only public names isn't true of two
+  architecture tests, which list private functions by name. Fixed in `cd282e4`: the rule names the exception.
+- 2027-01-01, pull request #102's description: it lists `tests/safety/test_unusable_values.py` as deleted, but
+  the file came and went within the range. Fixed in the description.
+- 2027-01-01, `tests/fake_cflib.py:101`, `tests/drone/crazyflie/test_adapter_connect.py:1383`,
+  `tests/recording/test_recorder.py:260`: three comments were no longer true. Fixed in `09328c6`.
+- 2027-01-01, `tests/drone/crazyflie/test_adapter_connect.py:327`, `1420` and `1463`,
+  `tests/drone/test_telemetry_buffer.py:49`: four comments were hard to follow. Fixed in `09328c6`.
+- 2027-01-01, `safety/rules.py:686` and `77`: a docstring asked for a known position for every move, and two rules
+  didn't say they still check a stale value. Fixed in `a7c3049`.
+- 2027-01-01, `flight_state.py:102`, `safety/rules.py:870`, `safety/approved_commands.py:113`: they still said a
+  command starts its phase. Fixed in `a7c3049`: it belongs to it.
+- 2027-01-01, `REVIEW.md:134`: the log mentioned the `reviewed` branch, which nothing explains any more. Fixed in
+  `cd282e4`.
+- 2027-01-01, `loop/tick_step.py:118`: a sentence in `_send`'s docstring had no verb. Fixed in `a7c3049`.
+- 2027-01-01, `safety/rules.py:75`: no test checks that eight rules answer for a missing value. Left: the rule that
+  requires the value reports it anyway.
+- 2027-01-01, `tests/fake_cflib.py:383`: the fake leaves cflib's drivers marked as initialized for the rest of a
+  test run. Left: the one test that depends on it loads its own copy.
+- 2027-01-01, `tests/drone/crazyflie/test_adapter_telemetry.py:156`: the log block size test skips the battery and
+  multiranger blocks. Left: they're too small to reach the limit.
 
 ## Explain-backs
 
