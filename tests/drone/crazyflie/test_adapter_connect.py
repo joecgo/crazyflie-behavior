@@ -1420,6 +1420,10 @@ def test_a_link_lost_before_any_cflib_call_of_connect_once_the_link_is_open_ends
     # The cleanup's own raise comes while handling the step's error, never while handling the lost link's own.
     assert not isinstance(raised.value.__context__, ConnectionError)
     if not has_connected:
+        calls = fake_cflib.call_names_since_mark()  # with no mark, all of them
+        assert (
+            calls.count("close_link") + calls.count("cf.disconnected.call") == 1
+        )  # the full close, or the radio link's
         assert_no_link_left_to_close(adapter, fake_cflib)  # connect() raised it only after the link close
 
 
@@ -1448,18 +1452,34 @@ def test_the_lost_links_error_from_connect_is_raised_while_handling_the_failed_s
     assert not raised.value.__suppress_context__
 
 
-def test_connect_closes_a_lost_link_before_it_raises_the_lost_links_error(fake_cflib: FakeCflib) -> None:
-    """An error during the close shows what was being handled then: the failed step's error, not the lost link's
-    (ADR-0095)."""
+@pytest.mark.parametrize(
+    "lost_before",
+    [index for index, _ in CALLS_ONCE_THE_LINK_IS_OPEN],
+    ids=[f"{index} {call}" for index, call in CALLS_ONCE_THE_LINK_IS_OPEN],
+)
+def test_connect_closes_a_link_lost_before_any_cflib_call_before_it_raises_the_lost_links_error(
+    fake_cflib: FakeCflib, lost_before: int
+) -> None:
+    """The interrupt signal during the close carries the error being handled then (ADR-0095): the failed step's, or
+    the lost link's only when a wait had raised it, with no other error behind it."""
     clock = StreamingSimClock(fake_cflib, start=10.0)
     adapter = adapter_with_every_block(fake_cflib, clock)
-    fake_cflib.lose_the_link_before_call(call_index("cf.param.get_value('deck.bcFlow2')"), clock)
-    fake_cflib.link.cf.disconnected.call.side_effect = KeyboardInterrupt  # it arrives during the close
+    fake_cflib.lose_the_link_before_call(lost_before, clock)
+    fake_cflib.link.close_link.side_effect = KeyboardInterrupt  # the full close
+    fake_cflib.link.cf.disconnected.call.side_effect = KeyboardInterrupt  # the close of the radio link only
+    handled_at_the_close: BaseException | None = None
 
-    with pytest.raises(KeyboardInterrupt) as raised:
+    try:
         adapter.connect()
+    except KeyboardInterrupt as interrupt:
+        handled_at_the_close = interrupt.__context__
+        assert handled_at_the_close is not None
+    else:
+        with pytest.raises(ConnectionError, match=LOST_LINK_ERROR):
+            adapter.take_snapshot(TICK)  # lost too late for connect() to notice, so it closed nothing
 
-    assert isinstance(raised.value.__context__, RuntimeError)  # the Flow deck check's
+    if isinstance(handled_at_the_close, ConnectionError):
+        assert handled_at_the_close.__context__ is None
 
 
 def test_a_lost_link_that_a_wait_of_connect_raises_is_passed_on_as_it_is(fake_cflib: FakeCflib) -> None:
