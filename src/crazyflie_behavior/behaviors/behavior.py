@@ -95,11 +95,11 @@ class Behavior[StateT](ABC):
 
     @abstractmethod
     def decide(self, state: StateT, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[StateT]:
-        """Decide what to do this tick. Pure: the same arguments always give the same decision, since it can run
-        several times in a tick. `refusals`: this tick's so far, empty on the first attempt.
+        """Decide what to do this tick. The same arguments must always give the same decision, because this can run
+        several times in a tick.
 
-        Only runs after the safety pre-check passed (see `get_pre_check_failures`). So the position estimate,
-        the drone status, the down range and the battery voltage are present and fresh, and their numbers are finite.
-        The down range may still have no distance: out of range means clear, invalid means unknown. The velocity
-        uncertainty may be unusable on the floor and in the initial climb, and the velocity estimate at any time.
+        `refusals`: the requests refused so far on this tick. Empty on the first attempt.
+
+        This only runs after the safety pre-check passed, so the values it requires are present and fresh (see
+        `get_pre_check_failures`). Check any other value before using it.
         """

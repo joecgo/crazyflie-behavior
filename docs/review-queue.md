@@ -34,6 +34,9 @@ left unticked or skipped), or Claude's detail.
   (my call). No project review ran: it's a rename and a docstring.
 - 2027-01-01, `tests/`: no test uses a private name any more, with no change to `src/`, and
   `docs/coding-style.md` says so for tests too (my call).
+- 2027-01-01, #216, `behaviors/behavior.py:97`: `decide`'s docstring no longer lists which values the
+  safety pre-check leaves usable, and points to `get_pre_check_failures`: a list is hard to keep true (my
+  call). No project review ran: it's a docstring.
 - 2027-01-01, `tools/tour_link_loss.py:94`: it finds `connect()`'s line through the fake cflib's public
   `lose_the_link()`, not a private method. The tour page it writes is the same.
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
