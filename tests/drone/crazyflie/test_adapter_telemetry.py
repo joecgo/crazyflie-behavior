@@ -3,8 +3,6 @@
 Each test connects, sends the fake drone's packets, and reads them back through a snapshot.
 """
 
-# The block variable lists are private to log_blocks.py.
-# pyright: reportPrivateUsage=false
 # pyright: reportMissingTypeStubs=false
 
 import logging
@@ -16,13 +14,6 @@ from tests.default_tuning import crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.crazyflie.log_blocks import (
-    _CONTROLLER_VARIABLES,
-    _DIAGNOSTIC_VARIABLES,
-    _DOWN_VARIABLES,
-    _STATE_VARIABLES,
-    _TAKE_OFF_VARIABLES,
-)
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot
 
@@ -161,27 +152,19 @@ def test_drone_status_is_unknown_until_the_first_state_arrives(clock: StreamingS
     assert snapshot_of(crazyflie_adapter_with_defaults(clock)).drone_status is None
 
 
-def test_the_state_block_fits_in_one_log_block() -> None:
+@pytest.mark.parametrize("block_name", ["state", "diagnostic", "controller", "take_off", "down"])
+def test_each_block_fits_in_one_log_block(fake_cflib: FakeCflib, clock: StreamingSimClock, block_name: str) -> None:
     # A new variable without a size here fails this test, so the budget is
     # checked in continuous integration, not first at the bench.
-    size = sum(VARIABLE_SIZES_BYTES[variable] for variable in _STATE_VARIABLES)
+    crazyflie_adapter_with_defaults(clock, is_take_off_log_enabled=True).connect()
 
-    assert size <= LOG_BLOCK_LIMIT_BYTES
+    variables = fake_cflib.variables_fetched(block_name)
 
-
-def test_the_diagnostic_block_fits_in_one_log_block() -> None:
-    size = sum(VARIABLE_SIZES_BYTES[variable] for variable in _DIAGNOSTIC_VARIABLES)
-
-    assert size <= LOG_BLOCK_LIMIT_BYTES
-
-
-def test_the_controller_block_fits_in_one_log_block() -> None:
-    """Every variable fetched as FP16 (ADR-0063)."""
-    assert len(_CONTROLLER_VARIABLES) * FP16_SIZE_BYTES <= LOG_BLOCK_LIMIT_BYTES
-
-
-def test_the_take_off_block_fits_in_one_log_block() -> None:
-    assert sum(VARIABLE_SIZES_BYTES[variable] for variable in _TAKE_OFF_VARIABLES) <= LOG_BLOCK_LIMIT_BYTES
+    sizes = [
+        FP16_SIZE_BYTES if fetched_as == "FP16" else VARIABLE_SIZES_BYTES[variable]
+        for variable, fetched_as in variables
+    ]
+    assert 0 < sum(sizes) <= LOG_BLOCK_LIMIT_BYTES
 
 
 def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
@@ -306,10 +289,6 @@ def test_each_multi_ranger_direction_reads_its_own_variable(fake_cflib: FakeCfli
         "right": RangeReading.at_distance(0.4),
         "up": RangeReading.out_of_range(),
     }
-
-
-def test_the_down_range_block_fits_one_log_block() -> None:
-    assert sum(VARIABLE_SIZES_BYTES[variable] for variable in _DOWN_VARIABLES) <= LOG_BLOCK_LIMIT_BYTES
 
 
 def test_the_down_range_block_writes_the_velocity_uncertainty_from_the_larger_variance(
