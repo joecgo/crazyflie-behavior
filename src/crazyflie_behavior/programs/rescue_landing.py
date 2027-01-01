@@ -23,7 +23,7 @@ import sys
 from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.rescue_landing import RescueLanding, RescueLandingTuning
+from crazyflie_behavior.behaviors.rescue_landing import RescueLandingTuning, make_rescue_landing
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.start_up import (
     EXIT_ERROR,
@@ -59,7 +59,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     drone = make_drone(use_crazyflie, clock, shared_tuning, take_over_flight=True)
-    rescue_landing = RescueLanding(tuning.get_own_group(RescueLandingTuning))
+    rescue_landing = make_rescue_landing(tuning.get_own_group(RescueLandingTuning))
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     tick_step = BehaviorTickStep(drone, rescue_landing, shared_tuning.decision, shared_tuning.tick, recorder)

@@ -3,7 +3,8 @@
 import itertools
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
+from typing import Any
 
 import pytest
 from tests.command_examples import HOVER, REQUEST_EXAMPLES, make_take_off_step
@@ -24,8 +25,8 @@ from tests.safety.safety_test_helpers import ARMED, ON_THE_FLOOR, get_refusing_r
 from tests.type_alias_helpers import one_case_per_class_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
-from crazyflie_behavior.behaviors.hover_test import HoverTest
-from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
+from crazyflie_behavior.behaviors.hover_test import make_hover_test
+from crazyflie_behavior.behaviors.rescue_landing import make_rescue_landing
 from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
 from crazyflie_behavior.drone_commands import (
@@ -69,40 +70,36 @@ from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot, Stamped
 from crazyflie_behavior.timing.clock import SimClock
 
-HOVER_TEST = HoverTest(replace(HOVER_TEST_TUNING, hover_duration=2.0))
-RESCUE_LANDING = RescueLanding(RESCUE_LANDING_TUNING)
+HOVER_TEST = make_hover_test(replace(HOVER_TEST_TUNING, hover_duration=2.0))
+RESCUE_LANDING = make_rescue_landing(RESCUE_LANDING_TUNING)
 STEERING = SetVelocityRequest(Vector3(0.5, 0.0, 0.0))
 """Always refused: steering mode has no speed envelope yet."""
 
 
-@dataclass(frozen=True, slots=True)
-class AsksOnce(Behavior[bool]):
-    """On its first tick, asks for a chirp and for each of its movements in turn, until one isn't refused. Then for
-    nothing."""
+def asking_once(*movements: MovementRequest) -> Behavior[bool]:
+    """A behavior that asks for a chirp and for each of `movements` in turn on its first tick, until one isn't refused.
+    Then for nothing. Its state is whether it has asked."""
 
-    movements: tuple[MovementRequest, ...]
-    start_state: bool = False
-    """Whether it has asked."""
+    def decide(has_asked: bool, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[bool]:
+        if has_asked:
+            return Decision(BehaviorStatus.RUNNING, has_asked)
+        return Decision(BehaviorStatus.RUNNING, True, movement=movements[len(refusals)], buzzer=ChirpRequest())
 
-    def decide(self, state: bool, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[bool]:
-        if state:
-            return Decision(BehaviorStatus.RUNNING, state)
-        return Decision(BehaviorStatus.RUNNING, True, movement=self.movements[len(refusals)], buzzer=ChirpRequest())
+    return Behavior(False, decide)
 
 
-@dataclass(frozen=True, slots=True)
-class TakesOff(Behavior[str]):
-    """Arms, takes off to 0.5 m and goes on until it's done, which is never by default."""
+def taking_off(
+    *,
+    status_when_up: BehaviorStatus = BehaviorStatus.RUNNING,
+    buzzer: BuzzerRequest | None = None,
+    states: list[str] | None = None,
+) -> Behavior[str]:
+    """A behavior that arms, takes off to 0.5 m and goes on until it's done, which is never by default. It asks for
+    `buzzer` beside every step of the climb, and adds the state each decision started from to `states`."""
 
-    status_when_up: BehaviorStatus = BehaviorStatus.RUNNING
-    buzzer: BuzzerRequest | None = None
-    """Asked for beside every step of the climb."""
-    start_state: str = "on the floor"
-    states: list[str] = field(default_factory=list[str])
-    """The state each decision started from."""
-
-    def decide(self, state: str, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[str]:
-        self.states.append(state)
+    def decide(state: str, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[str]:
+        if states is not None:
+            states.append(state)
         status, position = tick.snapshot.drone_status, tick.snapshot.position_estimate
         assert status is not None
         assert position is not None
@@ -111,9 +108,11 @@ class TakesOff(Behavior[str]):
             return Decision(BehaviorStatus.RUNNING, "arming", movement=movement)
         step = make_take_off_step(tick, 0.5)
         if step is not None:
-            return Decision(BehaviorStatus.RUNNING, "climbing", movement=step, buzzer=self.buzzer)
+            return Decision(BehaviorStatus.RUNNING, "climbing", movement=step, buzzer=buzzer)
         is_up = position.value.z >= 0.5
-        return Decision(self.status_when_up if is_up else BehaviorStatus.RUNNING, "cruising" if is_up else state)
+        return Decision(status_when_up if is_up else BehaviorStatus.RUNNING, "cruising" if is_up else state)
+
+    return Behavior("on the floor", decide)
 
 
 def taken_over(clock: SimClock) -> MockAdapter:
@@ -128,24 +127,6 @@ def is_hovering(drone: MockAdapter) -> bool:
 # --- The order --------------------------------------------------------------------
 
 
-@dataclass(frozen=True, slots=True)
-class AsksForThree(Behavior[None]):
-    """Asks for a movement, a buzzer sound and an estimate reset at once, and notes when it ran."""
-
-    events: list[object]
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
-        self.events.append("behavior")
-        return Decision(
-            BehaviorStatus.RUNNING,
-            state,
-            estimate_reset=ResetEstimateRequest(),
-            buzzer=ChirpRequest(),
-            movement=ArmRequest(),
-        )
-
-
 @pytest.mark.parametrize("is_battery_low", [False, True], ids=["pre-check passed", "pre-check failed"])
 def test_a_tick_runs_its_steps_in_order(is_battery_low: bool, sim_clock: SimClock) -> None:
     """The movement goes out first, then the buzzer, then the estimate reset, which has no slot (ADR-0054). A failed
@@ -157,12 +138,22 @@ def test_a_tick_runs_its_steps_in_order(is_battery_low: bool, sim_clock: SimCloc
         events.append("snapshot")
         return drone.take_snapshot(dt)
 
+    def ask_for_three(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+        events.append("behavior")
+        return Decision(
+            BehaviorStatus.RUNNING,
+            state,
+            estimate_reset=ResetEstimateRequest(),
+            buzzer=ChirpRequest(),
+            movement=ArmRequest(),
+        )
+
     class NotesTheRecord(FakeRecorder):
         def record_tick(self, record: TickStepRecord) -> None:
             events.append("record")
 
     interface = replace(drone.make_interface(), take_snapshot=take_snapshot, send=events.append)
-    tick_step = connect(interface, AsksForThree(events), NotesTheRecord())
+    tick_step = connect(interface, Behavior(None, ask_for_three), NotesTheRecord())
     if is_battery_low:
         drone.set_battery_voltage(3.0)
 
@@ -227,15 +218,15 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 ) -> None:
     caplog.set_level(logging.INFO, logger="crazyflie_behavior")
     drone = MockAdapter(sim_clock)
-    behavior = TakesOff()
-    tick_step = connect(drone, behavior)
+    states: list[str] = []
+    tick_step = connect(drone, taking_off(states=states))
     tick_until(tick_step, sim_clock, lambda: is_hovering(drone))
-    decisions_before_the_stop_request = len(behavior.states)
+    decisions_before_the_stop_request = len(states)
 
     tick_step.request_stop()
     fly(tick_step, sim_clock)
 
-    assert len(behavior.states) == decisions_before_the_stop_request
+    assert len(states) == decisions_before_the_stop_request
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
     assert tick_step.run_result.behavior_status is BehaviorStatus.INTERRUPTED  # the flight end cut it off while it ran
     assert tick_step.run_result.pre_check_failures == ()  # so it can't count as the failsafe program's pass
@@ -247,15 +238,15 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
 
 def test_a_stop_request_on_the_floor_sends_a_motor_stop_and_ends_the_run_on_that_tick(sim_clock: SimClock) -> None:
     drone = MockAdapter(sim_clock)
-    behavior = TakesOff()
-    tick_step = connect(drone, behavior)
+    states: list[str] = []
+    tick_step = connect(drone, taking_off(states=states))
 
     tick_step.request_stop()
     is_done = tick_step.run(sim_clock.now(), TICK_PERIOD)
 
     assert is_done
     assert drone.sent_commands == [StopMotors()]
-    assert behavior.states == []
+    assert states == []
     assert tick_step.run_result.behavior_status is None  # it never ran
 
 
@@ -263,30 +254,23 @@ def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_befor
     sim_clock: SimClock,
 ) -> None:
     drone = MockAdapter(sim_clock)
-    behavior = TakesOff(status_when_up=BehaviorStatus.FAILED)
+    states: list[str] = []
     recorder = FakeRecorder()
-    tick_step = connect(drone, behavior, recorder)
+    tick_step = connect(drone, taking_off(status_when_up=BehaviorStatus.FAILED, states=states), recorder)
 
     fly(tick_step, sim_clock)
 
     assert recorder.records[-1].flight_end_reason is FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
-    assert "cruising" not in behavior.states  # it never ran again
+    assert "cruising" not in states  # it never ran again
     assert tick_step.run_result.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
 
 
-@dataclass(frozen=True, slots=True)
-class InterruptedBehavior(Behavior[None]):
-    """Reports interrupted itself, which only the tick plan may set."""
-
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+def test_a_behavior_that_reports_interrupted_itself_raises(sim_clock: SimClock) -> None:
+    def report_interrupted(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
         return Decision(BehaviorStatus.INTERRUPTED, state)
 
-
-def test_a_behavior_that_reports_interrupted_itself_raises(sim_clock: SimClock) -> None:
-    tick_step = connect(MockAdapter(sim_clock), InterruptedBehavior())
+    tick_step = connect(MockAdapter(sim_clock), Behavior(None, report_interrupted))
 
     with pytest.raises(RuntimeError, match="only the tick plan sets"):
         tick_step.run(sim_clock.now(), TICK_PERIOD)
@@ -302,15 +286,20 @@ CLOSE_BY = MoveToRequest(Vector3(0.05, 0.0, 0.5))
 
 @pytest.mark.parametrize("is_battery_low", [False, True], ids=["stop request", "low battery"])
 @pytest.mark.parametrize(
-    ("behavior", "ticks"),
-    [(AsksOnce((FAR_AWAY,)), 20), (AsksOnce((CLOSE_BY,)), 20), (AsksOnce((HOVER,)), 5), (TakesOff(), 15)],
+    ("behavior", "ticks", "starts_on_the_floor"),
+    [
+        (asking_once(FAR_AWAY), 20, False),
+        (asking_once(CLOSE_BY), 20, False),
+        (asking_once(HOVER), 5, False),
+        (taking_off(), 15, True),
+    ],
     ids=["in a move", "after a move", "in a hover", "in the steady climb"],
 )
 def test_a_landing_starts_on_its_way_down_at_once(
-    behavior: Behavior[bool] | Behavior[str], ticks: int, is_battery_low: bool, sim_clock: SimClock
+    behavior: Behavior[Any], ticks: int, starts_on_the_floor: bool, is_battery_low: bool, sim_clock: SimClock
 ) -> None:
     """It brakes a move on the way, so it never waits for one or hovers first."""
-    drone = MockAdapter(sim_clock) if isinstance(behavior, TakesOff) else taken_over(sim_clock)
+    drone = MockAdapter(sim_clock) if starts_on_the_floor else taken_over(sim_clock)
     tick_step = connect(drone, behavior)
     for _ in range(ticks):
         assert not tick_step.run(sim_clock.now(), TICK_PERIOD)
@@ -324,7 +313,7 @@ def test_a_landing_starts_on_its_way_down_at_once(
     fly(tick_step, sim_clock)
 
     # A low battery counts from its second reading on, so the climb goes on until then (ADR-0069).
-    goes_on_first = is_battery_low and isinstance(behavior, TakesOff)
+    goes_on_first = is_battery_low and starts_on_the_floor
     expected = [VelocitySetpoint, *LANDING] if goes_on_first else LANDING
     assert get_steps(drone.sent_commands[sent_before:]) == expected
 
@@ -433,21 +422,19 @@ def test_a_take_off_whose_send_raised_still_gets_a_landing(breaks: str, sim_cloc
 # --- What's sent --------------------------------------------------------------------------
 
 
-@dataclass(frozen=True, slots=True)
-class KeepsAsking(Behavior[None]):
-    """Asks for one request, also after it's refused."""
+def asking_always(request: CommandRequest) -> Behavior[None]:
+    """A behavior that asks for one request, also after it's refused."""
 
-    request: CommandRequest
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
-        match self.request:
+    def decide(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+        match request:
             case ChirpRequest() | ToneRequest() | SilenceRequest():
-                return Decision(BehaviorStatus.RUNNING, state, buzzer=self.request)
+                return Decision(BehaviorStatus.RUNNING, state, buzzer=request)
             case ResetEstimateRequest():
-                return Decision(BehaviorStatus.RUNNING, state, estimate_reset=self.request)
+                return Decision(BehaviorStatus.RUNNING, state, estimate_reset=request)
             case _:
-                return Decision(BehaviorStatus.RUNNING, state, movement=self.request)
+                return Decision(BehaviorStatus.RUNNING, state, movement=request)
+
+    return Behavior(None, decide)
 
 
 @pytest.mark.parametrize("request_type", one_case_per_class_in(CommandRequest))
@@ -457,7 +444,7 @@ def test_only_what_the_safety_rules_approved_reaches_the_drone(request_type: typ
     recorder = FakeRecorder()
     request = REQUEST_EXAMPLES[request_type]
 
-    connect(drone, KeepsAsking(request), recorder).run(sim_clock.now(), TICK_PERIOD)
+    connect(drone, asking_always(request), recorder).run(sim_clock.now(), TICK_PERIOD)
 
     [record] = recorder.records
     verdict = judge(request, TickContext(record.snapshot, record.flight_state, DECISION_TUNING), None)
@@ -467,7 +454,7 @@ def test_only_what_the_safety_rules_approved_reaches_the_drone(request_type: typ
 def test_a_chirp_sent_after_a_climb_step_keeps_the_climbs_new_phase(sim_clock: SimClock) -> None:
     """The chirp was approved in the phase from before that step. Going back to it would start the climb again."""
     drone = MockAdapter(sim_clock)
-    tick_step = connect(drone, TakesOff(buzzer=ChirpRequest()))
+    tick_step = connect(drone, taking_off(buzzer=ChirpRequest()))
 
     tick_until(tick_step, sim_clock, lambda: is_hovering(drone))
 
@@ -506,7 +493,7 @@ def test_an_arm_request_logs_what_the_drone_reports(
         return replace(snapshot, drone_status=Stamped(status, snapshot.time - 0.25, None))
 
     drone = WatchedDrone(sim_clock, change_snapshot=report_status)
-    connect(drone, KeepsAsking(ArmRequest())).run(sim_clock.now(), TICK_PERIOD)
+    connect(drone, asking_always(ArmRequest())).run(sim_clock.now(), TICK_PERIOD)
 
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
         (logging.INFO, "Sending Arm()"),
@@ -520,7 +507,7 @@ def test_a_commands_log_line_comes_before_its_call(sim_clock: SimClock, caplog: 
     drone = WatchedDrone(sim_clock, breaks_on=lambda _number, _command: "before")
 
     with pytest.raises(RuntimeError, match="the send broke"):
-        connect(drone, KeepsAsking(StopMotorsRequest())).run(sim_clock.now(), TICK_PERIOD)
+        connect(drone, asking_always(StopMotorsRequest())).run(sim_clock.now(), TICK_PERIOD)
 
     assert caplog.messages == ["Sending StopMotors()"]
 
@@ -531,22 +518,17 @@ def test_a_moves_log_line_also_has_the_command_the_safety_layer_made(
     """A move's request doesn't hold its command, so the log is where its duration shows."""
     caplog.set_level(logging.INFO, logger="crazyflie_behavior")
 
-    connect(taken_over(sim_clock), KeepsAsking(CLOSE_BY)).run(sim_clock.now(), TICK_PERIOD)
+    connect(taken_over(sim_clock), asking_always(CLOSE_BY)).run(sim_clock.now(), TICK_PERIOD)
 
     [sending] = [message for message in caplog.messages if message.startswith("Sending ")]
     assert sending.startswith(f"Sending {CLOSE_BY} as HighLevelMove(")
 
 
-@dataclass(frozen=True, slots=True)
-class GivesUpWhenRefused(Behavior[None]):
+def give_up_when_refused(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
     """Asks for something that's always refused, then ends failed with its reason."""
-
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
-        if refusals:
-            return Decision(BehaviorStatus.FAILED, state, log_messages=(LogMessage.error("Gave up: refused"),))
-        return Decision(BehaviorStatus.RUNNING, state, movement=STEERING)
+    if refusals:
+        return Decision(BehaviorStatus.FAILED, state, log_messages=(LogMessage.error("Gave up: refused"),))
+    return Decision(BehaviorStatus.RUNNING, state, movement=STEERING)
 
 
 def test_an_error_in_the_tick_logger_is_logged_and_the_landing_still_goes_out(
@@ -559,7 +541,7 @@ def test_an_error_in_the_tick_logger_is_logged_and_the_landing_still_goes_out(
 
     monkeypatch.setattr(tick_logger, "format_broken_rules", break_on)
 
-    connect(drone, GivesUpWhenRefused()).run(sim_clock.now(), TICK_PERIOD)
+    connect(drone, Behavior(None, give_up_when_refused)).run(sim_clock.now(), TICK_PERIOD)
 
     [error] = [record for record in caplog.records if record.levelno == logging.ERROR]
     assert error.exc_info is not None
@@ -573,7 +555,7 @@ def test_every_attempt_is_recorded_with_its_requests_and_verdicts(sim_clock: Sim
     """Those thrown away too (ADR-0128)."""
     recorder = FakeRecorder()
 
-    connect(taken_over(sim_clock), AsksOnce((STEERING, HOVER)), recorder).run(sim_clock.now(), TICK_PERIOD)
+    connect(taken_over(sim_clock), asking_once(STEERING, HOVER), recorder).run(sim_clock.now(), TICK_PERIOD)
 
     [record] = recorder.records
     assert [
@@ -588,7 +570,7 @@ def test_every_attempt_is_recorded_with_its_requests_and_verdicts(sim_clock: Sim
 def test_the_tick_step_record_has_the_snapshot_and_the_flight_state_from_before_the_send(sim_clock: SimClock) -> None:
     drone = WatchedDrone(sim_clock)
     recorder = FakeRecorder()
-    tick_step = connect(drone, KeepsAsking(StopMotorsRequest()), recorder)
+    tick_step = connect(drone, asking_always(StopMotorsRequest()), recorder)
 
     for _ in range(2):
         tick_step.run(sim_clock.now(), TICK_PERIOD)
@@ -615,25 +597,23 @@ def test_a_failed_pre_checks_record_has_its_reasons_the_landing_and_the_flight_e
     assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
 
 
-@dataclass(frozen=True, slots=True)
-class BreaksWhenRefused(Behavior[None]):
+def break_when_refused(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
     """Raises once it's refused, as a behavior with a bug."""
-
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
-        if refusals:
-            raise RuntimeError("the behavior broke")
-        return Decision(BehaviorStatus.RUNNING, state, movement=STEERING, buzzer=ChirpRequest())
+    if refusals:
+        raise RuntimeError("the behavior broke")
+    return Decision(BehaviorStatus.RUNNING, state, movement=STEERING, buzzer=ChirpRequest())
 
 
 @pytest.mark.parametrize(
     ("behavior", "requests"),
-    [(BreaksWhenRefused(), [STEERING, ChirpRequest()]), (AsksOnce((ArmRequest(),)), [ArmRequest(), ChirpRequest()])],
+    [
+        (Behavior(None, break_when_refused), [STEERING, ChirpRequest()]),
+        (asking_once(ArmRequest()), [ArmRequest(), ChirpRequest()]),
+    ],
     ids=["the behavior broke", "the send broke"],
 )
 def test_a_tick_that_raised_after_its_snapshot_still_hands_its_record_over(
-    behavior: Behavior[None] | Behavior[bool], requests: list[CommandRequest], sim_clock: SimClock
+    behavior: Behavior[Any], requests: list[CommandRequest], sim_clock: SimClock
 ) -> None:
     """So the recording keeps what that tick saw, up to the error. Nothing more is sent."""
     drone = WatchedDrone(sim_clock, breaks_on=lambda _number, _command: "before")

@@ -1,11 +1,13 @@
-"""Fitness function for ADR-0018: data records are frozen dataclasses with slots.
+"""Fitness functions for the shape of the project's classes and behaviors: a data record is a frozen dataclass with
+slots (ADR-0018), and a behavior's functions can't remember anything (ADR-0128).
 
-Reads the source files' decorators (without running them) and fails if a
-dataclass is missing either option.
+Reads the source files without running them.
 """
 
 import ast
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_ROOT = REPO_ROOT / "src" / "crazyflie_behavior"
@@ -63,35 +65,49 @@ def test_dataclasses_are_frozen_with_slots() -> None:
     assert offenders == []
 
 
-def get_base_names(class_definition: ast.ClassDef) -> set[str]:
-    """The names of a class's bases, without their type arguments: `Behavior` for `Behavior[_State]`."""
-    bases = [base.value if isinstance(base, ast.Subscript) else base for base in class_definition.bases]
-    return {base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "") for base in bases}
-
-
-def find_behavior_classes() -> set[str]:
-    """Every class derived from `Behavior`, also through another behavior, as "path::ClassName"."""
-    base_names = {
-        f"{path.relative_to(REPO_ROOT).as_posix()}::{node.name}": get_base_names(node)
-        for path in PACKAGE_ROOT.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ClassDef)
-    }
+def find_functions_that_could_remember(root: Path) -> list[str]:
+    """Each function inside a function under `root`, and each lambda given to `Behavior`, as "path:line"."""
     found: set[str] = set()
-    names = {"Behavior"}
-    while new := {name for name, bases in base_names.items() if bases & names} - found:
-        found |= new
-        names |= {name.split("::")[1] for name in new}
-    return found
+    for path in sorted(root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            inner: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda] = []
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                inner = [
+                    child
+                    for child in ast.walk(node)
+                    if child is not node and isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef)
+                ]
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Behavior":
+                inner = [child for child in ast.walk(node) if isinstance(child, ast.Lambda)]
+            found.update(f"{path.relative_to(root).as_posix()}:{child.lineno}" for child in inner)
+    return sorted(found)
 
 
-def test_every_behavior_is_a_dataclass() -> None:
-    """ADR-0128: with the rule above, no behavior can change its own fields. A list in one could still grow, which
-    `BehaviorRunner` notices only once it changes a decision."""
-    behaviors = find_behavior_classes()
+def test_no_behavior_has_a_function_that_could_remember_something() -> None:
+    """ADR-0128: a behavior runs several times in a tick and must decide the same each time. A function inside a
+    function can keep a value from one attempt to the next, and pyright doesn't report it. A list bound into a
+    behavior's function could still grow, which `BehaviorRunner` notices only once it changes a decision."""
+    behaviors = PACKAGE_ROOT / "behaviors"
 
-    assert "src/crazyflie_behavior/behaviors/hover_test.py::HoverTest" in behaviors  # the scan finds real ones
-    assert behaviors - set(all_dataclasses()) == set()
+    assert (behaviors / "hover_test.py").is_file()  # the scan reads real ones
+    assert find_functions_that_could_remember(behaviors) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("def make():\n    def decide(): ...\n    return Behavior(0, decide)", ["module.py:2"]),
+        ("def make():\n    return Behavior(0, lambda state, tick, refusals: state)", ["module.py:2"]),
+        ("def make():\n    return Behavior(0, partial(lambda count, *_: count, 1))", ["module.py:2"]),
+        ("def make():\n    return Behavior(0, _decide)\ndef _decide(): ...", []),
+        ("def pick(steps):\n    return min(steps, key=lambda step: step.height)", []),
+    ],
+    ids=["nested function", "lambda", "lambda in a partial", "module function", "lambda used on the spot"],
+)
+def test_the_scanner_sees_every_function_that_could_remember(source: str, found: list[str], tmp_path: Path) -> None:
+    (tmp_path / "module.py").write_text(source, encoding="utf-8")
+
+    assert find_functions_that_could_remember(tmp_path) == found
 
 
 def test_the_dataclass_scanner_sees_real_dataclasses() -> None:

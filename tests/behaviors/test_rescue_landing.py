@@ -9,7 +9,7 @@ from tests.default_tuning import RESCUE_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
+from crazyflie_behavior.behaviors.rescue_landing import make_rescue_landing
 from crazyflie_behavior.flight_state import take_over_flight
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
@@ -22,7 +22,7 @@ from crazyflie_behavior.safety.requests import (
 
 def make_runner(refuse_with: BrokenRule | None = None) -> BehaviorRunner[Any]:
     """A rescue landing that took over a flight at 0 s."""
-    return BehaviorRunner[Any](RescueLanding(RESCUE_LANDING_TUNING), refuse_with, take_over_flight(0.0))
+    return BehaviorRunner[Any](make_rescue_landing(RESCUE_LANDING_TUNING), refuse_with, take_over_flight(0.0))
 
 
 def test_it_starts_the_landing_on_its_first_tick_and_goes_on_while_the_drone_comes_down() -> None:

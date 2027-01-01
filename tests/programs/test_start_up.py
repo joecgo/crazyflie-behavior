@@ -13,7 +13,7 @@ import threading
 import warnings
 from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TextIO
@@ -412,23 +412,21 @@ def test_after_an_error_a_second_loop_ends_the_flight_and_the_error_rises(
     assert tick_step.steps == ["connect", "tick 1", "stop after error", "tick 2", "disconnect", "disconnected"]
 
 
-@dataclass(frozen=True, slots=True)
-class TakesOffThen(Behavior[None]):
-    """Takes off to 0.5 m, then calls `in_the_air` on every tick."""
+def taking_off_then(in_the_air: Callable[[], None]) -> Behavior[None]:
+    """A behavior that takes off to 0.5 m, then calls `in_the_air` on every tick."""
 
-    in_the_air: Callable[[], None]
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+    def decide(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
         status, position = tick.snapshot.drone_status, tick.snapshot.position_estimate
         assert status is not None
         assert position is not None
         if not status.value.is_armed:
             return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else ArmRequest())
         if position.value.z >= 0.5:
-            self.in_the_air()
+            in_the_air()
         step = make_take_off_step(tick, 0.5)
         return Decision(BehaviorStatus.RUNNING, state, movement=step)
+
+    return Behavior(None, decide)
 
 
 def break_the_behavior() -> None:
@@ -440,7 +438,7 @@ def never_ask_for_a_step(_tick: TickContext) -> None:
 
 
 def fly_a_test_program(drone: WatchedDrone, in_the_air: Callable[[], None], clock: SimClock) -> int:
-    behavior = TakesOffThen(in_the_air)
+    behavior = taking_off_then(in_the_air)
     return run_test_program(clock, BehaviorTickStep(drone.make_interface(), behavior, DECISION_TUNING, TICK_TUNING))
 
 

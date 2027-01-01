@@ -26,7 +26,7 @@ import sys
 from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.hover_test import HoverTest, HoverTestTuning
+from crazyflie_behavior.behaviors.hover_test import HoverTestTuning, make_hover_test
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs.start_up import (
     EXIT_ERROR,
@@ -71,7 +71,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     is_take_off_log_enabled: bool = parsed_arguments.is_take_off_log_enabled
     tuning = build_tuning_for_run(parser, parsed_arguments.tuning_overrides, OWN_TUNING_DEFAULTS)
     hover_tuning = tuning.get_own_group(HoverTestTuning)
-    hover_test = HoverTest(hover_tuning, should_chirp=should_chirp)
+    hover_test = make_hover_test(hover_tuning, should_chirp=should_chirp)
     if clock is None:  # a test passes a sim clock (ADR-0076)
         clock = RealClock()
     shared_tuning = tuning.shared

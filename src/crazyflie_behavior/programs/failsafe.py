@@ -38,7 +38,7 @@ import sys
 from collections.abc import Mapping
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest, FailsafeTestTuning
+from crazyflie_behavior.behaviors.failsafe_test import FailsafeTestTuning, make_failsafe_test
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep, RunResult
 from crazyflie_behavior.programs.faults.forged_low_battery import (
     FaultTrigger,
@@ -107,7 +107,7 @@ def main(arguments: list[str] | None = None, *, clock: Clock | None = None) -> i
     drone = forged_low_battery.make_fault_drone(
         make_drone(use_crazyflie, clock, shared_tuning, is_take_off_log_enabled=is_take_off_log_enabled)
     )
-    failsafe_test = FailsafeTest(failsafe_test_tuning)
+    failsafe_test = make_failsafe_test(failsafe_test_tuning)
     adapter_name = "the Crazyflie" if use_crazyflie else "the mock adapter"
     recorder = make_recorder(use_crazyflie, arguments)
     tick_step = BehaviorTickStep(drone, failsafe_test, shared_tuning.decision, shared_tuning.tick, recorder)

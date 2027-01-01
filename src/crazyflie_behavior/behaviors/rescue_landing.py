@@ -11,6 +11,7 @@ logged as an error with its reason.
 """
 
 from dataclasses import dataclass
+from functools import partial
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
@@ -42,40 +43,38 @@ type _RescueLandingState = _Start | _Landing
 """The rescue landing's behavior state (ADR-0122)."""
 
 
-@dataclass(frozen=True, slots=True)
-class RescueLanding(Behavior[_RescueLandingState]):
-    """Land, then succeed once the drone says it's no longer flying."""
+def make_rescue_landing(tuning: RescueLandingTuning) -> Behavior[_RescueLandingState]:
+    """The rescue landing: land, then succeed once the drone says it's no longer flying."""
+    return Behavior(_Start(), partial(_decide, tuning))
 
-    tuning: RescueLandingTuning
-    start_state: _RescueLandingState = _Start()
 
-    def decide(
-        self, state: _RescueLandingState, tick: TickContext, refusals: tuple[Refusal, ...]
-    ) -> Decision[_RescueLandingState]:
-        if refusals:
-            return _make_failed_decision(state, format_refusals(refusals))
-        status = tick.snapshot.drone_status
-        if status is None:
-            raise RuntimeError("decide ran without a drone status: the safety pre-check should rule this out")
-        now = tick.snapshot.time
-        match state:
-            case _Start():
-                return Decision(
-                    BehaviorStatus.RUNNING,
-                    _Landing(requested_at=now),
-                    movement=get_next_landing_request(tick),
-                    log_messages=(LogMessage.info("Rescue landing: landing"),),
+def _decide(
+    tuning: RescueLandingTuning, state: _RescueLandingState, tick: TickContext, refusals: tuple[Refusal, ...]
+) -> Decision[_RescueLandingState]:
+    if refusals:
+        return _make_failed_decision(state, format_refusals(refusals))
+    status = tick.snapshot.drone_status
+    if status is None:
+        raise RuntimeError("decide ran without a drone status: the safety pre-check should rule this out")
+    now = tick.snapshot.time
+    match state:
+        case _Start():
+            return Decision(
+                BehaviorStatus.RUNNING,
+                _Landing(requested_at=now),
+                movement=get_next_landing_request(tick),
+                log_messages=(LogMessage.info("Rescue landing: landing"),),
+            )
+        case _Landing():
+            if tick.flight_state.flight_started_at is None and not status.value.is_flying:
+                message = LogMessage.info("Rescue landing: the drone reports it's no longer flying. Done.")
+                return Decision(BehaviorStatus.SUCCEEDED, state, log_messages=(message,))
+            time_limit = tuning.landing_time_limit
+            if now - state.requested_at > time_limit:
+                return _make_failed_decision(
+                    state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
                 )
-            case _Landing():
-                if tick.flight_state.flight_started_at is None and not status.value.is_flying:
-                    message = LogMessage.info("Rescue landing: the drone reports it's no longer flying. Done.")
-                    return Decision(BehaviorStatus.SUCCEEDED, state, log_messages=(message,))
-                time_limit = self.tuning.landing_time_limit
-                if now - state.requested_at > time_limit:
-                    return _make_failed_decision(
-                        state, f"the drone still reports flying {time_limit:g} s after the landing was requested"
-                    )
-                return Decision(BehaviorStatus.RUNNING, state, movement=get_next_landing_request(tick))
+            return Decision(BehaviorStatus.RUNNING, state, movement=get_next_landing_request(tick))
 
 
 def _make_failed_decision(state: _RescueLandingState, message: str) -> Decision[_RescueLandingState]:

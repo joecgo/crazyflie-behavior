@@ -34,8 +34,8 @@ from tests.safety.safety_test_helpers import (
 from tests.type_alias_helpers import classes_in, one_case_per_class_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
-from crazyflie_behavior.behaviors.hover_test import HoverTest
+from crazyflie_behavior.behaviors.failsafe_test import make_failsafe_test
+from crazyflie_behavior.behaviors.hover_test import make_hover_test
 from crazyflie_behavior.behaviors.take_off import (
     AtTakeOffHeight,
     Climbing,
@@ -255,7 +255,7 @@ def test_every_step_of_a_climb_passes_the_safety_rules(tuning: DecisionTuning) -
 
 @pytest.mark.parametrize(
     "behavior",
-    [HoverTest(HOVER_TEST_TUNING), FailsafeTest(FAILSAFE_TEST_TUNING)],
+    [make_hover_test(HOVER_TEST_TUNING), make_failsafe_test(FAILSAFE_TEST_TUNING)],
     ids=["hover test", "failsafe test"],
 )
 @pytest.mark.parametrize(

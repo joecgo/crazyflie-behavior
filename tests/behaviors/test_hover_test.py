@@ -8,8 +8,8 @@ from tests.behaviors.behavior_test_helpers import ARMED, FLYING, ON_THE_FLOOR, B
 from tests.command_examples import make_take_off
 from tests.default_tuning import HOVER_TEST_TUNING, TAKE_OFF_AND_LANDING_TUNING
 
-from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTest, HoverTestTuning, compute_note_pitch
+from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
+from crazyflie_behavior.behaviors.hover_test import CHARGE, HoverTestTuning, compute_note_pitch, make_hover_test
 from crazyflie_behavior.drone_commands import HighLevelMove, Tone
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
@@ -49,7 +49,7 @@ def get_climb_height(request: CommandRequest) -> float:
 
 def tick_until_hovering() -> BehaviorRunner[Any]:
     """A hover test that armed at 0 s, took off at 0.25 s and hovers since 0.5 s."""
-    runner = BehaviorRunner[Any](HoverTest(tuning()))
+    runner = BehaviorRunner[Any](make_hover_test(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))
     runner.tick(snapshot(0.375, FLYING, HEIGHT))  # the end of the initial climb
@@ -58,7 +58,7 @@ def tick_until_hovering() -> BehaviorRunner[Any]:
 
 
 def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
-    runner = BehaviorRunner(HoverTest(tuning()))
+    runner = BehaviorRunner(make_hover_test(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
 
     runner.tick(snapshot(0.25, ON_THE_FLOOR))  # arming hasn't shown yet
@@ -70,7 +70,7 @@ def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
 
 
 def test_it_stops_if_the_drone_never_reports_armed() -> None:
-    runner = BehaviorRunner(HoverTest(tuning()))
+    runner = BehaviorRunner(make_hover_test(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
 
     still_waiting = runner.tick(snapshot(HOVER_TEST_TUNING.arm_time_limit, ON_THE_FLOOR))
@@ -83,7 +83,7 @@ def test_it_stops_if_the_drone_never_reports_armed() -> None:
 
 
 def test_it_starts_hovering_once_close_to_the_take_off_height() -> None:
-    runner = BehaviorRunner(HoverTest(tuning(hover_duration=0.0)))
+    runner = BehaviorRunner(make_hover_test(tuning(hover_duration=0.0)))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))
     runner.tick(snapshot(0.375, FLYING, height=0.25))  # the end of the initial climb
@@ -135,7 +135,7 @@ def test_it_succeeds_once_the_drone_reports_it_landed() -> None:
 def test_a_take_off_that_does_not_reach_the_height_in_time_fails_at_once() -> None:
     """The flight end lands the drone, so the hover test asks for nothing more (ADR-0033)."""
     time_limit_up_at = 0.25 + HOVER_TEST_TUNING.take_off_time_limit
-    runner = BehaviorRunner(HoverTest(tuning()))
+    runner = BehaviorRunner(make_hover_test(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))  # takes off
     runner.tick(snapshot(0.5, FLYING, 0.5625))  # near the height, so the climb's last move
@@ -151,7 +151,7 @@ def test_a_take_off_that_does_not_reach_the_height_in_time_fails_at_once() -> No
 
 def test_a_refused_request_ends_the_hover_test() -> None:
     runner = BehaviorRunner(
-        HoverTest(tuning()), refuse_with=BrokenRule(SafetyRule.ALREADY_FLYING, "the drone is already flying")
+        make_hover_test(tuning()), refuse_with=BrokenRule(SafetyRule.ALREADY_FLYING, "the drone is already flying")
     )
 
     status = runner.tick(snapshot(0.0, ON_THE_FLOOR))
@@ -166,7 +166,7 @@ def test_a_tick_without_a_drone_status_or_position_is_a_bug(missing: str) -> Non
     incomplete = replace(snapshot(0.0, ON_THE_FLOOR), **{missing: None})
 
     with pytest.raises(RuntimeError, match="safety pre-check should rule this out"):
-        BehaviorRunner(HoverTest(tuning())).tick(incomplete)
+        BehaviorRunner(make_hover_test(tuning())).tick(incomplete)
 
 
 def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_highest_target() -> None:
@@ -201,7 +201,7 @@ class ScriptedFlight:
     After the motor stop, the drone status keeps saying flying for `landing_lag` seconds.
     """
 
-    def __init__(self, hover_test: HoverTest, landing_lag: float = 0.0) -> None:
+    def __init__(self, hover_test: Behavior[Any], landing_lag: float = 0.0) -> None:
         self.runner = BehaviorRunner[Any](hover_test)
         self.timeline: list[TimedRequest] = []
         self.done_at: float | None = None
@@ -260,7 +260,7 @@ def on_its_tick(time: float, due: float) -> bool:
 
 
 def test_with_chirps_it_arms_once_the_floor_wait_is_over() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=LONG_HOVER), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
 
@@ -272,7 +272,7 @@ def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_st
     # Not a whole number of ticks, so the first chirp is half a tick late. That mustn't make the second one later too.
     chirp_period = HOVER_TEST_TUNING.chirp_period + TICK / 2
     hover_test_tuning = replace(tuning(hover_duration=LONG_HOVER), chirp_period=chirp_period)
-    flight = ScriptedFlight(HoverTest(hover_test_tuning, should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(hover_test_tuning, should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -288,7 +288,7 @@ def test_with_chirps_it_chirps_every_period_from_the_take_off_until_the_drone_st
 
 def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flying() -> None:
     """The status lags a landing (glossary: Drone status)."""
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True), landing_lag=8.0)
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=0.0), should_chirp=True), landing_lag=8.0)
 
     flight.run(until=60.0)
 
@@ -300,7 +300,7 @@ def test_with_chirps_it_goes_on_chirping_while_the_drone_status_still_says_flyin
 
 
 def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=LONG_HOVER), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -319,7 +319,7 @@ def test_with_chirps_it_chirps_after_landing_then_plays_charge_then_silence() ->
 
 
 def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=LONG_HOVER), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=LONG_HOVER), should_chirp=True))
 
     flight.run(until=60.0)
 
@@ -330,7 +330,7 @@ def test_with_chirps_it_is_done_only_after_the_silence_hold() -> None:
 
 
 def test_with_chirps_a_refused_request_after_landing_still_fails_the_test() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=0.0), should_chirp=True))
     # The whole flight takes half a second here, so the chirp after landing isn't due yet.
     after_landing = HOVER_TEST_TUNING.floor_chirp_wait + HOVER_TEST_TUNING.landed_chirp_delay
     flight.run(until=after_landing)
@@ -353,10 +353,10 @@ def test_charge_is_the_bugle_call_g4_c5_e5_g5_e5_g5() -> None:
 
 
 def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=0.0), should_chirp=True))
     flight.run(until=60.0)
     first_note = flight.buzzer_requests()[-len(CHARGE) - 1]
-    second_flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
+    second_flight = ScriptedFlight(make_hover_test(tuning(hover_duration=0.0), should_chirp=True))
     second_flight.run(until=first_note.time)
 
     second_flight.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
@@ -368,7 +368,7 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
 
 
 def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_instead_of_catching_up() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=60.0), should_chirp=True))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=60.0), should_chirp=True))
     flight.run(until=HOVER_TEST_TUNING.floor_chirp_wait + 1.0)
     take_off = flight.time_of(make_take_off(HEIGHT))
     late_tick = take_off + 2.5 * HOVER_TEST_TUNING.chirp_period  # two chirps late
@@ -383,7 +383,7 @@ def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_inst
 
 
 def test_without_chirps_it_never_asks_for_the_buzzer() -> None:
-    flight = ScriptedFlight(HoverTest(tuning(hover_duration=LONG_HOVER)))
+    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=LONG_HOVER)))
 
     flight.run(until=60.0)
 

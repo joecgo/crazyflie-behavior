@@ -1,6 +1,6 @@
 """The tick plan: what one tick does, worked out without a drone."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import pytest
 from tests.command_examples import APPROACH_FLOOR, CLIMB_LEVEL, HOVER, make_take_off
@@ -69,20 +69,21 @@ OUTSIDE = MoveToRequest(Vector3(50.0, 0.0, 0.5))
 """Refused: outside the flight box."""
 
 
-@dataclass(frozen=True, slots=True)
-class AsksFor(Behavior[int]):
-    """Asks for the same on every tick, and counts its ticks in its state. It raises once it's refused."""
+def asking_for(
+    movement: MovementRequest | None = None,
+    buzzer: BuzzerRequest | None = None,
+    status: BehaviorStatus = BehaviorStatus.RUNNING,
+    log_messages: tuple[LogMessage, ...] = (),
+) -> Behavior[int]:
+    """A behavior that asks for the same on every tick, and counts its ticks in its state. It raises once it's
+    refused."""
 
-    movement: MovementRequest | None = None
-    buzzer: BuzzerRequest | None = None
-    status: BehaviorStatus = BehaviorStatus.RUNNING
-    log_messages: tuple[LogMessage, ...] = ()
-    start_state: int = 0
-
-    def decide(self, state: int, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[int]:
+    def decide(state: int, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[int]:
         if refusals:
             raise RuntimeError("the behavior broke")
-        return Decision(self.status, state + 1, self.movement, self.buzzer, log_messages=self.log_messages)
+        return Decision(status, state + 1, movement, buzzer, log_messages=log_messages)
+
+    return Behavior(0, decide)
 
 
 def plan(
@@ -97,12 +98,12 @@ def plan(
 def test_the_same_values_give_the_same_plan() -> None:
     """Also after planning other ticks: nothing is kept between them."""
     ticks = [
-        (NO_FLIGHT, snapshot(ARMED), AsksFor()),
-        (IN_THE_INITIAL_CLIMB, LOW, AsksFor(CLIMB_LEVEL)),
-        (IN_FLIGHT, HIGH, AsksFor(HOVER, ChirpRequest())),
-        (IN_FLIGHT, HIGH, AsksFor(status=BehaviorStatus.FAILED)),
-        (IN_FLIGHT, LOW_BATTERY, AsksFor(HOVER)),
-        (IN_THE_FINAL_DESCENT, LOW, AsksFor()),
+        (NO_FLIGHT, snapshot(ARMED), asking_for()),
+        (IN_THE_INITIAL_CLIMB, LOW, asking_for(CLIMB_LEVEL)),
+        (IN_FLIGHT, HIGH, asking_for(HOVER, ChirpRequest())),
+        (IN_FLIGHT, HIGH, asking_for(status=BehaviorStatus.FAILED)),
+        (IN_FLIGHT, LOW_BATTERY, asking_for(HOVER)),
+        (IN_THE_FINAL_DESCENT, LOW, asking_for()),
     ]
 
     plans = [plan(*tick) for tick in ticks]
@@ -123,10 +124,10 @@ def test_an_error_keeps_the_flight_end_and_the_attempts_before_it_and_sends_noth
     no_speed = replace(TAKE_OFF_AND_LANDING_TUNING, landing_approach_speed=0.0)
     no_landing_works = replace(DECISION_TUNING, take_off_and_landing=no_speed)
 
-    refused_then_broke = plan(IN_FLIGHT, HIGH, AsksFor(OUTSIDE, ChirpRequest()))
-    broke_the_landing = plan(IN_FLIGHT, LOW_BATTERY, AsksFor(HOVER), no_landing_works)
+    refused_then_broke = plan(IN_FLIGHT, HIGH, asking_for(OUTSIDE, ChirpRequest()))
+    broke_the_landing = plan(IN_FLIGHT, LOW_BATTERY, asking_for(HOVER), no_landing_works)
     broke_it_after_the_behavior = plan(
-        IN_FLIGHT, HIGH, AsksFor(HOVER, ChirpRequest(), BehaviorStatus.FAILED), no_landing_works
+        IN_FLIGHT, HIGH, asking_for(HOVER, ChirpRequest(), BehaviorStatus.FAILED), no_landing_works
     )
 
     assert str(refused_then_broke.error) == "the behavior broke"
@@ -148,7 +149,7 @@ def test_a_behavior_done_on_the_tick_of_its_take_off_is_an_error(status: Behavio
     """The run would end with the drone climbing. The behavior's own reason still reaches the log."""
     reason = LogMessage.error("no room to hide")
 
-    done = plan(NO_FLIGHT, snapshot(ARMED), AsksFor(make_take_off(0.5), status=status, log_messages=(reason,)))
+    done = plan(NO_FLIGHT, snapshot(ARMED), asking_for(make_take_off(0.5), status=status, log_messages=(reason,)))
 
     assert f"reported {status.value} on the tick it asked for a take-off" in str(done.error)
     assert done.requests_to_send == ()
@@ -170,8 +171,8 @@ def test_a_drone_still_flying_at_the_flight_ends_time_limit_is_an_error(
     )
     on_the_floor = replace(over, flight_state=NO_FLIGHT)
 
-    tick_plan = plan_tick(over, HIGH, AsksFor(), DECISION_TUNING, TICK_TUNING)
-    floor_plan = plan_tick(on_the_floor, snapshot(ARMED), AsksFor(), DECISION_TUNING, TICK_TUNING)
+    tick_plan = plan_tick(over, HIGH, asking_for(), DECISION_TUNING, TICK_TUNING)
+    floor_plan = plan_tick(on_the_floor, snapshot(ARMED), asking_for(), DECISION_TUNING, TICK_TUNING)
 
     assert isinstance(tick_plan.error, TimeoutError) == is_an_error
     assert floor_plan.error is None
@@ -201,7 +202,7 @@ NEEDS_A_COMMAND: dict[type, list[tuple[FlightState, Snapshot, bool]]] = {
 def test_a_phase_that_needed_a_command_and_got_none_ends_the_flight_and_lands_on_that_tick(phase_type: type) -> None:
     """The firmware cuts the motors once a setpoint stream has stopped for 2 s."""
     for flight_state, tick_snapshot, is_flight_request_needed in NEEDS_A_COMMAND[phase_type]:
-        only_chirps = plan(flight_state, tick_snapshot, AsksFor(buzzer=ChirpRequest()))
+        only_chirps = plan(flight_state, tick_snapshot, asking_for(buzzer=ChirpRequest()))
 
         landing = only_chirps.failsafe_landing_request
         assert only_chirps.error is None
@@ -219,7 +220,7 @@ def test_arming_isnt_the_command_a_phase_needs() -> None:
     climb never lifted."""
     never_lifted = replace(IN_THE_INITIAL_CLIMB, flight_started_at=NOW - 10.0)
 
-    only_arms = plan(never_lifted, snapshot(ARMED), AsksFor(ArmRequest()))
+    only_arms = plan(never_lifted, snapshot(ARMED), asking_for(ArmRequest()))
 
     assert [refusal.request for refusal in only_arms.attempts[0].refusals] == []
     assert only_arms.next_state.flight_end == FlightEnd(FlightEndReason.NO_COMMAND, NOW)
@@ -228,7 +229,7 @@ def test_arming_isnt_the_command_a_phase_needs() -> None:
 @pytest.mark.parametrize("movement", [HOVER, APPROACH_FLOOR], ids=lambda movement: type(movement).__name__)
 def test_a_flight_ends_landing_takes_the_place_of_the_movement(movement: MovementRequest) -> None:
     """A behavior done in the air may ask for a move or a landing step on the same tick (ADR-0133)."""
-    done_in_the_air = plan(IN_FLIGHT, HIGH, AsksFor(movement, ChirpRequest(), BehaviorStatus.SUCCEEDED))
+    done_in_the_air = plan(IN_FLIGHT, HIGH, asking_for(movement, ChirpRequest(), BehaviorStatus.SUCCEEDED))
 
     assert [type(judged.request) for judged in done_in_the_air.requests_to_send] == [ApproachFloorRequest, ChirpRequest]
 
@@ -239,7 +240,7 @@ def test_a_flight_end_asked_for_between_ticks_starts_on_the_next_one_and_the_fir
     asked = request_flight_end(TickStepState(IN_FLIGHT, 0), FlightEndReason.STOP_REQUEST)
     asked = request_flight_end(asked, FlightEndReason.ERROR)
 
-    landing = plan_tick(asked, LOW_BATTERY, AsksFor(HOVER), DECISION_TUNING, TICK_TUNING)
+    landing = plan_tick(asked, LOW_BATTERY, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
 
     assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, LOW_BATTERY.time)
     assert [type(approved.request) for approved in landing.requests_to_send] == [ApproachFloorRequest]
@@ -251,13 +252,13 @@ def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: Flig
     the failsafe, which the failsafe program's pass needs (ADR-0041)."""
     first = FlightEnd(first_reason, NOW - 1.0)
     state = TickStepState(IN_FLIGHT, 0, behavior_status=BehaviorStatus.RUNNING, flight_end=first)
-    not_over_yet = plan(IN_FLIGHT, LOW_BATTERY, AsksFor(HOVER))
+    not_over_yet = plan(IN_FLIGHT, LOW_BATTERY, asking_for(HOVER))
     assert not_over_yet.next_state.flight_end is not None  # this snapshot can end a flight, so the loop can too
 
     for tick_snapshot in (LOW_BATTERY, HIGH, HIGH):
         for other_reason in FlightEndReason:
             state = request_flight_end(state, other_reason)
-        tick_plan = plan_tick(state, tick_snapshot, AsksFor(HOVER), DECISION_TUNING, TICK_TUNING)
+        tick_plan = plan_tick(state, tick_snapshot, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
         state = tick_plan.next_state
 
         assert state.flight_end == first

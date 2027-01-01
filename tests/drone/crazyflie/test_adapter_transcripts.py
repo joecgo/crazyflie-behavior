@@ -109,10 +109,9 @@ def wait(_tick: TickContext) -> None:
     return None
 
 
-class Pilot(Behavior[None]):
-    """Asks for what the script sets, on every tick. It never arms the drone: the fake one says it's armed all along."""
-
-    start_state = None
+class Pilot:
+    """Its `decide` asks for what the script sets, on every tick. It never arms the drone: the fake one says it's armed
+    all along."""
 
     def __init__(self) -> None:
         self.step: Step = wait
@@ -138,7 +137,9 @@ class ScriptedFlight:
         adapter = crazyflie_adapter_with_defaults(
             self.clock, take_over_flight=take_over_flight, is_take_off_log_enabled=is_take_off_log_enabled
         )
-        self.tick_step = BehaviorTickStep(adapter.make_interface(), self.pilot, DECISION_TUNING, TICK_TUNING)
+        self.tick_step = BehaviorTickStep(
+            adapter.make_interface(), Behavior(None, self.pilot.decide), DECISION_TUNING, TICK_TUNING
+        )
         self.tick_step.connect()
 
     def tick(self) -> None:

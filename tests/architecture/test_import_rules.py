@@ -287,10 +287,11 @@ def test_analysis_scripts_never_import_cflib() -> None:
 
 
 BEHAVIOR_IMPORTS = {
-    "abc",
     "bisect",
+    "collections.abc",
     "dataclasses",
     "enum",
+    "functools",
     "itertools",
     "typing",
     "crazyflie_behavior.behaviors.behavior",

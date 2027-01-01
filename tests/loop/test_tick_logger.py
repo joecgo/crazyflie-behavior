@@ -20,7 +20,7 @@ from tests.safety.safety_test_helpers import (
 )
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogMessage
-from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
+from crazyflie_behavior.behaviors.rescue_landing import make_rescue_landing
 from crazyflie_behavior.drone_commands import HighLevelMove
 from crazyflie_behavior.flight_state import Cruise, FlightState, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
@@ -165,7 +165,7 @@ LOW = with_down_range(snapshot(STATUS_FLYING), RangeReading.at_distance(0.1))
 
 def plan_landing(flight_state: FlightState, tick_snapshot: Snapshot) -> TickPlan[object]:
     """A tick of the failsafe landing, in a flight that a stop request ended a tick ago."""
-    behavior = RescueLanding(RESCUE_LANDING_TUNING)
+    behavior = make_rescue_landing(RESCUE_LANDING_TUNING)
     flight_end = FlightEnd(FlightEndReason.STOP_REQUEST, NOW - 0.05)
     state = TickStepState(flight_state, behavior.start_state, flight_end=flight_end)
     return plan_tick(state, tick_snapshot, behavior, DECISION_TUNING, TICK_TUNING)
