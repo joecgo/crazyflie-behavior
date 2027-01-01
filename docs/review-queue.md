@@ -27,12 +27,12 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `drone/crazyflie/log_blocks.py:125`: the take-off block's timer is a class
   of its own. The adapter's `take_snapshot` updates it in plain sight, and making a snapshot
   only copies.
-- 2026-12-30, #216, `safety/rules.py:842`: one function judges everything a behavior asks for
+- 2026-12-30, #216, `safety/rules.py:821`: one function judges everything a behavior asks for
   on a tick, so refusing an estimate reset beside a take-off is a safety rule.
-- 2026-12-30, #216, `safety/rules.py:861`: the check that a behavior isn't done on the tick of
+- 2026-12-30, #216, `safety/rules.py:840`: the check that a behavior isn't done on the tick of
   its own take-off is in `safety/` too. The tick plan calls it and makes the error; it's no
   refusal. Decided while building (my call).
-- 2026-12-30, #216, `safety/rules.py:880`: a request's rules are picked in one function and run
+- 2026-12-30, #216, `safety/rules.py:859`: a request's rules are picked in one function and run
   in one place. A height or a target is a rule too, the last in its list. The answers are the
   same, compared on 150,000 random requests.
 - 2026-12-30, #216, `programs/start_up.py:368`: what the interrupt signal does follows from one
@@ -110,6 +110,9 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-31, #216, `flight_state.py:351` and `loop/tick_plan.py:204`: `is_command_needed` is
   `is_flight_request_needed`, since at the end of the final descent what's needed is the motor stop,
   and the tick plan names its other half, `has_flight_request` (my call).
+- 2026-12-31, #216, `safety/rules.py:699`: after a flight end, a request is approved only if it's in
+  `LandingRequest`, one check instead of a list of every request type. A new test has that group
+  written out (my call).
 
 ## Project reviews
 

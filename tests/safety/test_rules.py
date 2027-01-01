@@ -547,6 +547,18 @@ def test_each_landing_step_is_approved_with_a_missing_or_stale_value(step_type: 
     assert get_refusing_rules(verdict) == []
 
 
+def test_the_landing_requests_are_the_steps_of_a_landing_and_the_motor_stop() -> None:
+    """After a flight end the safety rules approve exactly these, so one that's added by mistake could keep the drone in
+    the air."""
+    assert classes_in(LandingRequest) == {
+        HoverBeforeLandingRequest,
+        ApproachFloorRequest,
+        DescendLevelRequest,
+        DescendBlindRequest,
+        StopMotorsRequest,
+    }
+
+
 @pytest.mark.parametrize("request_type", one_case_per_class_in(CommandRequest))
 def test_after_a_flight_end_only_a_landing_step_or_the_motor_stop_is_approved(request_type: type) -> None:
     command_request = REQUEST_EXAMPLES[request_type]

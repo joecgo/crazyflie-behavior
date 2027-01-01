@@ -36,6 +36,7 @@ from crazyflie_behavior.safety.requests import (
     FlightEndReason,
     HoverBeforeLandingRequest,
     HoverRequest,
+    LandingRequest,
     MoveToRequest,
     Refused,
     ResetEstimateRequest,
@@ -698,36 +699,14 @@ def _require_move_speed(
 def _require_landing_step_after_flight_end(
     request: CommandRequest, flight_end_reason: FlightEndReason | None
 ) -> BrokenRule | None:
-    """After the flight end, only a step of a landing or the motor stop is approved. Pyright reports a request without a
-    case, so a new one has to be put on one side.
+    """After the flight end, only a step of a landing or the motor stop is approved. A new request is refused
+    unless it's in `LandingRequest`.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    if flight_end_reason is None:
+    if flight_end_reason is None or isinstance(request, LandingRequest):
         return None
-    match request:
-        case (
-            HoverBeforeLandingRequest()
-            | ApproachFloorRequest()
-            | DescendLevelRequest()
-            | DescendBlindRequest()
-            | StopMotorsRequest()
-        ):
-            return None
-        case (
-            ArmRequest()
-            | TakeOffRequest()
-            | ClimbLevelRequest()
-            | ClimbToRequest()
-            | HoverRequest()
-            | SetVelocityRequest()
-            | MoveToRequest()
-            | ChirpRequest()
-            | ToneRequest()
-            | SilenceRequest()
-            | ResetEstimateRequest()
-        ):
-            return BrokenRule(SafetyRule.FLIGHT_OVER, f"the flight is over: {flight_end_reason.value}")
+    return BrokenRule(SafetyRule.FLIGHT_OVER, f"the flight is over: {flight_end_reason.value}")
 
 
 # --- Rule lists (ADR-0124) ------------------------------------------------
