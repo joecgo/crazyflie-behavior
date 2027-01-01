@@ -115,8 +115,8 @@ class BehaviorTickStep[StateT](TickStep):
     def _send(self, approved_request: ApprovedRequest, snapshot: Snapshot) -> None:
         """The one place that sends commands to the drone (ADR-0132).
 
-        A take-off or a movement is added to the flight state before the send, a motor stop and the phase only after it.
-        Each errs on the safe side if the send raises: the flight then still has to land.
+        A take-off or a movement is added to the flight state before the send. A motor stop and the phase are added only
+        after it. So if the send raises, the flight still has to land.
         """
         request = approved_request.request
         approved = approved_request.verdict

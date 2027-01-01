@@ -293,7 +293,10 @@ def _require_not_flying(tick: TickContext) -> BrokenRule | None:
 
 
 def _require_armed(tick: TickContext) -> BrokenRule | None:
-    """Returns the broken rule with its message, or None if it isn't broken."""
+    """A stale status is still checked.
+
+    Returns the broken rule with its message, or None if it isn't broken.
+    """
     status = tick.snapshot.drone_status
     if status is None:
         return _require_drone_status(tick)
@@ -320,7 +323,7 @@ def _require_take_off_battery(tick: TickContext) -> BrokenRule | None:
 
 def _require_on_the_floor(tick: TickContext) -> BrokenRule | None:
     """The down range must read the floor (ADR-0054). This is the rule that requires a distance, so it has its own
-    message for a missing one.
+    message for a missing one. A stale distance is still checked.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -683,8 +686,8 @@ def _compute_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: Tick
 
 
 def _require_known_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
-    """A move must go to a finite point, from a position that's known. Without both, every rule that needs
-    the offset gives this same answer.
+    """A move to a point needs a finite point and a known position. A move by an offset needs only a finite offset.
+    Without them, every rule that needs the offset gives this same answer.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -868,7 +871,7 @@ def get_pre_check_failures(tick: TickContext) -> tuple[BrokenRule, ...]:
 
 def judge(request: CommandRequest, tick: TickContext, flight_end_reason: FlightEndReason | None) -> Verdict:
     """Approve or refuse a command request (ADR-0030, ADR-0124): the command it asks for with the phase
-    it starts, or every broken rule.
+    it belongs to, or every broken rule.
 
     `flight_end_reason`: why the flight is over, or None while it isn't. It isn't in the tick context because it can be
     set on this same tick. A behavior's request is judged only on a tick that passed the safety pre-check: the rules

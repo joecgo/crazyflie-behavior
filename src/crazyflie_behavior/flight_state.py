@@ -99,7 +99,7 @@ class SentMovement:
 
     command: MovementCommand
     phase: FlightPhase
-    """The one its send starts. The flight state's own `phase` changes only once that send has returned."""
+    """The one the command belongs to. The flight state's own `phase` changes only once that send has returned."""
     first_sent_at: float
     """The time of the snapshot it was first sent on. Repeating a setpoint keeps it."""
     last_sent_at: float

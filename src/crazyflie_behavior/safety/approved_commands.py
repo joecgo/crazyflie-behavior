@@ -110,8 +110,8 @@ class Attempt:
 
 
 def make_approved_command(request: CommandRequest, tick: TickContext) -> ApprovedCommand:
-    """`request`'s own command, with the flight phase a movement starts, now that every rule has passed. Pyright reports
-    a request without a case, unless its command is a plain one."""
+    """`request`'s own command, with the flight phase it belongs to, if any, now that every rule has passed. Pyright
+    reports a request without a case, unless its command is a plain one."""
     time = tick.snapshot.time
     match request:
         case TakeOffRequest() | ClimbLevelRequest():
