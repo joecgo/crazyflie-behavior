@@ -120,10 +120,54 @@ One line for each project review, even one that found nothing: date, what it
 reviewed (a commit or range, or "uncommitted" and the files), its level, and
 `fresh` if it ran.
 
+- 2026-12-31, `e4abb18..d6007a5`, high, `fresh` (the source files only, at `fe40a1a`).
+  Nothing ran on the drone or the real cflib. The tests were read where they cover the
+  safety rules, the tick plan, the tick step, the adapter and the start-up; the others
+  were skimmed.
+
 ## Findings
 
 One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
+
+All from 2026-12-31's review, with lines as of `d6007a5`. "#99" means pull request #99's
+code.
+
+- 2026-12-31, `safety/rules.py:594` and `:676`: a landing hover or a landing approach that takes too
+  long is approved, and the failsafe landing waits for it. No behavior asks for one today. Open.
+- 2026-12-31, `safety/rules.py:775`: a level descent that's over can go on, so the motors may keep
+  running on the floor (#99). No behavior does it today. Open.
+- 2026-12-31, `drone_commands.py:7`: says a request is the command itself, which ended with
+  `c179deb`. Open.
+- 2026-12-31, `safety/rules.py:78`: says no landing step needs a usable value, but an approach to a
+  height needs a finite position estimate. Open.
+- 2026-12-31, `recording/encoding.py:174`: names `take_off` for what's written as
+  `whole_take_off`. Open.
+- 2026-12-31, `recording/encoding.py:165` and `:140`: "what was sent" is also said of requests that
+  were approved but never sent. Open.
+- 2026-12-31, `safety/requests.py:250`: "no rule list" is no longer true of steering mode's rule. Open.
+- 2026-12-31, `drone/interface.py:46`: `disconnect`'s docstring is wrong about the buzzer and the
+  motors when a flight is still started (#99). Open.
+- 2026-12-31, `behaviors/behavior.py:101`: what a behavior may rely on leaves out the velocity
+  estimate (#99). Open.
+- 2026-12-31, `flight_state.py:148` and `:205`: say "once sent" for what's worked out before the
+  send. Open.
+- 2026-12-31, `docs/decision-backlog.md`, row 58: names a function that has moved. Open.
+- 2026-12-31, `safety/requests.py:262` and `loop/tick_plan.py:222`: the log says "possibly flying"
+  where the code checks that a flight is started (#99). Open.
+- 2026-12-31, `safety/requests.py:263`: the log says the behavior sent no command, also when it sent a
+  chirp (#99). Open.
+- 2026-12-31, `safety/approved_commands.py:60`: "starts a flight phase" is said of repeated setpoints
+  too, and the two approved types have no glossary row. Open.
+- 2026-12-31, `behaviors/hover_test.py:54` and `loop/tick_logger.py:19`: "the log file check" isn't in
+  the glossary or explained. Open.
+- 2026-12-31, `.claude/skills/review-packet/list_names.py:55`: misses types written without the
+  `type` keyword. Open.
+- 2026-12-31, seven places: hard or inexact docstrings (`drone/crazyflie/log_blocks.py:198`,
+  `loop/tick_step.py:45`, `flight_state.py:468`, `drone/crazyflie/commands.py:246`,
+  `programs/bench.py:11`, `drone_commands.py:54`, `safety/rules.py:72`). Open.
+- 2026-12-31, `drone/fake_drone.py:119`, `programs/faults/forged_low_battery.py:136` and "VERIFY":
+  small gaps in names and comments, older than #99. Recommended to leave alone. Open.
 
 ## Explain-backs
 

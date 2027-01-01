@@ -9,11 +9,20 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-31 (Pacific)
-- **Last commit:** `e1cbbe5`, then these records. Pushed to `origin/main` on 2026-12-31, before any project review (Joe). Uncommitted: nothing.
+- **Last commit:** `d6007a5`, pushed to `origin/main` on 2026-12-31, then these records, not pushed. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **The project review of `e4abb18..d6007a5` is done** (2026-12-31, high, fresh). Its findings are in
+  `docs/review-queue.md`, all open, and the full report is
+  `drafts/project-review-2026-12-31.md` (not in the repository). Two change which requests are
+  approved: a landing step that takes too long, and a level descent that's over. No behavior asks
+  for either today.
+- **Two more changes, each reviewed** (2026-12-31): `is_command_needed` is
+  `is_flight_request_needed` (`21537ff`), and the rule after a flight end is one check
+  (`d6007a5`). No flight behavior changes.
+- **Pull request #99 is reviewed and closed**, not merged (Joe, 2026-12-31).
 - **Names and readability in #216's code** (2026-12-31, from `cab512c` on): among them
   `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link`, `LinkClosure` and
   `failsafe_landing_request` (`7c23691`). A movement request
@@ -33,7 +42,7 @@ move the item, renumber the list, and update "Last commit" and
   and 10 are skipped (Joe). Recording format 11. ruff, pyright, the tests and bug planting
   pass. The plan, with each answer and what differs from it, is `drafts/216-fixes-plan.md`
   (not in the repository).
-- **No commit from `4e7b1f4` on has had a project review, and none has flown.**
+- **No commit from `4e7b1f4` on has flown.**
 - **#216 is built** (`e8f2482`, 2026-12-29): behaviors and the failsafe landing ask for each
   step of a climb and a landing, the safety layer judges each one, and the tick step holds
   the flight state and is the only sender. The adapters decide nothing. Recording format
@@ -54,10 +63,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **Joe is still reviewing pull request #99**, so more findings may come. It stays open.
-  Joe is reading `loop/tick_plan.py` and `loop/tick_step.py` now, then expects to move on.
-- **The project review of the commits from `4e7b1f4` on** hasn't run. It comes before the next
-  review pull request (number 101 or later).
+- **The project review's findings wait for Joe's approval.** Fix none before it. Then the fixes, then
+  the next review pull request (number 101 or later).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -65,13 +72,12 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Finish the review of the fixes to the climb and landing build and the changes after
-   them, `e4abb18` to `main`.
-   Joe finishes pull request #99 first, and more findings may come. Then `/project-review
-   high fresh` on that range, and the next review pull request, each once Joe says so. Pull request #100 isn't that one: it was one rename, merged. Its explain-backs are E87 to E92.
-   `drafts/216-fixes-review-handoff.md` has the steps and what's decided (not in the
-   repository), but its commit steps are done. All before the flights, since these commits
-   change the safety layer, the Crazyflie adapter and the tick loop. Opus, high.
+1. Fix the project review's findings that Joe approves (`docs/review-queue.md`, "Findings").
+   Then the next review pull request, `e4abb18` to `main`, once Joe says so, with a comment for
+   each finding. It takes E87 to E92 and the new explain-backs. Fix
+   `.claude/skills/review-packet/list_names.py` before its packet, if Joe approves that one. All
+   before the flights, since these commits change the safety layer, the Crazyflie adapter and the
+   tick loop. Opus, high.
 2. The next field-test session (`/field-session`). Before the first flight, restart the laptop,
    keep PyCharm closed, and fly about 20 mock hovers to compare with 5 failsafe endings in 98: a
    freeze stops the tick loop too. Hover first, then Failsafe low and
@@ -122,13 +128,10 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`b96d1fb`, 2026-12-29 (pull request #98): the last row of `REVIEW.md`'s review log.
-Pull request #99 is open for everything after it, up to `e4abb18`: the climb and landing
-build (`e8f2482`) and records. Joe is still reviewing it, together with the fixes to its
-findings as they stood on 2026-12-30 at 15:58. Everything after that goes to the next review:
-the fixes' later changes (in `4e7b1f4`: the approved `ARCHITECTURE.md` and glossary texts, and
-wording), `9158e22` and `f81bb2c` (merged from `origin/main`), `c179deb`, `641b55d`, `dd993b0` and
-2026-12-31's commits, from `cab512c` on.
+`e4abb18`, 2026-12-31 (pull request #99): the last row of `REVIEW.md`'s review log.
+Everything after it goes to the next review: the fixes to that pull request's findings
+(`4e7b1f4`), `9158e22` and `f81bb2c` (merged from `origin/main`), `c179deb`, `641b55d`, `dd993b0` and 2026-12-31's
+commits, from `cab512c` on.
 
-Review queue: the decisions of those fixes and of the changes after them, and E92. The build's
-own decisions and its finding are comments on pull request #99.
+Review queue: the decisions of those fixes and of the changes after them, the project review's
+findings, and E92. The build's own decisions and its finding are comments on pull request #99.
