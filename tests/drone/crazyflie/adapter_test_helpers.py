@@ -1,6 +1,5 @@
 # cflib has no type stubs; its bit positions are plain ints.
 # pyright: reportMissingTypeStubs=false
-# pyright: reportPrivateUsage=false
 
 """Helpers for the Crazyflie adapter's tests on the shared fake cflib (ADR-0106, ADR-0107)."""
 
@@ -56,10 +55,17 @@ def _replace_names(name: str) -> str:
     return name
 
 
+def _get_mock_name(mock: NonCallableMock) -> str:
+    """Its name, never its id. str() on a mock would itself be recorded as a call, but repr() isn't."""
+    named = re.search(r"name='(.*?)' id=", repr(mock))
+    if named is None:
+        raise TypeError("No stable text for a mock with no name")
+    return named[1]
+
+
 def _describe(value: object) -> str:
     if isinstance(value, NonCallableMock):
-        # Its name, never its id. str() on a mock would itself be recorded as a call.
-        return _replace_names(value._extract_mock_name().removeprefix("cflib."))
+        return _replace_names(_get_mock_name(value).removeprefix("cflib."))
     if inspect.ismethod(value):
         return value.__name__  # a callback the adapter hands cflib
     if type(value).__name__ == "CRTPPacket":

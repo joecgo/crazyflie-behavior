@@ -260,10 +260,10 @@ def a_file_with_room_for(monkeypatch: pytest.MonkeyPatch, lines: int) -> DiskFul
     """The file the recorder opens next."""
     file = DiskFullFile(lines)
 
-    def open_it(_path: Path) -> DiskFullFile:
+    def open_it(_path: Path, _mode: str, **_options: str) -> DiskFullFile:
         return file
 
-    monkeypatch.setattr(recorder_module, "_open_new_file", open_it)
+    monkeypatch.setattr(Path, "open", open_it)
     return file
 
 
