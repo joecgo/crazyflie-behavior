@@ -9,7 +9,7 @@ from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import Arm, DroneCommand, HighLevelDescent, StopMotors
 from crazyflie_behavior.flight_state import (
     FlightState,
-    add_movement_before_send,
+    add_movement,
     end_flight_with_motor_stop,
     is_repeated_setpoint,
     start_phase,
@@ -126,9 +126,8 @@ class BehaviorTickStep[StateT](TickStep):
                 if not is_repeated_setpoint(flight_state, approved.command, approved.phase):
                     _log_flight_command(request, approved.command)
                 tuning = self._decision_tuning.take_off_and_landing
-                flight_state = add_movement_before_send(
-                    flight_state, approved.command, approved.phase, snapshot.time, tuning
-                )
+                # Added before the send: the drone may get the command even if the send fails.
+                flight_state = add_movement(flight_state, approved.command, approved.phase, snapshot.time, tuning)
                 self._set_flight_state(flight_state)
                 self._drone.send(approved.command)
                 self._set_flight_state(start_phase(flight_state, approved.phase))

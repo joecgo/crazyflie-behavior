@@ -161,31 +161,11 @@ def end_flight_with_motor_stop(previous: FlightState, time: float) -> FlightStat
     return FlightState(motor_stop_sent_at=time, battery_low_since=previous.battery_low_since)
 
 
-def add_movement_before_send(
-    previous: FlightState,
-    command: StartTakeOff | MovementCommand,
-    phase: FlightPhase,
-    time: float,
-    tuning: TakeOffAndLandingTuning,
-) -> FlightState:
-    """The flight state with a take-off or a movement added, right before its command is sent.
-
-    `phase`: the flight phase the command belongs to, such as the final descent.
-
-    It's added before the send because a send can raise an error after the command has reached the drone. Without the
-    take-off in the flight state, the code would think the drone is still on the floor, and the drone would drop when
-    the link closes.
-    """
-    if isinstance(command, StartTakeOff):
-        return add_movement(start_flight(previous, time), LevelSetpoint(command.vertical_speed), phase, time, tuning)
-    return add_movement(previous, command, phase, time, tuning)
-
-
 def start_phase(previous: FlightState, phase: FlightPhase) -> FlightState:
-    """The flight state with `phase` started, right after its command was sent without an error.
+    """Set the flight phase the drone is in now. Call this only after the phase's command was sent without an error.
 
-    It's a separate step from `add_movement_before_send` because a send can fail. If the phase had already started, a
-    landing would wait for a move the drone may never have received, instead of sending a command again.
+    After a failed send, the drone may not have the command. If the phase were set anyway, a landing would wait for a
+    move that may never have started, instead of sending a new command.
     """
     return replace(previous, phase=phase)
 
@@ -209,16 +189,26 @@ def add_snapshot(
 
 
 def add_movement(
-    previous: FlightState, command: MovementCommand, phase: FlightPhase, time: float, tuning: TakeOffAndLandingTuning
+    previous: FlightState,
+    command: StartTakeOff | MovementCommand,
+    phase: FlightPhase,
+    time: float,
+    tuning: TakeOffAndLandingTuning,
 ) -> FlightState:
-    """The flight state with a movement command that's about to be sent for `phase`.
+    """Add a take-off or a movement to the flight state, as the latest movement. A take-off also starts a new flight.
 
-    A repeated setpoint is still the same movement. A high-level move sent again is a new one: the drone starts it over,
-    so a final descent's time limit has to start over too.
+    `phase`: the flight phase the command belongs to, such as the final descent.
+
+    Sending the same setpoint again in the same phase continues the same movement. Sending the same high-level move
+    again is a new movement, because the drone starts it over.
     """
+    if isinstance(command, StartTakeOff):
+        previous = start_flight(previous, time)
+        command = LevelSetpoint(command.vertical_speed)
     latest = previous.latest_movement
     if latest is not None and is_repeated_setpoint(previous, command, phase):
         return replace(previous, latest_movement=replace(latest, last_sent_at=time))
+    # A new movement's first send is now, so a final descent sent again gets its full time limit again.
     movement = SentMovement(command, phase, time, time, get_highest_down_distance(previous, time, tuning))
     low_since = previous.down_range_low_since
     if isinstance(phase, FinalDescent) and low_since is not None:

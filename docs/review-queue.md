@@ -22,9 +22,10 @@ left unticked or skipped), or Claude's detail.
 - 2027-01-01, #216, `safety/rules.py:75`: every rule that needs a value gives the requiring rule's answer
   when it's missing, where eight functions said nothing before. Which rules to exempt is then no
   question. What's reported is the same: 460,000 random cases agree (my call).
-- 2027-01-01, #216, `flight_state.py:164`: `count_movement_before_send` is `add_movement_before_send`,
-  since it adds the movement to the flight state. Its docstring and `start_phase`'s (line 184) are
-  reworded (my call). No project review ran: it's a rename and docstrings.
+- 2027-01-01, #216, `flight_state.py:191`: `count_movement_before_send` is merged into
+  `add_movement`, which now takes a take-off too and starts a new flight for it. A name that says
+  when to call it was strange, and the comment at the call says that instead. Its docstring and
+  `start_phase`'s (line 164) are reworded (my call).
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
@@ -38,6 +39,8 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 
 - 2027-01-01, `bef6b40..1d8de1e`, high: the simpler safety rules and plain commands. No bug found,
   and two small findings.
+- 2027-01-01, `add_movement`'s merge, uncommitted on top of `85e6593`, high. No bug found, and three small
+  findings. Two were hard or inexact words, fixed before the commit.
 
 ## Findings
 
@@ -49,6 +52,9 @@ One line each: date, `file:line`, the finding in a few words, its outcome
   but whether tests may do it isn't written anywhere. Open.
 - 2027-01-01, `REVIEW.md`, "My reviews": it says a finished review's pull request is merged, but since
   pull request #24 almost all are closed unmerged, as `docs/next-up.md` says for pull request #101. Open.
+- 2027-01-01, `flight_state.py:191`: `add_movement` also starts a new flight for a take-off, which its
+  name doesn't say, though the coding style asks for that. Open. I chose the merge, and the
+  docstring says it.
 
 ## Explain-backs
 
