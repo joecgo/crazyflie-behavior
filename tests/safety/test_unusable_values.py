@@ -1,6 +1,7 @@
 """Each safety rule alone, with the value it needs missing: it gives the answer of the rule that requires the value. The
 public functions can't show this, since they report each broken rule once."""
 
+# The rules are private, and only calling one alone shows what it answers.
 # pyright: reportPrivateUsage=false
 
 from collections.abc import Callable
