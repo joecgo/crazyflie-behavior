@@ -72,9 +72,8 @@ from crazyflie_behavior.snapshot import (
 # All broken rules are reported, each one once.
 #
 # In short: if the drone status is missing, you see one error about that, instead of three errors with the same cause.
-# If a value is unusable, only the rule that requires it reports that. Another rule that needs the value returns:
-#   - that rule's answer, which is then reported only once
-#   - or None, if that rule is in the same list anyway
+# When a value is unusable, every rule that needs it gives the answer of the rule that requires it, and
+# `_get_broken_rules` keeps one of each.
 # A rule that still checks something without a usable value says so in its docstring.
 #
 # What a rule can count on:
@@ -203,14 +202,11 @@ def _require_no_low_battery(tick: TickContext) -> BrokenRule | None:
     Returns the broken rule with its message, or None if it isn't broken.
     """
     battery = tick.snapshot.battery_voltage
+    if not is_value_usable(battery, tick.snapshot.time, tick.tuning.safety.battery_stale_after):
+        return _require_battery_voltage(tick)
     limit = tick.tuning.safety.low_battery_voltage
     low_since = tick.flight_state.battery_low_since
-    if (
-        is_value_usable(battery, tick.snapshot.time, tick.tuning.safety.battery_stale_after)
-        and battery.value < limit
-        and low_since is not None
-        and battery.arrival_time > low_since
-    ):
+    if battery.value < limit and low_since is not None and battery.arrival_time > low_since:
         return BrokenRule(SafetyRule.LOW_BATTERY, f"battery at {battery.value:.2f} V (land below {limit:.2f} V)")
     return None
 
@@ -221,7 +217,9 @@ def _require_no_crash(tick: TickContext) -> BrokenRule | None:
     Returns the broken rule with its message, or None if it isn't broken.
     """
     status = tick.snapshot.drone_status
-    if status is None or not status.value.is_crashed:
+    if status is None:
+        return _require_drone_status(tick)
+    if not status.value.is_crashed:
         return None
     return BrokenRule(SafetyRule.CRASHED, "the drone reports a crash")
 
@@ -232,7 +230,9 @@ def _require_no_tumble(tick: TickContext) -> BrokenRule | None:
     Returns the broken rule with its message, or None if it isn't broken.
     """
     status = tick.snapshot.drone_status
-    if status is None or not status.value.is_tumbled:
+    if status is None:
+        return _require_drone_status(tick)
+    if not status.value.is_tumbled:
         return None
     return BrokenRule(SafetyRule.TUMBLED, "the drone reports it has tumbled")
 
@@ -245,7 +245,7 @@ def _require_flow_in_flight(tick: TickContext) -> BrokenRule | None:
     """
     uncertainty = tick.snapshot.velocity_uncertainty
     if not is_value_usable(uncertainty, tick.snapshot.time, tick.tuning.reading_limits.stale_after):
-        return None
+        return _require_velocity_uncertainty(tick)
     height = _get_known_height(tick)
     limit = compute_in_flight_velocity_uncertainty_limit(height, tick.tuning.safety, tick.tuning.reading_limits)
     if uncertainty.value < limit:
@@ -319,7 +319,8 @@ def _require_take_off_battery(tick: TickContext) -> BrokenRule | None:
 
 
 def _require_on_the_floor(tick: TickContext) -> BrokenRule | None:
-    """The down range must read the floor (ADR-0054).
+    """The down range must read the floor (ADR-0054). This is the rule that requires a distance, so it has its own
+    message for a missing one.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -647,7 +648,9 @@ def _require_short_landing_approach(
     Returns the broken rule with its message, or None if it isn't broken.
     """
     offset = _compute_move_offset(move, tick)
-    if isinstance(offset, BrokenRule) or not math.isfinite(move.duration):
+    if isinstance(offset, BrokenRule):
+        return offset
+    if not math.isfinite(move.duration):
         return None
     tuning = tick.tuning.take_off_and_landing
     speed, shortest = tuning.landing_approach_speed, tuning.min_move_duration
@@ -680,7 +683,8 @@ def _compute_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: Tick
 
 
 def _require_known_move_offset(move: HighLevelMove | RelativeHighLevelMove, tick: TickContext) -> BrokenRule | None:
-    """A move must go to a finite point, from a position that's known. Without both, only this rule is broken.
+    """A move must go to a finite point, from a position that's known. Without both, every rule that needs
+    the offset gives this same answer.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -694,7 +698,9 @@ def _require_no_sideways_move(move: HighLevelMove | RelativeHighLevelMove, tick:
     Returns the broken rule with its message, or None if it isn't broken.
     """
     offset = _compute_move_offset(move, tick)
-    if isinstance(offset, BrokenRule) or (offset.x == 0.0 and offset.y == 0.0):
+    if isinstance(offset, BrokenRule):
+        return offset
+    if offset.x == 0.0 and offset.y == 0.0:
         return None
     return BrokenRule(SafetyRule.MOVES_SIDEWAYS, f"the move goes ({offset.x:.3f}, {offset.y:.3f}) m sideways")
 
@@ -705,7 +711,9 @@ def _require_no_move_up(move: HighLevelMove | RelativeHighLevelMove, tick: TickC
     Returns the broken rule with its message, or None if it isn't broken.
     """
     offset = _compute_move_offset(move, tick)
-    if isinstance(offset, BrokenRule) or offset.z <= 0.0:
+    if isinstance(offset, BrokenRule):
+        return offset
+    if offset.z <= 0.0:
         return None
     return BrokenRule(SafetyRule.LANDING_GOES_UP, f"the landing approach goes {offset.z:.3f} m up")
 
@@ -738,7 +746,7 @@ def _require_move_speed(
     """
     offset = _compute_move_offset(move, tick)
     if isinstance(offset, BrokenRule):
-        return None
+        return offset
     distance, longest_distance = abs(offset.z), fastest * move.duration
     shortest = tick.tuning.take_off_and_landing.min_move_duration
     is_slow_enough = distance <= longest_distance or math.isclose(distance, longest_distance)

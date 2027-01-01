@@ -18,8 +18,10 @@ left unticked or skipped), or Claude's detail.
   new sound request needs no change here. Pyright still reports a flight request without a case,
   unless it holds a plain command (my call).
 - 2027-01-01, #216, `safety/rules.py:74`: the comment above the safety rules is rewritten in plain
-  words, with an "in short" (my call). It no longer says that a rule always returns None when the
-  rule that requires the value is in the same list: two take-off rules don't (Claude's detail).
+  words, with an "in short" (my call).
+- 2027-01-01, #216, `safety/rules.py:75`: every rule that needs a value gives the requiring rule's answer
+  when it's missing, where eight functions said nothing before. Which rules to exempt is then no
+  question. What's reported is the same: 460,000 random cases agree (my call).
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
