@@ -46,9 +46,9 @@ class ClockThatLetsAValueArrive(SimClock):
     """A clock that, once armed, stores a newer battery voltage the next time it's read.
 
     It stands in for cflib's background thread storing a value at the moment the
-    snapshot's time is read. The buffer needs a lock that lets the same thread in
-    twice, so the value gets past it. That also shows a bug that reads the time
-    before taking the lock.
+    snapshot's time is read. The value is stored while the buffer holds its own
+    lock, so this test gives the buffer a lock that the same thread can take twice.
+    The test also fails if the buffer reads the time before it takes the lock.
     """
 
     def __init__(self, start: float) -> None:

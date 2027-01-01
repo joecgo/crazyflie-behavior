@@ -257,7 +257,7 @@ class DiskFullFile(io.StringIO):
 
 
 def a_file_with_room_for(monkeypatch: pytest.MonkeyPatch, lines: int) -> DiskFullFile:
-    """The file the recorder opens next."""
+    """The file that every `Path.open` gives for the rest of the test, the recorder's included."""
     file = DiskFullFile(lines)
 
     def open_it(_path: Path, _mode: str, **_options: str) -> DiskFullFile:

@@ -324,8 +324,8 @@ def test_opening_the_link_has_a_time_limit_then_stops_the_connection_under_way_w
 def test_the_time_limit_itself_stops_the_connection_under_way_before_connect_cleans_up(
     fake_cflib: FakeCflib, blocking_step: BlockingStep, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # connect()'s cleanup closes only the radio link too. So the first close fails here: the time limit logs that and
-    # keeps its own error, where the cleanup would raise it.
+    # connect()'s cleanup closes the radio link too, so one close wouldn't show who made it. Here the first close fails:
+    # the time limit logs that and keeps its own error, while the cleanup would raise it.
     fake_cflib.link.open_link.side_effect = blocking_step
     fake_cflib.radio_link.close.side_effect = [RuntimeError("the link was half open"), None]
 
@@ -1380,7 +1380,7 @@ CALLS_ONCE_THE_LINK_IS_OPEN = [] if isinstance(LISTED_CALLS, Exception) else LIS
 
 
 def test_a_connect_with_every_block_is_listed() -> None:
-    """Without the list, the next test has no cases."""
+    """Without the list, the two tests that take their cases from it have none."""
     if isinstance(LISTED_CALLS, Exception):
         raise LISTED_CALLS
 
@@ -1417,7 +1417,8 @@ def test_a_link_lost_before_any_cflib_call_of_connect_once_the_link_is_open_ends
     assert fake_cflib.lost_at == lost_before  # the fake's count of calls agrees with link.mock_calls
     name, args, kwargs = fake_cflib.link.mock_calls[lost_before]
     assert described_call(name, args, kwargs) == call  # so the link was lost just before the call its ID names
-    # The cleanup's own raise comes while handling the step's error, never while handling the lost link's own.
+    # The cleanup may raise the lost link's error while the failed step's error is being handled, but never a second
+    # time while the lost link's own is.
     assert not isinstance(raised.value.__context__, ConnectionError)
     if not has_connected:
         calls = fake_cflib.call_names_since_mark()  # with no mark, all of them
@@ -1460,8 +1461,9 @@ def test_the_lost_links_error_from_connect_is_raised_while_handling_the_failed_s
 def test_connect_closes_a_link_lost_before_any_cflib_call_before_it_raises_the_lost_links_error(
     fake_cflib: FakeCflib, lost_before: int
 ) -> None:
-    """The interrupt signal during the close carries the error being handled then (ADR-0095): the failed step's, or
-    the lost link's only when a wait had raised it, with no other error behind it."""
+    """An interrupt signal during the link close shows which error was being handled then: Python keeps it as the
+    interrupt's `__context__`. It's the failed step's error, or the lost link's if a wait raised that, with no other
+    error behind it (ADR-0095)."""
     clock = StreamingSimClock(fake_cflib, start=10.0)
     adapter = adapter_with_every_block(fake_cflib, clock)
     fake_cflib.lose_the_link_before_call(lost_before, clock)

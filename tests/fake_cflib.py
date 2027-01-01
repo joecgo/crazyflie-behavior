@@ -98,7 +98,8 @@ class FakeCflib:
     that after it swaps the telemetry buffer (ADR-0038): `stream_samples()`
     sends every started block's sample again, and with a delay the blocks keep
     streaming on a thread. A block's `started` is True from its start, as if the
-    drone confirmed it at once, until its stop; silent blocks never confirm.
+    drone confirmed it at once, until its stop; silent blocks confirm only when a
+    test calls `confirm_start()`.
 
     `lose_the_link()` loses the link the way cflib does, at any moment or just
     before a given call (ADR-0095).
