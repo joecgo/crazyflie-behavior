@@ -9,15 +9,15 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** `1d8de1e`, then these records, all pushed to `origin/main` on 2027-01-01. Uncommitted: nothing.
+- **Last commit:** `5d2f23c`, then a wording commit with these records, all pushed to `origin/main` on 2027-01-01. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
 - **Simpler safety code, from Joe's reading of pull request #101** (2027-01-01): plain commands are the
   default case where a command is approved or recorded (`457fc48`, `630431e`), and every rule that
-  needs a value reports it when it's missing (`3761e7f`). What's reported is the same. Reviewed,
-  not flown, and not in pull request #101: it goes in the next review.
+  needs a value reports it when it's missing (`3761e7f`). What's reported is the same.
+  `count_movement_before_send` is merged into `add_movement` (`5d2f23c`). Reviewed, not flown, and not in pull request #101: it goes in the next review.
 - **The project review's findings are fixed** (2026-12-31; `ed6c574`, `9da27a0`, `46e60a5`), all 18
   but the last, which stays (Joe). The review covered `e4abb18..d6007a5`. Two fixes change what the
   safety rules approve: a landing hover or approach that takes too long, and a final descent that's

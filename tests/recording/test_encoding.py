@@ -149,7 +149,7 @@ def full_flight_state() -> FlightState:
         was_taken_over=True,
         motor_stop_sent_at=3.5,
         phase=LandingApproach(ends_at=13.25),
-        # Sent for another phase than the one under way, as after a send that raised.
+        # Belongs to another phase than the one under way, as after a send that raised.
         latest_movement=SentMovement(
             LevelSetpoint(-0.25),
             FinalDescent(is_level=True),

@@ -1,4 +1,4 @@
-"""What an approved command request is sent as: its own command, unchanged, and the flight phase it's sent for, if any.
+"""What an approved command request is sent as: its own command, unchanged, and the flight phase it belongs to, if any.
 
 Only `judge` asks for one, after every rule passed, and only this module makes an `ApprovedCommand`. The tick step sends
 nothing else, so nothing reaches the drone unjudged. `MoveToRequest` is the one request whose command is made here,
@@ -51,7 +51,7 @@ class ApprovedFlightCommand:
 
     command: StartTakeOff | MovementCommand
     phase: FlightPhase
-    """The flight phase it's sent for."""
+    """The flight phase it belongs to."""
 
 
 @dataclass(frozen=True, slots=True)

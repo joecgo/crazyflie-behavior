@@ -95,7 +95,7 @@ class PhaseEndReason(Enum):
 
 @dataclass(frozen=True, slots=True)
 class SentMovement:
-    """The latest movement command, with the phase it was sent for and when it was sent."""
+    """The latest movement command, with the phase it belongs to and when it was sent."""
 
     command: MovementCommand
     phase: FlightPhase
@@ -165,7 +165,7 @@ def start_phase(previous: FlightState, phase: FlightPhase) -> FlightState:
     """Set the flight phase the drone is in now. Call this only after the phase's command was sent without an error.
 
     After a failed send, the drone may not have the command. If the phase were set anyway, a landing would wait for a
-    move that may never have started, instead of sending a new command.
+    move that never started, instead of sending a new command.
     """
     return replace(previous, phase=phase)
 
@@ -496,6 +496,6 @@ def _is_velocity_uncertainty_stale(snapshot: Snapshot, reading_limits: ReadingLi
 
 
 def _get_final_descent(flight_state: FlightState) -> SentMovement | None:
-    """The latest movement if it was sent for a final descent, or None."""
+    """The latest movement if it belongs to a final descent, or None."""
     movement = flight_state.latest_movement
     return movement if movement is not None and isinstance(movement.phase, FinalDescent) else None

@@ -26,6 +26,9 @@ left unticked or skipped), or Claude's detail.
   `add_movement`, which now takes a take-off too and starts a new flight for it. A name that says
   when to call it was strange, and the comment at the call says that instead. Its docstring and
   `start_phase`'s (line 164) are reworded (my call).
+- 2027-01-01, #216, `safety/approved_commands.py:54`: a command "belongs to" its flight phase, where the
+  docstrings, the glossary and `ARCHITECTURE.md` said it was "sent for" it, which was hard to read
+  (my call).
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
