@@ -51,10 +51,11 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
 
 - 2027-01-01, `tests/safety/test_unusable_values.py:5`: the file turns off pyright's check for private
-  names, and the coding style allows that only in modules that import cflib. It has its reason now,
-  but whether tests may do it isn't written anywhere. Open.
+  names, and the coding style allows that only in modules that import cflib. No exception for tests
+  (my call, 2027-01-01). What happens to this file is still to be decided.
 - 2027-01-01, `REVIEW.md`, "My reviews": it says a finished review's pull request is merged, but since
-  pull request #24 almost all are closed unmerged, as `docs/next-up.md` says for pull request #101. Open.
+  pull request #24 almost all are closed unmerged. Fixed: it says they're closed without merging (my
+  call, 2027-01-01).
 - 2027-01-01, `flight_state.py:191`: `add_movement` also starts a new flight for a take-off, which its
   name doesn't say, though the coding style asks for that. Open. I chose the merge, and the
   docstring says it.

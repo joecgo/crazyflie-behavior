@@ -62,13 +62,14 @@ Each review covers only what's new since the one before.
 day adds `-2` to its `<date>`, a third `-3`, in the branch names and the
 packet's file name:
 
-- A `reviewed` branch on GitHub marks the last reviewed commit. The first
-  review creates it at `0846826`.
-- Before a review, Claude commits and pushes `main`, then pushes a branch
+- The last filled row of the log below gives the last reviewed commit.
+  `review-base/<date>` on GitHub is a branch at that commit.
+- Before a review, Claude commits and pushes `main`, then pushes two
+  branches, `review-base/<date>` at the last reviewed commit and
   `review/<date>` at `main`'s last commit, runs `/project-review`, then
-  `/review-packet`, on `reviewed..review/<date>`, and opens a pull request from that branch into
-  `reviewed`. Its description gives the range and the review packet's path
-  in `drafts/`. Claude posts each finding as a comment at its line,
+  `/review-packet`, on `review-base/<date>..review/<date>`, and opens a pull
+  request from `review/<date>` into `review-base/<date>`. Its description
+  gives the range and the review packet's path in `drafts/`. Claude posts each finding as a comment at its line,
   starting with "Claude:", without asking.
 - Between reviews, every decision and every review finding goes into
   `docs/review-queue.md` as it happens. The review's comments post the
@@ -81,11 +82,9 @@ packet's file name:
   opens. It's a repository setting, not a file here. Creating and deleting
   the branch still work.
 - My comments on the pull request are the review's record; Claude's start
-  with "Claude:". When I'm done,
-  it's merged with a merge commit, not squashed or rebased: those make new
-  commits, so the next review's diff would show this one's changes again.
-  The merge moves `reviewed` forward; then the review branch is deleted and
-  the log below gets a row.
+  with "Claude:". When I'm done, it's closed without merging, since
+  its commits are already on `main`. The log below gets a row, and both
+  branches stay, so the diff stays viewable.
 
 | Dates | Reviewed up to | Pull request | What |
 |---|---|---|---|
