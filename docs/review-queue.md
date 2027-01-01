@@ -7,6 +7,9 @@ pull request, puts the explain-backs in the review packet, then empties all
 four lists.
 One writer at a time (`CLAUDE.md`, "One writer").
 
+Everything below up to 2027-01-01 belongs to the pull request from `review/2027-01-01`, which covers
+all commits after `3c1e397`. It has no review packet (my call).
+
 ## Decisions
 
 One line each: date, backlog number, `file:line` where it shows in the code
