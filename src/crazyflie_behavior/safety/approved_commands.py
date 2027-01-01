@@ -30,8 +30,6 @@ from crazyflie_behavior.flight_state import (
 )
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
-    ArmRequest,
-    ChirpRequest,
     ClimbLevelRequest,
     ClimbToRequest,
     CommandRequest,
@@ -42,12 +40,8 @@ from crazyflie_behavior.safety.requests import (
     MoveToRequest,
     Refusal,
     Refused,
-    ResetEstimateRequest,
     SetVelocityRequest,
-    SilenceRequest,
-    StopMotorsRequest,
     TakeOffRequest,
-    ToneRequest,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 
@@ -122,7 +116,7 @@ class Attempt:
 
 def make_approved_command(request: CommandRequest, tick: TickContext) -> ApprovedCommand:
     """`request`'s own command, with the flight phase a movement starts, now that every rule has passed. Pyright reports
-    a request without a case."""
+    a request without a case, unless its command is a plain one."""
     time = tick.snapshot.time
     match request:
         case TakeOffRequest() | ClimbLevelRequest():
@@ -145,18 +139,11 @@ def make_approved_command(request: CommandRequest, tick: TickContext) -> Approve
             return ApprovedFlightCommand(
                 HighLevelMove(request.position, _compute_move_to_duration(request, tick)), Cruise()
             )
-        case (
-            ArmRequest()
-            | StopMotorsRequest()
-            | ResetEstimateRequest()
-            | ChirpRequest()
-            | ToneRequest()
-            | SilenceRequest()
-        ):
-            return ApprovedPlainCommand(request.command)
         case SetVelocityRequest():
             # judge() never approves it (backlog #211): a bug if it ever happens.
             raise RuntimeError(f"{request} was approved before the speed envelope")
+        case _:
+            return ApprovedPlainCommand(request.command)
 
 
 def _compute_move_to_duration(move: MoveToRequest, tick: TickContext) -> float:
