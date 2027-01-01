@@ -145,6 +145,8 @@ durations, and commands that have no snapshot.
   `PascalCase` for classes, `UPPER_SNAKE_CASE` for constants. A leading `_`
   marks something private to its module or class. Tests follow this too: they
   use only public names, so private code can change without breaking them.
+  The exception is the architecture tests, which list some private functions
+  by name.
 
 ## Questions about a frozen data class
 
