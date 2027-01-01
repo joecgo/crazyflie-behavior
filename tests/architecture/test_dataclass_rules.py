@@ -1,5 +1,6 @@
 """Fitness functions for the shape of the project's classes and behaviors: a data record is a frozen dataclass with
-slots (ADR-0018), and a behavior's functions can't remember anything (ADR-0128).
+slots (ADR-0018), no class of the project is a base class, and a behavior's functions can't remember anything
+(ADR-0128).
 
 Reads the source files without running them.
 """
@@ -63,6 +64,56 @@ def test_dataclasses_are_frozen_with_slots() -> None:
     ]
 
     assert offenders == []
+
+
+def find_class_definitions(root: Path) -> list[tuple[str, ast.ClassDef]]:
+    """Each class under `root`, with its name as "path::ClassName"."""
+    return [
+        (f"{path.relative_to(root).as_posix()}::{node.name}", node)
+        for path in sorted(root.rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ClassDef)
+    ]
+
+
+def get_base_names(class_definition: ast.ClassDef) -> set[str]:
+    """The names of a class's bases, without their module or type arguments: `Behavior` for `Behavior[_State]`."""
+    bases = [base.value if isinstance(base, ast.Subscript) else base for base in class_definition.bases]
+    return {base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "") for base in bases}
+
+
+def find_classes_with_a_project_base(root: Path) -> list[str]:
+    """Each class under `root` that inherits another class defined there."""
+    definitions = find_class_definitions(root)
+    project_names = {definition.name for _, definition in definitions}
+    return [name for name, definition in definitions if get_base_names(definition) & project_names]
+
+
+def test_no_class_of_the_project_is_a_base_class() -> None:
+    """A base class ties every class built on it to one type. A library's is fine: `Enum`, `NamedTuple`, `Protocol`, a
+    logging handler. See "Patterns to avoid" in docs/coding-style.md."""
+    assert "snapshot.py::Snapshot" in {name for name, _ in find_class_definitions(PACKAGE_ROOT)}  # it reads real ones
+    assert find_classes_with_a_project_base(PACKAGE_ROOT) == []
+
+
+@pytest.mark.parametrize(
+    ("bases", "has_a_project_base"),
+    [
+        ("Shape", True),
+        ("Shape[int]", True),
+        ("shapes.Shape", True),
+        ("Protocol, Shape", True),
+        ("Enum", False),
+        ("logging.StreamHandler[TextIO]", False),
+    ],
+)
+def test_the_base_class_scanner_sees_every_form_of_a_project_base(
+    bases: str, has_a_project_base: bool, tmp_path: Path
+) -> None:
+    (tmp_path / "shapes.py").write_text("class Shape: ...", encoding="utf-8")
+    (tmp_path / "module.py").write_text(f"class Square({bases}): ...", encoding="utf-8")
+
+    assert find_classes_with_a_project_base(tmp_path) == (["module.py::Square"] if has_a_project_base else [])
 
 
 def find_functions_that_could_remember(root: Path) -> list[str]:

@@ -328,6 +328,11 @@ each.
 Shapes this project has moved away from, each with the better one and where
 it was found.
 
+- **A base class of our own.** It ties every class built on it to one type, and
+  its callers to everything it has. Pass a function when that's all the caller
+  needs. Use a frozen dataclass of functions when something swaps one (the
+  drone interface), and a `Protocol` beside its caller when classes keep state
+  (the tick steps, the clock).
 - **The same guard call at the top of many methods.** A call made only to
   raise, repeated at the start of each method, reads like a line that does
   nothing, and a new method can leave it out. Check once where every call
