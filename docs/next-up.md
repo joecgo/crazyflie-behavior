@@ -9,64 +9,26 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** `cd282e4`, then these records, all pushed to `origin/main` on 2027-01-01. Uncommitted: nothing.
+- **Last commit:** `a0725d8` Records: pull request #102 is reviewed, pushed to `origin/main`. Then #217's
+  plan and this wrap-up's records, in commits of their own. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **Simpler safety code, from Joe's reading of pull request #101** (2027-01-01): plain commands are the
-  default case where a command is approved or recorded (`457fc48`, `630431e`), and every rule that
-  needs a value reports it when it's missing (`3761e7f`). What's reported is the same.
-  `count_movement_before_send` is merged into `add_movement` (`5d2f23c`). Reviewed, not flown.
-- **The project review's findings are fixed** (2026-12-31; `ed6c574`, `9da27a0`, `46e60a5`), all 18
-  but the last, which stays (Joe). The review covered `e4abb18..d6007a5`. Two fixes change what the
-  safety rules approve: a landing hover or approach that takes too long, and a final descent that's
-  over, are refused. No behavior asks for either today. The full report is
-  `drafts/project-review-2026-12-31.md` (not in the repository).
-- **Two more changes, each reviewed** (2026-12-31): `is_command_needed` is
-  `is_flight_request_needed` (`21537ff`), and the rule after a flight end is one check
-  (`d6007a5`). No flight behavior changes.
-- **Pull request #102 is reviewed and closed**, not merged (Joe, 2027-01-01). Its project review found
-  no bug. Eight small findings are fixed, all wording (`a7c3049`, `09328c6`, `cd282e4`), and four stay.
-- **Pull requests #101 and #99 are reviewed and closed** too (Joe, 2027-01-01 and 2026-12-31), with
-  the explain-backs done.
-- **Names and readability in #216's code** (2026-12-31, from `cab512c` on): among them
-  `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link`, `LinkClosure` and
-  `failsafe_landing_request` (`7c23691`). A movement request
-  is now an arm request or a flight request. `TickLogger.write` is five steps in one order, so a
-  flight end's line always comes after the behavior's messages. A behavior has no status until it has finished a
-  tick (`e1cbbe5`). `668aaf3` and `7a7cfa8` are docstrings. No flight behavior changes.
-- **The laptop froze for 5 to 7 s several times** (2026-12-31), with PyCharm
-  using most of the processor each time. Mock hovers ended by the failsafe: 5 of 98. With PyCharm
-  closed, after a restart: 0 of 60, and no pause in 12 minutes. With a fresh PyCharm, pauses of up
-  to 1.1 s came back, so it's very likely the cause. Why it does it isn't settled.
-- **Three more changes to #216 are built** (2026-12-30), each a commit of its own. Behaviors make
-  their commands and the safety layer only approves them (`c179deb`, recording format 12). A
-  climb says how it is going (`641b55d`). The flight end lands a hover test whose take-off runs
-  out of time (`dd993b0`). ruff, pyright and the tests pass at each.
-- **#216's fixes from pull request #99's findings are built** (`4e7b1f4`, 2026-12-30):
-  findings 1 to 8, 11 and 12, and one place that runs a request's safety rules. Findings 9
-  and 10 are skipped (Joe). Recording format 11. ruff, pyright, the tests and bug planting
-  pass. The plan, with each answer and what differs from it, is `drafts/216-fixes-plan.md`
-  (not in the repository).
-- **No commit from `4e7b1f4` on has flown.**
-- **#216 is built** (`e8f2482`, 2026-12-29): behaviors and the failsafe landing ask for each
-  step of a climb and a landing, the safety layer judges each one, and the tick step holds
-  the flight state and is the only sender. The adapters decide nothing. Recording format
-  10, with the 39 version-3 recordings converted. Its project review is done, and the bug
-  it found is fixed: a behavior that's done on the tick it asks for a take-off is an error
-  now (Joe). Not flown.
-- **The field-test session waits until after #217 and #221** (Joe, 2027-01-01).
-- **#218 is built** (`b514e7e`, 2026-12-28) and reviewed: behaviors are pure decide functions,
-  and the decision loop lets one decide again after a refusal. Pull requests #96, #97 and #98
-  are closed (2026-12-29).
-- **Built since the last flight, not flown:** the safety rules as rule lists, the
-  flight state, `MoveTo` (`ebbd4b9`), the decision loop (`b514e7e`) and #216
-  (`e8f2482`, then everything from `4e7b1f4` on).
-- **Known gap:** after a take-over, a falsely low very first down range reading above
-  about 2.6 m can still stop the motors in the air (#23 covers taller spaces). The
-  final descent's time limit can also still be too short when every recent down range
-  reading is falsely low (Joe keeps it as it is).
+- **#217 is decided** (Joe, 2027-01-01): a climb without the pause, and a landing that drifts less. Its plan is
+  `docs/decision-backlog/217.md`. Nothing is built.
+- **Pull requests #101 and #102 are reviewed and closed**, not merged (Joe, 2027-01-01). Out of them came simpler
+  safety rules and plain commands, `add_movement` taking a take-off too, and tests that use only public names.
+  Pull request #102's project review found no bug. Its eight wording findings are fixed, and four stay.
+- **The flights wait until after #217 and #221** (Joe, 2027-01-01).
+- **Built since the last flight, not flown:** the safety rules as rule lists, the flight state, `MoveTo`
+  (`ebbd4b9`), the decision loop (`b514e7e`), and behaviors and the failsafe landing that ask for each step of a
+  climb and a landing (`e8f2482`, then everything from `4e7b1f4` on).
+- **Known gap:** after a take-over, a falsely low very first down range reading above about 2.6 m can still stop
+  the motors in the air (#23 covers taller spaces). The final descent's time limit can also still be too short
+  when every recent down range reading is falsely low (Joe keeps it as it is).
+- **The laptop froze for 5 to 7 s several times** (2026-12-31), very likely because of PyCharm. Mock hovers ended by
+  the failsafe: 5 of 98, then 0 of 60 with PyCharm closed after a restart.
 
 ## In progress
 
@@ -77,9 +39,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. `/decide #217`, what's still open in it, then build it: the climb's pause at the
-   hand-over, and the landing. Option C is decided for both (Joe, 2026-12-29). Read
-   `docs/decision-backlog/217.md` first. Then `/project-review`. Opus, Extra.
+1. Build #217 from its plan, `docs/decision-backlog/217.md`, in a fresh session. Joe has to say go first ("dont build 217
+   yet", 2027-01-01), and OK three things in the plan: the test list, the glossary changes, and the choices under "For Joe
+   to confirm". One of those is a new "never" line in ARCHITECTURE.md, section 6. First in the order since #221 and the
+   flights wait for it. Opus, Extra. Then `/project-review` in another fresh session.
 2. `/decide #221`, then build what it changes: which of the base classes left
    go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
    becomes a function, becomes a frozen dataclass of functions, or stays.
@@ -131,6 +94,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 `a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
 Everything after it goes to the next review: the new flight order and the fixes of that pull
-request's findings, so far.
+request's findings, and #217's plan, so far.
 
-Review queue: its first paragraph says which entries were read in pull request #102.
+Review queue: its first paragraph says which entries were read in pull request #102. #217's decisions, #58's and
+explain-back E101 are new.
