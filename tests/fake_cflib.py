@@ -164,6 +164,8 @@ class FakeCflib:
         """Runs just before each packet is sent: a fake drone that moves writes its samples and timestamp here."""
         self.log_block_names: list[str] = []
         self.log_block_periods_ms: dict[str, int] = {}
+        self._log_blocks: dict[str, MagicMock] = {}
+        self._log_block_callbacks: dict[str, list[Callable[[int, dict[str, float], object], None]]] = {}
         self.silent_blocks: set[str] = set()
         self.muted_blocks: set[str] = set()
         """Blocks the drone stops streaming, so their latest values age: `stream_samples()` and the streaming thread
@@ -270,10 +272,23 @@ class FakeCflib:
         self.link.attach_mock(block, f"log_block_{name}")  # its calls land in link.mock_calls, in order with the rest
         block.started = False
         callbacks: list[Callable[[int, dict[str, float], object], None]] = []
+        self._log_blocks[name] = block
+        self._log_block_callbacks[name] = callbacks
         block.data_received_cb.add_callback.side_effect = callbacks.append
         block.start.side_effect = lambda: self._start_block(name, block, callbacks)
         block.stop.side_effect = lambda: self._stop_block(name, block)
         return block
+
+    def variables_fetched(self, block_name: str) -> list[tuple[str, str | None]]:
+        """Each variable added to the block, with the type it's fetched as."""
+        added = self._log_blocks[block_name].add_variable.call_args_list
+        return [(variable.args[0], variable.args[1]) for variable in added]
+
+    def confirm_start(self, block_name: str) -> None:
+        """The drone confirms the start of one of the `silent_blocks` at last, and the block streams from now on."""
+        assert f"start {block_name}" in self.events, f"The {block_name} block hasn't been started"
+        self.silent_blocks.remove(block_name)
+        self._stream_block(block_name, self._log_blocks[block_name], self._log_block_callbacks[block_name])
 
     def is_running(self, block_name: str) -> bool:
         """Whether the block has started, as the drone confirmed, and not stopped since."""
@@ -325,8 +340,15 @@ class FakeCflib:
         if self.is_link_lost:
             return  # cflib's start does nothing once the link is lost (facts register)
         self.events.append(f"start {name}")
-        if name in self.silent_blocks:
-            return
+        if name not in self.silent_blocks:
+            self._stream_block(name, block, callbacks)
+
+    def _stream_block(
+        self,
+        name: str,
+        block: MagicMock,
+        callbacks: list[Callable[[int, dict[str, float], object], None]],
+    ) -> None:
         block.started = True
         self._started_blocks[name] = (block, callbacks)
         if self.first_sample_delay > 0.0:
@@ -358,7 +380,7 @@ class StreamingSimClock(SimClock):
 def install_fake_cflib(monkeypatch: pytest.MonkeyPatch) -> FakeCflib:
     """A fake cflib in place of the adapter's cflib classes, until `monkeypatch` puts them back."""
     fake = FakeCflib()
-    monkeypatch.setattr(link_module.CrazyflieLink, "_are_drivers_initialized", True)
+    monkeypatch.setattr(link_module.cflib.crtp, "init_drivers", MagicMock())
     monkeypatch.setattr(link_module, "SyncCrazyflie", fake.sync_crazyflie_class)
     monkeypatch.setattr(link_module, "Crazyflie", fake.crazyflie_class)
     monkeypatch.setattr(log_blocks_module, "LogConfig", fake.root.LogConfig)
