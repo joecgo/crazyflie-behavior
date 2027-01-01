@@ -206,13 +206,13 @@ NEEDS_A_COMMAND: dict[type, list[tuple[FlightState, Snapshot, bool]]] = {
 @pytest.mark.parametrize("phase_type", one_case_per_class_in(FlightPhase))
 def test_a_phase_that_needed_a_command_and_got_none_ends_the_flight_and_lands_on_that_tick(phase_type: type) -> None:
     """The firmware cuts the motors once a setpoint stream has stopped for 2 s."""
-    for flight_state, tick_snapshot, is_command_needed in NEEDS_A_COMMAND[phase_type]:
+    for flight_state, tick_snapshot, is_flight_request_needed in NEEDS_A_COMMAND[phase_type]:
         only_chirps = plan(flight_state, tick_snapshot, AsksFor(buzzer=ChirpRequest()))
 
         landing = only_chirps.failsafe_landing_request
         assert only_chirps.error is None
-        assert (landing is not None) == is_command_needed
-        expected_end = FlightEnd(FlightEndReason.NO_COMMAND, NOW) if is_command_needed else None
+        assert (landing is not None) == is_flight_request_needed
+        expected_end = FlightEnd(FlightEndReason.NO_COMMAND, NOW) if is_flight_request_needed else None
         assert only_chirps.next_state.flight_end == expected_end
         chirp = only_chirps.attempts[0].judged_requests[0]
         sent = [(approved.request, approved.verdict) for approved in only_chirps.requests_to_send]

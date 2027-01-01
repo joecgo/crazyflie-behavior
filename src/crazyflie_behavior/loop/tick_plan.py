@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
-from crazyflie_behavior.flight_state import FlightState, PhaseEndReason, add_snapshot, is_command_needed
+from crazyflie_behavior.flight_state import FlightState, PhaseEndReason, add_snapshot, is_flight_request_needed
 from crazyflie_behavior.loop.decision_loop import Decided, Raised, decide_until_approved
 from crazyflie_behavior.safety.approved_commands import ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
@@ -201,11 +201,10 @@ def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], a
     )
     flight_state = state.flight_state
     time = plan.tick.snapshot.time
+    has_flight_request = any(isinstance(approved.request, FlightRequest) for approved in result.requests_to_send)
     if is_behavior_done and flight_state.flight_started_at is not None:
         state = _end_flight(state, FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT, time)
-    elif is_command_needed(flight_state.phase, plan.phase_end_reason) and not any(
-        isinstance(approved.request, FlightRequest) for approved in result.requests_to_send
-    ):
+    elif is_flight_request_needed(flight_state.phase, plan.phase_end_reason) and not has_flight_request:
         state = _end_flight(state, FlightEndReason.NO_COMMAND, time)
     return replace(plan, next_state=state, requests_to_send=result.requests_to_send)
 

@@ -348,8 +348,8 @@ def get_phase_end_reason(
             return None
 
 
-def is_command_needed(phase: FlightPhase, phase_end_reason: PhaseEndReason | None) -> bool:
-    """Whether the drone needs a movement command on this tick. A level setpoint stream is fed on every tick, and a
+def is_flight_request_needed(phase: FlightPhase, phase_end_reason: PhaseEndReason | None) -> bool:
+    """Whether the drone needs a flight request on this tick. A level setpoint stream is fed on every tick, and a
     phase that's over needs what comes next. A high-level climb and a cruise go on by themselves."""
     match phase:
         case InitialClimb():

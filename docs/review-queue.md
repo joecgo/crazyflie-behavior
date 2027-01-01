@@ -107,6 +107,9 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-31, #216, `loop/tick_plan.py:67`: the behavior's status is None until it has finished a
   tick, so one field says how the behavior is doing and `has_behavior_ticked` is gone (my call,
   amends ADR-0122).
+- 2026-12-31, #216, `flight_state.py:351` and `loop/tick_plan.py:204`: `is_command_needed` is
+  `is_flight_request_needed`, since at the end of the final descent what's needed is the motor stop,
+  and the tick plan names its other half, `has_flight_request` (my call).
 
 ## Project reviews
 
