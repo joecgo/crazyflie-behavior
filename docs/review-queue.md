@@ -29,6 +29,8 @@ left unticked or skipped), or Claude's detail.
 - 2027-01-01, #216, `safety/approved_commands.py:54`: a command "belongs to" its flight phase, where the
   docstrings, the glossary and `ARCHITECTURE.md` said it was "sent for" it, which was hard to read
   (my call).
+- 2027-01-01, `tests/`: no test uses a private name any more, with no change to `src/`, and
+  `docs/coding-style.md` says so for tests too (my call).
 - 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
@@ -52,7 +54,7 @@ One line each: date, `file:line`, the finding in a few words, its outcome
 
 - 2027-01-01, `tests/safety/test_unusable_values.py:5`: the file turns off pyright's check for private
   names, and the coding style allows that only in modules that import cflib. No exception for tests
-  (my call, 2027-01-01). What happens to this file is still to be decided.
+  (my call, 2027-01-01). Fixed: the file is deleted, and the other tests use only public names.
 - 2027-01-01, `REVIEW.md`, "My reviews": it says a finished review's pull request is merged, but since
   pull request #24 almost all are closed unmerged. Fixed: it says they're closed without merging (my
   call, 2027-01-01).

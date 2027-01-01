@@ -143,7 +143,8 @@ durations, and commands that have no snapshot.
   come from cflib's API (`SyncCrazyflie.cf`) stay as cflib spells them.
 - Python naming: `snake_case` for functions, variables and modules,
   `PascalCase` for classes, `UPPER_SNAKE_CASE` for constants. A leading `_`
-  marks something private to its module or class.
+  marks something private to its module or class. Tests follow this too: they
+  use only public names, so private code can change without breaking them.
 
 ## Questions about a frozen data class
 
