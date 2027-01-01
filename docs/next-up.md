@@ -9,14 +9,20 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** `a0725d8` Records: pull request #102 is reviewed, pushed to `origin/main`. Then #217's
-  plan and this wrap-up's records, in commits of their own. Uncommitted: nothing.
+- **Last commit:** the new climb and landing, with #221's plan and the records in it. Not pushed yet: `origin/main`
+  is at `1f5016b`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **#217 is decided** (Joe, 2027-01-01): a climb without the pause, and a landing that drifts less. Its plan is
-  `docs/decision-backlog/217.md`. Nothing is built.
+- **#217 is built** (2027-01-01), reviewed and committed: a climb without the pause, and a landing that
+  drifts less. Read its plan with `git show 525a1ca:docs/decision-backlog/217.md`. Joe dropped the plan's step 3, the
+  test double. All tests pass, each new one is proven by bug planting, and the mock runs of Hover, both failsafe tests
+  and the rescue landing pass. The recording format is version 13.
+- **Every landing approach now brakes for its first 0.5 s**, also without flow (Joe, 2027-01-01). The plan's decision 5
+  braked only in the middle of a move, which our code had to guess, and the guess was often wrong.
+- **The findings of its two project reviews are fixed** (2027-01-01, `docs/review-queue.md`), the second one's
+  fresh-context read included. A third one, of the braking and a move's average speed, found no important issues.
 - **Pull requests #101 and #102 are reviewed and closed**, not merged (Joe, 2027-01-01). Out of them came simpler
   safety rules and plain commands, `add_movement` taking a take-off too, and tests that use only public names.
   Pull request #102's project review found no bug. Its eight wording findings are fixed, and four stay.
@@ -39,19 +45,15 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Build #217 from its plan, `docs/decision-backlog/217.md`, in a fresh session. Joe has to say go first ("dont build 217
-   yet", 2027-01-01), and OK three things in the plan: the test list, the glossary changes, and the choices under "For Joe
-   to confirm". One of those is a new "never" line in ARCHITECTURE.md, section 6. First in the order since #221 and the
-   flights wait for it. Opus, Extra. Then `/project-review` in another fresh session.
-2. `/decide #221`, then build what it changes: which of the base classes left
-   go (`Behavior`, `TickStep`, `Clock` and `TuningGroup`). Each
-   becomes a function, becomes a frozen dataclass of functions, or stays.
+1. Build #221: no class of the project is a base class, and the Crazyflie adapter's waits become plain
+   loops. Read `docs/decision-backlog/221.md` first. Then `/project-review`.
    Before the flights (Joe, 2027-01-01) and the tour rebuild, since the tour shows some of
-   them (Joe, 2026-12-27). With them, six more candidates that aren't base classes (Joe,
-   2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks`, `CrazyflieCommands` (with #217
-   or right after), `DroneInterface.emergency_stop` and `TickLogger` (low priority). The
-   choices are prepared in `drafts/221-choices.md` (not in the repository). Opus, high.
-3. The next field-test session (`/field-session`), after #217 and #221 (Joe, 2027-01-01). Before
+   these classes (Joe, 2026-12-27). Opus, high, and Extra for the tick loop and the adapter.
+   Still to decide (`/decide #221`), and not in that plan: six more candidates that aren't base classes (Joe,
+   2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks` (after the next field tests), `CrazyflieCommands`,
+   `DroneInterface.emergency_stop` and `TickLogger` (low priority). They're sections 5 to 10 of
+   `drafts/221-choices.md` (not in the repository).
+2. The next field-test session (`/field-session`), after #221 (Joe, 2027-01-01). Before
    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
@@ -59,22 +61,27 @@ move the item, renumber the list, and update "Last commit" and
    then Opus, high for `/debrief`.
    **All of this flies for the first time together:** the safety rules, the flight state, the
    `MoveTo` build, the decision loop, the climb and landing build, the velocity cap,
-   #217's new climb and landing, and #221's changes. The old order gave the velocity cap a
-   flight before #217, and #221's `LogBlocks` change came after the flights, since it runs on
-   the real drone. So a problem in the air will be harder to trace to one change.
+   the new climb and landing, and #221's changes. So a problem in the air will be harder to trace to one change.
+   **The new climb flies at 0.5 m first:** if the program hangs or the link is lost in the climb, the drone goes on up
+   for about 2 s before its motors cut, to about 1.1 m then, and 1.6 m on a take-off to 1 m. From the recordings, look at:
+   the slowest climb speed between 0.2 m and 2 cm below the height (model: 0.06 m/s, in the last centimeters only; if it
+   stops earlier, change `climb_braking_distance` first); how far it goes past the height, and the time to within 5 cm
+   (model: 0.7 s from 0.15 m, 1.1 s before); the sideways speed at 0.15 m on the way down (0.06 to 0.24 m/s before) and
+   the drift from there; and how close the velocity uncertainty comes to its limit on the way down (89% at most on
+   2026-12-15).
+3. Rebuild the project tour (`/project-tour`) once the new climb and landing are
+   flown, and #221 is built: the overview, chapters 1 to
+   3 and the Flight Viewer, on a newer commit. Not earlier: chapter 1 shows
+   the old climb and landing. Opus, high.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. Rebuild the project tour (`/project-tour`) once #217 is built, reviewed and
-    flown, and #221 is settled with its changes in: the overview, chapters 1 to
-    3 and the Flight Viewer, on a newer commit. Not earlier: #217 changes
-    the climb and the landing that chapter 1 shows. Opus, high.
-5. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+4. `/decide #213`: Fetch's states in one `match` or a table of transitions,
     before its first state is written. Opus, high.
-6. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+5. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
@@ -94,7 +101,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 `a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
 Everything after it goes to the next review: the new flight order and the fixes of that pull
-request's findings, and #217's plan, so far.
+request's findings, and the new climb and landing.
 
-Review queue: its first paragraph says which entries were read in pull request #102. #217's decisions, #58's and
-explain-back E101 are new.
+Review queue: its first paragraph says which entries were read in pull request #102. The decisions on the
+new climb and landing and on #221, and explain-backs E101, E103 and E104, are new.

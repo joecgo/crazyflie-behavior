@@ -7,18 +7,18 @@ they're sent (latency), and the waits for arming and taking off have time limits
 With chirps (ADR-0053), to see how the buzzer drains the battery: chirp on the
 floor and wait `floor_chirp_wait` before arming; chirp every `chirp_period`
 from the take-off request until the drone status says not flying; chirp
-`landed_chirp_delay` after that, wait `charge_melody_wait`, play "Charge" one note
-per tick as each is due, then silence; done `silence_hold` later, so the
+`landed_chirp_delay` after that, wait `charge_melody_wait`, play "Charge", at
+most one note per tick, then silence; done `silence_hold` later, so the
 silence reaches the drone before the link closes.
 
 Failure rule (ADR-0033): the first refused request ends the test, since it
-tests the basic sequence and an unexpected state is the finding. So does a climb
+tests the basic sequence and looks for any unexpected state. So does a climb
 that fails or a drone that comes down by itself during the take-off, and so do
 its time limits: arming too slowly, and a take-off that doesn't reach the
 height. Every failure is logged as an error with its reason and ends the test
-failed at once; the flight end then lands a flying drone (ADR-0122). A test the
-flight end interrupted failed too, at any step: the safety layer or a stop
-request cut it short (ADR-0062, ADR-0122).
+failed at once; the flight end then lands a flying drone (ADR-0122). A test that
+the safety layer or a stop request cuts short, at any step, doesn't pass either
+(ADR-0062, ADR-0122).
 """
 
 from bisect import bisect_right
@@ -74,7 +74,7 @@ class HoverTestTuning(TuningGroup):
     """Seconds for the drone status to show armed."""
     take_off_time_limit: float = 5.0
     """Seconds to reach the take-off height. It leaves room for the worst case to the highest take-off height
-    its override range allows: the initial climb's time limit, then the high-level climb."""
+    its override range allows: the initial climb's time limit, then the steady climb with its backup time."""
 
     # The chirp schedule (ADR-0053).
     floor_chirp_wait: float = 5.0
@@ -123,7 +123,7 @@ def compute_note_pitch(name: str, octave: int) -> float:
     return CONCERT_PITCH * 2.0 ** (semitones_above_a4 / 12)
 
 
-# Built on import, and `Tone` raises for a pitch the buzzer can't play, so such a note fails every run, not just a
+# Built on import, and `Tone` raises for a pitch people can't hear, so such a note fails every run, not just a
 # flight with chirps.
 _CHARGE_TONES = [ToneRequest(Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up))) for note in CHARGE]
 _CHARGE_NOTE_STARTS = list(accumulate((note.length for note in CHARGE[:-1]), initial=0.0))
@@ -221,8 +221,8 @@ type _HoverTestState = (
     | _PlayingCharge
     | _SilenceHold
 )
-"""The hover test's behavior state (ADR-0122). Every time in it is a snapshot time. A transition replaces the whole
-object, so what a later state needs is handed on."""
+"""The hover test's behavior state (ADR-0122). Every time in it is a snapshot's, or counted from one. A transition
+replaces the whole object, so what a later state needs is handed on."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +230,7 @@ class HoverTest(Behavior[_HoverTestState]):
     """Arm, take off, hover, land, then succeed. Optionally with chirps."""
 
     tuning: HoverTestTuning
-    """The run's, its take-off height and hover duration among them."""
+    """The run's tuning, such as its take-off height and hover duration."""
     _: KW_ONLY
     should_chirp: bool = False
     """Chirp on the floor, in flight and after landing, then play "Charge" (ADR-0053)."""

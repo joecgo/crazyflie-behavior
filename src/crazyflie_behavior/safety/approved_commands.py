@@ -14,23 +14,15 @@ from crazyflie_behavior.drone_commands import (
     PlainCommand,
     StartTakeOff,
 )
-from crazyflie_behavior.flight_state import (
-    Cruise,
-    FinalDescent,
-    FlightPhase,
-    HighLevelClimb,
-    InitialClimb,
-    LandingApproach,
-    LandingHover,
-)
+from crazyflie_behavior.flight_state import Cruise, FinalDescent, FlightPhase, InitialClimb
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
     ClimbLevelRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
-    HoverBeforeLandingRequest,
     HoverRequest,
     MoveToRequest,
     Refusal,
@@ -38,11 +30,11 @@ from crazyflie_behavior.safety.requests import (
     SetVelocityRequest,
     TakeOffRequest,
 )
-from crazyflie_behavior.safety.tick_context import TickContext
-
-MOVE_PEAK_SPEED_FACTOR = 2.5
-"""A move's top speed may be up to this many times its average speed. From rest, the firmware's curve peaks at 2.19
-times the average, so this leaves some room (ADR-0126)."""
+from crazyflie_behavior.safety.tick_context import (
+    TickContext,
+    get_landing_approach_this_tick,
+    get_steady_climb_this_tick,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,18 +104,15 @@ class Attempt:
 def make_approved_command(request: CommandRequest, tick: TickContext) -> ApprovedCommand:
     """`request`'s own command, with the flight phase it belongs to, if any, now that every rule has passed. Pyright
     reports a request without a case, unless its command is a plain one."""
-    time = tick.snapshot.time
     match request:
         case TakeOffRequest() | ClimbLevelRequest():
             return ApprovedFlightCommand(request.command, InitialClimb())
+        case ClimbSteadyRequest():
+            return ApprovedFlightCommand(request.command, get_steady_climb_this_tick(tick, request.height))
         case ClimbToRequest():
-            return ApprovedFlightCommand(request.command, HighLevelClimb(ends_at=time + request.command.duration))
-        case HoverBeforeLandingRequest():
-            return ApprovedFlightCommand(request.command, LandingHover(ends_at=time + request.command.duration))
+            return ApprovedFlightCommand(request.command, Cruise())
         case ApproachFloorRequest():
-            backup_time = tick.tuning.take_off_and_landing.landing_approach_backup_time
-            ends_at = time + request.command.duration + backup_time
-            return ApprovedFlightCommand(request.command, LandingApproach(ends_at))
+            return ApprovedFlightCommand(request.command, get_landing_approach_this_tick(tick))
         case DescendLevelRequest():
             return ApprovedFlightCommand(request.command, FinalDescent(is_level=True))
         case DescendBlindRequest():
@@ -152,7 +141,7 @@ def _compute_move_to_duration(move: MoveToRequest, tick: TickContext) -> float:
     distance = math.hypot(offset.x, offset.y, offset.z)
     shortest = max(
         tick.tuning.take_off_and_landing.min_move_duration,
-        MOVE_PEAK_SPEED_FACTOR * distance / tick.tuning.safety.move_max_average_speed,
+        distance / tick.tuning.safety.move_max_average_speed,
     )
     # Not finite is checked first: Python's `max` can return NaN.
     if move.duration is None or not math.isfinite(move.duration):

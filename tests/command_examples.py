@@ -25,11 +25,11 @@ from crazyflie_behavior.safety.requests import (
     ChirpRequest,
     ClimbLevelRequest,
     ClimbRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
-    HoverBeforeLandingRequest,
     HoverRequest,
     MoveToRequest,
     ResetEstimateRequest,
@@ -47,15 +47,19 @@ def make_take_off(height: float) -> TakeOffRequest:
     return TakeOffRequest(height, StartTakeOff(0.4))
 
 
+def make_climb_steady(height: float) -> ClimbSteadyRequest:
+    """At the default speed."""
+    return ClimbSteadyRequest(height, VelocitySetpoint(Vector3(0.0, 0.0, 0.4), yaw_rate_rad_per_s=0.0))
+
+
 def make_climb_to(height: float, start: Vector3 = Vector3.ZERO) -> ClimbToRequest:  # frozen
-    """Over `start`, slow enough for any height in the flight box."""
-    return ClimbToRequest(HighLevelMove(Vector3(start.x, start.y, height), duration=10.0))
+    """The climb's last move, over `start`."""
+    return ClimbToRequest(HighLevelMove(Vector3(start.x, start.y, height), duration=0.0))
 
 
 STILL = RelativeHighLevelMove(Vector3.ZERO, duration=1.0)
 CLIMB_LEVEL = ClimbLevelRequest(LevelSetpoint(0.4))
-HOVER_BEFORE_LANDING = HoverBeforeLandingRequest(STILL)
-APPROACH_FLOOR = ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.375), duration=1.25))
+APPROACH_FLOOR = ApproachFloorRequest(VelocitySetpoint(Vector3(0.0, 0.0, -0.3), yaw_rate_rad_per_s=0.0))
 DESCEND_LEVEL = DescendLevelRequest(LevelSetpoint(-0.3))
 DESCEND_BLIND = DescendBlindRequest(HighLevelDescent(distance=3.0, duration=10.0))
 HOVER = HoverRequest(STILL)
@@ -64,8 +68,8 @@ _REQUESTS: tuple[CommandRequest, ...] = (
     ArmRequest(),
     make_take_off(0.5),
     CLIMB_LEVEL,
+    make_climb_steady(1.0),
     make_climb_to(0.5),
-    HOVER_BEFORE_LANDING,
     APPROACH_FLOOR,
     DESCEND_LEVEL,
     DESCEND_BLIND,
@@ -80,7 +84,7 @@ _REQUESTS: tuple[CommandRequest, ...] = (
 )
 REQUEST_EXAMPLES: dict[type, CommandRequest] = {type(request): request for request in _REQUESTS}
 """By type: look one up with a case from `one_case_per_class_in(CommandRequest)`. With the default tuning, each one's
-numbers pass their rules in any test's snapshot with the drone at x 0 and y 0."""
+numbers pass their rules in any test's snapshot with the drone at (0, 0, 0.5)."""
 
 _COMMANDS: tuple[DroneCommand, ...] = (
     Arm(),

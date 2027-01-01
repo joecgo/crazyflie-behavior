@@ -26,7 +26,7 @@ class _HighLevelMove:
     start: Vector3
     target: Vector3
     starts_at: float
-    """When it was sent: the time of the tick's snapshot, which every command takes (ADR-0104)."""
+    """When it was sent: the time of that tick's snapshot (ADR-0104)."""
     duration: float
     """Seconds. The firmware puts the drone's target at the move's end at once for 0 or less, so this does too."""
 
@@ -62,7 +62,7 @@ class FakeDrone:
         """The high-level move it's flying or holding the target of; None while following a setpoint or on the
         floor."""
         self._last_velocity_setpoint_time: float | None = None
-        """When the last velocity setpoint arrived; None when not in steering mode."""
+        """When the last velocity setpoint arrived; None when not following velocity setpoints."""
         self._last_level_setpoint_time: float | None = None
         """When the last level setpoint arrived; None when not following level setpoints."""
 
@@ -123,7 +123,7 @@ class FakeDrone:
     # --- What the mock adapter does to it --------------------------------------
 
     def hover_at(self, height: float) -> None:
-        """Armed and hovering at `height`, as a flight the rescue landing takes over finds it (ADR-0038)."""
+        """Armed and hovering at `height`: how the rescue landing finds a drone it takes over (ADR-0038)."""
         self.is_armed = True
         self.is_flying = True
         self.position = Vector3(self.position.x, self.position.y, height)
@@ -151,7 +151,7 @@ class FakeDrone:
             self.velocity = Vector3(self.velocity.x, self.velocity.y, 0.0)
 
     def _get_time(self) -> float:
-        """The time every command takes: commands come only after the first snapshot (ADR-0104)."""
+        """The time each command is stamped with. Commands come only after the first snapshot (ADR-0104)."""
         if self._time is None:
             raise RuntimeError("The fake drone has no time before its first move_on()")
         return self._time

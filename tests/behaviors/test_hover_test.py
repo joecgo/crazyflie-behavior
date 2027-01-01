@@ -16,6 +16,7 @@ from crazyflie_behavior.safety.requests import (
     ArmRequest,
     BrokenRule,
     ChirpRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendLevelRequest,
@@ -86,13 +87,15 @@ def test_it_starts_hovering_once_close_to_the_take_off_height() -> None:
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))
     runner.tick(snapshot(0.375, FLYING, height=0.25))  # the end of the initial climb
+    runner.tick(snapshot(0.5, FLYING, height=0.5625))  # the end of the steady climb
 
-    runner.tick(snapshot(0.5, FLYING, height=0.625))  # 0.125 m short
+    runner.tick(snapshot(0.625, FLYING, height=0.625))  # 0.125 m short
     runner.tick(snapshot(0.75, FLYING, height=0.6875))  # close enough
     requests_when_it_got_there = list(runner.requests)
     runner.tick(snapshot(1.0, FLYING, height=HEIGHT))
 
-    assert get_steps(requests_when_it_got_there) == [ArmRequest, TakeOffRequest, ClimbToRequest]
+    climb = [ArmRequest, TakeOffRequest, ClimbSteadyRequest, ClimbToRequest]
+    assert get_steps(requests_when_it_got_there) == climb
     assert get_climb_height(requests_when_it_got_there[-1]) == HEIGHT
     assert isinstance(runner.requests[-1], ApproachFloorRequest)  # hovered for 0 s, so it lands
 
@@ -135,15 +138,15 @@ def test_a_take_off_that_does_not_reach_the_height_in_time_fails_at_once() -> No
     runner = BehaviorRunner(HoverTest(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))  # takes off
-    runner.tick(snapshot(0.5, FLYING, 0.25))  # the end of the initial climb
+    runner.tick(snapshot(0.5, FLYING, 0.5625))  # near the height, so the climb's last move
 
-    status_at_the_limit = runner.tick(snapshot(time_limit_up_at, FLYING, 0.25))
-    status = runner.tick(snapshot(time_limit_up_at + 0.25, FLYING, 0.25))
+    status_at_the_limit = runner.tick(snapshot(time_limit_up_at, FLYING, 0.5625))
+    status = runner.tick(snapshot(time_limit_up_at + 0.25, FLYING, 0.5625))
 
     assert status_at_the_limit is BehaviorStatus.RUNNING
     assert status is BehaviorStatus.FAILED
     assert get_steps(runner.requests) == [ArmRequest, TakeOffRequest, ClimbToRequest]
-    assert runner.errors == ["Hover test failed: not at 0.75 m after 5 s (at 0.25 m)"]
+    assert runner.errors == ["Hover test failed: not at 0.75 m after 5 s (at 0.56 m)"]
 
 
 def test_a_refused_request_ends_the_hover_test() -> None:
@@ -169,10 +172,11 @@ def test_a_tick_without_a_drone_status_or_position_is_a_bug(missing: str) -> Non
 def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_highest_target() -> None:
     take_off_height_range = get_override_range_for(HOVER_TEST_TUNING, "take_off_height")
     assert take_off_height_range is not None
-    # The initial climb's whole time limit, then the high-level climb from the final descent height (ADR-0077).
-    climb = take_off_height_range.highest - TAKE_OFF_AND_LANDING_TUNING.final_descent_height
-    high_level_climb_duration = climb / TAKE_OFF_AND_LANDING_TUNING.take_off_height_speed
-    slowest = TAKE_OFF_AND_LANDING_TUNING.initial_climb_time_limit + high_level_climb_duration
+    # The initial climb's whole time limit, then the steady climb's from the final descent height (ADR-0077).
+    flight_tuning = TAKE_OFF_AND_LANDING_TUNING
+    climb = take_off_height_range.highest - flight_tuning.climb_braking_distance - flight_tuning.final_descent_height
+    steady_climb_time_limit = climb / flight_tuning.take_off_height_speed + flight_tuning.steady_climb_backup_time
+    slowest = flight_tuning.initial_climb_time_limit + steady_climb_time_limit
 
     assert slowest < HOVER_TEST_TUNING.take_off_time_limit
 
@@ -352,12 +356,12 @@ def test_a_note_that_falls_between_two_ticks_is_skipped_so_the_rest_stay_on_time
     flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
     flight.run(until=60.0)
     first_note = flight.buzzer_requests()[-len(CHARGE) - 1]
-    replay = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
-    replay.run(until=first_note.time)
+    second_flight = ScriptedFlight(HoverTest(tuning(hover_duration=0.0), should_chirp=True))
+    second_flight.run(until=first_note.time)
 
-    replay.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
+    second_flight.tick(first_note.time + 0.5)  # 0.45-0.75 s into "Charge": the fourth note, G5
 
-    assert [timed.request for timed in replay.timeline[-2:]] == [
+    assert [timed.request for timed in second_flight.timeline[-2:]] == [
         first_note.request,
         ToneRequest(Tone(compute_note_pitch("G", 5))),
     ]

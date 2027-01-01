@@ -9,6 +9,7 @@ import pytest
 from tests.command_examples import HOVER, REQUEST_EXAMPLES, make_take_off_step
 from tests.default_tuning import DECISION_TUNING, HOVER_TEST_TUNING, RESCUE_LANDING_TUNING, TICK_TUNING
 from tests.loop.flight_test_helpers import (
+    LANDING,
     TICK_PERIOD,
     WHOLE_FLIGHT,
     FakeRecorder,
@@ -34,10 +35,10 @@ from crazyflie_behavior.drone_commands import (
     HighLevelDescent,
     HighLevelMove,
     LevelSetpoint,
-    RelativeHighLevelMove,
     ResetEstimate,
     StartTakeOff,
     StopMotors,
+    VelocitySetpoint,
 )
 from crazyflie_behavior.flight_state import FlightState, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
@@ -301,23 +302,14 @@ CLOSE_BY = MoveToRequest(Vector3(0.05, 0.0, 0.5))
 
 @pytest.mark.parametrize("is_battery_low", [False, True], ids=["stop request", "low battery"])
 @pytest.mark.parametrize(
-    ("behavior", "ticks", "hovers_first"),
-    [
-        (AsksOnce((FAR_AWAY,)), 20, True),
-        (AsksOnce((CLOSE_BY,)), 20, False),
-        (AsksOnce((HOVER,)), 5, False),
-        (TakesOff(), 15, False),
-    ],
-    ids=["in a move", "after a move", "in a hover", "in the high-level climb"],
+    ("behavior", "ticks"),
+    [(AsksOnce((FAR_AWAY,)), 20), (AsksOnce((CLOSE_BY,)), 20), (AsksOnce((HOVER,)), 5), (TakesOff(), 15)],
+    ids=["in a move", "after a move", "in a hover", "in the steady climb"],
 )
-def test_a_landing_in_the_middle_of_a_move_hovers_first(
-    behavior: Behavior[bool] | Behavior[str],
-    ticks: int,
-    hovers_first: bool,
-    is_battery_low: bool,
-    sim_clock: SimClock,
+def test_a_landing_starts_on_its_way_down_at_once(
+    behavior: Behavior[bool] | Behavior[str], ticks: int, is_battery_low: bool, sim_clock: SimClock
 ) -> None:
-    """So the drone doesn't slide sideways into the final descent."""
+    """It brakes a move on the way, so it never waits for one or hovers first."""
     drone = MockAdapter(sim_clock) if isinstance(behavior, TakesOff) else taken_over(sim_clock)
     tick_step = connect(drone, behavior)
     for _ in range(ticks):
@@ -331,8 +323,9 @@ def test_a_landing_in_the_middle_of_a_move_hovers_first(
         tick_step.request_stop()
     fly(tick_step, sim_clock)
 
-    landing = [HighLevelMove, LevelSetpoint, StopMotors]
-    expected = [RelativeHighLevelMove, *landing] if hovers_first else landing
+    # A low battery counts from its second reading on, so the climb goes on until then (ADR-0069).
+    goes_on_first = is_battery_low and isinstance(behavior, TakesOff)
+    expected = [VelocitySetpoint, *LANDING] if goes_on_first else LANDING
     assert get_steps(drone.sent_commands[sent_before:]) == expected
 
 
@@ -343,7 +336,7 @@ def test_a_rescue_landing_starts_from_the_flight_state_connect_returned(sim_cloc
     fly(tick_step, sim_clock)
 
     assert drone.stops_in_the_air == []
-    assert get_steps(drone.commands) == [HighLevelMove, LevelSetpoint, StopMotors]
+    assert get_steps(drone.commands) == LANDING
     assert tick_step.run_result.behavior_status is BehaviorStatus.SUCCEEDED
 
 
@@ -384,36 +377,28 @@ def test_a_take_off_that_never_lifts_ends_with_a_motor_stop(sim_clock: SimClock)
 # --- A send that raises -----------------------------------------------------------------
 # As when the link breaks: the command may have gone out, or not.
 
-FALSELY_LOW_ON_TICK = 5
-
-
-def read_falsely_low_once(tick_number: int, snapshot: Snapshot) -> Snapshot:
-    """The down range reads the final descent height early in the landing approach, for one tick."""
-    if tick_number != FALSELY_LOW_ON_TICK:
-        return snapshot
-    return with_down_range(snapshot, RangeReading.at_distance(0.1))
-
 
 def lose_the_down_range(tick_number: int, snapshot: Snapshot) -> Snapshot:
-    return with_down_range(snapshot, RangeReading.invalid())
-
-
-def with_down_range(snapshot: Snapshot, reading: RangeReading) -> Snapshot:
-    down = Stamped(reading, snapshot.time, None)
+    down = Stamped(RangeReading.invalid(), snapshot.time, None)
     return replace(snapshot, range_readings=replace(snapshot.range_readings, down=down))
 
 
 @pytest.mark.parametrize("breaks", ["before", "after"])
 @pytest.mark.parametrize(
     ("command_type", "change_snapshot"),
-    [(LevelSetpoint, read_falsely_low_once), (HighLevelDescent, lose_the_down_range), (StopMotors, None)],
-    ids=["a level descent", "a blind descent", "a motor stop"],
+    [
+        (VelocitySetpoint, None),
+        (LevelSetpoint, None),
+        (HighLevelDescent, lose_the_down_range),
+        (StopMotors, None),
+    ],
+    ids=["an approach", "a level descent", "a blind descent", "a motor stop"],
 )
 def test_a_command_whose_send_raised_is_sent_again(
     command_type: type, change_snapshot: Callable[[int, Snapshot], Snapshot] | None, breaks: str, sim_clock: SimClock
 ) -> None:
-    """Only waited for, a descent that never went out would end in a motor stop in the air. One that did go out needs
-    its setpoint stream fed, even once the down range reads high again."""
+    """Our code can't know whether it went out. If it did, its setpoint stream has to be fed. If it didn't, waiting for
+    the descent to end would stop the motors in the air."""
 
     def break_the_first(_number: int, command: DroneCommand) -> str | None:
         is_first = [type(earlier) for earlier in drone.commands].count(command_type) == 1
@@ -480,7 +465,7 @@ def test_only_what_the_safety_rules_approved_reaches_the_drone(request_type: typ
 
 
 def test_a_chirp_sent_after_a_climb_step_keeps_the_climbs_new_phase(sim_clock: SimClock) -> None:
-    """The chirp was approved in the phase from before that step. Putting it back would start the climb again."""
+    """The chirp was approved in the phase from before that step. Going back to it would start the climb again."""
     drone = MockAdapter(sim_clock)
     tick_step = connect(drone, TakesOff(buzzer=ChirpRequest()))
 
@@ -498,8 +483,9 @@ def test_a_repeated_setpoint_logs_one_sending_line(sim_clock: SimClock, caplog: 
     fly(connect(MockAdapter(sim_clock), HOVER_TEST), sim_clock)
 
     sending = [message.split("(")[0] for message in caplog.messages if message.startswith("Sending ")]
-    steps = ["Arm", "TakeOffRequest", "ClimbToRequest", "ApproachFloorRequest", "DescendLevelRequest", "StopMotors"]
-    assert sending == [f"Sending {step}" for step in steps]
+    climb = ["Arm", "TakeOffRequest", "ClimbSteadyRequest", "ClimbToRequest"]
+    landing = ["ApproachFloorRequest", "DescendLevelRequest", "StopMotors"]
+    assert sending == [f"Sending {step}" for step in [*climb, *landing]]
 
 
 @pytest.mark.parametrize(
@@ -577,7 +563,7 @@ def test_an_error_in_the_tick_logger_is_logged_and_the_landing_still_goes_out(
 
     [error] = [record for record in caplog.records if record.levelno == logging.ERROR]
     assert error.exc_info is not None
-    assert get_steps(drone.sent_commands) == [HighLevelMove]
+    assert get_steps(drone.sent_commands) == [VelocitySetpoint]
 
 
 # --- The recording (ADR-0088) -------------------------------------------------------
@@ -688,6 +674,7 @@ def test_a_flights_moves_are_approved_only_between_the_take_off_and_the_landing(
     ]
     assert [phase_end for phase_end in phase_ends if phase_end[0] is not None] == [
         (PhaseEndReason.CLIMB_DONE, [SafetyRule.TAKING_OFF]),
+        (PhaseEndReason.STEADY_CLIMB_DONE, [SafetyRule.TAKING_OFF]),
         (PhaseEndReason.APPROACH_DONE, [SafetyRule.LANDING]),
         (PhaseEndReason.TOUCHDOWN_CONFIRMED, [SafetyRule.LANDING]),
     ]

@@ -28,7 +28,7 @@ class LevelSetpoint:
 
 @dataclass(frozen=True, slots=True)
 class VelocitySetpoint:
-    """A velocity setpoint, streamed in steering mode."""
+    """A velocity setpoint. The steady climb streams them up, and the landing approach down."""
 
     velocity: Vector3
     """World frame, meters per second."""
@@ -42,13 +42,13 @@ class HighLevelMove:
     position: Vector3
     """World frame, meters."""
     duration: float
-    """Seconds."""
+    """Seconds. With 0 the drone goes there as fast as its own position control takes it: the climb's last move."""
 
 
 @dataclass(frozen=True, slots=True)
 class RelativeHighLevelMove:
     """A high-level move by an offset from the high-level commander's own setpoint, or from the drone's position
-    estimate after a setpoint stream: a hover, or a landing approach with no position estimate."""
+    estimate after a setpoint stream. An offset of zero is a hover."""
 
     offset: Vector3
     """World frame, meters."""
@@ -94,7 +94,7 @@ class StopMotors:
 
 @dataclass(frozen=True, slots=True)
 class ResetEstimate:
-    """An estimate reset, for a clean launch (ADR-0054). It has no command slot."""
+    """An estimate reset, before a launch (ADR-0054). It has no command slot."""
 
 
 @dataclass(frozen=True, slots=True)

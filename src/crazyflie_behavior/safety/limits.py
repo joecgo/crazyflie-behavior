@@ -29,21 +29,18 @@ class SafetyTuning(TuningGroup):
     """Meters: on a take-off request with flow arriving, how far from the reset point (0, 0) the horizontal
     position estimate may be (ADR-0054). How fast the estimate may be moving then is in the reading limits:
     `floor_max_speed` (ADR-0060)."""
-    velocity_uncertainty_limit_per_meter: float = 0.1
-    """Meters per second, per meter of height: in flight, the velocity uncertainty must be under this times the
-    height, kept between the reading limits' `flow_velocity_uncertainty` and the cap below (ADR-0064)."""
-    max_velocity_uncertainty_limit: float = 0.1
-    """Meters per second: the cap on the in-flight velocity uncertainty limit (ADR-0064)."""
     # Move-to mode's pace and flight box (ADR-0123, ADR-0126).
-    move_max_average_speed: float = make_overridable_field(0.5, lowest=0.1, highest=0.5, unit="m/s")
+
+    # 0.2 is 0.5 / 2.5: the velocity cap, divided by how many times its average speed a move's top speed may be. From
+    # rest that's 2.19 times, and 2.5 leaves some room. Planned any faster, a move could ask for more than the cap
+    # allows, and the drone would fall behind it.
+    move_max_average_speed: float = make_overridable_field(0.2, lowest=0.04, highest=0.2, unit="m/s")
     """Meters per second: a move's distance divided by its duration never exceeds this, so a long move can't be
-    planned over a short time. A move's duration comes from it divided by `MOVE_PEAK_SPEED_FACTOR`, so a move averages
-    less still.
-    It says nothing about the speed at any moment inside the move; the firmware's velocity cap limits that, on each
-    axis, and this is never above it (ADR-0126)."""
+    planned over a short time. It says nothing about the speed at any moment inside the move; the firmware's
+    velocity cap limits that, on each axis (ADR-0126)."""
     flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
-    """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054). Each
-    x and y range keeps the launch point inside the box; the height range starts above the floor it launches from."""
+    """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054).
+    Whatever x and y limits a run sets, the launch point stays inside. The lowest height is always above the floor."""
     flight_box_max_x: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")
     flight_box_min_y: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
     flight_box_max_y: float = make_overridable_field(2.0, lowest=0.5, highest=3.0, unit="m")

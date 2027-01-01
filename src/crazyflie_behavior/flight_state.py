@@ -10,13 +10,12 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from crazyflie_behavior.drone_commands import (
-    HighLevelMove,
     LevelSetpoint,
     MovementCommand,
     StartTakeOff,
     VelocitySetpoint,
 )
-from crazyflie_behavior.reading_limits import ReadingLimits
+from crazyflie_behavior.reading_limits import ReadingLimits, compute_in_flight_velocity_uncertainty_limit
 from crazyflie_behavior.snapshot import RangeStatus, Snapshot, Stale, Stamped, get_unusable_reason, is_value_usable
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 
@@ -29,33 +28,30 @@ class InitialClimb:
 
 
 @dataclass(frozen=True, slots=True)
-class HighLevelClimb:
-    """One high-level move to the take-off height, after the initial climb."""
+class SteadyClimb:
+    """Straight up at a steady speed on velocity setpoints, from the end of the initial climb to just below the take-off
+    height."""
 
+    height: float
+    """Meters: the take-off height."""
     ends_at: float
-    """When the move's time is up, which starts the cruise. The drone trails the move, so it may still be a little
-    short of the height."""
+    """When its backup time is up, if it hasn't come near the height first. The drone then lands."""
 
 
 @dataclass(frozen=True, slots=True)
 class Cruise:
-    """Between the climb and the landing: hovering or moving."""
-
-
-@dataclass(frozen=True, slots=True)
-class LandingHover:
-    """A hover at the start of a landing asked for in the middle of a move, so the drone doesn't slide sideways into
-    the final descent."""
-
-    ends_at: float
+    """Between the climb and the landing: hovering or moving. It starts with the climb's last high-level move."""
 
 
 @dataclass(frozen=True, slots=True)
 class LandingApproach:
-    """A high-level move down, aimed just below the final descent height."""
+    """Straight down at a steady speed on velocity setpoints, to the final descent height."""
 
     ends_at: float
-    """When the landing approach's backup time ends it, if the down range hasn't ended it first."""
+    """When its backup time is up, if nothing else has ended it first."""
+    brakes_until: float
+    """Until then it goes on without flow too, to stop any sideways movement first. The final descent can't: it only
+    holds the drone level."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,29 +59,37 @@ class FinalDescent:
     """Down through the bad-flow zone until touchdown. Its time limit comes from the latest movement."""
 
     is_level: bool
-    """Down on level setpoints, with a fresh down range distance. False: one high-level move down, without one."""
+    """Down on level setpoints, for when there's a fresh down range distance at the start. It goes on if that's lost.
+    False: a blind descent, one high-level move down, for when there's none."""
 
 
-type FlightPhase = InitialClimb | HighLevelClimb | Cruise | LandingHover | LandingApproach | FinalDescent | None
+type FlightPhase = InitialClimb | SteadyClimb | Cruise | LandingApproach | FinalDescent | None
 """Where the current flight is (glossary: Flight phase). None: no flight is started, or a take-off's send raised. So
 None never means the drone is safely on the floor: ask `is_possibly_flying`."""
 
 
 class PhaseEndReason(Enum):
-    """Why a flight phase is over (glossary: Phase end reason). A high-level climb and a cruise never have one.
+    """Why a flight phase is over (glossary: Phase end reason). A cruise never has one.
 
     Each value is its text for a message. A recording names each one through its own table."""
 
     CLIMB_DONE = "climb done"
-    """At the final descent height with flow: on to the take-off height."""
+    """The initial climb reached the final descent height with flow: on to the take-off height."""
     CLIMB_TIME_LIMIT_UP = "climb time limit up"
+    """The initial climb took too long to reach the final descent height."""
     CLIMB_WITHOUT_FLOW = "climb without flow"
+    """The initial climb reached the final descent height without flow."""
     CLIMB_STALE_VELOCITY_UNCERTAINTY = "climb with a stale velocity uncertainty"
-    """At the final descent height, but the velocity uncertainty is too old to tell whether there's flow."""
-    LANDING_HOVER_DONE = "landing hover done"
+    """The initial climb reached the final descent height, but the velocity uncertainty is too old to tell whether
+    there's flow."""
+    STEADY_CLIMB_DONE = "steady climb done"
+    """Close enough to the take-off height for the climb's last high-level move."""
+    STEADY_CLIMB_BACKUP_TIME_UP = "steady climb backup time up"
     APPROACH_DONE = "approach done"
     """The down range reached the final descent height."""
+    APPROACH_WITHOUT_DOWN_RANGE_DISTANCE = "approach without a down range distance"
     APPROACH_BACKUP_TIME_UP = "approach backup time up"
+    APPROACH_WITHOUT_FLOW = "approach without flow"
     TOUCHDOWN_CONFIRMED = "touchdown confirmed"
     DESCENT_TIME_LIMIT_UP = "descent time limit up"
 
@@ -111,7 +115,7 @@ class SentMovement:
 @dataclass(frozen=True, slots=True)
 class FlightState:
     """What our code remembers about the current flight. Every time in it is a snapshot's time or a value's arrival
-    time."""
+    time, except a phase's end times, which are planned from one."""
 
     flight_started_at: float | None = None
     """When the latest take-off was sent, or the flight was taken over. None with no flight: before the first, and once
@@ -177,15 +181,10 @@ def add_snapshot(
     tuning: TakeOffAndLandingTuning,
     low_battery_voltage: float,
 ) -> FlightState:
-    """The flight state with a tick's snapshot added: its down range, its battery reading, and the cruise once a
-    high-level climb's time is up. `low_battery_voltage`: volts, the safety layer's limit."""
+    """The flight state with a tick's snapshot added: its down range and its battery reading. `low_battery_voltage`:
+    volts, the safety layer's limit."""
     flight_state = add_down_range(previous, snapshot, reading_limits, tuning)
-    flight_state = add_battery_voltage(flight_state, snapshot, low_battery_voltage)
-    phase = flight_state.phase
-    # Not `>=`: an end time that's NaN would then never come.
-    if isinstance(phase, HighLevelClimb) and not snapshot.time < phase.ends_at:
-        return replace(flight_state, phase=Cruise())
-    return flight_state
+    return add_battery_voltage(flight_state, snapshot, low_battery_voltage)
 
 
 def add_movement(
@@ -298,19 +297,78 @@ def is_in_initial_climb(flight_state: FlightState) -> bool:
 def is_taking_off(flight_state: FlightState) -> bool:
     """Whether a take-off is under way. Pyright reports a phase without a case."""
     match flight_state.phase:
-        case InitialClimb() | HighLevelClimb():
+        case InitialClimb() | SteadyClimb():
             return True
-        case Cruise() | LandingHover() | LandingApproach() | FinalDescent() | None:
+        case Cruise() | LandingApproach() | FinalDescent() | None:
             return False
 
 
 def is_landing(flight_state: FlightState) -> bool:
-    """Whether a landing is under way, its hover included. Pyright reports a phase without a case."""
+    """Whether a landing is under way. Pyright reports a phase without a case."""
     match flight_state.phase:
-        case LandingHover() | LandingApproach() | FinalDescent():
+        case LandingApproach() | FinalDescent():
             return True
-        case InitialClimb() | HighLevelClimb() | Cruise() | None:
+        case InitialClimb() | SteadyClimb() | Cruise() | None:
             return False
+
+
+def get_steady_climb(
+    flight_state: FlightState,
+    snapshot: Snapshot,
+    height: float,
+    reading_limits: ReadingLimits,
+    tuning: TakeOffAndLandingTuning,
+) -> SteadyClimb:
+    """The steady climb under way, or the one to `height` meters that would start now.
+
+    The one under way keeps its end time. A new end time on every tick would never come.
+    """
+    phase = flight_state.phase
+    return phase if isinstance(phase, SteadyClimb) else _make_steady_climb(snapshot, height, reading_limits, tuning)
+
+
+def _make_steady_climb(
+    snapshot: Snapshot, height: float, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> SteadyClimb:
+    estimated_height = get_estimated_height(snapshot, reading_limits)
+    if estimated_height is None:
+        raise RuntimeError("A steady climb needs a position estimate: the safety pre-check should rule this out")
+    distance = height - tuning.climb_braking_distance - estimated_height
+    duration = _compute_duration(distance, tuning.take_off_height_speed)
+    return SteadyClimb(height, snapshot.time + duration + tuning.steady_climb_backup_time)
+
+
+def get_landing_approach(
+    flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
+) -> LandingApproach:
+    """The landing approach under way, or the one that would start now.
+
+    The one under way keeps its end times. New ones on every tick would never come.
+    """
+    phase = flight_state.phase
+    return phase if isinstance(phase, LandingApproach) else _make_landing_approach(flight_state, snapshot, tuning)
+
+
+def _make_landing_approach(
+    flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
+) -> LandingApproach:
+    """Planned for the way down from the highest the drone can be, or from `height_if_unknown` if that isn't known. The
+    backup time comes on top.
+
+    It always brakes first: without flow, our code can't tell whether the drone is moving sideways.
+    """
+    highest = get_highest_down_distance(flight_state, snapshot.time, tuning)
+    height = tuning.height_if_unknown if highest is None else highest
+    duration = _compute_duration(height - tuning.final_descent_height, tuning.landing_approach_speed)
+    ends_at = snapshot.time + duration + tuning.landing_approach_backup_time
+    return LandingApproach(ends_at, brakes_until=snapshot.time + tuning.landing_brake_time)
+
+
+def _compute_duration(distance: float, speed: float) -> float:
+    """Seconds to go `distance` meters at `speed`."""
+    if speed <= 0.0:
+        raise ValueError(f"Speed must be positive: {speed}")
+    return distance / speed
 
 
 def get_phase_end_reason(
@@ -318,52 +376,97 @@ def get_phase_end_reason(
 ) -> PhaseEndReason | None:
     """Why the flight phase under way is over, or None while it goes on (glossary: Phase end reason).
 
-    `flight_state` already has `snapshot` added. The first case that matches wins, so moving one can change what the
-    drone does: the order is part of the decision. A phase whose end time is NaN is over, so a landing still goes on.
+    `flight_state` already has `snapshot` added. Each phase's function returns the first reason that holds, so the
+    order of its checks is part of the decision. A phase whose end time is NaN is over, since that time never comes.
     """
     phase = flight_state.phase
     match phase:
-        case InitialClimb() if _is_climb_time_limit_up(flight_state, snapshot, tuning):
-            return PhaseEndReason.CLIMB_TIME_LIMIT_UP
-        case InitialClimb() if not _has_climbed_to_final_descent_height(snapshot, reading_limits, tuning):
-            return None
-        case InitialClimb() if has_fresh_flow(snapshot, reading_limits):
-            return PhaseEndReason.CLIMB_DONE
-        case InitialClimb() if _is_velocity_uncertainty_stale(snapshot, reading_limits):
-            return PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY
         case InitialClimb():
-            return PhaseEndReason.CLIMB_WITHOUT_FLOW
-        case LandingHover() if not snapshot.time < phase.ends_at:
-            return PhaseEndReason.LANDING_HOVER_DONE
-        case LandingApproach() if is_at_final_descent_height(snapshot, reading_limits, tuning):
-            return PhaseEndReason.APPROACH_DONE
-        case LandingApproach() if not snapshot.time < phase.ends_at:
-            return PhaseEndReason.APPROACH_BACKUP_TIME_UP
-        case FinalDescent() if has_touched_down(flight_state, snapshot, tuning):
-            return PhaseEndReason.TOUCHDOWN_CONFIRMED
-        case FinalDescent() if is_final_descent_time_limit_up(flight_state, snapshot, tuning):
-            return PhaseEndReason.DESCENT_TIME_LIMIT_UP
-        case LandingHover() | LandingApproach() | FinalDescent() | HighLevelClimb() | Cruise() | None:
+            return _get_initial_climb_end_reason(flight_state, snapshot, reading_limits, tuning)
+        case SteadyClimb():
+            return get_steady_climb_end_reason(phase, snapshot, reading_limits, tuning)
+        case LandingApproach():
+            return get_landing_approach_end_reason(phase, snapshot, reading_limits, tuning)
+        case FinalDescent():
+            return _get_final_descent_end_reason(flight_state, snapshot, tuning)
+        case Cruise() | None:
             return None
+
+
+def _get_initial_climb_end_reason(
+    flight_state: FlightState, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> PhaseEndReason | None:
+    if _is_climb_time_limit_up(flight_state, snapshot, tuning):
+        return PhaseEndReason.CLIMB_TIME_LIMIT_UP
+    if not _has_climbed_to_final_descent_height(snapshot, reading_limits, tuning):
+        return None
+    if has_fresh_flow(snapshot, reading_limits):
+        return PhaseEndReason.CLIMB_DONE
+    if _is_velocity_uncertainty_stale(snapshot, reading_limits):
+        return PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY
+    return PhaseEndReason.CLIMB_WITHOUT_FLOW
+
+
+def get_steady_climb_end_reason(
+    climb: SteadyClimb, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> PhaseEndReason | None:
+    """Why `climb` is over, or None while it goes on. One that would only start now can be over already.
+
+    Without a position estimate, only its time ends it. That's enough: the safety pre-check lands the drone on that
+    same tick.
+    """
+    height = get_estimated_height(snapshot, reading_limits)
+    if height is not None and climb.height - height <= tuning.climb_braking_distance:
+        return PhaseEndReason.STEADY_CLIMB_DONE
+    # Not `>=`: an end time that's NaN would then never come.
+    if not snapshot.time < climb.ends_at:
+        return PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP
+    return None
+
+
+def get_landing_approach_end_reason(
+    approach: LandingApproach, snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
+) -> PhaseEndReason | None:
+    """Why `approach` is over, or None while it goes on. One that would only start now can be over already."""
+    distance = get_fresh_down_distance(snapshot, reading_limits)
+    if distance is None:
+        return PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE
+    if distance.value <= tuning.final_descent_height:
+        return PhaseEndReason.APPROACH_DONE
+    # Not `>=`: an end time that's NaN would then never come.
+    if not snapshot.time < approach.ends_at:
+        return PhaseEndReason.APPROACH_BACKUP_TIME_UP
+    is_braking = snapshot.time < approach.brakes_until
+    if not is_braking and not has_fresh_flow(snapshot, reading_limits, distance.value):
+        return PhaseEndReason.APPROACH_WITHOUT_FLOW
+    return None
+
+
+def _get_final_descent_end_reason(
+    flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
+) -> PhaseEndReason | None:
+    if has_touched_down(flight_state, snapshot, tuning):
+        return PhaseEndReason.TOUCHDOWN_CONFIRMED
+    if is_final_descent_time_limit_up(flight_state, snapshot, tuning):
+        return PhaseEndReason.DESCENT_TIME_LIMIT_UP
+    return None
 
 
 def is_flight_request_needed(phase: FlightPhase, phase_end_reason: PhaseEndReason | None) -> bool:
-    """Whether the drone needs a flight request on this tick. A level setpoint stream is fed on every tick, and a
-    phase that's over needs what comes next. A high-level climb and a cruise go on by themselves."""
+    """Whether the drone needs a flight request on this tick. A setpoint stream is fed on every tick, and a descent
+    that's over needs the motor stop. A blind descent and a cruise go on by themselves."""
     match phase:
-        case InitialClimb():
+        case InitialClimb() | SteadyClimb() | LandingApproach():
             return True
         case FinalDescent():
             return phase.is_level or phase_end_reason is not None
-        case LandingHover() | LandingApproach():
-            return phase_end_reason is not None
-        case HighLevelClimb() | Cruise() | None:
+        case Cruise() | None:
             return False
 
 
 def is_streaming_setpoints(flight_state: FlightState) -> bool:
-    """Whether the latest movement is a setpoint, which the firmware drops unless it's fed. In a phase that only waits,
-    that's a setpoint whose send raised after it went out."""
+    """Whether the latest movement is a setpoint, which the firmware drops unless it's fed. It can be one in a blind
+    descent too: a behavior asked for a level one, and that send raised after it went out."""
     movement = flight_state.latest_movement
     return movement is not None and isinstance(movement.command, LevelSetpoint | VelocitySetpoint)
 
@@ -382,34 +485,12 @@ def is_repeated_setpoint(
     )
 
 
-def is_move_under_way(flight_state: FlightState, time: float) -> bool:
-    """Whether a behavior's move is still on its way. Only in the cruise: a climb and a landing approach are the same
-    kind of move."""
-    movement = flight_state.latest_movement
-    return (
-        isinstance(flight_state.phase, Cruise)
-        and movement is not None
-        and isinstance(movement.command, HighLevelMove)
-        and time < movement.first_sent_at + movement.command.duration
-    )
-
-
-def is_at_final_descent_height(
-    snapshot: Snapshot, reading_limits: ReadingLimits, tuning: TakeOffAndLandingTuning
-) -> bool:
-    """At the final descent height or lower, by a fresh down range distance."""
-    distance = get_fresh_down_distance(snapshot, reading_limits)
-    return distance is not None and distance.value <= tuning.final_descent_height
-
-
-def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
-    """A velocity uncertainty fresh at the snapshot's time, from 0 to under `flow_velocity_uncertainty` (ADR-0060,
-    ADR-0077). Missing, stale, negative or not finite is no flow."""
+def has_fresh_flow(snapshot: Snapshot, reading_limits: ReadingLimits, height: float | None = None) -> bool:
+    """A velocity uncertainty fresh at the snapshot's time, from 0 to under its limit at `height` meters, or under the
+    lowest limit without a height (ADR-0060, ADR-0064). Missing, stale, negative or not finite is no flow."""
     uncertainty = snapshot.velocity_uncertainty
-    return (
-        is_value_usable(uncertainty, snapshot.time, reading_limits.stale_after)
-        and 0.0 <= uncertainty.value < reading_limits.flow_velocity_uncertainty
-    )
+    limit = compute_in_flight_velocity_uncertainty_limit(height, reading_limits)
+    return is_value_usable(uncertainty, snapshot.time, reading_limits.stale_after) and 0.0 <= uncertainty.value < limit
 
 
 def has_touched_down(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:
@@ -461,6 +542,12 @@ def get_highest_down_distance(flight_state: FlightState, time: float, tuning: Ta
     return max(highest, previous_highest)
 
 
+def get_estimated_height(snapshot: Snapshot, reading_limits: ReadingLimits) -> float | None:
+    """Meters: the position estimate's height, or None if the estimate isn't usable."""
+    position = snapshot.position_estimate
+    return position.value.z if is_value_usable(position, snapshot.time, reading_limits.stale_after) else None
+
+
 def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
     """The down range's distance, if it's a finite distance reading fresh at the snapshot's time.
 
@@ -477,7 +564,7 @@ def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -
 
 
 def _is_climb_time_limit_up(flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning) -> bool:
-    """Whether the initial climb has gone on too long. With no start time it has: then nothing else would end it."""
+    """Whether the initial climb has gone on too long. With no start time it has, or it would have no limit."""
     started_at = flight_state.flight_started_at
     return started_at is None or snapshot.time - started_at >= tuning.initial_climb_time_limit
 
@@ -490,7 +577,8 @@ def _has_climbed_to_final_descent_height(
 
 
 def _is_velocity_uncertainty_stale(snapshot: Snapshot, reading_limits: ReadingLimits) -> bool:
-    """Whether it's only too old: that may be a telemetry stall, where anything else is no flow."""
+    """Whether it's only too old, so the telemetry may just have stopped for a moment. A missing or a high one means no
+    flow."""
     reason = get_unusable_reason(snapshot.velocity_uncertainty, snapshot.time, reading_limits.stale_after)
     return isinstance(reason, Stale)
 

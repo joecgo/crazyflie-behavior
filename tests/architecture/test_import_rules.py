@@ -241,8 +241,8 @@ def test_the_modules_that_decide_from_snapshots_reach_no_clock_and_no_telemetry_
 
 
 def test_only_the_modules_that_import_cflib_turn_pyrights_strict_mode_down() -> None:
-    """ADR-0093: cflib has no types, so those need it. No other file has a `# pyright:` setting, a rule turned off or a
-    line ignored, and `pyproject.toml`'s settings are as pinned."""
+    """ADR-0093: cflib has no types, so those need it. No other file of the package has a `# pyright:` setting, a rule
+    turned off or a line ignored, and `pyproject.toml`'s settings are as pinned."""
     pyright_settings = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["pyright"]
     relaxed = [path for path in python_files(PACKAGE_ROOT) if type_check_comments(path)]
 
@@ -294,7 +294,6 @@ BEHAVIOR_IMPORTS = {
     "itertools",
     "typing",
     "crazyflie_behavior.behaviors.behavior",
-    "crazyflie_behavior.behaviors.high_level_moves",
     "crazyflie_behavior.behaviors.hover_test",
     "crazyflie_behavior.behaviors.landing",
     "crazyflie_behavior.behaviors.take_off",
@@ -371,7 +370,6 @@ SAFETY_RULES_IMPORTS = {
     "crazyflie_behavior.geometry",
     "crazyflie_behavior.reading_limits",
     "crazyflie_behavior.safety.approved_commands",
-    "crazyflie_behavior.safety.limits",
     "crazyflie_behavior.safety.requests",
     "crazyflie_behavior.safety.tick_context",
     "crazyflie_behavior.snapshot",

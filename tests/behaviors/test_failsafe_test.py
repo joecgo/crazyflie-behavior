@@ -13,6 +13,7 @@ from crazyflie_behavior.drone_commands import HighLevelMove
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
     BrokenRule,
+    ClimbSteadyRequest,
     ClimbToRequest,
     SafetyRule,
     TakeOffRequest,
@@ -21,7 +22,7 @@ from crazyflie_behavior.safety.requests import (
 HEIGHT = 0.75
 """Meters: a take-off height other than the default, so a test that ignores its setting fails."""
 FAILSAFE_TEST = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
-WHOLE_TAKE_OFF = [ArmRequest, TakeOffRequest, ClimbToRequest]
+WHOLE_TAKE_OFF = [ArmRequest, TakeOffRequest, ClimbSteadyRequest, ClimbToRequest]
 
 
 def get_steps(runner: BehaviorRunner[Any]) -> list[type]:
@@ -34,17 +35,19 @@ def test_it_arms_takes_off_to_the_height_and_hovers() -> None:
     statuses = [
         runner.tick(snapshot(0.0, ON_THE_FLOOR)),
         runner.tick(snapshot(0.25, ARMED)),
-        runner.tick(snapshot(0.5, FLYING, HEIGHT)),
-        runner.tick(snapshot(0.75, FLYING, HEIGHT)),
+        runner.tick(snapshot(0.5, FLYING, 0.2)),  # the end of the initial climb
+        runner.tick(snapshot(0.75, FLYING, 0.6)),  # the end of the steady climb
+        runner.tick(snapshot(1.0, FLYING, HEIGHT)),
     ]
 
     assert get_steps(runner) == WHOLE_TAKE_OFF
-    _, take_off, climb = runner.requests
+    _, take_off, steady_climb, last_move = runner.requests
     assert isinstance(take_off, TakeOffRequest)
-    assert isinstance(climb, ClimbToRequest)
-    assert isinstance(climb.command, HighLevelMove)
-    assert take_off.height == climb.command.position.z == HEIGHT
-    assert statuses == [BehaviorStatus.RUNNING] * 4
+    assert isinstance(steady_climb, ClimbSteadyRequest)
+    assert isinstance(last_move, ClimbToRequest)
+    assert isinstance(last_move.command, HighLevelMove)
+    assert take_off.height == steady_climb.height == last_move.command.position.z == HEIGHT
+    assert statuses == [BehaviorStatus.RUNNING] * 5
 
 
 # --- When the fault never takes effect -------------------------------------------------
@@ -113,8 +116,9 @@ def test_the_take_off_may_take_up_to_and_exactly_the_time_limit() -> None:
     runner.tick(snapshot(-0.25, ON_THE_FLOOR))
     runner.tick(snapshot(0.0, ARMED))  # the take-off starts at 0 s, so the limit is exact
     runner.tick(snapshot(0.25, FLYING, 0.2))  # the end of the initial climb
+    runner.tick(snapshot(0.5, FLYING, 0.6))  # the end of the steady climb
 
-    status = runner.tick(snapshot(FAILSAFE_TEST_TUNING.take_off_time_limit, FLYING, 0.2))
+    status = runner.tick(snapshot(FAILSAFE_TEST_TUNING.take_off_time_limit, FLYING, 0.6))
 
     assert status is BehaviorStatus.RUNNING
     assert get_steps(runner) == WHOLE_TAKE_OFF  # no landing
@@ -136,12 +140,13 @@ def test_a_take_off_that_doesnt_reach_the_height_fails_the_test_at_once() -> Non
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
     runner.tick(snapshot(0.25, ARMED))
     runner.tick(snapshot(0.5, FLYING, 0.2))  # the end of the initial climb
+    runner.tick(snapshot(0.75, FLYING, 0.6))  # the end of the steady climb
 
-    status = runner.tick(snapshot(0.25 + FAILSAFE_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.2))
+    status = runner.tick(snapshot(0.25 + FAILSAFE_TEST_TUNING.take_off_time_limit + 0.1, FLYING, 0.6))
 
     assert status is BehaviorStatus.FAILED
     assert get_steps(runner) == WHOLE_TAKE_OFF
-    assert runner.errors == ["Failsafe test failed: not at 0.75 m after 5 s (at 0.20 m)"]
+    assert runner.errors == ["Failsafe test failed: not at 0.75 m after 5 s (at 0.60 m)"]
 
 
 def test_a_tick_without_a_drone_status_or_position_is_a_bug_the_safety_pre_check_rules_out() -> None:

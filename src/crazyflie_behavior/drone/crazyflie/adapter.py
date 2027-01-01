@@ -10,7 +10,7 @@ It only sends and receives: what to send, and whether it's safe, was decided bef
 - Telemetry: log blocks stream into the shared TelemetryBuffer, converted to
   SI units. Position, velocity and drone status share one block, so they come
   from the same moment (ADR-0021).
-- Velocity setpoints (steering mode): low-level world-frame setpoints.
+- Velocity setpoints: low-level world-frame setpoints.
 - Level setpoints, across the bad-flow zone: low-level altHold setpoints (ADR-0048).
 - High-level moves: the high-level commander, which plans and flies trajectories on the drone.
 """
@@ -103,23 +103,23 @@ class CrazyflieAdapter:
         self._log_periods = log_periods
         self._drone_profile = drone_profile
         self._has_seen_drone_on_floor = False
-        """Whether `connect()` has seen the drone on the floor. Until then nothing says so, so a failed connect closes
-        only the radio link, with no zero-thrust setpoint (ADR-0038)."""
+        """Whether `connect()` has checked that the drone status says not flying. A take-over never checks. Until then a
+        failed connect closes only the radio link, with no zero-thrust setpoint (ADR-0038)."""
         self._build_parts()
 
     def _build_parts(self) -> None:
         """Build fresh parts, so nothing carries over from an earlier link (ADR-0093)."""
         self._commands = CrazyflieCommands(lambda: self._link.crazyflie, reading_limits=self._reading_limits)
-        """The commands sent to the drone (ADR-0093). No setpoint stream has started yet."""
+        """Sends the commands to the drone (ADR-0093). No setpoint stream has started yet."""
         self._log_blocks = LogBlocks(
             self._clock,
             lambda: self._link.crazyflie,
             take_over_flight=self._take_over_flight,
             log_periods=self._log_periods,
         )
-        """The log blocks, which own the telemetry buffer (ADR-0093), with no values: the wait for the first telemetry
-        can't pass on values from an earlier link (ADR-0031), and it keeps no drone timestamp from an earlier
-        link, since the drone may have rebooted and restarted its clock."""
+        """The log blocks, which own the telemetry buffer (ADR-0093). They're new for each link, so an old value never
+        counts as the first telemetry (ADR-0031). They keep no old drone timestamp either: the drone may have rebooted
+        and restarted its clock."""
         self._take_off_block: TakeOffBlock | None = None
         """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
         self._link = CrazyflieLink(
@@ -149,9 +149,9 @@ class CrazyflieAdapter:
         the floor, and waits for the drone's first telemetry (ADR-0031, ADR-0038). Raises if a link is already open,
         also after a lost link: `disconnect()` comes first (ADR-0102). Returns the flight state to start from.
 
-        After a lost link, a step of connect's that fails ends connect with the lost link's error, raised while
-        handling the step's error so the traceback shows the step's error first. When the step was a wait that raised
-        the lost link's error, that error passes through (ADR-0095)."""
+        When a step fails and the link is lost, connect raises the lost link's error, and the traceback shows the step's
+        error before it. If the step was a wait that raised the lost link's error itself, connect raises only that one
+        (ADR-0095)."""
         if self._link.has_link_to_close:
             # Before anything changes: new parts would lose track of the open link, and a check after them would
             # read the new, unopened one and never raise.
@@ -409,10 +409,10 @@ class CrazyflieAdapter:
             f"{self._link_tuning.telemetry_wait_time_limit:g} s. Still missing: {', '.join(missing_values)}. "
         )
         if self._take_over_flight and ("position estimate" in missing_values or "velocity estimate" in missing_values):
-            # The status wait already got a packet of the state block, which carries the estimates too, so
-            # every packet received had a value that isn't finite for the missing estimate
-            # (ADR-0045). A take-over's drone may be in the air or on the floor: in the air, it
-            # can't follow our landings, which steer by the estimate.
+            # The status wait already got a packet of the state block, which carries the estimates too. One that
+            # isn't finite is dropped, so an estimate that's still missing was never finite (ADR-0045). A
+            # take-over's drone may be in the air or on the floor: in the air, it can't follow our landings, which
+            # steer by the estimate.
             return message + (
                 "If the drone is in the air, it can't land under control without its estimate: "
                 "use tools/emergency_stop.py, with something soft under the drone first."

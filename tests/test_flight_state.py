@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 from tests.command_examples import COMMAND_EXAMPLES
-from tests.default_tuning import READING_LIMITS, SAFETY_TUNING, TAKE_OFF_AND_LANDING_TUNING
+from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases_in_seconds
 from tests.type_alias_helpers import one_case_per_class_in
 
@@ -25,15 +25,13 @@ from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
     PhaseEndReason,
     SentMovement,
+    SteadyClimb,
     add_down_range,
     add_movement,
-    add_snapshot,
     compute_final_descent_time_limit,
     end_flight_with_motor_stop,
     get_fresh_down_distance,
@@ -51,6 +49,7 @@ from crazyflie_behavior.flight_state import (
     take_over_flight,
 )
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.reading_limits import compute_in_flight_velocity_uncertainty_limit
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
 TUNING = TAKE_OFF_AND_LANDING_TUNING
@@ -58,7 +57,7 @@ NOW = 100.0
 FRESH = NOW - 0.05
 STALE = NOW - READING_LIMITS.stale_after - 0.01
 FLYING = FlightState(flight_started_at=-10.0)
-"""In a flight that started long before any time here, with no down range yet."""
+"""In a flight that started a while ago, with no down range yet."""
 WITH_FLOW = READING_LIMITS.flow_velocity_uncertainty / 3
 """Meters per second: a velocity uncertainty with flow arriving."""
 LEVEL_DESCENT = LevelSetpoint(-TUNING.final_descent_speed)
@@ -200,7 +199,7 @@ def test_a_take_off_and_a_motor_stop_keep_the_batterys_part(
 def test_a_take_off_and_a_movement_count_before_the_send_and_the_phase_after_it(command_type: type) -> None:
     """A send that raises may have gone out or not, so the flight state always takes the side that still lands."""
     command = COMMAND_EXAMPLES[command_type]
-    new_phase = LandingApproach(ends_at=NOW + 1.0)
+    new_phase = LandingApproach(ends_at=NOW + 1.0, brakes_until=NOW)
     assert isinstance(
         command,
         StartTakeOff | LevelSetpoint | VelocitySetpoint | HighLevelMove | RelativeHighLevelMove | HighLevelDescent,
@@ -221,10 +220,9 @@ def test_a_take_off_and_a_movement_count_before_the_send_and_the_phase_after_it(
 
 PHASES: dict[type, tuple[FlightPhase, tuple[bool, bool, bool]]] = {
     InitialClimb: (InitialClimb(), (True, True, False)),
-    HighLevelClimb: (HighLevelClimb(ends_at=NOW), (False, True, False)),
+    SteadyClimb: (SteadyClimb(height=0.5, ends_at=NOW), (False, True, False)),
     Cruise: (Cruise(), (False, False, False)),
-    LandingHover: (LandingHover(ends_at=NOW), (False, False, True)),
-    LandingApproach: (LandingApproach(ends_at=NOW), (False, False, True)),
+    LandingApproach: (LandingApproach(ends_at=NOW, brakes_until=NOW), (False, False, True)),
     FinalDescent: (FinalDescent(is_level=True), (False, False, True)),
     type(None): (None, (False, False, False)),
 }
@@ -239,28 +237,42 @@ def test_each_phase_is_part_of_a_take_off_a_landing_or_neither(phase_type: type)
     assert (is_in_initial_climb(in_the_phase), is_taking_off(in_the_phase), is_landing(in_the_phase)) == answers
 
 
-@pytest.mark.parametrize(("time", "is_over"), limit_cases_in_seconds(1.0, crossed_at_the_limit=True))
-def test_the_cruise_starts_when_the_climbs_time_is_up_and_at_a_take_over(time: float, is_over: bool) -> None:
-    climb = HighLevelClimb(ends_at=1.0)
-    climbing = replace(FLYING, phase=climb)
+def test_a_take_over_starts_in_the_cruise() -> None:
+    assert take_over_flight(NOW).phase == Cruise()
 
-    later = add_snapshot(climbing, snapshot_at(time), READING_LIMITS, TUNING, SAFETY_TUNING.low_battery_voltage)
 
-    assert later.phase == (Cruise() if is_over else climb)
-    assert take_over_flight(time).phase == Cruise()
+def flying_at(
+    height: float, velocity_uncertainty: float | None, time: float = 1.0, *, height_arrived: float | None = None
+) -> Snapshot:
+    """A snapshot taken at `time`, at `height` by the down range and the position estimate. `height_arrived`: when both
+    did, if not at `time`."""
+    arrived = time if height_arrived is None else height_arrived
+    return snapshot_with(
+        down=RangeReading.at_distance(height),
+        down_arrived=arrived,
+        height=height,
+        height_arrived=arrived,
+        velocity_uncertainty=velocity_uncertainty,
+        velocity_uncertainty_arrived=time,
+        time=time,
+    )
 
 
 def test_a_phase_whose_end_time_is_nan_is_over() -> None:
-    """No time is ever at or past NaN, so the landing would never go on."""
-    hovering = replace(FLYING, phase=LandingHover(ends_at=math.nan))
-    approaching = replace(FLYING, phase=LandingApproach(ends_at=math.nan))
-    climbing = replace(FLYING, phase=HighLevelClimb(ends_at=math.nan))
-    now = snapshot_at(NOW)
+    """No time is ever at or past NaN, so the climb, the landing or its braking would go on for ever."""
+    climbing = replace(FLYING, phase=SteadyClimb(height=1.0, ends_at=math.nan))
+    approaching = replace(FLYING, phase=LandingApproach(ends_at=math.nan, brakes_until=0.0))
+    braking = replace(FLYING, phase=LandingApproach(ends_at=2.0, brakes_until=math.nan))
+    with_flow = flying_at(0.5, WITH_FLOW)
+    without_flow = flying_at(0.5, None)
 
-    assert get_phase_end_reason(hovering, now, READING_LIMITS, TUNING) is PhaseEndReason.LANDING_HOVER_DONE
-    assert get_phase_end_reason(approaching, now, READING_LIMITS, TUNING) is PhaseEndReason.APPROACH_BACKUP_TIME_UP
-    after_the_climb = add_snapshot(climbing, now, READING_LIMITS, TUNING, SAFETY_TUNING.low_battery_voltage)
-    assert after_the_climb.phase == Cruise()
+    climb_end = get_phase_end_reason(climbing, with_flow, READING_LIMITS, TUNING)
+    approach_end = get_phase_end_reason(approaching, with_flow, READING_LIMITS, TUNING)
+    braking_end = get_phase_end_reason(braking, without_flow, READING_LIMITS, TUNING)
+
+    assert climb_end is PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP
+    assert approach_end is PhaseEndReason.APPROACH_BACKUP_TIME_UP
+    assert braking_end is PhaseEndReason.APPROACH_WITHOUT_FLOW
 
 
 # Timed from 0.0, so each limit comes out exact.
@@ -286,40 +298,53 @@ def with_a_stale_distance(distance: float, time: float) -> Snapshot:
     )
 
 
-def make_phase_end(reason: PhaseEndReason, past_the_end: float) -> tuple[FlightState, Snapshot]:
-    """A flight state, and a snapshot just before, at or just after its phase ends for `reason`. `past_the_end`: seconds
-    past a time limit, or meters past a height."""
+def make_phase_ends(reason: PhaseEndReason, past_the_end: float) -> list[tuple[FlightState, Snapshot]]:
+    """For each way a phase ends for `reason`: a flight state, and a snapshot just before, at or just after that end.
+    `past_the_end`: seconds past a time limit, or meters or meters per second past any other."""
+    climbing = replace(FLYING, phase=SteadyClimb(height=0.5, ends_at=2.0))
+    approaching = replace(FLYING, phase=LandingApproach(ends_at=2.0, brakes_until=0.0))
+    braking = replace(FLYING, phase=LandingApproach(ends_at=2.0, brakes_until=1.0))
     match reason:
         case PhaseEndReason.CLIMB_DONE:
-            return CLIMBING, climb_snapshot(HEIGHT + past_the_end, WITH_FLOW)
+            return [(CLIMBING, climb_snapshot(HEIGHT + past_the_end, WITH_FLOW))]
         case PhaseEndReason.CLIMB_WITHOUT_FLOW:
-            return CLIMBING, climb_snapshot(HEIGHT + past_the_end, None)
+            return [(CLIMBING, climb_snapshot(HEIGHT + past_the_end, None))]
         case PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY:
             too_old = 1.0 - READING_LIMITS.stale_after - 0.1
-            return CLIMBING, climb_snapshot(HEIGHT + past_the_end, WITH_FLOW, too_old)
+            return [(CLIMBING, climb_snapshot(HEIGHT + past_the_end, WITH_FLOW, too_old))]
         case PhaseEndReason.CLIMB_TIME_LIMIT_UP:
-            return CLIMBING, with_a_stale_distance(HEIGHT + 0.1, TUNING.initial_climb_time_limit + past_the_end)
-        case PhaseEndReason.LANDING_HOVER_DONE:
-            return replace(FLYING, phase=LandingHover(ends_at=1.0)), snapshot_at(1.0 + past_the_end)
+            return [(CLIMBING, with_a_stale_distance(HEIGHT + 0.1, TUNING.initial_climb_time_limit + past_the_end))]
+        case PhaseEndReason.STEADY_CLIMB_DONE:
+            return [(climbing, flying_at(0.5 - TUNING.climb_braking_distance + past_the_end, WITH_FLOW))]
+        case PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP:
+            # By a height that would end it if it weren't too old.
+            return [(climbing, flying_at(0.5, WITH_FLOW, 2.0 + past_the_end, height_arrived=1.0))]
         case PhaseEndReason.APPROACH_DONE:
-            return replace(FLYING, phase=LandingApproach(ends_at=2.0)), down_reading_at(HEIGHT - past_the_end, 1.0)
+            return [(approaching, flying_at(HEIGHT - past_the_end, WITH_FLOW))]
+        case PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE:
+            down = RangeReading.at_distance(0.5) if past_the_end < 0.0 else RangeReading.invalid()
+            return [(braking, snapshot_with(down=down, down_arrived=0.5, time=0.5))]
         case PhaseEndReason.APPROACH_BACKUP_TIME_UP:
-            approaching = replace(FLYING, phase=LandingApproach(ends_at=1.0))
-            return approaching, with_a_stale_distance(HEIGHT, 1.0 + past_the_end)
+            return [(approaching, flying_at(0.5, WITH_FLOW, 2.0 + past_the_end))]
+        case PhaseEndReason.APPROACH_WITHOUT_FLOW:
+            limit = compute_in_flight_velocity_uncertainty_limit(0.5, READING_LIMITS)
+            return [
+                (approaching, flying_at(0.5, limit + past_the_end)),
+                (braking, flying_at(0.5, None, 1.0 + past_the_end)),
+            ]
         case PhaseEndReason.TOUCHDOWN_CONFIRMED:
             low = low_reading_at(TUNING.touchdown_hold + past_the_end)
-            return after(descending_from(-1.0), low_reading_at(0.0), low), low
+            return [(after(descending_from(-1.0), low_reading_at(0.0), low), low)]
         case PhaseEndReason.DESCENT_TIME_LIMIT_UP:
             ends_at = compute_final_descent_time_limit(None, TUNING)
-            return descending_from(0.0), snapshot_at(ends_at + past_the_end)
+            return [(descending_from(0.0), snapshot_at(ends_at + past_the_end))]
 
 
 @pytest.mark.parametrize("reason", PhaseEndReason, ids=lambda reason: reason.value)
 @pytest.mark.parametrize(("past_the_end", "is_over"), limit_cases_in_seconds(0.0, crossed_at_the_limit=True))
 def test_each_phase_ends_for_its_reason(reason: PhaseEndReason, past_the_end: float, is_over: bool) -> None:
-    flight_state, snapshot = make_phase_end(reason, past_the_end)
-
-    assert get_phase_end_reason(flight_state, snapshot, READING_LIMITS, TUNING) is (reason if is_over else None)
+    for flight_state, snapshot in make_phase_ends(reason, past_the_end):
+        assert get_phase_end_reason(flight_state, snapshot, READING_LIMITS, TUNING) is (reason if is_over else None)
 
 
 @pytest.mark.parametrize(
@@ -331,8 +356,13 @@ def test_each_phase_ends_for_its_reason(reason: PhaseEndReason, past_the_end: fl
             PhaseEndReason.CLIMB_TIME_LIMIT_UP,
         ),
         (
-            replace(FLYING, phase=LandingApproach(ends_at=0.0)),
-            down_reading_at(HEIGHT, 1.0),
+            replace(FLYING, phase=SteadyClimb(height=0.5, ends_at=0.0)),
+            flying_at(0.5, WITH_FLOW),
+            PhaseEndReason.STEADY_CLIMB_DONE,
+        ),
+        (
+            replace(FLYING, phase=LandingApproach(ends_at=0.0, brakes_until=0.0)),
+            flying_at(HEIGHT, None),
             PhaseEndReason.APPROACH_DONE,
         ),
         (
@@ -341,13 +371,13 @@ def test_each_phase_ends_for_its_reason(reason: PhaseEndReason, past_the_end: fl
             PhaseEndReason.TOUCHDOWN_CONFIRMED,
         ),
     ],
-    ids=["a climb", "a landing approach", "a final descent"],
+    ids=["an initial climb", "a steady climb", "a landing approach", "a final descent"],
 )
 def test_when_two_reasons_hold_on_one_tick_the_first_one_wins(
     flight_state: FlightState, snapshot: Snapshot, first_reason: PhaseEndReason
 ) -> None:
-    """Every phase here is also long out of time. A climb then lands, even once it's high enough. A landing that did get
-    down says so."""
+    """Every phase here is also long out of time. An initial climb then lands, even once it's high enough. A steady
+    climb that got near its height goes on. A landing that did get down says so."""
     assert get_phase_end_reason(flight_state, snapshot, READING_LIMITS, TUNING) is first_reason
 
 
@@ -493,7 +523,7 @@ def test_only_a_movement_sent_for_the_final_descent_counts_as_one() -> None:
     """The landing approach could stream the same setpoint down. Touchdown and the time limit stop the motors, so both
     count from the final descent, not from there."""
     low = low_reading_at(TUNING.touchdown_hold)
-    approaching = add_movement(FLYING, LEVEL_DESCENT, LandingApproach(ends_at=NOW), 0.0, TUNING)
+    approaching = add_movement(FLYING, LEVEL_DESCENT, LandingApproach(NOW, brakes_until=NOW), 0.0, TUNING)
     descending = add_movement(approaching, LEVEL_DESCENT, LEVEL, 5.0, TUNING)
 
     assert not has_touched_down(after(approaching, low_reading_at(0.0), low), low, TUNING)

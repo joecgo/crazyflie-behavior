@@ -1,6 +1,6 @@
 # Field testing
 
-> **Status, updated 2026-12-16:** a vertical slice: two rooms (the living
+> **Status, updated 2027-01-01:** a vertical slice: two rooms (the living
 > room and the kitchen), working toward hide-and-seek. Pass criteria are light for now. First
 > hardware session on 2026-11-04 ([First flight 1](sessions/2026-11-04-first-flight-1.md)):
 > the Bench; Failsafe high with the forged fault; a 60 s Hover through the
@@ -61,7 +61,10 @@
 > 2026-12-15). The operator reads no log and fills no blank but the landing:
 > the field test app fills the exit code, the log file check program reads a
 > log when the next flight depends on it, and Claude fills in the rest at the
-> debrief (Joe, 2026-12-15).
+> debrief (Joe, 2026-12-15). Every climb and landing now streams setpoints all
+> the way (#217, built 2027-01-01, not flown yet), so if the program hangs or the
+> link is lost during one, the motors cut after about 2 s. Only a final descent
+> without a down range distance goes on to the floor by itself.
 
 Real flights are where the design gets proven or broken. This folder is the
 record: every field test gets a test log and every session a session doc,
@@ -155,9 +158,18 @@ and one operator, with
 nobody else in the room, no people and no pets.
 
 **If a program dies with the drone in the air**
-([ADR-0038](../decisions/0038-connecting-to-a-flying-drone.md)): run the
-rescue landing (`crazyflie_behavior.programs.rescue_landing --crazyflie`), not
-the program that was flying: that one refuses to connect to a flying drone.
+([ADR-0038](../decisions/0038-connecting-to-a-flying-drone.md)): what the
+drone does depends on where the flight was.
+
+- In the cruise it keeps hovering.
+- In a climb or a landing it goes on for about 2 s, then its motors cut. If it
+  isn't on the floor by then, it falls.
+- In a final descent without a down range distance it goes on to the floor, and
+  its motors keep running there.
+
+If its motors are still running, run the rescue landing
+(`crazyflie_behavior.programs.rescue_landing --crazyflie`), not the program that
+was flying: that one refuses to connect to a flying drone.
 If the rescue landing can't bring it down, slide something soft under the drone
 and run `tools/emergency_stop.py`: the motors stop at once. The rescue landing
 tells you when it is the estimate: if it fails with "Still missing: position
@@ -169,16 +181,18 @@ left: fly the early sessions low over a soft mat.
 
 **If the Crazyradio comes out with the drone in the air**
 ([ADR-0119](../decisions/0119-closing-only-the-radio-link-keeps-no-time-limit-and-an-unplug-means-ending-the-program-by-hand.md)):
-nothing reaches the drone, which keeps hovering, and the program hangs as it
-closes the radio link, where Ctrl+C can't end it.
+nothing reaches the drone, and the program hangs as it closes the radio link,
+where Ctrl+C can't end it. The drone does the same as when a program dies
+(above).
 
 1. End the hung program: KILL in the field test app if the run shows it,
    otherwise end its `python.exe` processes in Task Manager.
 2. Plug the Crazyradio back in.
-3. Run the rescue landing.
+3. Run the rescue landing, if the drone's motors are still running.
 
-**After an emergency stop,** turn the drone off and on before the next flight:
-the firmware locks it until it restarts (facts register).
+**After an emergency stop, or if the motors cut by themselves,** turn the drone
+off and on before the next flight: the firmware locks it until it restarts
+(facts register).
 
 ## Sessions and test logs
 

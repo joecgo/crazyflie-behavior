@@ -25,14 +25,14 @@ def make_runner(refuse_with: BrokenRule | None = None) -> BehaviorRunner[Any]:
     return BehaviorRunner[Any](RescueLanding(RESCUE_LANDING_TUNING), refuse_with, take_over_flight(0.0))
 
 
-def test_it_starts_the_landing_on_its_first_tick_then_waits_while_the_drone_comes_down() -> None:
+def test_it_starts_the_landing_on_its_first_tick_and_goes_on_while_the_drone_comes_down() -> None:
     runner = make_runner()
 
     # The clock's own zero is long ago: the time limit counts from the request.
     statuses = [runner.tick(snapshot(time, FLYING, height=0.5)) for time in (100.0, 100.05, 100.10)]
 
     assert statuses == [BehaviorStatus.RUNNING] * 3
-    assert [type(request) for request in runner.requests] == [ApproachFloorRequest]
+    assert [type(request) for request in runner.requests] == [ApproachFloorRequest] * 3
 
 
 def test_it_succeeds_once_the_motors_are_stopped_and_the_drone_no_longer_reports_flying() -> None:

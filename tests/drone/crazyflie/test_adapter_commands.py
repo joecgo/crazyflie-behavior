@@ -122,8 +122,8 @@ def test_a_high_level_move_goes_out_before_the_setpoint_stream_is_released(
 def test_a_motor_stop_ends_the_setpoint_stream_and_releases_the_setpoint_priority_last(
     adapter: CrazyflieAdapter, fake_cflib: FakeCflib
 ) -> None:
-    """Without the release, the firmware refuses the stopped high-level commander's setpoints and locks, as after
-    first flight 2 (ADR-0058)."""
+    """Without the release, the firmware refuses the stopped high-level commander's setpoints and locks, as it
+    did after First flight 2 (ADR-0058)."""
     adapter.send(LevelSetpoint(-0.3))
     fake_cflib.mark_calls()
 
@@ -145,8 +145,15 @@ VELOCITY_SETPOINT = VelocitySetpoint(Vector3(0.2, 0.0, 0.0), 0.0)
         ([], VELOCITY_SETPOINT, "commander.send_velocity_world_setpoint", []),
         ([VELOCITY_SETPOINT], StopMotors(), "commander.send_notify_setpoint_stop", []),
         ([VELOCITY_SETPOINT], COMMAND_EXAMPLES[HighLevelMove], "commander.send_notify_setpoint_stop", []),
+        ([VELOCITY_SETPOINT], COMMAND_EXAMPLES[HighLevelMove], "high_level_commander.go_to", []),
     ],
-    ids=["a level setpoint", "a velocity setpoint", "a motor stop's release", "a high-level move's release"],
+    ids=[
+        "a level setpoint",
+        "a velocity setpoint",
+        "a motor stop's release",
+        "a high-level move's release",
+        "a high-level move",
+    ],
 )
 def test_after_a_send_that_raised_the_next_high_level_move_still_releases_the_setpoint_stream(
     stream: list[DroneCommand],
@@ -156,8 +163,8 @@ def test_after_a_send_that_raised_the_next_high_level_move_still_releases_the_se
     adapter: CrazyflieAdapter,
     fake_cflib: FakeCflib,
 ) -> None:
-    """The drone may have received the setpoint, or not the release. It ignores a high-level move until the stream is
-    released, so it would never start to land."""
+    """The drone may have received the setpoint, or may not have received the release. It ignores a high-level move
+    until the stream is released, so it would never start to land."""
     for setpoint in stream:
         adapter.send(setpoint)
     crazyflie = fake_cflib.link.cf

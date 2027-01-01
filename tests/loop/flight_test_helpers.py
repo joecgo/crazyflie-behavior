@@ -21,6 +21,7 @@ from crazyflie_behavior.drone_commands import (
     RelativeHighLevelMove,
     StartTakeOff,
     StopMotors,
+    VelocitySetpoint,
 )
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
@@ -34,8 +35,10 @@ GIVE_UP_AFTER_TICKS = 1500
 ON_THE_FLOOR_BELOW = READING_LIMITS.touchdown_down_range + 0.005
 """Meters: motors that stop above this drop the drone."""
 
-WHOLE_FLIGHT = [Arm, StartTakeOff, LevelSetpoint, HighLevelMove, HighLevelMove, LevelSetpoint, StopMotors]
-"""The types of command a normal flight sends, in order: up, one move to the height, one move down, down."""
+LANDING = [VelocitySetpoint, LevelSetpoint, StopMotors]
+"""The types of command a normal landing sends, in order."""
+WHOLE_FLIGHT = [Arm, StartTakeOff, LevelSetpoint, VelocitySetpoint, HighLevelMove, *LANDING]
+"""The types of command a normal flight sends, in order."""
 
 
 class WatchedDrone:
@@ -87,7 +90,7 @@ class WatchedDrone:
         if isinstance(command, StopMotors) and drone.is_flying and drone.position.z > ON_THE_FLOOR_BELOW:
             self.stops_in_the_air.append(f"a motor stop at {drone.position.z:.2f} m")
         self.mock.send(command)
-        if isinstance(command, StartTakeOff | LevelSetpoint):
+        if isinstance(command, StartTakeOff | LevelSetpoint | VelocitySetpoint):
             self._last_setpoint_at = self.snapshots[-1].time
         elif isinstance(command, HighLevelMove | RelativeHighLevelMove | HighLevelDescent | StopMotors):
             self._last_setpoint_at = None
@@ -127,7 +130,7 @@ def fly(tick_step: TickStep, clock: SimClock) -> int:
 
 
 def fly_through_an_error(tick_step: TickStep, clock: SimClock) -> Exception:
-    """Tick until a tick raises, then on with the flight over, as a program does. Returns the error."""
+    """Tick until a tick raises, then go on with the flight over, as a program does. Returns the error."""
     try:
         fly(tick_step, clock)
     except RuntimeError as error:
@@ -149,5 +152,5 @@ def tick_until(tick_step: TickStep, clock: SimClock, is_reached: Callable[[], bo
 
 
 def get_steps(commands: list[DroneCommand]) -> list[type]:
-    """The type of each command, a repeated setpoint only once."""
+    """The type of each command. One sent again right after itself counts once."""
     return [type(command) for command, _repeats in groupby(commands)]

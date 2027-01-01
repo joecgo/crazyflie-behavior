@@ -32,12 +32,11 @@ from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
     PhaseEndReason,
     SentMovement,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.recording.encoding import (
@@ -85,12 +84,12 @@ from crazyflie_behavior.safety.requests import (
     BrokenRule,
     ChirpRequest,
     ClimbLevelRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
     FlightEndReason,
-    HoverBeforeLandingRequest,
     HoverRequest,
     MoveToRequest,
     Refused,
@@ -116,7 +115,7 @@ def through_json(value: Json) -> object:
 
 
 def full_snapshot() -> Snapshot:
-    """A snapshot with every field set, each range status and both kinds of drone time."""
+    """A snapshot with each range status, one range that never arrived, and values with and without a drone time."""
     return Snapshot(
         time=12.5,
         dt=0.05,
@@ -148,7 +147,7 @@ def full_flight_state() -> FlightState:
         flight_started_at=8.25,
         was_taken_over=True,
         motor_stop_sent_at=3.5,
-        phase=LandingApproach(ends_at=13.25),
+        phase=LandingApproach(ends_at=13.25, brakes_until=11.25),
         # Belongs to another phase than the one under way, as after a send that raised.
         latest_movement=SentMovement(
             LevelSetpoint(-0.25),
@@ -195,7 +194,8 @@ def full_tick(flight_end_reason: FlightEndReason | None = FlightEndReason.BEHAVI
 
 
 def keys_that_arent_field_names(record: object, encoded: object, where: str) -> list[str]:
-    """Where a record's JSON keys, but `kind` and `type`, aren't its field names, through every record inside it."""
+    """Each place, in a record and the ones inside it, whose JSON keys aren't its field names. `kind` and `type` don't
+    count."""
     if dataclasses.is_dataclass(record) and not isinstance(record, type):
         assert isinstance(encoded, dict), where
         encoded_fields = typing.cast(dict[str, object], encoded)
@@ -495,7 +495,7 @@ GOLDEN_SNAPSHOT = Snapshot(
         drone_time=18.4,
     ),
 )
-"""Every field set, each range status and both kinds of drone time."""
+"""Each range status, one range that never arrived, and values with and without a drone time."""
 
 GOLDEN_SNAPSHOT_MISSING_OR_NON_FINITE = Snapshot(
     time=31.3,
@@ -513,10 +513,10 @@ GOLDEN_FLIGHT_STATE = FlightState(
     flight_started_at=24.5,
     was_taken_over=True,
     motor_stop_sent_at=12.75,
-    phase=HighLevelClimb(ends_at=31.5),
+    phase=SteadyClimb(height=0.75, ends_at=31.5),
     latest_movement=SentMovement(
-        HighLevelMove(Vector3(0.25, -0.125, 0.5), duration=2.5),
-        HighLevelClimb(ends_at=31.5),
+        VelocitySetpoint(Vector3(0.0, 0.0, 0.375), yaw_rate_rad_per_s=0.0),
+        SteadyClimb(height=0.75, ends_at=31.5),
         first_sent_at=29.0,
         last_sent_at=31.2,
         highest_down_distance=0.625,
@@ -576,9 +576,14 @@ GOLDEN_ATTEMPTS: tuple[RecordedAttempt, ...] = (
         approved(ResetEstimateRequest(), ResetEstimate()),
     ),
     (approved_step(ClimbLevelRequest, LevelSetpoint(0.375)),),
-    (approved_step(ClimbToRequest, HighLevelMove(Vector3(0.25, -0.125, 0.5), 1.25)),),
-    (approved_step(HoverBeforeLandingRequest, RelativeHighLevelMove(Vector3.ZERO, 0.5)),),
-    (approved_step(ApproachFloorRequest, RelativeHighLevelMove(Vector3(0.0, 0.0, -0.375), 1.5)),),
+    (
+        approved(
+            ClimbSteadyRequest(0.75, VelocitySetpoint(Vector3(0.0, 0.0, 0.375), 0.0)),
+            VelocitySetpoint(Vector3(0.0, 0.0, 0.375), 0.0),
+        ),
+    ),
+    (approved_step(ClimbToRequest, HighLevelMove(Vector3(0.25, -0.125, 0.75), 0.0)),),
+    (approved_step(ApproachFloorRequest, VelocitySetpoint(Vector3(0.0, 0.0, -0.25), 0.0)),),
     (approved_step(DescendLevelRequest, LevelSetpoint(-0.25)),),
     (approved_step(DescendBlindRequest, HighLevelDescent(2.0, 8.0)),),
     (approved(StopMotorsRequest(), StopMotors()),),
@@ -613,6 +618,8 @@ def golden_tick(
 
 
 CLIMB = LevelSetpoint(0.375)
+STEADY_CLIMB = VelocitySetpoint(Vector3(0.0, 0.0, 0.375), 0.0)
+APPROACH = VelocitySetpoint(Vector3(0.0, 0.0, -0.25), 0.0)
 
 GOLDEN_TICKS = (
     RecordedTick(
@@ -659,29 +666,24 @@ GOLDEN_TICKS = (
     golden_tick(5, CLIMB, InitialClimb(), PhaseEndReason.CLIMB_WITHOUT_FLOW, FlightEndReason.NO_COMMAND),
     golden_tick(6, CLIMB, InitialClimb(), PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY, FlightEndReason.ERROR),
     golden_tick(7, VelocitySetpoint(Vector3(0.25, 0.0, -0.125), yaw_rate_rad_per_s=0.5), Cruise(), None),
+    golden_tick(8, STEADY_CLIMB, SteadyClimb(0.75, ends_at=31.5), PhaseEndReason.STEADY_CLIMB_DONE),
+    golden_tick(9, STEADY_CLIMB, SteadyClimb(0.75, ends_at=31.25), PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP),
+    golden_tick(10, APPROACH, LandingApproach(32.5, brakes_until=30.5), PhaseEndReason.APPROACH_DONE),
+    golden_tick(11, APPROACH, LandingApproach(31.25, brakes_until=30.5), PhaseEndReason.APPROACH_BACKUP_TIME_UP),
+    golden_tick(12, APPROACH, LandingApproach(32.5, brakes_until=31.25), PhaseEndReason.APPROACH_WITHOUT_FLOW),
     golden_tick(
-        8, RelativeHighLevelMove(Vector3.ZERO, 0.5), LandingHover(ends_at=31.25), PhaseEndReason.LANDING_HOVER_DONE
+        13, APPROACH, LandingApproach(32.5, brakes_until=30.5), PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE
     ),
+    golden_tick(14, HighLevelMove(Vector3(0.25, -0.125, 0.75), duration=0.0), Cruise(), None),
+    golden_tick(15, RelativeHighLevelMove(Vector3.ZERO, 0.5), Cruise(), None),
     golden_tick(
-        9,
-        HighLevelMove(Vector3(0.25, -0.125, 0.125), duration=1.5),
-        LandingApproach(ends_at=32.5),
-        PhaseEndReason.APPROACH_DONE,
-    ),
-    golden_tick(
-        10,
-        RelativeHighLevelMove(Vector3(0.0, 0.0, -0.5), duration=1.5),
-        LandingApproach(ends_at=31.25),
-        PhaseEndReason.APPROACH_BACKUP_TIME_UP,
-    ),
-    golden_tick(
-        11,
+        16,
         HighLevelDescent(distance=1.25, duration=5.0),
         FinalDescent(is_level=False),
         PhaseEndReason.DESCENT_TIME_LIMIT_UP,
     ),
     RecordedTick(
-        tick_number=12,
+        tick_number=17,
         snapshot=GOLDEN_SNAPSHOT,
         flight_state=FlightState(),
         phase_end_reason=None,
@@ -693,8 +695,8 @@ GOLDEN_TICKS = (
         work_time=0.0021,
     ),
 )
-"""Every kind of tick line. Not a real run: a run records one flight end reason, and this holds each one. An attempt may
-follow one with nothing refused."""
+"""Every kind of tick line. Not a real run: that has one flight end reason, where this has each one. It also asks again
+only after a refusal, where this may ask again without one."""
 
 GOLDEN_LAST_LINE = LastLine(RecordedError("ConnectionError", "the link is lost"))
 

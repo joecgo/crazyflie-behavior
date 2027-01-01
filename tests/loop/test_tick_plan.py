@@ -12,10 +12,9 @@ from tests.safety.safety_test_helpers import (
     IN_A_BLIND_DESCENT,
     IN_FLIGHT,
     IN_THE_FINAL_DESCENT,
-    IN_THE_HIGH_LEVEL_CLIMB,
     IN_THE_INITIAL_CLIMB,
     IN_THE_LANDING_APPROACH,
-    IN_THE_LANDING_HOVER,
+    IN_THE_STEADY_CLIMB,
     JUST_TOOK_OFF,
     NO_FLIGHT,
     NOW,
@@ -32,11 +31,10 @@ from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
     SentMovement,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_plan import (
@@ -73,7 +71,7 @@ OUTSIDE = MoveToRequest(Vector3(50.0, 0.0, 0.5))
 
 @dataclass(frozen=True, slots=True)
 class AsksFor(Behavior[int]):
-    """Asks for the same on every tick, and counts its ticks in its state."""
+    """Asks for the same on every tick, and counts its ticks in its state. It raises once it's refused."""
 
     movement: MovementRequest | None = None
     buzzer: BuzzerRequest | None = None
@@ -187,13 +185,9 @@ BLIND_DESCENT_STARTED = SentMovement(
 NEEDS_A_COMMAND: dict[type, list[tuple[FlightState, Snapshot, bool]]] = {
     type(None): [(NO_FLIGHT, snapshot(ARMED), False), (JUST_TOOK_OFF, LOW, False)],
     InitialClimb: [(IN_THE_INITIAL_CLIMB, LOW, True), (IN_THE_INITIAL_CLIMB, HIGH, True)],
-    HighLevelClimb: [(IN_THE_HIGH_LEVEL_CLIMB, HIGH, False)],
+    SteadyClimb: [(IN_THE_STEADY_CLIMB, HIGH, True)],
     Cruise: [(IN_FLIGHT, HIGH, False)],
-    LandingHover: [
-        (IN_THE_LANDING_HOVER, HIGH, False),
-        (replace(IN_THE_LANDING_HOVER, phase=LandingHover(ends_at=NOW)), HIGH, True),
-    ],
-    LandingApproach: [(IN_THE_LANDING_APPROACH, HIGH, False), (IN_THE_LANDING_APPROACH, LOW, True)],
+    LandingApproach: [(IN_THE_LANDING_APPROACH, HIGH, True), (IN_THE_LANDING_APPROACH, LOW, True)],
     FinalDescent: [
         (IN_THE_FINAL_DESCENT, LOW, True),
         (IN_A_BLIND_DESCENT, LOW, False),
@@ -258,7 +252,7 @@ def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: Flig
     first = FlightEnd(first_reason, NOW - 1.0)
     state = TickStepState(IN_FLIGHT, 0, behavior_status=BehaviorStatus.RUNNING, flight_end=first)
     not_over_yet = plan(IN_FLIGHT, LOW_BATTERY, AsksFor(HOVER))
-    assert not_over_yet.next_state.flight_end is not None  # the pre-check fails, so it could below too
+    assert not_over_yet.next_state.flight_end is not None  # this snapshot can end a flight, so the loop can too
 
     for tick_snapshot in (LOW_BATTERY, HIGH, HIGH):
         for other_reason in FlightEndReason:

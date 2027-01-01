@@ -6,15 +6,26 @@ from dataclasses import replace
 
 import pytest
 from tests.command_examples import APPROACH_FLOOR, make_take_off
+from tests.default_tuning import DECISION_TUNING, RESCUE_LANDING_TUNING, TICK_TUNING
 from tests.safety.safety_test_helpers import FLYING as STATUS_FLYING
-from tests.safety.safety_test_helpers import IN_FLIGHT, NOW, snapshot, tick_context
+from tests.safety.safety_test_helpers import (
+    IN_FLIGHT,
+    IN_THE_FINAL_DESCENT,
+    IN_THE_INITIAL_CLIMB,
+    IN_THE_LANDING_APPROACH,
+    NOW,
+    snapshot,
+    tick_context,
+    with_down_range,
+)
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogMessage
+from crazyflie_behavior.behaviors.rescue_landing import RescueLanding
 from crazyflie_behavior.drone_commands import HighLevelMove
-from crazyflie_behavior.flight_state import Cruise, PhaseEndReason
+from crazyflie_behavior.flight_state import Cruise, FlightState, PhaseEndReason
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.loop.tick_logger import TickLogger
-from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, TickStepState, plan_tick
 from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, ApprovedRequest, Attempt, JudgedRequest
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
@@ -25,6 +36,7 @@ from crazyflie_behavior.safety.requests import (
     Refused,
     SafetyRule,
 )
+from crazyflie_behavior.snapshot import RangeReading, Snapshot
 
 NOTHING_HAPPENED = TickPlan(tick_context(snapshot(STATUS_FLYING)), TickStepState(IN_FLIGHT, behavior_state="hovering"))
 """A tick's plan with nothing to log. Each test changes what it needs."""
@@ -107,12 +119,24 @@ PHASE_END_LINES: dict[PhaseEndReason, tuple[int, str]] = {
         WARNING,
         "The velocity uncertainty is 0.50 s old at the end of the initial climb. Landing.",
     ),
-    PhaseEndReason.LANDING_HOVER_DONE: (INFO, "The hover before the landing is done."),
+    PhaseEndReason.STEADY_CLIMB_DONE: (INFO, "Steady climb done at 0.500 m by the position estimate."),
+    PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP: (
+        WARNING,
+        "The steady climb took 1 s longer than planned, 0.500 m by the position estimate. Landing.",
+    ),
     PhaseEndReason.APPROACH_DONE: (INFO, "Landing approach done at 0.500 m by the down range."),
+    PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE: (
+        WARNING,
+        "The landing approach is over: no down range distance. Starting the final descent.",
+    ),
     PhaseEndReason.APPROACH_BACKUP_TIME_UP: (
         WARNING,
-        "The down range hasn't reached the final descent height 1 s after the landing approach's go_to ended. "
-        "Starting the final descent.",
+        "The landing approach took 1 s longer than planned, 0.500 m by the down range. Starting the final descent.",
+    ),
+    PhaseEndReason.APPROACH_WITHOUT_FLOW: (
+        WARNING,
+        "The landing approach is over: the velocity uncertainty is 0.50 s old, 0.500 m by the down range. Starting the "
+        "final descent.",
     ),
     PhaseEndReason.TOUCHDOWN_CONFIRMED: (INFO, "Touchdown confirmed; stopping the motors."),
     PhaseEndReason.DESCENT_TIME_LIMIT_UP: (
@@ -131,6 +155,90 @@ def test_each_phase_end_reason_has_its_own_line(reason: PhaseEndReason, caplog: 
     TickLogger().write(replace(NOTHING_HAPPENED, tick=tick, phase_end_reason=reason))
 
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [PHASE_END_LINES[reason]]
+
+
+# --- A landing without its approach -------------------------------------------------------
+
+LOW = with_down_range(snapshot(STATUS_FLYING), RangeReading.at_distance(0.1))
+"""Under the final descent height."""
+
+
+def plan_landing(flight_state: FlightState, tick_snapshot: Snapshot) -> TickPlan[object]:
+    """A tick of the failsafe landing, in a flight that a stop request ended a tick ago."""
+    behavior = RescueLanding(RESCUE_LANDING_TUNING)
+    flight_end = FlightEnd(FlightEndReason.STOP_REQUEST, NOW - 0.05)
+    state = TickStepState(flight_state, behavior.start_state, flight_end=flight_end)
+    return plan_tick(state, tick_snapshot, behavior, DECISION_TUNING, TICK_TUNING)
+
+
+@pytest.mark.parametrize(
+    ("tick_snapshot", "why"),
+    [
+        (with_down_range(snapshot(STATUS_FLYING), RangeReading.invalid()), "no down range distance"),
+        (snapshot(STATUS_FLYING, down_age=0.5), "the down range is 0.50 s old"),
+        (
+            replace(snapshot(STATUS_FLYING), velocity_uncertainty=None),
+            "no velocity uncertainty yet, 0.500 m by the down range",
+        ),
+        (
+            snapshot(STATUS_FLYING, velocity_uncertainty=0.2),
+            "no flow by a velocity uncertainty of 0.200 m/s, 0.500 m by the down range",
+        ),
+        (
+            snapshot(STATUS_FLYING, velocity_uncertainty_age=0.5),
+            "the velocity uncertainty is 0.50 s old, 0.500 m by the down range",
+        ),
+    ],
+    ids=["no distance", "an old distance", "no velocity uncertainty", "no flow", "an old velocity uncertainty"],
+)
+def test_a_landing_approach_that_ends_early_says_why(
+    tick_snapshot: Snapshot, why: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A value that's only too old isn't logged as lost: the telemetry may have stopped for a moment."""
+    caplog.set_level(logging.INFO)
+
+    TickLogger().write(plan_landing(IN_THE_LANDING_APPROACH, tick_snapshot))
+
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (WARNING, f"The landing approach is over: {why}. Starting the final descent.")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("plan", "lines"),
+    [
+        (
+            plan_landing(IN_FLIGHT, LOW),
+            [(INFO, "The landing skips its approach: only 0.100 m by the down range. Starting the final descent.")],
+        ),
+        (
+            plan_landing(IN_FLIGHT, snapshot(STATUS_FLYING, down_age=0.5)),
+            [(WARNING, "The landing skips its approach: the down range is 0.50 s old. Starting the final descent.")],
+        ),
+        (plan_landing(IN_FLIGHT, snapshot(STATUS_FLYING)), []),
+        (plan_landing(IN_FLIGHT, snapshot(STATUS_FLYING, velocity_uncertainty=0.2)), []),
+        (plan_landing(IN_THE_INITIAL_CLIMB, LOW), []),
+        (plan_landing(IN_THE_FINAL_DESCENT, LOW), []),
+        (replace(NOTHING_HAPPENED, tick=tick_context(LOW)), []),
+    ],
+    ids=[
+        "too low for one",
+        "an old distance",
+        "an approach starts",
+        "without flow it brakes first",
+        "from the initial climb",
+        "the final descent goes on",
+        "hovering low over something",
+    ],
+)
+def test_a_skipped_approach_is_logged_once_and_only_where_there_could_be_one(
+    plan: TickPlan[object], lines: list[tuple[int, str]], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    TickLogger().write(plan)
+
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == lines
 
 
 # --- The flight end ---------------------------------------------------------------------

@@ -2,7 +2,18 @@
 
 from dataclasses import dataclass
 
-from crazyflie_behavior.flight_state import FlightState, PhaseEndReason, get_phase_end_reason, is_possibly_flying
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    LandingApproach,
+    PhaseEndReason,
+    SteadyClimb,
+    get_landing_approach,
+    get_landing_approach_end_reason,
+    get_phase_end_reason,
+    get_steady_climb,
+    get_steady_climb_end_reason,
+    is_possibly_flying,
+)
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.snapshot import Snapshot
 
@@ -30,3 +41,30 @@ def get_phase_end_reason_this_tick(tick: TickContext) -> PhaseEndReason | None:
     return get_phase_end_reason(
         tick.flight_state, tick.snapshot, tick.tuning.reading_limits, tick.tuning.take_off_and_landing
     )
+
+
+def get_steady_climb_this_tick(tick: TickContext, height: float) -> SteadyClimb:
+    """The steady climb under way, or the one to `height` meters that would start now."""
+    tuning = tick.tuning
+    return get_steady_climb(
+        tick.flight_state, tick.snapshot, height, tuning.reading_limits, tuning.take_off_and_landing
+    )
+
+
+def get_steady_climb_end_reason_this_tick(tick: TickContext, height: float) -> PhaseEndReason | None:
+    """Why the steady climb under way is over, or the one to `height` meters that would start now. None if it isn't."""
+    climb = get_steady_climb_this_tick(tick, height)
+    tuning = tick.tuning
+    return get_steady_climb_end_reason(climb, tick.snapshot, tuning.reading_limits, tuning.take_off_and_landing)
+
+
+def get_landing_approach_this_tick(tick: TickContext) -> LandingApproach:
+    """The landing approach under way, or the one that would start now."""
+    return get_landing_approach(tick.flight_state, tick.snapshot, tick.tuning.take_off_and_landing)
+
+
+def get_landing_approach_end_reason_this_tick(tick: TickContext) -> PhaseEndReason | None:
+    """Why the landing approach under way is over, or the one that would start now. None if it isn't."""
+    approach = get_landing_approach_this_tick(tick)
+    tuning = tick.tuning
+    return get_landing_approach_end_reason(approach, tick.snapshot, tuning.reading_limits, tuning.take_off_and_landing)

@@ -68,7 +68,7 @@ def test_the_failsafe_lands_the_drone_after_the_forged_low_battery(
 def test_failsafe_lows_fault_ends_the_flight_inside_the_initial_climb(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
-    """Any later and Failsafe low would test a landing from the high-level climb, as Failsafe high does from a hover.
+    """Any later and Failsafe low would test a landing from the steady climb, much as Failsafe high does from a hover.
     The mock reports its battery on every tick. Here it's once a second, as the real drone does."""
 
     def with_a_battery_report_each_second(_tick_number: int, snapshot: Snapshot) -> Snapshot:

@@ -1,5 +1,5 @@
-"""An approved command request keeps its command, and starts its flight phase. Every case goes through `judge`, so each
-request is also one its own rules approve."""
+"""An approved command request keeps its command, and starts its flight phase or goes on with it. Every case goes
+through `judge`, so each request is also one its own rules approve."""
 
 import math
 from dataclasses import replace
@@ -15,11 +15,13 @@ from tests.safety.safety_test_helpers import (
     IN_THE_FINAL_DESCENT,
     IN_THE_INITIAL_CLIMB,
     IN_THE_LANDING_APPROACH,
+    IN_THE_STEADY_CLIMB,
     NO_FLIGHT,
     NOW,
     snapshot,
     tick_context,
     with_down_range,
+    with_estimate,
 )
 from tests.type_alias_helpers import one_case_per_class_in
 
@@ -32,10 +34,9 @@ from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand
@@ -44,11 +45,11 @@ from crazyflie_behavior.safety.requests import (
     ArmRequest,
     ChirpRequest,
     ClimbLevelRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
-    HoverBeforeLandingRequest,
     HoverRequest,
     MoveToRequest,
     Refused,
@@ -64,27 +65,48 @@ from crazyflie_behavior.snapshot import RangeReading, Snapshot
 
 
 class Case(NamedTuple):
-    """An approved request, and the phase it starts."""
+    """An approved request, and the phase it starts or goes on with."""
 
     flight_state: FlightState
     snapshot: Snapshot
     phase: FlightPhase | None
-    """None: it starts none, so what's under way goes on."""
+    """None: it belongs to none, so what's under way goes on."""
     command: DroneCommand | None = None
     """None: the request's own."""
 
 
 LOW = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.1))
 HIGH = snapshot(FLYING)
-BACKUP_TIME = TAKE_OFF_AND_LANDING_TUNING.landing_approach_backup_time
+TUNING = TAKE_OFF_AND_LANDING_TUNING
+MOVE = HighLevelMove(Vector3(1.0, 1.0, 0.5), duration=2.0)
+FLEW_HIGHER = replace(
+    IN_FLIGHT, was_taken_over=False, current_highest_down_distance=0.75, last_down_distance_at=NOW - 0.5
+)
+"""Up to 0.75 m in the last second."""
+APPROACH_ENDS_AT = NOW + 2.0 + TUNING.landing_approach_backup_time
+"""From 0.75 m to the final descent height takes 2 s."""
+
 
 CASES: dict[type, list[Case]] = {
     ArmRequest: [Case(NO_FLIGHT, snapshot(), None)],
     TakeOffRequest: [Case(NO_FLIGHT, snapshot(ARMED), InitialClimb())],
     ClimbLevelRequest: [Case(IN_THE_INITIAL_CLIMB, LOW, InitialClimb())],
-    ClimbToRequest: [Case(IN_THE_INITIAL_CLIMB, HIGH, HighLevelClimb(ends_at=NOW + 10.0))],
-    HoverBeforeLandingRequest: [Case(IN_FLIGHT, HIGH, LandingHover(ends_at=NOW + 1.0))],
-    ApproachFloorRequest: [Case(IN_FLIGHT, HIGH, LandingApproach(ends_at=NOW + 1.25 + BACKUP_TIME))],
+    ClimbSteadyRequest: [
+        # By an estimate of 0 m, 0.8 m below the end of a climb to 1 m, so it takes 2 s.
+        Case(
+            IN_THE_INITIAL_CLIMB,
+            with_estimate(HIGH, position=Vector3.ZERO),
+            SteadyClimb(height=1.0, ends_at=NOW + 2.0 + TUNING.steady_climb_backup_time),
+        ),
+        # Going on keeps its end time, or that would never come.
+        Case(IN_THE_STEADY_CLIMB, HIGH, IN_THE_STEADY_CLIMB.phase),
+    ],
+    ClimbToRequest: [Case(IN_THE_INITIAL_CLIMB, HIGH, Cruise()), Case(IN_THE_STEADY_CLIMB, HIGH, Cruise())],
+    ApproachFloorRequest: [
+        Case(FLEW_HIGHER, HIGH, LandingApproach(APPROACH_ENDS_AT, brakes_until=NOW + TUNING.landing_brake_time)),
+        # Going on keeps its end times too.
+        Case(IN_THE_LANDING_APPROACH, HIGH, IN_THE_LANDING_APPROACH.phase),
+    ],
     DescendLevelRequest: [Case(IN_THE_LANDING_APPROACH, LOW, FinalDescent(is_level=True))],
     # A level descent may turn into a blind one.
     DescendBlindRequest: [Case(IN_THE_FINAL_DESCENT, LOW, FinalDescent(is_level=False))],
@@ -100,7 +122,7 @@ CASES: dict[type, list[Case]] = {
 
 
 @pytest.mark.parametrize("request_type", one_case_per_class_in(CommandRequest))
-def test_each_request_keeps_its_command_and_starts_its_phase(request_type: type) -> None:
+def test_each_request_keeps_its_command_and_starts_its_phase_or_goes_on_with_it(request_type: type) -> None:
     request = REQUEST_EXAMPLES[request_type]
 
     for case in CASES[request_type]:
@@ -125,7 +147,7 @@ def test_a_move_lasts_at_least_the_minimum() -> None:
 TARGET = Vector3(0.4, 0.4, 0.7)
 """Inside the flight box, 0.6 m from the drone with every axis counted."""
 OWN_DURATION = 3.0
-"""Seconds: the safety layer's own duration for that move, 2.5 x 0.6 m / 0.5 m/s."""
+"""Seconds: the safety layer's own duration for that move, 0.6 m / 0.2 m/s."""
 
 
 @pytest.mark.parametrize(

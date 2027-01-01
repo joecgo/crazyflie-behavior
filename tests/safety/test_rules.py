@@ -3,7 +3,7 @@
 import math
 from collections.abc import Callable
 from dataclasses import replace
-from typing import NamedTuple
+from functools import partial
 
 import pytest
 from tests.command_examples import (
@@ -12,12 +12,12 @@ from tests.command_examples import (
     DESCEND_BLIND,
     DESCEND_LEVEL,
     HOVER,
-    HOVER_BEFORE_LANDING,
     REQUEST_EXAMPLES,
+    make_climb_steady,
     make_climb_to,
     make_take_off,
 )
-from tests.default_tuning import DECISION_TUNING, READING_LIMITS, SAFETY_TUNING, TAKE_OFF_AND_LANDING_TUNING
+from tests.default_tuning import READING_LIMITS, SAFETY_TUNING, TAKE_OFF_AND_LANDING_TUNING
 from tests.limit_test_helpers import limit_cases
 from tests.safety.safety_test_helpers import (
     ARMED,
@@ -25,10 +25,9 @@ from tests.safety.safety_test_helpers import (
     IN_A_BLIND_DESCENT,
     IN_FLIGHT,
     IN_THE_FINAL_DESCENT,
-    IN_THE_HIGH_LEVEL_CLIMB,
     IN_THE_INITIAL_CLIMB,
     IN_THE_LANDING_APPROACH,
-    IN_THE_LANDING_HOVER,
+    IN_THE_STEADY_CLIMB,
     JUST_TOOK_OFF,
     NO_FLIGHT,
     NOW,
@@ -51,28 +50,30 @@ from crazyflie_behavior.drone_commands import (
     MovementCommand,
     RelativeHighLevelMove,
     StartTakeOff,
+    VelocitySetpoint,
 )
 from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    LandingHover,
     SentMovement,
+    SteadyClimb,
     add_snapshot,
 )
 from crazyflie_behavior.geometry import Vector3
+from crazyflie_behavior.reading_limits import compute_in_flight_velocity_uncertainty_limit
 from crazyflie_behavior.safety.requests import (
     ApproachFloorRequest,
     ArmRequest,
     BrokenRule,
     ChirpRequest,
     ClimbLevelRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
     FlightEndReason,
-    HoverBeforeLandingRequest,
     HoverRequest,
     LandingRequest,
     MoveToRequest,
@@ -86,12 +87,7 @@ from crazyflie_behavior.safety.requests import (
     Tone,
     ToneRequest,
 )
-from crazyflie_behavior.safety.rules import (
-    compute_in_flight_velocity_uncertainty_limit,
-    get_pre_check_failures,
-    judge,
-    judge_requests,
-)
+from crazyflie_behavior.safety.rules import get_pre_check_failures, judge, judge_requests
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, Snapshot, Stamped
 
@@ -108,7 +104,7 @@ SNAPSHOT_WITH_AGE: dict[str, Callable[[float], Snapshot]] = {
     "down range": lambda age: snapshot(down_age=age),
     "battery voltage": lambda age: snapshot(battery_age=age),
 }
-"""A snapshot where only the named value is `age` seconds old, and with the position estimate the velocity estimate."""
+"""A snapshot where only the named value is `age` seconds old. The velocity estimate gets old with the position's."""
 
 
 @pytest.mark.parametrize(
@@ -346,14 +342,14 @@ TARGET = Vector3(0.4, 0.4, 0.7)
     [
         (NO_FLIGHT, TARGET, SafetyRule.NOT_FLYING),
         (IN_THE_INITIAL_CLIMB, TARGET, SafetyRule.TAKING_OFF),
-        (IN_THE_HIGH_LEVEL_CLIMB, TARGET, SafetyRule.TAKING_OFF),
+        (IN_THE_STEADY_CLIMB, TARGET, SafetyRule.TAKING_OFF),
         (IN_FLIGHT, replace(TARGET, x=math.nan), SafetyRule.TARGET_NOT_FINITE),
         (IN_FLIGHT, replace(TARGET, z=math.inf), SafetyRule.TARGET_NOT_FINITE),
     ],
     ids=[
         "on the floor",
         "initial climb",
-        "high-level climb",
+        "steady climb",
         "NaN target",
         "infinite target",
     ],
@@ -396,6 +392,8 @@ def test_a_move_is_refused_past_each_edge_of_the_flight_box(
 IN_THE_BAD_FLOW_ZONE = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.1))
 HIGH_ENOUGH = snapshot(FLYING)
 """High enough to end an initial climb, with flow."""
+CAME_DOWN_BY_ITSELF = replace(HIGH_ENOUGH, drone_status=stamped(ARMED, 0.0))
+"""The drone status says not flying."""
 LONG_AGO = NOW - 60.0
 """Past every time limit of a flight phase."""
 
@@ -423,22 +421,46 @@ OUT_OF_TIME = with_latest_movement(IN_THE_FINAL_DESCENT, LEVEL_DESCENT, FinalDes
             IN_THE_BAD_FLOW_ZONE,
             SafetyRule.CLIMB_OVER,
         ),
-        (make_climb_to(0.5), IN_THE_HIGH_LEVEL_CLIMB, HIGH_ENOUGH, SafetyRule.NOT_IN_INITIAL_CLIMB),
-        (make_climb_to(0.5), IN_THE_INITIAL_CLIMB, IN_THE_BAD_FLOW_ZONE, SafetyRule.CLIMB_NOT_DONE),
-        (
-            make_climb_to(0.5),
-            replace(IN_THE_INITIAL_CLIMB, flight_started_at=LONG_AGO),
-            HIGH_ENOUGH,
-            SafetyRule.CLIMB_NOT_DONE,
+        # Both steps after the initial climb.
+        *(
+            case
+            for request in (make_climb_steady(1.0), make_climb_to(0.5))
+            for case in (
+                (request, IN_FLIGHT, HIGH_ENOUGH, SafetyRule.NOT_TAKING_OFF),
+                (request, IN_THE_INITIAL_CLIMB, IN_THE_BAD_FLOW_ZONE, SafetyRule.CLIMB_NOT_DONE),
+                (
+                    request,
+                    replace(IN_THE_INITIAL_CLIMB, flight_started_at=LONG_AGO),
+                    HIGH_ENOUGH,
+                    SafetyRule.CLIMB_NOT_DONE,
+                ),
+                (request, IN_THE_STEADY_CLIMB, CAME_DOWN_BY_ITSELF, SafetyRule.NOT_FLYING),
+            )
         ),
-        (APPROACH_FLOOR, IN_THE_INITIAL_CLIMB, IN_THE_BAD_FLOW_ZONE, SafetyRule.IN_INITIAL_CLIMB),
+        # A steady climb near its height, one out of time, and one that would be over as it starts.
+        (
+            make_climb_steady(0.5),
+            replace(IN_THE_STEADY_CLIMB, phase=SteadyClimb(height=0.5, ends_at=NOW + 1.0)),
+            HIGH_ENOUGH,
+            SafetyRule.CLIMB_OVER,
+        ),
+        (
+            make_climb_steady(1.0),
+            replace(IN_THE_STEADY_CLIMB, phase=SteadyClimb(height=1.0, ends_at=NOW)),
+            HIGH_ENOUGH,
+            SafetyRule.CLIMB_OVER,
+        ),
+        (make_climb_steady(0.5), IN_THE_INITIAL_CLIMB, HIGH_ENOUGH, SafetyRule.CLIMB_OVER),
+        (APPROACH_FLOOR, IN_THE_INITIAL_CLIMB, HIGH_ENOUGH, SafetyRule.IN_INITIAL_CLIMB),
+        # An approach that's over, and one that would be over as it starts.
+        (APPROACH_FLOOR, IN_THE_LANDING_APPROACH, IN_THE_BAD_FLOW_ZONE, SafetyRule.APPROACH_OVER),
+        (APPROACH_FLOOR, IN_FLIGHT, IN_THE_BAD_FLOW_ZONE, SafetyRule.APPROACH_OVER),
         (DESCEND_BLIND, IN_A_BLIND_DESCENT, HIGH_ENOUGH, SafetyRule.ALREADY_DESCENDING),
         (HOVER, IN_THE_INITIAL_CLIMB, IN_THE_BAD_FLOW_ZONE, SafetyRule.TAKING_OFF),
-        (HOVER_BEFORE_LANDING, IN_THE_HIGH_LEVEL_CLIMB, HIGH_ENOUGH, SafetyRule.TAKING_OFF),
         # The drone status says flying, as it does for 2 s after the motors stop.
         *(
             (request, NO_FLIGHT, HIGH_ENOUGH, SafetyRule.NOT_FLYING)
-            for request in (HOVER, HOVER_BEFORE_LANDING, APPROACH_FLOOR, DESCEND_LEVEL, DESCEND_BLIND)
+            for request in (HOVER, APPROACH_FLOOR, DESCEND_LEVEL, DESCEND_BLIND)
         ),
     ],
     ids=str,
@@ -453,27 +475,24 @@ def test_each_step_of_a_climb_or_a_descent_is_refused_outside_its_phase(
 
 
 @pytest.mark.parametrize(
-    "command_request", [HOVER, HOVER_BEFORE_LANDING, MoveToRequest(TARGET), APPROACH_FLOOR], ids=str
-)
-@pytest.mark.parametrize(
-    ("flight_state", "is_hover_done"),
+    ("flight_state", "approach_rules"),
     [
-        (IN_THE_LANDING_HOVER, False),
-        (replace(IN_THE_LANDING_HOVER, phase=LandingHover(ends_at=NOW)), True),
-        (IN_THE_LANDING_APPROACH, False),
-        (IN_THE_FINAL_DESCENT, False),
+        (IN_THE_LANDING_APPROACH, []),
+        (IN_THE_FINAL_DESCENT, [SafetyRule.ALREADY_DESCENDING]),
+        (IN_A_BLIND_DESCENT, [SafetyRule.ALREADY_DESCENDING]),
     ],
-    ids=["landing hover", "a landing hover that's done", "landing approach", "final descent"],
+    ids=["landing approach", "final descent", "blind descent"],
 )
 def test_during_a_landing_a_hover_a_move_and_a_second_approach_are_refused(
-    command_request: CommandRequest, flight_state: FlightState, is_hover_done: bool
+    flight_state: FlightState, approach_rules: list[SafetyRule]
 ) -> None:
-    """A hover or a move would end the landing, and a second landing hover could follow the first for good. Only the
-    approach may follow a hover that's done."""
-    verdict = judge(command_request, tick_context(snapshot(FLYING), flight_state), None)
+    """A hover or a move would end the landing. The approach goes on, but never starts again once the final descent
+    has begun, however good the readings are."""
+    tick = tick_context(snapshot(FLYING), flight_state)
 
-    is_next_step = is_hover_done and isinstance(command_request, ApproachFloorRequest)
-    assert get_refusing_rules(verdict) == ([] if is_next_step else [SafetyRule.LANDING])
+    assert get_refusing_rules(judge(HOVER, tick, None)) == [SafetyRule.LANDING]
+    assert get_refusing_rules(judge(MoveToRequest(TARGET), tick, None)) == [SafetyRule.LANDING]
+    assert get_refusing_rules(judge(APPROACH_FLOOR, tick, None)) == approach_rules
 
 
 @pytest.mark.parametrize(
@@ -538,20 +557,23 @@ EVERYTHING_IS_STALE = snapshot(
 
 @pytest.mark.parametrize("step_type", one_case_per_class_in(LandingRequest))
 @pytest.mark.parametrize("unusable", [NOTHING_ARRIVED, EVERYTHING_IS_STALE], ids=["missing", "stale"])
-def test_each_landing_step_is_approved_with_a_missing_or_stale_value(step_type: type, unusable: Snapshot) -> None:
-    """The failsafe landing starts because a value is unusable, so no landing step may need one."""
+def test_each_landing_step_but_the_approach_is_approved_with_a_missing_or_stale_value(
+    step_type: type, unusable: Snapshot
+) -> None:
+    """The failsafe landing starts because a value is unusable. Only the approach needs a distance, and a landing skips
+    it without one."""
     flight_state = OUT_OF_TIME if step_type is StopMotorsRequest else IN_FLIGHT
 
     verdict = judge(REQUEST_EXAMPLES[step_type], tick_context(unusable, flight_state), FlightEndReason.PRE_CHECK_FAILED)
 
-    assert get_refusing_rules(verdict) == []
+    is_approach = step_type is ApproachFloorRequest
+    assert get_refusing_rules(verdict) == ([SafetyRule.APPROACH_OVER] if is_approach else [])
 
 
 def test_the_landing_requests_are_the_steps_of_a_landing_and_the_motor_stop() -> None:
     """After a flight end the safety rules approve exactly these, so one that's added by mistake could keep the drone in
     the air."""
     assert classes_in(LandingRequest) == {
-        HoverBeforeLandingRequest,
         ApproachFloorRequest,
         DescendLevelRequest,
         DescendBlindRequest,
@@ -574,6 +596,16 @@ def test_after_a_flight_end_only_a_landing_step_or_the_motor_stop_is_approved(re
 # --- The flight box and a climb ---------------------------------------------------------
 
 
+def on_the_floor(_height: float) -> TickContext:
+    return tick_context(snapshot(ARMED))
+
+
+def climbing_to(height: float, *, still_to_go: float) -> TickContext:
+    """At the end of the initial climb, `still_to_go` meters under `height` by the position estimate."""
+    near_it = with_estimate(HIGH_ENOUGH, position=Vector3(0.0, 0.0, height - still_to_go))
+    return tick_context(near_it, IN_THE_INITIAL_CLIMB)
+
+
 @pytest.mark.parametrize(("past_the_edge", "is_outside"), limit_cases(0.0, step=0.01))
 @pytest.mark.parametrize(
     ("edge", "outward"),
@@ -581,19 +613,25 @@ def test_after_a_flight_end_only_a_landing_step_or_the_motor_stop_is_approved(re
     ids=["min height", "max height"],
 )
 @pytest.mark.parametrize(
-    ("make_request", "tick"),
-    [(make_take_off, tick_context(snapshot(ARMED))), (make_climb_to, tick_context(HIGH_ENOUGH, IN_THE_INITIAL_CLIMB))],
-    ids=["take-off", "climb"],
+    ("make_request", "make_tick"),
+    [
+        (make_take_off, on_the_floor),
+        (make_climb_steady, partial(climbing_to, still_to_go=0.3)),
+        (make_climb_to, partial(climbing_to, still_to_go=0.1)),
+    ],
+    ids=["take-off", "steady climb", "the climb's last move"],
 )
 def test_a_take_off_and_a_climb_stay_inside_the_flight_boxs_height_range(
     make_request: Callable[[float], CommandRequest],
-    tick: TickContext,
+    make_tick: Callable[[float], TickContext],
     edge: float,
     outward: float,
     past_the_edge: float,
     is_outside: bool,
 ) -> None:
-    verdict = judge(make_request(edge + outward * past_the_edge), tick, None)
+    height = edge + outward * past_the_edge
+
+    verdict = judge(make_request(height), make_tick(height), None)
 
     assert get_refusing_rules(verdict) == ([SafetyRule.OUTSIDE_FLIGHT_BOX] if is_outside else [])
 
@@ -601,7 +639,7 @@ def test_a_take_off_and_a_climb_stay_inside_the_flight_boxs_height_range(
 @pytest.mark.parametrize("offset", [Vector3(-0.01, 0.0, 0.0), Vector3(0.0, -0.01, 0.0)], ids=["behind", "beside"])
 def test_a_climb_is_approved_a_little_behind_or_beside_the_launch_point(offset: Vector3) -> None:
     """The launch point is a corner of the flight box, so a small drift puts the drone outside it."""
-    beside_the_box = with_estimate(HIGH_ENOUGH, position=Vector3(0.0, 0.0, 0.15) + offset)
+    beside_the_box = with_estimate(HIGH_ENOUGH, position=Vector3(0.0, 0.0, 0.35) + offset)
 
     assert is_approved(judge(make_climb_to(0.5, offset), tick_context(beside_the_box, IN_THE_INITIAL_CLIMB), None))
 
@@ -609,6 +647,8 @@ def test_a_climb_is_approved_a_little_behind_or_beside_the_launch_point(offset: 
 # --- The command in a hover or in a step of a climb or a landing -------------------------
 
 TUNING = TAKE_OFF_AND_LANDING_TUNING
+SPEED_UP = TUNING.take_off_height_speed
+SPEED_DOWN = TUNING.landing_approach_speed
 ON_ITS_WAY_UP = tick_context(IN_THE_BAD_FLOW_ZONE, IN_THE_INITIAL_CLIMB)
 END_OF_THE_INITIAL_CLIMB = tick_context(HIGH_ENOUGH, IN_THE_INITIAL_CLIMB)
 CRUISING = tick_context(HIGH_ENOUGH, IN_FLIGHT)
@@ -682,170 +722,122 @@ def test_a_blind_descent_lasts_until_the_final_descents_time_limit(duration: flo
     assert rules == ([SafetyRule.BLIND_DESCENT_TOO_SHORT] if is_refused else [])
 
 
-type _Move = HighLevelMove | RelativeHighLevelMove
-
-
-class Step(NamedTuple):
-    make_request: Callable[[_Move], CommandRequest]
-    tick: TickContext
-    direction: float
-    """1 for up, -1 for down."""
-
-
-CLIMB = Step(ClimbToRequest, END_OF_THE_INITIAL_CLIMB, 1.0)
-APPROACH = Step(ApproachFloorRequest, CRUISING, -1.0)
-
-
-def move_by(x: float, y: float, z: float, duration: float | None = None) -> HighLevelMove:
-    """From (0, 0, 0.5), where the drone is in `CLIMB` and `APPROACH`. Without a `duration`, at the climb's and the
-    approach's top speed."""
-    if duration is None:
-        duration = max(abs(z) / TUNING.landing_approach_speed, TUNING.min_move_duration)
-    return HighLevelMove(Vector3(x, y, 0.5 + z), duration)
-
-
 @pytest.mark.parametrize(
-    ("step", "move", "rules"),
+    ("make_request", "tick", "vertical_speed"),
     [
-        (CLIMB, move_by(0.0, 0.0, 0.25), []),
-        (CLIMB, move_by(0.0, 0.0, -0.05), []),  # the estimate may read above the take-off height
-        (CLIMB, move_by(0.01, 0.0, 0.25), [SafetyRule.MOVES_SIDEWAYS]),
-        (CLIMB, move_by(0.0, -0.01, 0.25), [SafetyRule.MOVES_SIDEWAYS]),
-        (CLIMB, move_by(math.nan, 0.0, 0.25), [SafetyRule.TARGET_NOT_FINITE]),
-        (CLIMB, RelativeHighLevelMove(Vector3.ZERO, 1.0), []),
-        (CLIMB, RelativeHighLevelMove(Vector3(0.0, 0.0, 0.25), 10.0), [SafetyRule.NOT_A_HOVER]),
-        (APPROACH, move_by(0.0, 0.0, -0.25), []),
-        (APPROACH, move_by(0.0, 0.0, 0.0), []),
-        (APPROACH, move_by(0.0, 0.0, 0.01), [SafetyRule.LANDING_GOES_UP]),
-        (APPROACH, move_by(0.01, 0.0, -0.25), [SafetyRule.MOVES_SIDEWAYS]),
-        (APPROACH, move_by(0.0, 0.0, -math.inf), [SafetyRule.TARGET_NOT_FINITE]),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, -0.3), 1.0), []),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.0, 0.01), 0.5), [SafetyRule.LANDING_GOES_UP]),
-        (APPROACH, RelativeHighLevelMove(Vector3(0.0, 0.01, -0.3), 1.0), [SafetyRule.MOVES_SIDEWAYS]),
+        (partial(ClimbSteadyRequest, 1.0), END_OF_THE_INITIAL_CLIMB, SPEED_UP),
+        (ApproachFloorRequest, CRUISING, -SPEED_DOWN),
+    ],
+    ids=["steady climb", "landing approach"],
+)
+@pytest.mark.parametrize(
+    ("change", "yaw_rate_rad_per_s", "is_wrong"),
+    [
+        (Vector3.ZERO, 0.0, False),
+        (Vector3(0.01, 0.0, 0.0), 0.0, True),
+        (Vector3(0.0, -0.01, 0.0), 0.0, True),
+        (Vector3(0.0, 0.0, 0.01), 0.0, True),
+        (Vector3(0.0, 0.0, -0.01), 0.0, True),
+        (Vector3(0.0, 0.0, -2.0 * SPEED_UP), 0.0, True),
+        (Vector3(0.0, 0.0, 2.0 * SPEED_DOWN), 0.0, True),
+        (Vector3.ZERO, 0.01, True),
+        (Vector3(math.nan, 0.0, 0.0), 0.0, True),
+        (Vector3(0.0, 0.0, math.nan), 0.0, True),
+        (Vector3.ZERO, math.nan, True),
+    ],
+    ids=[
+        "right",
+        "forward",
+        "to the side",
+        "up",
+        "down",
+        "a climb going down",
+        "an approach going up",
+        "turning",
+        "NaN forward",
+        "NaN up",
+        "NaN turn",
     ],
 )
-def test_a_climb_and_a_landing_approach_go_straight_and_an_approach_never_up(
-    step: Step, move: _Move, rules: list[SafetyRule]
+def test_a_climb_and_an_approach_go_straight_at_their_own_speed_without_a_turn(
+    make_request: Callable[[VelocitySetpoint], CommandRequest],
+    tick: TickContext,
+    vertical_speed: float,
+    change: Vector3,
+    yaw_rate_rad_per_s: float,
+    is_wrong: bool,
 ) -> None:
-    make_request, tick, _ = step
+    """Their end times count on the speed, and nothing else would stop a sideways or a fast one."""
+    setpoint = VelocitySetpoint(Vector3(0.0, 0.0, vertical_speed) + change, yaw_rate_rad_per_s)
 
-    assert get_refusing_rules(judge(make_request(move), tick, None)) == rules
+    rules = get_refusing_rules(judge(make_request(setpoint), tick, None))
+
+    assert rules == ([SafetyRule.WRONG_VELOCITY] if is_wrong else [])
 
 
-@pytest.mark.parametrize("step", [CLIMB, APPROACH], ids=["climb", "approach"])
+@pytest.mark.parametrize("direction", [1.0, -1.0], ids=["up", "down"])
+@pytest.mark.parametrize(("distance", "is_too_far"), limit_cases(TUNING.climb_braking_distance, step=0.01))
+def test_the_climbs_last_move_has_no_duration_and_goes_no_further_than_the_braking_distance(
+    direction: float, distance: float, is_too_far: bool
+) -> None:
+    """Without a duration, a move goes faster the further its target is."""
+    near_the_top = with_estimate(HIGH_ENOUGH, position=Vector3(0.0, 0.0, 0.5 - direction * distance))
+    tick = tick_context(near_the_top, IN_THE_STEADY_CLIMB)
+    top = Vector3(0.0, 0.0, 0.5)
+
+    without_a_duration = judge(ClimbToRequest(HighLevelMove(top, duration=0.0)), tick, None)
+    with_one = [judge(ClimbToRequest(HighLevelMove(top, duration)), tick, None) for duration in (0.5, -0.5, math.nan)]
+
+    assert get_refusing_rules(without_a_duration) == ([SafetyRule.MOVE_TOO_FAST] if is_too_far else [])
+    assert [get_refusing_rules(verdict) for verdict in with_one] == [[SafetyRule.MOVE_TOO_FAST]] * 3
+
+
 @pytest.mark.parametrize(
-    "estimate", [None, stamped(Vector3(0.0, 0.0, math.nan), 0.0)], ids=["no estimate", "NaN estimate"]
+    ("x", "y"), [(0.01, 0.0), (0.0, -0.01), (math.nan, 0.0)], ids=["forward", "to the side", "NaN"]
 )
-def test_a_step_to_a_height_is_refused_when_nothing_says_where_the_drone_is(
-    step: Step, estimate: Stamped[Vector3] | None
-) -> None:
-    """It could go sideways or up. `get_next_landing_request` then asks for a distance down."""
-    make_request, tick, direction = step
-    lost = replace(tick, snapshot=replace(tick.snapshot, position_estimate=estimate))
+def test_the_climbs_last_move_never_goes_sideways(x: float, y: float) -> None:
+    move = HighLevelMove(Vector3(x, y, 0.5), duration=0.0)
 
-    rules = get_refusing_rules(judge(make_request(move_by(0.0, 0.0, direction * 0.25)), lost, None))
+    verdict = judge(ClimbToRequest(move), END_OF_THE_INITIAL_CLIMB, None)
 
-    assert rules == [SafetyRule.UNUSABLE_POSITION_ESTIMATE]
+    assert get_refusing_rules(verdict) == [SafetyRule.MOVES_SIDEWAYS]
 
 
-@pytest.mark.parametrize("step", [CLIMB, APPROACH], ids=["climb", "approach"])
+@pytest.mark.parametrize("command_request", [make_climb_steady(1.0), make_climb_to(0.5)], ids=["steady", "last move"])
 @pytest.mark.parametrize(
-    ("distance", "duration", "is_refused"),
-    [
-        # 0.3 m at 0.3 m/s, then no distance at all in the shortest duration.
-        pytest.param(0.3, 0.99, True, id="just too fast"),
-        pytest.param(0.3, 1.0, False, id="at the fastest"),
-        pytest.param(0.0, TUNING.min_move_duration - 0.01, True, id="just too short"),
-        pytest.param(0.0, TUNING.min_move_duration, False, id="at the shortest"),
-        pytest.param(0.3, -1.0, True, id="negative"),
-        pytest.param(0.3, math.nan, True, id="NaN"),
-        pytest.param(0.3, math.inf, True, id="never ends"),
-    ],
+    "estimate",
+    [None, stamped(Vector3(0.0, 0.0, 0.5), 60.0), stamped(Vector3(0.0, 0.0, math.nan), 0.0)],
+    ids=["no estimate", "stale estimate", "NaN estimate"],
 )
-def test_a_climb_and_a_landing_approach_have_a_top_speed_and_a_shortest_duration(
-    step: Step, distance: float, duration: float, is_refused: bool
+def test_a_climb_is_refused_when_nothing_says_where_the_drone_is(
+    command_request: CommandRequest, estimate: Stamped[Vector3] | None
 ) -> None:
-    make_request, tick, direction = step
+    """It could go past its height, or sideways."""
+    lost = tick_context(replace(HIGH_ENOUGH, position_estimate=estimate), IN_THE_INITIAL_CLIMB)
 
-    rules = get_refusing_rules(judge(make_request(move_by(0.0, 0.0, direction * distance, duration)), tick, None))
-
-    assert rules == ([SafetyRule.MOVE_TOO_FAST] if is_refused else [])
-
-
-def test_a_climb_and_a_landing_approach_each_have_their_own_top_speed() -> None:
-    one_speed_each = replace(TUNING, take_off_height_speed=0.2, landing_approach_speed=0.4)
-    tuning = replace(DECISION_TUNING, take_off_and_landing=one_speed_each)
-    climb = judge(
-        ClimbToRequest(move_by(0.0, 0.0, 0.3, duration=0.75)), replace(END_OF_THE_INITIAL_CLIMB, tuning=tuning), None
-    )
-    approach = judge(
-        ApproachFloorRequest(move_by(0.0, 0.0, -0.3, duration=0.75)), replace(CRUISING, tuning=tuning), None
-    )
-
-    assert get_refusing_rules(climb) == [SafetyRule.MOVE_TOO_FAST]
-    assert is_approved(approach)
+    assert get_refusing_rules(judge(command_request, lost, None)) == [SafetyRule.UNUSABLE_POSITION_ESTIMATE]
 
 
-@pytest.mark.parametrize("make_request", [HoverRequest, HoverBeforeLandingRequest], ids=["hover", "landing hover"])
 @pytest.mark.parametrize(
     ("offset", "duration", "is_refused"),
     [
         (Vector3.ZERO, TUNING.hover_settle_duration - 0.01, True),
         (Vector3.ZERO, TUNING.hover_settle_duration, False),
+        (Vector3.ZERO, 600.0, False),
         (Vector3.ZERO, math.nan, True),
         (Vector3.ZERO, math.inf, True),
         (Vector3(0.01, 0.0, 0.0), 1.0, True),
         (Vector3(0.0, 0.0, -0.01), 1.0, True),
         (Vector3(0.0, math.nan, 0.0), 1.0, True),
     ],
-    ids=["just too short", "at the shortest", "NaN", "never ends", "sideways", "down", "NaN offset"],
+    ids=["just too short", "at the shortest", "long", "NaN", "never ends", "sideways", "down", "NaN offset"],
 )
 def test_a_hover_goes_nowhere_and_lasts_long_enough_to_settle(
-    make_request: Callable[[RelativeHighLevelMove], CommandRequest], offset: Vector3, duration: float, is_refused: bool
+    offset: Vector3, duration: float, is_refused: bool
 ) -> None:
-    rules = get_refusing_rules(judge(make_request(RelativeHighLevelMove(offset, duration)), CRUISING, None))
+    rules = get_refusing_rules(judge(HoverRequest(RelativeHighLevelMove(offset, duration)), CRUISING, None))
 
     assert rules == ([SafetyRule.NOT_A_HOVER] if is_refused else [])
-
-
-def hover_before_landing_for(duration: float) -> CommandRequest:
-    return HoverBeforeLandingRequest(RelativeHighLevelMove(Vector3.ZERO, duration))
-
-
-def approach_by(distance: float) -> Callable[[float], CommandRequest]:
-    return lambda duration: ApproachFloorRequest(move_by(0.0, 0.0, -distance, duration))
-
-
-def approach_without_an_estimate(duration: float) -> CommandRequest:
-    return ApproachFloorRequest(RelativeHighLevelMove(Vector3(0.0, 0.0, -0.3), duration))
-
-
-@pytest.mark.parametrize(
-    ("make_request", "longest"),
-    [
-        (hover_before_landing_for, TUNING.hover_settle_duration),
-        (approach_by(0.4), 0.4 / TUNING.landing_approach_speed),
-        (approach_by(0.03), TUNING.min_move_duration),
-        (approach_without_an_estimate, 0.3 / TUNING.landing_approach_speed),
-    ],
-    ids=["landing hover", "approach", "short approach", "approach without an estimate"],
-)
-def test_a_landing_hover_and_a_landing_approach_have_a_longest_duration(
-    make_request: Callable[[float], CommandRequest], longest: float
-) -> None:
-    """The failsafe landing waits for one that's under way, so a long one would keep the drone in the air."""
-    for duration, is_refused in ((longest, False), (longest + 0.01, True), (600.0, True)):
-        rules = get_refusing_rules(judge(make_request(duration), CRUISING, None))
-        assert rules == ([SafetyRule.LANDING_STEP_TOO_LONG] if is_refused else [])
-
-
-def test_a_hover_and_a_climb_may_take_longer() -> None:
-    """A landing doesn't wait for either."""
-    hover = judge(HoverRequest(RelativeHighLevelMove(Vector3.ZERO, 600.0)), CRUISING, None)
-    climb = judge(ClimbToRequest(move_by(0.0, 0.0, 0.3, duration=10.0)), END_OF_THE_INITIAL_CLIMB, None)
-
-    assert is_approved(hover)
-    assert is_approved(climb)
 
 
 BLIND_DESCENT = HighLevelDescent(distance=3.0, duration=10.0)
@@ -916,12 +908,12 @@ def test_the_in_flight_limit_is_0_03_up_to_0_3_m_then_grows_with_height_to_0_1_a
     height: float, limit: float
 ) -> None:
     """ADR-0064."""
-    assert compute_in_flight_velocity_uncertainty_limit(height, SAFETY_TUNING, READING_LIMITS) == pytest.approx(limit)
+    assert compute_in_flight_velocity_uncertainty_limit(height, READING_LIMITS) == pytest.approx(limit)
 
 
 @pytest.mark.parametrize("height", [None, math.nan, math.inf, -math.inf])
 def test_an_unknown_height_gets_the_strictest_in_flight_limit(height: float | None) -> None:
-    assert compute_in_flight_velocity_uncertainty_limit(height, SAFETY_TUNING, READING_LIMITS) == 0.03
+    assert compute_in_flight_velocity_uncertainty_limit(height, READING_LIMITS) == 0.03
 
 
 def test_in_flight_a_velocity_uncertainty_not_under_the_limit_at_its_height_fails() -> None:
@@ -993,8 +985,15 @@ def test_after_the_motors_stop_the_pre_check_ignores_the_velocity_uncertainty() 
     assert get_pre_check_failures(tick_context(landed_on_a_dark_floor, NO_FLIGHT)) == ()
 
 
-def test_while_the_drone_is_possibly_flying_the_pre_check_checks_the_velocity_uncertainty_whatever_the_status() -> None:
-    failures = get_pre_check_failures(tick_context(snapshot(ARMED, velocity_uncertainty=NO_FLOW), JUST_TOOK_OFF))
+@pytest.mark.parametrize(
+    "flight_state",
+    [JUST_TOOK_OFF, replace(JUST_TOOK_OFF, phase=IN_THE_STEADY_CLIMB.phase)],
+    ids=["no phase yet", "steady climb"],
+)
+def test_while_the_drone_is_possibly_flying_the_pre_check_checks_the_velocity_uncertainty_whatever_the_status(
+    flight_state: FlightState,
+) -> None:
+    failures = get_pre_check_failures(tick_context(snapshot(ARMED, velocity_uncertainty=NO_FLOW), flight_state))
 
     assert get_rules(failures) == [SafetyRule.NO_FLOW]
 
@@ -1070,9 +1069,9 @@ def test_a_take_off_is_refused_without_a_fresh_velocity_uncertainty() -> None:
 
 @pytest.mark.parametrize("velocity_uncertainty", [0.01, NO_FLOW], ids=["with flow", "without flow"])
 def test_a_take_off_is_refused_without_a_fresh_finite_velocity_estimate(velocity_uncertainty: float) -> None:
-    """A velocity estimate that isn't finite isn't written, so the last finite one can go stale
-    while the position estimate stays fresh (ADR-0101). With flow, a second rule needs it too, but it's reported once,
-    and a NaN one never as moving."""
+    """The adapter drops a velocity estimate that isn't finite, so the last finite one can go stale while the position
+    estimate stays fresh (ADR-0101). With flow, a second rule needs it too, but it's reported once. A NaN one isn't
+    reported as moving."""
     base = snapshot(ARMED, velocity_uncertainty=velocity_uncertainty)
     missing = replace(base, velocity_estimate=None)
     stale_snapshot = replace(base, velocity_estimate=stamped(Vector3.ZERO, READING_LIMITS.stale_after + 0.01))

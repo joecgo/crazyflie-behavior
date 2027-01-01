@@ -49,15 +49,18 @@ RECORDED_RULE_NAMES = {
     "estimate_moving",
     "estimate_off_reset_point",
     "not_in_initial_climb",
+    "not_taking_off",
     "climb_over",
     "climb_not_done",
     "in_initial_climb",
+    "approach_over",
     "already_descending",
     "descent_over",
     "touchdown_not_confirmed",
     "wrong_climb_speed",
     "wrong_descent_speed",
     "blind_descent_too_short",
+    "wrong_velocity",
     "moves_sideways",
     "landing_goes_up",
     "move_too_fast",
@@ -72,8 +75,10 @@ RECORDED_RULE_NAMES = {
     "steering_mode_unavailable",
 }
 """Every name a recording may hold. Only add to it: committed recordings hold these (ADR-0131)."""
+RULE_NAMES_OUT_OF_USE = {"landing_goes_up", "landing_step_too_long"}
+"""Only add to it: a recording may still hold one, so no rule gets it again."""
 
 
 def test_every_safety_rule_keeps_its_recorded_name() -> None:
-    assert {rule.value for rule in SafetyRule} == RECORDED_RULE_NAMES
+    assert {rule.value for rule in SafetyRule} == RECORDED_RULE_NAMES - RULE_NAMES_OUT_OF_USE
     assert [rule.value for rule in SafetyRule] == [rule.name.lower() for rule in SafetyRule]

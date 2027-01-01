@@ -8,10 +8,9 @@ from crazyflie_behavior.flight_state import (
     Cruise,
     FinalDescent,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.approved_commands import Verdict
@@ -42,9 +41,9 @@ NO_FLIGHT = FlightState()
 JUST_TOOK_OFF = FlightState(flight_started_at=NOW)
 """In the take-off grace, after a take-off whose send raised: the drone is possibly flying, whatever its status says."""
 IN_THE_INITIAL_CLIMB = replace(JUST_TOOK_OFF, phase=InitialClimb())
-IN_THE_HIGH_LEVEL_CLIMB = replace(IN_FLIGHT, phase=HighLevelClimb(ends_at=NOW + 1.0))
-IN_THE_LANDING_HOVER = replace(IN_FLIGHT, phase=LandingHover(ends_at=NOW + 1.0))
-IN_THE_LANDING_APPROACH = replace(IN_FLIGHT, phase=LandingApproach(ends_at=NOW + 1.0))
+IN_THE_STEADY_CLIMB = replace(IN_FLIGHT, phase=SteadyClimb(height=1.0, ends_at=NOW + 1.0))
+IN_THE_LANDING_APPROACH = replace(IN_FLIGHT, phase=LandingApproach(ends_at=NOW + 1.0, brakes_until=NOW - 1.0))
+"""Its braking is over."""
 IN_THE_FINAL_DESCENT = replace(IN_FLIGHT, phase=FinalDescent(is_level=True))
 IN_A_BLIND_DESCENT = replace(IN_FLIGHT, phase=FinalDescent(is_level=False))
 

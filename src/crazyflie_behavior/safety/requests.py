@@ -29,6 +29,7 @@ from crazyflie_behavior.drone_commands import (
     StartTakeOff,
     StopMotors,
     Tone,
+    VelocitySetpoint,
 )
 from crazyflie_behavior.geometry import Vector3
 
@@ -56,34 +57,38 @@ class ClimbLevelRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class ClimbToRequest:
-    """Climb from the end of the initial climb to the take-off height, and hover there."""
+class ClimbSteadyRequest:
+    """Climb straight up at a steady speed, from the end of the initial climb to just below `height`. Asked for again on
+    every tick until then."""
 
-    command: HighLevelMove | RelativeHighLevelMove
-    """Straight up or down to the take-off height, or a hover without a position estimate."""
+    height: float
+    """Meters: the take-off height."""
+    command: VelocitySetpoint
+
+
+@dataclass(frozen=True, slots=True)
+class ClimbToRequest:
+    """End the climb: brake over the last bit to the take-off height, and hover there."""
+
+    command: HighLevelMove
+    """Its duration is 0. Straight up or down to the take-off height."""
 
 
 # --- The steps of a landing -----------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
-class HoverBeforeLandingRequest:
-    """Start a landing with a short hover, to stop a move first."""
-
-    command: RelativeHighLevelMove
-
-
-@dataclass(frozen=True, slots=True)
 class ApproachFloorRequest:
-    """Move straight down to where the final descent starts."""
+    """Go straight down at a steady speed, to where the final descent starts. Asked for again on every tick until
+    then."""
 
-    command: HighLevelMove | RelativeHighLevelMove
-    """To a height, or by a distance down without a position estimate."""
+    command: VelocitySetpoint
 
 
 @dataclass(frozen=True, slots=True)
 class DescendLevelRequest:
-    """Go down level through the bad-flow zone, with a fresh down range distance."""
+    """Go down level through the bad-flow zone, for when there's a fresh down range distance at the start. It goes on if
+    that's lost."""
 
     command: LevelSetpoint
 
@@ -110,7 +115,7 @@ class HoverRequest:
     """Stop and hold the current position."""
 
     command: RelativeHighLevelMove
-    """By no distance: `make_hover` in `behaviors/high_level_moves.py` makes one."""
+    """By no distance, so it holds where it is."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +146,7 @@ class ArmRequest:
 
 @dataclass(frozen=True, slots=True)
 class ResetEstimateRequest:
-    """An estimate reset, for a clean launch (ADR-0054)."""
+    """An estimate reset, before a launch (ADR-0054)."""
 
     command: ResetEstimate = field(default_factory=ResetEstimate)
 
@@ -168,13 +173,11 @@ class SilenceRequest:
 
 
 # Without the `type` keyword down to MovementRequest, so `isinstance` takes them.
-ClimbRequest = TakeOffRequest | ClimbLevelRequest | ClimbToRequest
+ClimbRequest = TakeOffRequest | ClimbLevelRequest | ClimbSteadyRequest | ClimbToRequest
 """One step of a climb."""
 
-LandingRequest = (
-    HoverBeforeLandingRequest | ApproachFloorRequest | DescendLevelRequest | DescendBlindRequest | StopMotorsRequest
-)
-"""One step of a landing. After a flight end, only these are approved."""
+LandingRequest = ApproachFloorRequest | DescendLevelRequest | DescendBlindRequest | StopMotorsRequest
+"""One step of a landing, or the motor stop that ends it. After a flight end, only these are approved."""
 
 FlightRequest = ClimbRequest | LandingRequest | HoverRequest | SetVelocityRequest | MoveToRequest
 """The command requests that control the drone in flight (glossary: Flight request)."""
@@ -219,13 +222,16 @@ class SafetyRule(Enum):
 
     # A climb's and a landing's steps.
     NOT_IN_INITIAL_CLIMB = "not_in_initial_climb"
+    NOT_TAKING_OFF = "not_taking_off"
     CLIMB_OVER = "climb_over"
-    """The initial climb has a phase end reason, so it doesn't go on."""
+    """The initial climb or the steady climb has a phase end reason, so it doesn't go on."""
     CLIMB_NOT_DONE = "climb_not_done"
     """The initial climb hasn't reached the final descent height with flow."""
     IN_INITIAL_CLIMB = "in_initial_climb"
+    APPROACH_OVER = "approach_over"
+    """The landing approach has a phase end reason, or would have one if it started now."""
     ALREADY_DESCENDING = "already_descending"
-    """A second blind descent would start its time limit over."""
+    """A second blind descent would start its time limit over, and a landing approach would leave the final descent."""
     DESCENT_OVER = "descent_over"
     """The final descent has a phase end reason, so the motors stop next."""
     TOUCHDOWN_NOT_CONFIRMED = "touchdown_not_confirmed"
@@ -237,11 +243,11 @@ class SafetyRule(Enum):
     """The final descent's time limit depends on its speed, so a slower one could stop the motors in the air."""
     BLIND_DESCENT_TOO_SHORT = "blind_descent_too_short"
     """It would end before the final descent's time limit."""
+    WRONG_VELOCITY = "wrong_velocity"
+    """The steady climb's or the landing approach's setpoint goes sideways, at another speed, or turns."""
     MOVES_SIDEWAYS = "moves_sideways"
-    LANDING_GOES_UP = "landing_goes_up"
     MOVE_TOO_FAST = "move_too_fast"
-    LANDING_STEP_TOO_LONG = "landing_step_too_long"
-    """The failsafe landing waits for a hover or an approach under way, so a long one would keep the drone up."""
+    """The climb's last move has a duration, or goes further than `climb_braking_distance`."""
     NOT_A_HOVER = "not_a_hover"
 
     # A hover, a move and the steps of a landing.
@@ -253,7 +259,7 @@ class SafetyRule(Enum):
 
     # A request after the flight end, which `judge` checks beside the request's own rules.
     FLIGHT_OVER = "flight_over"
-    """After the flight end, only a step of a landing is approved."""
+    """After the flight end, only a landing's steps and the motor stop are approved."""
 
     # Steering mode.
     STEERING_MODE_UNAVAILABLE = "steering_mode_unavailable"

@@ -1,7 +1,7 @@
 """Writes the code's numbers, its modules' lengths and the glossary's definitions into the project tour's pages.
 
-Each is read at the commit the page's links are pinned to. Run it after moving a page's pin, or after dotting a new
-term. tests/docs/test_tour_numbers.py fails while a page differs from what it writes.
+Each is read at the commit the page's links are pinned to. Run it after moving a page's pin, or after giving
+a glossary term its dotted underline. tests/docs/test_tour_numbers.py fails while a page differs from what it writes.
 
     .venv\\Scripts\\python tools/tour_numbers.py
 """
@@ -61,6 +61,8 @@ CONSTANTS = (
     ConstantSpec("reading_limits.stale_after", READING_LIMITS, "s"),
     ConstantSpec("reading_limits.touchdown_down_range", READING_LIMITS, "m"),
     ConstantSpec("reading_limits.flow_velocity_uncertainty", READING_LIMITS, "m/s"),
+    ConstantSpec("reading_limits.velocity_uncertainty_limit_per_meter", READING_LIMITS, "m/s"),
+    ConstantSpec("reading_limits.max_velocity_uncertainty_limit", READING_LIMITS, "m/s"),
     ConstantSpec("reading_limits.floor_max_speed", READING_LIMITS, "m/s"),
     ConstantSpec("take_off_and_landing.initial_climb_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
     ConstantSpec("take_off_and_landing.final_descent_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
@@ -69,7 +71,10 @@ CONSTANTS = (
     ConstantSpec("take_off_and_landing.landing_approach_aim_below", TAKE_OFF_AND_LANDING_TUNING, "m"),
     ConstantSpec("take_off_and_landing.landing_approach_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.landing_approach_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.landing_brake_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.climb_braking_distance", TAKE_OFF_AND_LANDING_TUNING, "m"),
+    ConstantSpec("take_off_and_landing.steady_climb_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.hover_settle_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.min_move_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.take_off_status_grace", TAKE_OFF_AND_LANDING_TUNING, "s"),
@@ -99,7 +104,7 @@ CONSTANTS = (
     ConstantSpec("WAIT_SLICE", (ADAPTER_FOLDER + "time_limit.py",), "s"),
     ConstantSpec("TICK_RATE", ("src/crazyflie_behavior/timing/tick_rate.py",), "Hz"),
 )
-"""Every page is pinned after ADR-0115's phase 2."""
+"""Most are named by their tuning group: every page is pinned to a commit that has the groups (ADR-0115)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,7 +294,7 @@ def _get_group_name(statement: ast.stmt) -> str | None:
 
 def _get_spec_body(source: str, spec: ConstantSpec) -> list[ast.stmt]:
     """The statements `spec` is assigned among: the module's top level, or the class body of the tuning group with
-    its group's name. A group the module doesn't define once gives none."""
+    its group's name. Empty if the module has no such group, or more than one."""
     body = ast.parse(source).body
     if not spec.group:
         return body

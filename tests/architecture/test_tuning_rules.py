@@ -49,7 +49,6 @@ NOT_TUNING_VALUES: dict[str, str] = {
     "behaviors/hover_test.py::_CHARGE_NOTE_STARTS": "derived from the Charge melody's notes",
     "drone_commands.py::MIN_TONE_PITCH": "the audible range",
     "drone_commands.py::MAX_TONE_PITCH": "the audible range",
-    "safety/approved_commands.py::MOVE_PEAK_SPEED_FACTOR": "the shape of the firmware's go_to curve, rounded up",
     "timing/tick_rate.py::TICK_RATE": "every timing in the project rests on it",
     "programs/bench.py::SUMMARY_PERIOD": "plumbing: the bench program's console summary",
     "programs/console_output.py::EXIT_TIME_LIMIT": "plumbing: the console's exit wait",
@@ -160,11 +159,16 @@ def test_the_lowest_flight_box_floor_is_above_the_final_descent_height() -> None
     assert floor_range.lowest > tuning.take_off_and_landing.final_descent_height
 
 
-def test_a_moves_max_average_speed_is_never_above_the_velocity_cap() -> None:
-    """The two are in different tuning groups, since the safety layer can't import the Crazyflie adapter's
-    (ADR-0126). The default is always inside the range."""
+MOVE_PEAK_SPEED_FACTOR = 2.5
+"""A move's top speed may be up to this many times its average speed. From rest, the firmware's curve peaks at 2.19
+times the average, so this leaves some room (ADR-0126)."""
+
+
+def test_a_move_from_rest_stays_under_the_velocity_cap() -> None:
+    """At the highest average speed a run may set. The two are in different tuning groups, since the safety layer can't
+    import the Crazyflie adapter's (ADR-0126). The default is always inside the range."""
     tuning = SharedFlightTuning()
     pace_range = get_override_range_for(tuning.safety, "move_max_average_speed")
 
     assert pace_range is not None
-    assert pace_range.highest <= tuning.drone_profile.velocity_cap
+    assert MOVE_PEAK_SPEED_FACTOR * pace_range.highest <= tuning.drone_profile.velocity_cap

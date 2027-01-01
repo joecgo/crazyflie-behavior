@@ -10,11 +10,10 @@ from pathlib import Path
 
 import pytest
 from tests.default_tuning import RESCUE_LANDING_TUNING
-from tests.loop.flight_test_helpers import WatchedDrone, get_steps
+from tests.loop.flight_test_helpers import LANDING, WatchedDrone, get_steps
 from tests.programs.program_test_helpers import send_the_interrupt_signal, use_drone
 
 from crazyflie_behavior.drone.connection_helpers import LinkClosure
-from crazyflie_behavior.drone_commands import HighLevelMove, LevelSetpoint, StopMotors
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.programs import rescue_landing as rescue_landing_program
 from crazyflie_behavior.programs.rescue_landing import main
@@ -38,7 +37,7 @@ def test_the_rescue_landing_program_lands_the_hovering_mock_drone(
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
     assert "Rescue landing program, the mock adapter" in log_text
-    assert "Sending ApproachFloorRequest(command=HighLevelMove(" in log_text
+    assert "Sending ApproachFloorRequest(command=VelocitySetpoint(" in log_text
     assert "Rescue landing: the drone reports it's no longer flying. Done." in log_text
     assert "Sending Arm()" not in log_text  # it never arms or takes off
     assert "Sending TakeOffRequest" not in log_text
@@ -54,7 +53,7 @@ def test_the_rescue_landing_program_takes_over_the_flight_and_lands_before_disco
     assert main([], clock=sim_clock) == 0
 
     assert make_drone.call_args.kwargs == {"take_over_flight": True}
-    assert get_steps(drone.commands) == [HighLevelMove, LevelSetpoint, StopMotors]
+    assert get_steps(drone.commands) == LANDING
     assert drone.stops_in_the_air == []
     assert drone.mock.link_closure is LinkClosure.WAIT_FOR_NOT_FLYING  # no last-resort landing (ADR-0083)
 

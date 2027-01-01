@@ -341,7 +341,7 @@ it was found.
   a tuning value can be 0 (a tuning change, a test's tuning, an empty list),
   and the division then raises in the middle of a tick, far from the cause.
   Refuse it where it enters: the method that takes the value raises
-  `ValueError` naming it, as `_compute_move_duration` refuses a speed of 0
+  `ValueError` naming it, as `_compute_duration` refuses a speed of 0
   or less ("Speed must be positive"). A tuning value with an
   override range keeps its `lowest` above 0 instead (ADR-0116). Where 0 is a
   valid input, handle it before the division and say what it means. Found in

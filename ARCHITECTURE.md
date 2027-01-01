@@ -82,11 +82,11 @@ step.
 | `safety/limits.py`, `safety/tick_context.py` | `DecisionTuning`: the three tuning groups a tick decides with, `SafetyTuning` and the two shared ones. `TickContext`: one tick's snapshot, flight state and decision tuning, frozen (ADR-0132). |
 | `safety/rules.py` | The rules of the safety pre-check and of each command request, as rule lists. `judge` answers one request, with what it's sent as or every broken rule. `judge_requests` answers everything a behavior asks for on one tick. And the check that a behavior isn't done on the tick of its own take-off. Each rule takes the tick context, and the request where it checks one of its values (ADR-0124, ADR-0130). |
 | `safety/approved_commands.py` | What an approved request is sent as: its own command, unchanged, as an `ApprovedFlightCommand`, with the phase it belongs to, or an `ApprovedPlainCommand`, which has none. The only code that makes either. The one exception is a behavior's request to move to a point: its command is made here, with its duration clamped to the minimum allowed (ADR-0126). Also `Verdict`: one of them or a refusal, `JudgedRequest` (a request with its verdict), `ApprovedRequest` (one that's approved, so it may be sent) and `Attempt` (one attempt's judged requests). |
-| `behaviors/` | Decisions: a tick context in, command requests out, by a pure function on a frozen object (ADR-0128). Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). `behavior.py` has what they share: `Behavior`, `Decision` and `LogMessage`. `take_off.py` and `landing.py` pick each step of a climb and a landing and make its command, for every behavior and for the failsafe landing (ADR-0125). `take_off.py` also says how the climb is going (glossary: Climb progress). `high_level_moves.py` makes the moves they share. |
+| `behaviors/` | Decisions: a tick context in, command requests out, by a pure function on a frozen object (ADR-0128). Each is a state machine (ADR-0036); a field-test behavior states its failure rule (ADR-0033). `behavior.py` has what they share: `Behavior`, `Decision` and `LogMessage`. `take_off.py` and `landing.py` pick each step of a climb and a landing and make its command, for every behavior and for the failsafe landing (ADR-0125). `take_off.py` also says how the climb is going (glossary: Climb progress). |
 | `loop/tick_loop.py` | Keeping time, and nothing else: due times, measurements, the hang watchdog, stop requests (ADR-0024, ADR-0026). |
 | `loop/decision_loop.py` | The decision loop, as one pure function: a behavior decides, every request is judged, and it decides again with the refusals so far, until all are approved or the attempt limit is reached. It returns every attempt, the decision to act on, and the error if the behavior raised one (ADR-0128). |
 | `loop/tick_plan.py` | What one tick does, worked out by one pure function before anything is sent: the safety pre-check, the behavior's attempts, the flight end and the failsafe landing. Also the tick step's state, with the flight state. |
-| `loop/tick_logger.py` | A tick's log messages, written just before the send: each refusal once per streak, the behavior's messages, how a phase ended, why the flight ended, and a move's duration that isn't finite, once per streak. It keeps only what those streaks need (ADR-0129). |
+| `loop/tick_logger.py` | A tick's log messages, written just before the send: each refusal once per streak, the behavior's messages, how a phase ended, why a landing skips its approach, why the flight ended, and a move's duration that isn't finite, once per streak. It keeps only what those streaks need (ADR-0129). |
 | `loop/tick_step.py` | The tick's shell: it takes the snapshot, keeps the tick step's state, logs, sends and records. The only code that sends commands to the drone. |
 | `recording/` | A recording's format and reading it back (`encoding.py`), and the recorder (`recorder.py`): one JSON Lines file per run, written on the tick's thread. An error stops the recording, never the flight (ADR-0034, ADR-0087, ADR-0088). |
 | `programs/` | Putting it together: the clock, the drone, the behavior, the tick step and the loop, and the second tick loop that lands after an error; the run's tuning groups, after any `--set` tuning overrides, logged and recorded (ADR-0115, ADR-0116); logging; the interrupt signal; exit codes (ADR-0028). `faults/` holds the fault drones, for the test programs a fitness function lists (ADR-0041, ADR-0112). |
@@ -162,14 +162,14 @@ layer, then the drone, then the shared values.
 | `drone/mock_adapter.py` | the same rows and `drone.fake_drone`, and nothing from `drone/crazyflie/` **[fitness]** |
 | `safety/limits.py` | `tuning`, `reading_limits`, `take_off_and_landing_tuning`, `geometry` |
 | `safety/tick_context.py` | `safety.limits`, `snapshot`, `flight_state` |
-| `safety/rules.py` | `safety.requests`, `safety.approved_commands`, `safety.limits`, `safety.tick_context`, `drone_commands`, `snapshot`, `flight_state`, `geometry`, `reading_limits` **[fitness]** |
+| `safety/rules.py` | `safety.requests`, `safety.approved_commands`, `safety.tick_context`, `drone_commands`, `snapshot`, `flight_state`, `geometry`, `reading_limits` **[fitness]** |
 | `safety/approved_commands.py` | `safety.requests`, `safety.tick_context`, `drone_commands`, `flight_state` **[fitness]** |
 | `behaviors/` | `safety.requests`, `safety.limits`, `safety.tick_context` (ADR-0132), `flight_state`, `drone_commands`, `snapshot`, `geometry`, `tuning`, other behaviors **[fitness]** |
 | `recording/` | `snapshot`, `flight_state`, `drone_commands`, `geometry`, `safety` |
 | `loop/tick_loop.py` | `timing.clock`, `timing.tick_rate` |
 | `loop/decision_loop.py` | `behaviors.behavior`, `safety.requests`, `safety.approved_commands`, `safety.rules`, `safety.tick_context` **[fitness]** |
 | `loop/tick_plan.py` | `loop.decision_loop`, `behaviors.behavior`, `behaviors.landing`, `safety`, `snapshot`, `flight_state`, `tuning` **[fitness]** |
-| `loop/tick_logger.py` | `loop.tick_plan`, `behaviors.behavior`, `safety.requests`, `safety.tick_context`, `flight_state`, for the phase end reasons |
+| `loop/tick_logger.py` | `loop.tick_plan`, `behaviors.behavior`, `safety.requests`, `safety.tick_context`, `flight_state`, for the phases and their end reasons |
 | `loop/tick_step.py` | `loop.tick_loop`, `loop.tick_logger`, `loop.tick_plan`, `behaviors.behavior`, `safety`, `drone.interface`, `drone_commands`, `flight_state`, `snapshot`, `recording`, `tuning`, `log_helpers` |
 | `programs/` | anything in `src/` |
 
@@ -271,6 +271,8 @@ Forbidden:
 - The motors stop before the down range confirms touchdown or the final
   descent's time limit runs out (ADR-0012, ADR-0019), except in the
   last-resort landing (ADR-0084).
+- A landing sends a velocity setpoint at or below the final descent height,
+  without a down range distance, or without flow once its braking is over.
 - cflib's `close_link()` is called on a drone that is possibly flying: it sends
   zero thrust first (ADR-0038).
 - An estimate reset, a new thrust base or a new velocity cap goes to a drone

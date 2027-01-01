@@ -8,10 +8,18 @@ import math
 from typing import NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogLevel, LogMessage
-from crazyflie_behavior.flight_state import PhaseEndReason
+from crazyflie_behavior.flight_state import PhaseEndReason, is_in_initial_climb, is_landing
 from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan
-from crazyflie_behavior.safety.requests import FlightEndReason, MoveToRequest, Refusal, SafetyRule, format_broken_rules
-from crazyflie_behavior.safety.tick_context import TickContext
+from crazyflie_behavior.safety.requests import (
+    DescendBlindRequest,
+    DescendLevelRequest,
+    FlightEndReason,
+    MoveToRequest,
+    Refusal,
+    SafetyRule,
+    format_broken_rules,
+)
+from crazyflie_behavior.safety.tick_context import TickContext, get_landing_approach_end_reason_this_tick
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +45,16 @@ class _RefusalCondition(NamedTuple):
 
 
 class TickLogger:
-    """Writes how a phase ended, why the flight ended, each refusal once per streak and the behavior's log messages
-    (glossary: Tick logger). It remembers only what the streaks need.
+    """Writes how a phase ended, why a landing skips its approach, why the flight ended and the behavior's log messages.
+    Once per streak, it writes each refusal and a move's duration that isn't finite (glossary: Tick logger). It
+    remembers only what the streaks need.
 
     It never raises, since an error here would stop the landing that's sent next.
     """
 
     def __init__(self) -> None:
         self._held_last_tick: frozenset[_RefusalCondition] = frozenset()
+        """What was refused on the last tick."""
         self._was_move_duration_finite = True
         """Whether the latest move sent asked for a finite duration, or for none."""
 
@@ -56,6 +66,7 @@ class TickLogger:
             self._write_new_refusals(plan)
             _write_messages(plan.log_messages)
             _write_flight_end(plan)
+            _write_skipped_approach(plan)
             self._warn_if_a_duration_is_not_finite(plan)
         except Exception:
             logger.exception("Couldn't write this tick's log messages. The flight goes on.")
@@ -113,6 +124,22 @@ def _get_new_flight_end(plan: TickPlan[object]) -> FlightEnd | None:
     return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
 
 
+def _write_skipped_approach(plan: TickPlan[object]) -> None:
+    """Why a landing starts with the final descent, on the tick it does. One in the initial climb always does, so that
+    isn't logged."""
+    tick = plan.tick
+    descents = DescendLevelRequest | DescendBlindRequest
+    is_descending = any(isinstance(approved.request, descents) for approved in plan.requests_to_send)
+    if not is_descending or is_in_initial_climb(tick.flight_state) or is_landing(tick.flight_state):
+        return
+    reason = get_landing_approach_end_reason_this_tick(tick)
+    if reason is None:
+        return
+    text = f"The landing skips its approach: {_format_approach_end(reason, tick)}. Starting the final descent."
+    is_low_enough = reason is PhaseEndReason.APPROACH_DONE
+    _write_messages((LogMessage.info(text) if is_low_enough else LogMessage.warning(text),))
+
+
 def _make_flight_end_message(flight_end: FlightEnd) -> LogMessage:
     if flight_end.reason is FlightEndReason.PRE_CHECK_FAILED:
         broken_rules = format_broken_rules(flight_end.pre_check_failures)
@@ -144,15 +171,23 @@ def _make_phase_end_message(reason: PhaseEndReason, tick: TickContext) -> LogMes
             return LogMessage.warning(
                 f"The velocity uncertainty is {age:.2f} s old at the end of the initial climb. Landing."
             )
-        case PhaseEndReason.LANDING_HOVER_DONE:
-            return LogMessage.info("The hover before the landing is done.")
+        case PhaseEndReason.STEADY_CLIMB_DONE:
+            return LogMessage.info(f"Steady climb done at {_format_estimated_height(tick)} by the position estimate.")
+        case PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP:
+            return LogMessage.warning(
+                f"The steady climb took {tuning.steady_climb_backup_time:g} s longer than planned, "
+                f"{_format_estimated_height(tick)} by the position estimate. Landing."
+            )
         case PhaseEndReason.APPROACH_DONE:
             return LogMessage.info(f"Landing approach done at {_format_down_distance(tick)} by the down range.")
+        case PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE | PhaseEndReason.APPROACH_WITHOUT_FLOW:
+            return LogMessage.warning(
+                f"The landing approach is over: {_format_approach_end(reason, tick)}. Starting the final descent."
+            )
         case PhaseEndReason.APPROACH_BACKUP_TIME_UP:
             return LogMessage.warning(
-                "The down range hasn't reached the final descent height "
-                f"{tuning.landing_approach_backup_time:g} s after the landing approach's go_to ended. "
-                "Starting the final descent."
+                f"The landing approach took {tuning.landing_approach_backup_time:g} s longer than planned, "
+                f"{_format_down_distance(tick)} by the down range. Starting the final descent."
             )
         case PhaseEndReason.TOUCHDOWN_CONFIRMED:
             return LogMessage.info(TOUCHDOWN_CONFIRMED_TEXT)
@@ -163,10 +198,48 @@ def _make_phase_end_message(reason: PhaseEndReason, tick: TickContext) -> LogMes
             )
 
 
+def _format_approach_end(reason: PhaseEndReason, tick: TickContext) -> str:
+    """Why a landing approach is over, or would be over at once."""
+    height = f"{_format_down_distance(tick)} by the down range"
+    match reason:
+        case PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE:
+            return _format_no_down_range_distance(tick)
+        case PhaseEndReason.APPROACH_WITHOUT_FLOW:
+            return f"{_format_no_flow(tick)}, {height}"
+        case _:
+            return f"only {height}"
+
+
+def _format_no_down_range_distance(tick: TickContext) -> str:
+    """No distance, or the reading's age if it's only too old: the telemetry may just have stopped for a moment."""
+    time = tick.snapshot.time
+    down = tick.snapshot.range_readings.down
+    if down is not None and down.is_stale(time, tick.tuning.reading_limits.stale_after):
+        return f"the down range is {down.compute_age(time):.2f} s old"
+    return "no down range distance"
+
+
+def _format_no_flow(tick: TickContext) -> str:
+    """No flow by the velocity uncertainty. If it never arrived or is only too old, it says that instead: the telemetry
+    may just have stopped for a moment."""
+    time = tick.snapshot.time
+    uncertainty = tick.snapshot.velocity_uncertainty
+    if uncertainty is None:
+        return "no velocity uncertainty yet"
+    if uncertainty.is_stale(time, tick.tuning.reading_limits.stale_after):
+        return f"the velocity uncertainty is {uncertainty.compute_age(time):.2f} s old"
+    return f"no flow by a velocity uncertainty of {uncertainty.value:.3f} m/s"
+
+
 def _format_down_distance(tick: TickContext) -> str:
     down = tick.snapshot.range_readings.down
     distance = None if down is None else down.value.distance
     return "an unknown height" if distance is None else f"{distance:.3f} m"
+
+
+def _format_estimated_height(tick: TickContext) -> str:
+    position = tick.snapshot.position_estimate
+    return "an unknown height" if position is None else f"{position.value.z:.3f} m"
 
 
 def _get_conditions_for(refusal: Refusal) -> frozenset[_RefusalCondition]:

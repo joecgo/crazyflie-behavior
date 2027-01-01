@@ -2,7 +2,6 @@
 behavior does with a take-off that goes wrong."""
 
 import math
-from collections.abc import Callable
 from dataclasses import replace
 from typing import Any, NamedTuple
 
@@ -20,17 +19,14 @@ from tests.safety.safety_test_helpers import (
     FLYING,
     IN_FLIGHT,
     IN_THE_FINAL_DESCENT,
-    IN_THE_HIGH_LEVEL_CLIMB,
     IN_THE_INITIAL_CLIMB,
     IN_THE_LANDING_APPROACH,
-    IN_THE_LANDING_HOVER,
     JUST_TOOK_OFF,
     NO_FLIGHT,
     NOW,
     ON_THE_FLOOR,
     get_refusing_rules,
     snapshot,
-    stamped,
     tick_context,
     with_down_range,
     with_estimate,
@@ -51,25 +47,25 @@ from crazyflie_behavior.behaviors.take_off import (
 from crazyflie_behavior.drone_commands import (
     HighLevelMove,
     LevelSetpoint,
-    RelativeHighLevelMove,
     StartTakeOff,
+    VelocitySetpoint,
 )
 from crazyflie_behavior.flight_state import (
     Cruise,
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
     PhaseEndReason,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
     ClimbLevelRequest,
     ClimbRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     TakeOffRequest,
 )
@@ -85,6 +81,7 @@ LOW = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.1))
 NO_DISTANCE = with_down_range(snapshot(FLYING), RangeReading.invalid())
 CAME_DOWN_BY_ITSELF = snapshot(ARMED)
 """The drone status says not flying."""
+IN_THE_STEADY_CLIMB = replace(IN_FLIGHT, phase=SteadyClimb(HEIGHT, ends_at=NOW + 1.0))
 
 
 CAME_DOWN = "the drone came down by itself during the take-off"
@@ -93,7 +90,7 @@ CAME_DOWN = "the drone came down by itself during the take-off"
 class ClimbCase(NamedTuple):
     flight_state: FlightState
     snapshot: Snapshot
-    progress: type[ClimbLevelRequest | ClimbToRequest] | AtTakeOffHeight | TakeOffFailed | None
+    progress: type[ClimbLevelRequest | ClimbSteadyRequest | ClimbToRequest] | AtTakeOffHeight | TakeOffFailed | None
     """The type of the step a climb still going on asks for, or None if it asks for nothing. Otherwise how it ended."""
 
 
@@ -109,8 +106,8 @@ CLIMB_CASES: dict[type, list[ClimbCase]] = {
     ],
     InitialClimb: [
         ClimbCase(IN_THE_INITIAL_CLIMB, LOW, ClimbLevelRequest),
-        ClimbCase(IN_THE_INITIAL_CLIMB, HIGH, ClimbToRequest),
-        # At the height already, but the initial climb must end with the move there.
+        ClimbCase(IN_THE_INITIAL_CLIMB, HIGH, ClimbSteadyRequest),
+        # At the height already, but a climb must end with the move there.
         ClimbCase(IN_THE_INITIAL_CLIMB, at_the_height(LOW), ClimbLevelRequest),
         ClimbCase(IN_THE_INITIAL_CLIMB, at_the_height(HIGH), ClimbToRequest),
         ClimbCase(
@@ -124,16 +121,21 @@ CLIMB_CASES: dict[type, list[ClimbCase]] = {
             TakeOffFailed(PhaseEndReason.CLIMB_TIME_LIMIT_UP.value),
         ),
     ],
-    HighLevelClimb: [
-        ClimbCase(IN_THE_HIGH_LEVEL_CLIMB, HIGH, None),
-        ClimbCase(IN_THE_HIGH_LEVEL_CLIMB, at_the_height(HIGH), AtTakeOffHeight()),
+    SteadyClimb: [
+        ClimbCase(IN_THE_STEADY_CLIMB, HIGH, ClimbSteadyRequest),
+        ClimbCase(IN_THE_STEADY_CLIMB, at_the_height(HIGH), ClimbToRequest),
+        ClimbCase(
+            replace(IN_THE_STEADY_CLIMB, phase=SteadyClimb(HEIGHT, ends_at=NOW)),
+            HIGH,
+            TakeOffFailed(PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP.value),
+        ),
+        ClimbCase(IN_THE_STEADY_CLIMB, CAME_DOWN_BY_ITSELF, TakeOffFailed(CAME_DOWN)),
     ],
     Cruise: [
         ClimbCase(IN_FLIGHT, HIGH, None),
         ClimbCase(IN_FLIGHT, at_the_height(HIGH), AtTakeOffHeight()),
         ClimbCase(IN_FLIGHT, at_the_height(CAME_DOWN_BY_ITSELF), TakeOffFailed(CAME_DOWN)),
     ],
-    LandingHover: [ClimbCase(IN_THE_LANDING_HOVER, HIGH, None)],
     LandingApproach: [ClimbCase(IN_THE_LANDING_APPROACH, HIGH, None)],
     FinalDescent: [ClimbCase(IN_THE_FINAL_DESCENT, LOW, None)],
 }
@@ -174,9 +176,7 @@ def test_a_climb_is_done_within_the_tolerance_of_the_height(
     else:
         tick_snapshot = with_estimate(HIGH, position=Vector3(0.0, 0.0, estimated_height))
 
-    assert (
-        get_climb_progress(tick_context(tick_snapshot, IN_THE_HIGH_LEVEL_CLIMB), HEIGHT, HEIGHT_TOLERANCE) == expected
-    )
+    assert get_climb_progress(tick_context(tick_snapshot, IN_FLIGHT), HEIGHT, HEIGHT_TOLERANCE) == expected
 
 
 # --- The command in each step ---------------------------------------------------------------
@@ -195,29 +195,21 @@ def estimated_at(height: float) -> Snapshot:
     ("flight_state", "tick_snapshot", "expected"),
     [
         (IN_THE_INITIAL_CLIMB, LOW, ClimbLevelRequest(LevelSetpoint(0.5))),
-        # 0.5 m at 2 m/s. The estimate may read above the target.
-        (IN_THE_INITIAL_CLIMB, estimated_at(0.25), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.25))),
-        (IN_THE_INITIAL_CLIMB, estimated_at(1.25), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.25))),
-        # Already there: a move of 0 s would make it lurch.
-        (IN_THE_INITIAL_CLIMB, estimated_at(HEIGHT), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.125))),
         (
             IN_THE_INITIAL_CLIMB,
-            replace(HIGH_ENOUGH, position_estimate=None),
-            ClimbToRequest(RelativeHighLevelMove(Vector3.ZERO, 1.5)),
+            estimated_at(0.25),
+            ClimbSteadyRequest(HEIGHT, VelocitySetpoint(Vector3(0.0, 0.0, 2.0), 0.0)),
         ),
-        (IN_THE_INITIAL_CLIMB, estimated_at(math.nan), ClimbToRequest(RelativeHighLevelMove(Vector3.ZERO, 1.5))),
+        # The climb's last move starts at the braking distance below the height, or above it if the estimate reads high.
+        (IN_THE_STEADY_CLIMB, estimated_at(0.625), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.0))),
+        (IN_THE_STEADY_CLIMB, estimated_at(0.875), ClimbToRequest(HighLevelMove(Vector3(0.5, 0.75, HEIGHT), 0.0))),
     ],
-    ids=[
-        "level climb",
-        "up to the height",
-        "down to the height",
-        "at the height",
-        "no estimate",
-        "NaN estimate",
-    ],
+    ids=["level climb", "steady climb", "up to the height", "down to the height"],
 )
 def test_each_step_of_a_climb_has_its_command(
-    flight_state: FlightState, tick_snapshot: Snapshot, expected: ClimbLevelRequest | ClimbToRequest
+    flight_state: FlightState,
+    tick_snapshot: Snapshot,
+    expected: ClimbLevelRequest | ClimbSteadyRequest | ClimbToRequest,
 ) -> None:
     tick = tick_context(tick_snapshot, flight_state, ALL_DIFFERENT)
 
@@ -232,7 +224,7 @@ def test_a_take_off_starts_with_its_command() -> None:
 
 @pytest.mark.parametrize("speed", [0.0, -0.5])
 def test_a_climb_speed_that_isnt_positive_is_a_bug(speed: float) -> None:
-    """A negative one would give the shortest duration, so a violent climb."""
+    """A negative one would put the end of the climb in the past."""
     no_speed = replace(DECISION_TUNING.take_off_and_landing, take_off_height_speed=speed)
     tuning = replace(DECISION_TUNING, take_off_and_landing=no_speed)
 
@@ -240,31 +232,22 @@ def test_a_climb_speed_that_isnt_positive_is_a_bug(speed: float) -> None:
         get_climb_progress(tick_context(HIGH, IN_THE_INITIAL_CLIMB, tuning), HEIGHT, HEIGHT_TOLERANCE)
 
 
-UNUSABLE_POSITIONS: dict[str, Callable[[Snapshot], Snapshot]] = {
-    "fine": lambda tick_snapshot: tick_snapshot,
-    "missing": lambda tick_snapshot: replace(tick_snapshot, position_estimate=None),
-    "stale": lambda tick_snapshot: replace(tick_snapshot, position_estimate=stamped(Vector3(0.7, -0.3, 0.9), 60.0)),
-    "not finite": lambda tick_snapshot: with_estimate(tick_snapshot, position=Vector3(0.1, 0.2, math.nan)),
-}
-
-
-@pytest.mark.parametrize("position", UNUSABLE_POSITIONS)
 @pytest.mark.parametrize("tuning", [DECISION_TUNING, ALL_DIFFERENT], ids=["default tuning", "all different"])
-def test_every_step_of_a_climb_passes_the_safety_rules(position: str, tuning: DecisionTuning) -> None:
+def test_every_step_of_a_climb_passes_the_safety_rules(tuning: DecisionTuning) -> None:
     """A refused step ends the flight, so what the climb asks for and what the rules allow must not drift apart."""
-    judged: list[ClimbRequest] = []
-    if position == "fine":  # a drone on the floor needs a usable estimate, and stays there without one
-        tick = tick_context(snapshot(ARMED), NO_FLIGHT, tuning)
-        judged.append(make_take_off_request(tick, HEIGHT))
-        assert get_refusing_rules(judge(judged[-1], tick, None)) == []
+    tick = tick_context(snapshot(ARMED), NO_FLIGHT, tuning)
+    judged: list[ClimbRequest] = [make_take_off_request(tick, HEIGHT)]
+    assert get_refusing_rules(judge(judged[0], tick, None)) == []
     for case in [case for cases in CLIMB_CASES.values() for case in cases]:
-        tick = tick_context(UNUSABLE_POSITIONS[position](case.snapshot), case.flight_state, tuning)
-        progress = get_climb_progress(tick, HEIGHT, HEIGHT_TOLERANCE)
-        if isinstance(progress, Climbing) and progress.request is not None:
-            judged.append(progress.request)
-            assert get_refusing_rules(judge(progress.request, tick, None)) == [], progress.request
+        for height in (0.16, 0.31, 0.55, 0.57, 0.63, 0.75, 0.83):  # not exact in binary, so rounding is tried too
+            at_the_height = with_estimate(case.snapshot, position=Vector3(0.13, -0.37, height))
+            tick = tick_context(at_the_height, case.flight_state, tuning)
+            progress = get_climb_progress(tick, HEIGHT, HEIGHT_TOLERANCE)
+            if isinstance(progress, Climbing) and progress.request is not None:
+                judged.append(progress.request)
+                assert get_refusing_rules(judge(progress.request, tick, None)) == [], progress.request
 
-    assert {type(step) for step in judged} >= classes_in(ClimbRequest) - {TakeOffRequest}
+    assert {type(step) for step in judged} == classes_in(ClimbRequest)
 
 
 # --- A take-off that goes wrong -----------------------------------------------------------

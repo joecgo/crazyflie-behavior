@@ -37,12 +37,11 @@ from crazyflie_behavior.flight_state import (
     FinalDescent,
     FlightPhase,
     FlightState,
-    HighLevelClimb,
     InitialClimb,
     LandingApproach,
-    LandingHover,
     PhaseEndReason,
     SentMovement,
+    SteadyClimb,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.safety.requests import (
@@ -50,12 +49,12 @@ from crazyflie_behavior.safety.requests import (
     ArmRequest,
     ChirpRequest,
     ClimbLevelRequest,
+    ClimbSteadyRequest,
     ClimbToRequest,
     CommandRequest,
     DescendBlindRequest,
     DescendLevelRequest,
     FlightEndReason,
-    HoverBeforeLandingRequest,
     HoverRequest,
     MoveToRequest,
     ResetEstimateRequest,
@@ -67,7 +66,7 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, RangeReadings, RangeStatus, Snapshot, Stamped
 
-FORMAT_VERSION = 12
+FORMAT_VERSION = 13
 """Every change to the format bumps it (ADR-0034). The reader refuses any other version."""
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
@@ -93,9 +92,12 @@ _PHASE_END_REASONS = {
     PhaseEndReason.CLIMB_TIME_LIMIT_UP: "climb_time_limit_up",
     PhaseEndReason.CLIMB_WITHOUT_FLOW: "climb_without_flow",
     PhaseEndReason.CLIMB_STALE_VELOCITY_UNCERTAINTY: "climb_stale_velocity_uncertainty",
-    PhaseEndReason.LANDING_HOVER_DONE: "landing_hover_done",
+    PhaseEndReason.STEADY_CLIMB_DONE: "steady_climb_done",
+    PhaseEndReason.STEADY_CLIMB_BACKUP_TIME_UP: "steady_climb_backup_time_up",
     PhaseEndReason.APPROACH_DONE: "approach_done",
+    PhaseEndReason.APPROACH_WITHOUT_DOWN_RANGE_DISTANCE: "approach_without_down_range_distance",
     PhaseEndReason.APPROACH_BACKUP_TIME_UP: "approach_backup_time_up",
+    PhaseEndReason.APPROACH_WITHOUT_FLOW: "approach_without_flow",
     PhaseEndReason.TOUCHDOWN_CONFIRMED: "touchdown_confirmed",
     PhaseEndReason.DESCENT_TIME_LIMIT_UP: "descent_time_limit_up",
 }
@@ -132,7 +134,7 @@ class RecordingHeader:
     adapter: str
     """The adapter the run used: "crazyflie" or "mock"."""
     arguments: tuple[str, ...]
-    """The program's command-line arguments, as given. With a clean tree, the commit and these fix every setting."""
+    """The program's command-line arguments, as given. With a clean tree, the commit and these decide every setting."""
     tuning: tuple[TuningGroupRecord, ...]
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
     converted_from: str | None
@@ -204,7 +206,7 @@ class RecordedTick:
     """One tick's line: the snapshot, the flight state, what was decided from them, and the timing."""
 
     tick_number: int
-    """Counted from 0, as in the text log's tick lines."""
+    """Counted from 0, as in the log file's tick lines."""
     snapshot: Snapshot | None
     """None when the tick step raised before it had a snapshot."""
     flight_state: FlightState | None
@@ -504,14 +506,20 @@ def _encode_phase(phase: FlightPhase) -> Json:
             return None
         case InitialClimb():
             return {"type": "initial_climb"}
-        case HighLevelClimb():
-            return {"type": "high_level_climb", "ends_at": encode_float(phase.ends_at)}
+        case SteadyClimb():
+            return {
+                "type": "steady_climb",
+                "height": encode_float(phase.height),
+                "ends_at": encode_float(phase.ends_at),
+            }
         case Cruise():
             return {"type": "cruise"}
-        case LandingHover():
-            return {"type": "landing_hover", "ends_at": encode_float(phase.ends_at)}
         case LandingApproach():
-            return {"type": "landing_approach", "ends_at": encode_float(phase.ends_at)}
+            return {
+                "type": "landing_approach",
+                "ends_at": encode_float(phase.ends_at),
+                "brakes_until": encode_float(phase.brakes_until),
+            }
         case FinalDescent():
             return {"type": "final_descent", "is_level": phase.is_level}
 
@@ -523,15 +531,15 @@ def _decode_phase(value: object) -> FlightPhase:
         case "initial_climb":
             _get_fields(value, "type")
             return InitialClimb()
-        case "high_level_climb":
-            return HighLevelClimb(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
+        case "steady_climb":
+            fields = _get_fields(value, "type", "height", "ends_at")
+            return SteadyClimb(decode_float(fields["height"]), decode_float(fields["ends_at"]))
         case "cruise":
             _get_fields(value, "type")
             return Cruise()
-        case "landing_hover":
-            return LandingHover(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
         case "landing_approach":
-            return LandingApproach(decode_float(_get_fields(value, "type", "ends_at")["ends_at"]))
+            fields = _get_fields(value, "type", "ends_at", "brakes_until")
+            return LandingApproach(decode_float(fields["ends_at"]), decode_float(fields["brakes_until"]))
         case "final_descent":
             return FinalDescent(_decode_bool(_get_fields(value, "type", "is_level")["is_level"]))
         case _:
@@ -693,10 +701,14 @@ def encode_request(command_request: RecordedRequest) -> dict[str, Json]:
             }
         case ClimbLevelRequest():
             return {"type": "climb_level", "command": _encode_command(command_request.command)}
+        case ClimbSteadyRequest():
+            return {
+                "type": "climb_steady",
+                "height": encode_float(command_request.height),
+                "command": _encode_command(command_request.command),
+            }
         case ClimbToRequest():
             return {"type": "climb_to", "command": _encode_command(command_request.command)}
-        case HoverBeforeLandingRequest():
-            return {"type": "hover_before_landing", "command": _encode_command(command_request.command)}
         case ApproachFloorRequest():
             return {"type": "approach_floor", "command": _encode_command(command_request.command)}
         case DescendLevelRequest():
@@ -738,12 +750,14 @@ def decode_request(value: object) -> RecordedRequest:
             return TakeOffRequest(decode_float(fields["height"]), _decode_command_of(fields["command"], StartTakeOff))
         case "climb_level":
             return ClimbLevelRequest(_decode_only_command(value, LevelSetpoint))
+        case "climb_steady":
+            fields = _get_fields(value, "type", "height", "command")
+            command = _decode_command_of(fields["command"], VelocitySetpoint)
+            return ClimbSteadyRequest(decode_float(fields["height"]), command)
         case "climb_to":
-            return ClimbToRequest(_decode_only_command(value, HighLevelMove, RelativeHighLevelMove))
-        case "hover_before_landing":
-            return HoverBeforeLandingRequest(_decode_only_command(value, RelativeHighLevelMove))
+            return ClimbToRequest(_decode_only_command(value, HighLevelMove))
         case "approach_floor":
-            return ApproachFloorRequest(_decode_only_command(value, HighLevelMove, RelativeHighLevelMove))
+            return ApproachFloorRequest(_decode_only_command(value, VelocitySetpoint))
         case "descend_level":
             return DescendLevelRequest(_decode_only_command(value, LevelSetpoint))
         case "descend_blind":
