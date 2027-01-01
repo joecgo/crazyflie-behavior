@@ -27,12 +27,12 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-30, #216, `drone/crazyflie/log_blocks.py:125`: the take-off block's timer is a class
   of its own. The adapter's `take_snapshot` updates it in plain sight, and making a snapshot
   only copies.
-- 2026-12-30, #216, `safety/rules.py:821`: one function judges everything a behavior asks for
+- 2026-12-30, #216, `safety/rules.py:872`: one function judges everything a behavior asks for
   on a tick, so refusing an estimate reset beside a take-off is a safety rule.
-- 2026-12-30, #216, `safety/rules.py:840`: the check that a behavior isn't done on the tick of
+- 2026-12-30, #216, `safety/rules.py:891`: the check that a behavior isn't done on the tick of
   its own take-off is in `safety/` too. The tick plan calls it and makes the error; it's no
   refusal. Decided while building (my call).
-- 2026-12-30, #216, `safety/rules.py:859`: a request's rules are picked in one function and run
+- 2026-12-30, #216, `safety/rules.py:910`: a request's rules are picked in one function and run
   in one place. A height or a target is a rule too, the last in its list. The answers are the
   same, compared on 150,000 random requests.
 - 2026-12-30, #216, `programs/start_up.py:368`: what the interrupt signal does follows from one
@@ -98,7 +98,7 @@ left unticked or skipped), or Claude's detail.
   `_prepare_to_close_link` (my call; `c8f4502`).
 - 2026-12-31, #216, `drone/connection_helpers.py:17`: `Closing` and `choose_closing` are `LinkClosure`
   and `choose_link_closure`, and the glossary has *Link closure* (my call).
-- 2026-12-31, #216, `loop/tick_logger.py:50`: `TickLogger.write` is five steps in one fixed order. A
+- 2026-12-31, #216, `loop/tick_logger.py:51`: `TickLogger.write` is five steps in one fixed order. A
   flight end's line now always comes after the phase end's line and the behavior's messages, so the
   two orders it had before are gone (my call).
 - 2026-12-31, #216, `loop/tick_plan.py:90`: `failsafe_landing` is `failsafe_landing_request`, in the
@@ -110,9 +110,18 @@ left unticked or skipped), or Claude's detail.
 - 2026-12-31, #216, `flight_state.py:351` and `loop/tick_plan.py:204`: `is_command_needed` is
   `is_flight_request_needed`, since at the end of the final descent what's needed is the motor stop,
   and the tick plan names its other half, `has_flight_request` (my call).
-- 2026-12-31, #216, `safety/rules.py:699`: after a flight end, a request is approved only if it's in
+- 2026-12-31, #216, `safety/rules.py:750`: after a flight end, a request is approved only if it's in
   `LandingRequest`, one check instead of a list of every request type. A new test has that group
   written out (my call).
+- 2026-12-31, #216, `safety/rules.py:622` and `:637`: the hover before a landing may take at most
+  the settle duration, and an approach must keep its tuning speed or take at most the shortest
+  duration. A plain hover and a climb may take longer, since a landing doesn't wait for them
+  (my call; `ed6c574`).
+- 2026-12-31, #216, `safety/rules.py:474`: a final descent that's over is refused (my call). A
+  blind one too, and a level one may still take over from a blind one that isn't over (Claude's
+  detail).
+- 2026-12-31, #216, `safety/requests.py:229` and `:243`: two new rule names, `descent_over` and
+  `landing_step_too_long`. The format version stays 12 (Claude's detail).
 
 ## Project reviews
 
@@ -134,40 +143,40 @@ All from 2026-12-31's review, with lines as of `d6007a5`. "#99" means pull reque
 code.
 
 - 2026-12-31, `safety/rules.py:594` and `:676`: a landing hover or a landing approach that takes too
-  long is approved, and the failsafe landing waits for it. No behavior asks for one today. Open.
+  long is approved, and the failsafe landing waits for it. No behavior asks for one today. Fixed in `ed6c574`.
 - 2026-12-31, `safety/rules.py:775`: a level descent that's over can go on, so the motors may keep
-  running on the floor (#99). No behavior does it today. Open.
+  running on the floor (#99). No behavior does it today. Fixed in `ed6c574`.
 - 2026-12-31, `drone_commands.py:7`: says a request is the command itself, which ended with
-  `c179deb`. Open.
+  `c179deb`. Fixed in `9da27a0`.
 - 2026-12-31, `safety/rules.py:78`: says no landing step needs a usable value, but an approach to a
-  height needs a finite position estimate. Open.
+  height needs a finite position estimate. Fixed in `9da27a0`.
 - 2026-12-31, `recording/encoding.py:174`: names `take_off` for what's written as
-  `whole_take_off`. Open.
+  `whole_take_off`. Fixed in `9da27a0`.
 - 2026-12-31, `recording/encoding.py:165` and `:140`: "what was sent" is also said of requests that
-  were approved but never sent. Open.
-- 2026-12-31, `safety/requests.py:250`: "no rule list" is no longer true of steering mode's rule. Open.
+  were approved but never sent. Fixed in `9da27a0`.
+- 2026-12-31, `safety/requests.py:250`: "no rule list" is no longer true of steering mode's rule. Fixed in `9da27a0`.
 - 2026-12-31, `drone/interface.py:46`: `disconnect`'s docstring is wrong about the buzzer and the
-  motors when a flight is still started (#99). Open.
+  motors when a flight is still started (#99). Fixed in `9da27a0`.
 - 2026-12-31, `behaviors/behavior.py:101`: what a behavior may rely on leaves out the velocity
-  estimate (#99). Open.
+  estimate (#99). Fixed in `9da27a0`.
 - 2026-12-31, `flight_state.py:148` and `:205`: say "once sent" for what's worked out before the
-  send. Open.
-- 2026-12-31, `docs/decision-backlog.md`, row 58: names a function that has moved. Open.
+  send. Fixed in `9da27a0`.
+- 2026-12-31, `docs/decision-backlog.md`, row 58: names a function that has moved. Fixed in `9da27a0`.
 - 2026-12-31, `safety/requests.py:262` and `loop/tick_plan.py:222`: the log says "possibly flying"
-  where the code checks that a flight is started (#99). Open.
+  where the code checks that a flight is started (#99). Fixed in `9da27a0`.
 - 2026-12-31, `safety/requests.py:263`: the log says the behavior sent no command, also when it sent a
-  chirp (#99). Open.
+  chirp (#99). Fixed in `9da27a0`.
 - 2026-12-31, `safety/approved_commands.py:60`: "starts a flight phase" is said of repeated setpoints
-  too, and the two approved types have no glossary row. Open.
+  too, and the two approved types have no glossary row. Fixed in `9da27a0`.
 - 2026-12-31, `behaviors/hover_test.py:54` and `loop/tick_logger.py:19`: "the log file check" isn't in
-  the glossary or explained. Open.
+  the glossary or explained. Fixed in `9da27a0`.
 - 2026-12-31, `.claude/skills/review-packet/list_names.py:55`: misses types written without the
-  `type` keyword. Open.
+  `type` keyword. Fixed in `46e60a5`.
 - 2026-12-31, seven places: hard or inexact docstrings (`drone/crazyflie/log_blocks.py:198`,
   `loop/tick_step.py:45`, `flight_state.py:468`, `drone/crazyflie/commands.py:246`,
-  `programs/bench.py:11`, `drone_commands.py:54`, `safety/rules.py:72`). Open.
+  `programs/bench.py:11`, `drone_commands.py:54`, `safety/rules.py:72`). Fixed in `9da27a0`.
 - 2026-12-31, `drone/fake_drone.py:119`, `programs/faults/forged_low_battery.py:136` and "VERIFY":
-  small gaps in names and comments, older than #99. Recommended to leave alone. Open.
+  small gaps in names and comments, older than #99. Left as it is (my call).
 
 ## Explain-backs
 

@@ -9,16 +9,16 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-31 (Pacific)
-- **Last commit:** `d6007a5`, pushed to `origin/main` on 2026-12-31, then these records, not pushed. Uncommitted: nothing.
+- **Last commit:** `46e60a5`, then these records, all pushed to `origin/main` on 2026-12-31. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
-- **The project review of `e4abb18..d6007a5` is done** (2026-12-31, high, fresh). Its findings are in
-  `docs/review-queue.md`, all open, and the full report is
-  `drafts/project-review-2026-12-31.md` (not in the repository). Two change which requests are
-  approved: a landing step that takes too long, and a level descent that's over. No behavior asks
-  for either today.
+- **The project review's findings are fixed** (2026-12-31; `ed6c574`, `9da27a0`, `46e60a5`), all 18
+  but the last, which stays (Joe). The review covered `e4abb18..d6007a5`. Two fixes change what the
+  safety rules approve: a landing hover or approach that takes too long, and a final descent that's
+  over, are refused. No behavior asks for either today. The full report is
+  `drafts/project-review-2026-12-31.md` (not in the repository).
 - **Two more changes, each reviewed** (2026-12-31): `is_command_needed` is
   `is_flight_request_needed` (`21537ff`), and the rule after a flight end is one check
   (`d6007a5`). No flight behavior changes.
@@ -63,8 +63,7 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The project review's findings wait for Joe's approval.** Fix none before it. Then the fixes, then
-  the next review pull request (number 101 or later).
+- **The next review pull request**, `e4abb18` to `main`, is being opened (2026-12-31).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -72,12 +71,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Fix the project review's findings that Joe approves (`docs/review-queue.md`, "Findings").
-   Then the next review pull request, `e4abb18` to `main`, once Joe says so, with a comment for
-   each finding. It takes E87 to E92 and the new explain-backs. Fix
-   `.claude/skills/review-packet/list_names.py` before its packet, if Joe approves that one. All
-   before the flights, since these commits change the safety layer, the Crazyflie adapter and the
-   tick loop. Opus, high.
+1. Open the next review pull request, `e4abb18` to `main`, with a comment for each finding and
+   decision (Joe, 2026-12-31). It takes E87 to E92 and the new explain-backs. All before the
+   flights, since these commits change the safety layer, the Crazyflie adapter and the tick loop.
+   Opus, high.
 2. The next field-test session (`/field-session`). Before the first flight, restart the laptop,
    keep PyCharm closed, and fly about 20 mock hovers to compare with 5 failsafe endings in 98: a
    freeze stops the tick loop too. Hover first, then Failsafe low and
