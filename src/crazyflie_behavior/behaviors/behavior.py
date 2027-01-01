@@ -101,5 +101,5 @@ class Behavior[StateT](ABC):
         `refusals`: the requests refused so far on this tick. Empty on the first attempt.
 
         This only runs after the safety pre-check passed, so the values it requires are present and fresh (see
-        `get_pre_check_failures`). Check any other value before using it.
+        `get_pre_check_failures`). Check any other value with `is_value_usable` before using it.
         """
