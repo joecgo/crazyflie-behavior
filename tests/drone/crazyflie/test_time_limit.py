@@ -5,8 +5,6 @@ about a sim clock. On Linux the interrupt signal gets through any wait; on
 Windows only the waiting in short slices makes the interrupt signal test pass.
 """
 
-# pyright: reportPrivateUsage=false
-
 import logging
 import signal
 import threading
@@ -15,7 +13,6 @@ from collections.abc import Generator
 
 import pytest
 
-from crazyflie_behavior.drone.crazyflie import time_limit as time_limit_module
 from crazyflie_behavior.drone.crazyflie.time_limit import run_with_time_limit
 from crazyflie_behavior.timing.clock import Clock, RealClock, SimClock
 
@@ -113,13 +110,13 @@ def test_the_interrupt_signal_gets_through_while_a_step_is_stuck(stuck_steps: li
 def test_the_interrupt_signal_the_moment_the_step_starts_still_cleans_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    start = time_limit_module._HelperStep.start
+    start = threading.Thread.start
 
-    def start_then_interrupt(step: time_limit_module._HelperStep) -> None:
-        start(step)
+    def start_then_interrupt(helper_thread: threading.Thread) -> None:
+        start(helper_thread)
         raise KeyboardInterrupt  # as if the interrupt signal came right as the helper started
 
-    monkeypatch.setattr(time_limit_module._HelperStep, "start", start_then_interrupt)
+    monkeypatch.setattr(threading.Thread, "start", start_then_interrupt)
     events: list[str] = []
 
     with pytest.raises(KeyboardInterrupt):
@@ -138,16 +135,16 @@ def test_the_interrupt_signal_the_moment_the_step_starts_still_cleans_up(
 def test_an_interrupt_signal_hidden_in_a_cpython_threading_lock_error_still_rises_as_the_interrupt(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    start = time_limit_module._HelperStep.start
+    start = threading.Thread.start
 
-    def start_then_hide_the_interrupt_in_a_threading_lock_error(step: time_limit_module._HelperStep) -> None:
-        start(step)
+    def start_then_hide_the_interrupt_in_a_threading_lock_error(helper_thread: threading.Thread) -> None:
+        start(helper_thread)
         lock = threading.Lock()
         with lock:
             lock.release()  # as Condition.wait does while it waits
             raise KeyboardInterrupt  # before the lock is taken back, so the with block's exit raises (ADR-0094)
 
-    monkeypatch.setattr(time_limit_module._HelperStep, "start", start_then_hide_the_interrupt_in_a_threading_lock_error)
+    monkeypatch.setattr(threading.Thread, "start", start_then_hide_the_interrupt_in_a_threading_lock_error)
     caplog.set_level(logging.DEBUG, logger=TIME_LIMIT_LOGGER)
     events: list[str] = []
 
