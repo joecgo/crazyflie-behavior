@@ -91,27 +91,11 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
             traceback = traceback.tb_next
         return line
 
-    def record_line_of_each_call() -> list[int | None]:
-        lines: list[int | None] = []
-        original = test_module.FakeCflib._before_each_call
-
-        def record_then_call(self: Any) -> None:
-            line = None
-            for frame in inspect.stack()[1:]:
-                if str(Path(frame.filename).resolve()) == adapter_py and frame.function == "connect":
-                    line = frame.lineno
-                    break
-            lines.append(line)
-            original(self)
-
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            monkeypatch.setattr(test_module.FakeCflib, "_before_each_call", record_then_call)
-            fake = test_module.install_fake_cflib(monkeypatch)
-            try:
-                test_module.adapter_with_every_block(fake, test_module.StreamingSimClock(fake, start=10.0)).connect()
-            finally:
-                fake.stop()
-        return lines
+    def find_running_connect_line() -> int | None:
+        for frame in inspect.stack()[1:]:
+            if str(Path(frame.filename).resolve()) == adapter_py and frame.function == "connect":
+                return frame.lineno
+        return None
 
     def record_case(lost_before: int) -> dict[str, Any]:
         with pytest.MonkeyPatch.context() as monkeypatch:
@@ -119,6 +103,15 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
             try:
                 clock = test_module.StreamingSimClock(fake, start=10.0)
                 adapter = test_module.adapter_with_every_block(fake, clock)
+                call_line: int | None = None
+                lose_the_link = fake.lose_the_link
+
+                def record_line_then_lose_the_link() -> None:
+                    nonlocal call_line
+                    call_line = find_running_connect_line()
+                    lose_the_link()
+
+                monkeypatch.setattr(fake, "lose_the_link", record_line_then_lose_the_link)
                 fake.lose_the_link_before_call(lost_before, clock)
                 raised_by = "connect()"
                 error: BaseException | None = None
@@ -133,6 +126,7 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
                 # Closing the radio link only runs cflib's disconnected callbacks, also after the link is lost.
                 is_closed = is_closed_by_cflib or fake.link.cf.disconnected.call.called
                 return {
+                    "call_line": call_line,
                     "raised_by": raised_by if error is not None else None,
                     "radio_link_only": not is_closed_by_cflib if is_closed else None,
                     "error": None if error is None else f"{type(error).__name__}: {error}",
@@ -141,10 +135,8 @@ def _record_here(checkout: Path) -> list[dict[str, Any]]:
             finally:
                 fake.stop()
 
-    lines = record_line_of_each_call()
     return [
-        {"index": index, "call": call, "call_line": lines[index], **record_case(index)}
-        for index, call in test_module.CALLS_ONCE_THE_LINK_IS_OPEN
+        {"index": index, "call": call, **record_case(index)} for index, call in test_module.CALLS_ONCE_THE_LINK_IS_OPEN
     ]
 
 
