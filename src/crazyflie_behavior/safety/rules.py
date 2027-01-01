@@ -69,14 +69,15 @@ from crazyflie_behavior.snapshot import (
 # and its answer doesn't depend on the rules before it. A rule on a value in the request, such as a height, takes that
 # value too: `_get_rules_for` fills it in.
 #
-# The pre-check and a refusal report every broken rule, each once. A rule that needs a value hands an unusable one to
-# the rule that requires it, so the value is reported as unusable and not as something else too: a velocity estimate
-# that isn't finite isn't also "moving". With no drone status, only `_require_drone_status` is broken, not
-# `_require_no_crash` and `_require_no_tumble` too.
+# The pre-check and a refusal report every broken rule, each once. A rule that needs a value leaves an unusable one to
+# the rule that requires it: it gives that rule's answer, or None where that rule is in the same list. So the value is
+# reported as unusable and not as something else too: a velocity estimate that isn't finite isn't also "moving". With no
+# drone status, only `_require_drone_status` is broken, not `_require_no_crash` and `_require_no_tumble` too.
 # A rule that still checks something without a usable value says so in its docstring.
 # A behavior's request is judged only on a snapshot that passed the pre-check, so its rules don't check again that the
-# drone status and the down range are fresh. The failsafe landing is judged after a failed one, so no rule of a landing
-# step or of the motor stop needs a usable value.
+# drone status and the down range are fresh. The failsafe landing is judged after a failed one, so the rules of a
+# landing step and of the motor stop need no usable value, but for one: an approach to a height needs a finite position
+# estimate, which may be stale. Without one, the approach goes down by a distance.
 
 
 type _Rule = Callable[[TickContext], BrokenRule | None]

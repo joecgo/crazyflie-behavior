@@ -251,9 +251,11 @@ class SafetyRule(Enum):
     OUTSIDE_FLIGHT_BOX = "outside_flight_box"
     TARGET_NOT_FINITE = "target_not_finite"
 
-    # Refusals that come from no rule list.
+    # A request after the flight end, which `judge` checks beside the request's own rules.
     FLIGHT_OVER = "flight_over"
     """After the flight end, only a step of a landing is approved."""
+
+    # Steering mode.
     STEERING_MODE_UNAVAILABLE = "steering_mode_unavailable"
     """TODO: goes out of use once steering mode has a speed envelope (backlog #211)."""
 
@@ -263,8 +265,8 @@ class FlightEndReason(Enum):
 
     PRE_CHECK_FAILED = "the safety pre-check failed"
     STOP_REQUEST = "a stop request"
-    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done while the drone was possibly flying"
-    NO_COMMAND = "the behavior sent no command in a phase that needs one"
+    BEHAVIOR_DONE_IN_FLIGHT = "the behavior was done with its flight still started"
+    NO_COMMAND = "the behavior made no flight request in a phase that needs one"
     ERROR = "an error ended the tick loop"
 
 

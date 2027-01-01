@@ -466,7 +466,7 @@ def test_after_an_error_in_flight_a_second_loop_lands_the_drone_and_the_first_er
     ("breaks", "link_closure", "error"),
     [
         ("every send", LinkClosure.LAST_RESORT_LANDING, "RuntimeError: the send broke before the command went out"),
-        ("the landing", LinkClosure.LAST_RESORT_LANDING, "TimeoutError: The drone is possibly still flying 60 s after"),
+        ("the landing", LinkClosure.LAST_RESORT_LANDING, "TimeoutError: The flight is still started 60 s after"),
         ("the link", None, "ConnectionError: The radio link to the drone was lost"),
     ],
 )

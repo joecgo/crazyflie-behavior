@@ -42,8 +42,8 @@ class RunResult:
     """The behavior's last status: running while it goes on, and interrupted if the flight end cut it off
     while it ran. None if it never finished a tick (ADR-0122)."""
     pre_check_failures: tuple[BrokenRule, ...]
-    """The rules the safety pre-check failed on. Empty if it didn't: after a stop request or a behavior done in flight,
-    it never does."""
+    """The rules the safety pre-check failed on. Empty if it didn't. It no longer runs once the flight is over,
+    such as after a stop request."""
 
 
 class BehaviorTickStep[StateT](TickStep):

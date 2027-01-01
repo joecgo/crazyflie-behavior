@@ -136,8 +136,8 @@ class RecordingHeader:
     """The run's tuning values: the shared tuning groups, then its program's own (ADR-0115)."""
     converted_from: str | None
     """What the recording was converted from, such as "format version 3", or None for one written during its run. What
-    its old format didn't have is null: the flight state, the phase end reasons, the failsafe landing and the command
-    each approved request was sent as."""
+    its old format didn't have is null: the flight state, the phase end reasons, the failsafe landing and each
+    approved request's command."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,8 +162,8 @@ class RecordedApproved:
     """An approved verdict."""
 
     command: DroneCommand | None
-    """What was sent: the request's own command, or for a move, the one the safety layer made. None in a converted
-    recording, whose format didn't have it."""
+    """What the request is sent as, if its attempt is the one that's sent: its own command, or for a move, the one the
+    safety layer made. None in a converted recording, whose format didn't have it."""
 
 
 type RecordedVerdict = RecordedApproved | RecordedRefused
@@ -171,7 +171,7 @@ type RecordedVerdict = RecordedApproved | RecordedRefused
 
 @dataclass(frozen=True, slots=True)
 class RecordedTakeOff:
-    """A `take_off` request, in converted recordings only. Until format version 10 it was one request for a whole
+    """A `whole_take_off` request, in converted recordings only. Until format version 10 it was one request for a whole
     take-off, which the adapter then ran by itself."""
 
     height: float

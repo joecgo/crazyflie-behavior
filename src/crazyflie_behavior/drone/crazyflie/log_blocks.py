@@ -195,8 +195,8 @@ class LogBlocks:
         """The latest image quality (`motion.squal`), for the low-light warning (ADR-0054).
         Written on cflib's background thread."""
         self._latest_snapshot: Snapshot | None = None
-        """What a command sent after it goes by: a take-off by its time, and an estimate reset by its estimate, for the
-        log. None before the first."""
+        """The last one `make_snapshot` made. The take-off block's run counts from its time, and an estimate reset logs
+        its estimate. None before the first."""
 
     @property
     def telemetry_buffer(self) -> TelemetryBuffer:

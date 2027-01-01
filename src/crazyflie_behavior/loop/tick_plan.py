@@ -219,8 +219,7 @@ def _plan_failsafe_landing[StateT](
     is_flight_started = plan.tick.flight_state.flight_started_at is not None
     if is_flight_started and plan.tick.snapshot.time - flight_end.ended_at >= time_limit:
         raise TimeoutError(
-            f"The drone is possibly still flying {time_limit:g} s after the flight end: "
-            "sending the last-resort landing."
+            f"The flight is still started {time_limit:g} s after the flight end: sending the last-resort landing."
         )
     others = tuple(approved for approved in plan.requests_to_send if not isinstance(approved.request, MovementRequest))
     request = get_next_landing_request(plan.tick)

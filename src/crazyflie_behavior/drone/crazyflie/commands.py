@@ -243,7 +243,7 @@ def land_as_a_last_resort(
     close_radio_link_only: Callable[[], None],
 ) -> None:
     """The last-resort landing (ADR-0084): the firmware's land, then, if it was sent, the release and a wait
-    with the link open; then the radio link closes. It reads no telemetry and no landing state, and logs its
+    with the link open; then the radio link closes. It reads no telemetry and no flight state, and logs its
     errors instead of raising them. It blocks, so only `disconnect()` may run it.
 
     `duration`: seconds, for the firmware's land and for the wait.

@@ -43,11 +43,11 @@ class DroneInterface:
     """Start one command and return. A setpoint is a stream: send it on every tick, or the drone stops following it."""
 
     disconnect: Callable[[FlightState | None], None]
-    """Silence the buzzer and close the link. May block. It gets the flight state, or None if `connect` never returned
-    one, and never sends anything that stops the motors of a drone whose flight is started.
+    """Close the link. May block. It gets the flight state, or None if `connect` never returned one.
 
-    If a flight is still started, it sends the last-resort landing and closes only the radio link (ADR-0084). After a
-    lost link it closes without landing, raising `ConnectionError` unless a snapshot already did."""
+    With no flight started, it silences the buzzer first. If a flight is still started, it never stops the motors at
+    once: it sends the last-resort landing and closes only the radio link (ADR-0084). After a lost link it closes
+    without landing, raising `ConnectionError` unless a snapshot already did."""
 
     emergency_stop: Callable[[], None]
     """Cut the motors at once. The drone falls. Critical faults only, and it goes out at any time (ADR-0013)."""

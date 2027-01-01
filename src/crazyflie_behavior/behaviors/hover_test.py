@@ -51,7 +51,7 @@ from crazyflie_behavior.snapshot import Snapshot
 from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
 
 HOVER_START_TEXT = "Hover test: at "
-"""How the log line for the hover's start begins. The log file check finds the hover by it."""
+"""How the log line for the hover's start begins. `programs/log_file_check.py` finds the hover by it."""
 HOVER_END_TEXT = "Hover test: hovered "
 """How the log line for the hover's end begins. A hover cut short never logs it."""
 

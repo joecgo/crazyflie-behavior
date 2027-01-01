@@ -16,9 +16,10 @@ from crazyflie_behavior.safety.tick_context import TickContext
 logger = logging.getLogger(__name__)
 
 TOUCHDOWN_CONFIRMED_TEXT = "Touchdown confirmed; stopping the motors."
-"""The log line for a confirmed touchdown. The log file check finds the landing by it."""
+"""The log line for a confirmed touchdown. `programs/log_file_check.py` finds the landing by it."""
 TOUCHDOWN_NEVER_CONFIRMED_TEXT = "Touchdown never confirmed by the down range"
-"""How the log line for a final descent whose time limit is up begins. The log file check finds the landing by it."""
+"""How the log line for a final descent whose time limit is up begins. `programs/log_file_check.py` finds the landing by
+it."""
 
 _LOGGING_LEVELS = {
     LogLevel.INFO: logging.INFO,

@@ -101,5 +101,5 @@ class Behavior[StateT](ABC):
         Only runs after the safety pre-check passed (see `get_pre_check_failures`). So the position estimate,
         the drone status, the down range and the battery voltage are present and fresh, and their numbers are finite.
         The down range may still have no distance: out of range means clear, invalid means unknown. The velocity
-        uncertainty may be missing on the floor and in the initial climb.
+        uncertainty may be unusable on the floor and in the initial climb, and the velocity estimate at any time.
         """

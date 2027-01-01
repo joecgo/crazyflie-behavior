@@ -1,4 +1,4 @@
-"""What an approved command request is sent as: its own command, unchanged, and the flight phase it starts, if any.
+"""What an approved command request is sent as: its own command, unchanged, and the flight phase it's sent for, if any.
 
 Only `judge` asks for one, after every rule passed, and only this module makes an `ApprovedCommand`. The tick step sends
 nothing else, so nothing reaches the drone unjudged. `MoveToRequest` is the one request whose command is made here,
@@ -58,22 +58,22 @@ times the average, so this leaves some room (ADR-0126)."""
 
 @dataclass(frozen=True, slots=True)
 class ApprovedFlightCommand:
-    """An approved command that starts a flight phase."""
+    """An approved command for a flight phase (glossary: Approved command). It may start the phase or go on with it."""
 
     command: StartTakeOff | MovementCommand
     phase: FlightPhase
-    """The flight phase it starts."""
+    """The flight phase it's sent for."""
 
 
 @dataclass(frozen=True, slots=True)
 class ApprovedPlainCommand:
-    """An approved command that starts no flight phase: just the command."""
+    """An approved command without a flight phase (glossary: Approved command)."""
 
     command: Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
 
 
 type ApprovedCommand = ApprovedFlightCommand | ApprovedPlainCommand
-"""What an approved request is sent as."""
+"""What an approved request is sent as (glossary: Approved command)."""
 
 type Verdict = ApprovedCommand | Refused
 """The safety layer's answer to a command request (glossary: Verdict). Approved means the request may be sent, not that

@@ -141,11 +141,11 @@ FLIGHT_END_LINES: dict[FlightEndReason, tuple[int, str]] = {
     FlightEndReason.STOP_REQUEST: (INFO, "The flight is over: a stop request. Landing."),
     FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT: (
         WARNING,
-        "The flight is over: the behavior was done while the drone was possibly flying. Landing.",
+        "The flight is over: the behavior was done with its flight still started. Landing.",
     ),
     FlightEndReason.NO_COMMAND: (
         WARNING,
-        "The flight is over: the behavior sent no command in a phase that needs one. Landing.",
+        "The flight is over: the behavior made no flight request in a phase that needs one. Landing.",
     ),
     FlightEndReason.ERROR: (WARNING, "The flight is over: an error ended the tick loop. Landing."),
 }

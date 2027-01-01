@@ -145,8 +145,8 @@ class FlightState:
 
 
 def start_flight(previous: FlightState, time: float) -> FlightState:
-    """The flight state once a take-off is sent: a new flight. Only the battery's part carries over, since a new flight
-    has the same battery."""
+    """The flight state for a take-off that's about to be sent: a new flight. Only the battery's part carries
+    over, since a new flight has the same battery."""
     return FlightState(flight_started_at=time, battery_low_since=previous.battery_low_since)
 
 
@@ -202,7 +202,7 @@ def add_snapshot(
 def add_movement(
     previous: FlightState, command: MovementCommand, phase: FlightPhase, time: float, tuning: TakeOffAndLandingTuning
 ) -> FlightState:
-    """The flight state once a movement command is sent for `phase`.
+    """The flight state with a movement command that's about to be sent for `phase`.
 
     A repeated setpoint is still the same movement. A high-level move sent again is a new one: the drone starts it over,
     so a final descent's time limit has to start over too.
@@ -465,7 +465,7 @@ def get_highest_down_distance(flight_state: FlightState, time: float, tuning: Ta
 def get_fresh_down_distance(snapshot: Snapshot, reading_limits: ReadingLimits) -> Stamped[float] | None:
     """The down range's distance, if it's a finite distance reading fresh at the snapshot's time.
 
-    Take-off and landing reads the down range only here, so a distance that isn't finite counts as missing everywhere.
+    A climb and a landing go by this one, so to them a distance that isn't finite is a missing one.
     """
     down = snapshot.range_readings.down
     if (

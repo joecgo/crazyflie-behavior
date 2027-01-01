@@ -8,7 +8,7 @@ adapter unless it's run with --crazyflie:
     .venv\\Scripts\\python -m crazyflie_behavior.programs.bench --crazyflie --take-off-log
 
 Each snapshot goes to the recording (ADR-0034); the console and the log file get a summary every second.
-With --take-off-log, the take-off block runs from connect until just after the
+With --take-off-log, the take-off block runs from connect until 2 s after the
 first tick (glossary: Take-off block), so the data ages show what its radio load
 does (ADR-0063, ADR-0065).
 """

@@ -3,9 +3,6 @@
 A behavior's command request holds one, the safety rules check it, the tick step hands it to the drone interface, and
 each adapter sends it. The module is beside the packages because every layer uses it, and `drone/` may not import
 `safety/`.
-
-`Arm`, `StopMotors`, `ResetEstimate`, `Chirp`, `Tone` and `Silence` need no rule about their numbers, so a behavior's
-request is the command itself.
 """
 
 from dataclasses import dataclass
@@ -51,7 +48,7 @@ class HighLevelMove:
 @dataclass(frozen=True, slots=True)
 class RelativeHighLevelMove:
     """A high-level move by an offset from the high-level commander's own setpoint, or from the drone's position
-    estimate after a setpoint stream: a hover, or a climb or landing approach with no position estimate."""
+    estimate after a setpoint stream: a hover, or a landing approach with no position estimate."""
 
     offset: Vector3
     """World frame, meters."""
