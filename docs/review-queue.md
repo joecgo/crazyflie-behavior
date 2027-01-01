@@ -7,7 +7,7 @@ pull request, puts the explain-backs in the review packet, then empties all
 four lists.
 One writer at a time (`CLAUDE.md`, "One writer").
 
-**Already read, so not for the next review:** the decisions of 2027-01-01 below, the first two project
+**Already read, so not for the next review:** the decisions of 2027-01-01 below, except #217's and #58's, the first two project
 reviews and the first three findings. They belong to pull request #102, `3c1e397` to `a09c7db`, which
 I've read. The next review starts after `a09c7db`.
 
@@ -49,6 +49,16 @@ left unticked or skipped), or Claude's detail.
   `_encode_command` too (my call).
 - 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
   approved plain command and the recording's encoding both use it (Claude's detail).
+- 2027-01-01, #217, not built: velocity setpoints climb at 0.4 m/s and land at 0.3 m/s (my call).
+- 2027-01-01, #217, not built: the climb's last 20 cm is one `go_to` without a duration, so the drone doesn't stop
+  below the top. It replaces my first pick, 12 cm and 0.5 s (my call).
+- 2027-01-01, #217, not built: without flow or a down range distance, a landing goes into the final descent at once, at
+  any height (my call).
+- 2027-01-01, #217, not built: a landing in the middle of a move brakes on the way down, for 0.5 s even without flow.
+  The landing hover goes (my call).
+- 2027-01-01, #217, not built: the steady climb and the landing approach may take 1 s longer than planned (Claude's pick,
+  which I accepted).
+- 2027-01-01, #58, not built: settled by #217 (follows from it).
 
 ## Project reviews
 
@@ -106,4 +116,13 @@ One bullet each: its number, topic and date, then the question with the code
 it needs. What a full answer covers goes in `drafts/explain-back-notes.md`
 under the same number. I can answer by number in any work session.
 
-The next one is E101.
+The next one is E102.
+
+- **E101** (#217, 2027-01-01). 20 cm below the top of a climb, the drone still goes up at 0.4 m/s, and this takes over:
+
+  ```python
+  HighLevelMove(Vector3(x, y, height), duration=0.0)  # a go_to whose target counts at once
+  ```
+
+  The firmware asks for a speed of 2.0 times the distance to the target. Why would the drone brake right away if the
+  duration were 0.5 s?
