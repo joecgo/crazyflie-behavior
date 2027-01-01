@@ -27,12 +27,10 @@ reviews, over everything since the last one.
 ## Arguments
 
 `/review-packet [range]`: a commit range. Default: from the "Reviewed up to"
-commit in the last filled row of `REVIEW.md`'s review log to `main`. Once
-the `reviewed` branch exists it marks the same commit. If the two disagree,
-stop and ask: one of them is wrong, and the range would be too.
+commit in the last filled row of `REVIEW.md`'s review log to `main`.
 
 Before a review, `REVIEW.md` ("My reviews") runs it on
-`reviewed..review/<date>`, which holds the same commits.
+`review-base/<date>..review/<date>`, which holds the same commits.
 
 ## Keeping it cheap
 
