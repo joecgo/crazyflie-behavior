@@ -21,12 +21,11 @@ from typing import TextIO
 import pytest
 from tests.command_examples import make_take_off_step
 from tests.default_tuning import DECISION_TUNING, SAFETY_TUNING, TICK_TUNING
+from tests.fake_cflib import FakeCflib, StreamingSimClock
 from tests.loop.flight_test_helpers import WatchedDrone
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.drone.connection_helpers import LinkClosure
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
-from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.loop import tick_plan
 from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
@@ -509,18 +508,16 @@ def test_a_second_error_or_the_time_limits_own_gets_the_last_resort_landing_and_
 # --- Running a program (ADR-0028) -----------------------------------------------
 
 
-def adapter_behind(drone: DroneInterface) -> object:
-    """The adapter whose functions `drone` holds."""
-    return getattr(drone.connect, "__self__", None)
-
-
-def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(sim_clock: SimClock) -> None:
+def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(
+    sim_clock: SimClock, fake_cflib: FakeCflib
+) -> None:
     mock_drone = make_drone(False, sim_clock, SharedFlightTuning(), take_over_flight=True)
-    crazyflie = adapter_behind(make_drone(True, sim_clock, SharedFlightTuning(), take_over_flight=True))
+    crazyflie = make_drone(True, StreamingSimClock(fake_cflib, start=10.0), SharedFlightTuning(), take_over_flight=True)
 
     assert mock_drone.connect().was_taken_over
-    assert isinstance(crazyflie, CrazyflieAdapter)
-    assert crazyflie._take_over_flight  # pyright: ignore[reportPrivateUsage]
+    fake_cflib.link.open_link.assert_not_called()
+    assert crazyflie.connect().was_taken_over
+    fake_cflib.link.open_link.assert_called_once_with()  # the Crazyflie adapter's, not the mock adapter's
 
 
 TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
@@ -604,13 +601,16 @@ def test_an_error_cut_short_by_the_interrupt_signal_still_goes_to_the_log(
     assert "Flow deck not detected" in the_log_file_text(tmp_path / "logs")
 
 
-def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(sim_clock: SimClock) -> None:
-    for is_enabled in (False, True):
-        drone = make_drone(True, sim_clock, SharedFlightTuning(), is_take_off_log_enabled=is_enabled)
-        crazyflie = adapter_behind(drone)
+@pytest.mark.parametrize("is_enabled", [False, True])
+def test_make_drone_passes_the_take_off_log_on_to_the_crazyflie_adapter(
+    fake_cflib: FakeCflib, is_enabled: bool
+) -> None:
+    clock = StreamingSimClock(fake_cflib, start=10.0)
 
-        assert isinstance(crazyflie, CrazyflieAdapter)
-        assert crazyflie._is_take_off_log_enabled == is_enabled  # pyright: ignore[reportPrivateUsage]
+    make_drone(True, clock, SharedFlightTuning(), is_take_off_log_enabled=is_enabled).connect()
+
+    fake_cflib.link.open_link.assert_called_once_with()
+    assert fake_cflib.is_running("take_off") == is_enabled
 
 
 def test_the_description_says_when_the_take_off_block_runs_and_when_the_adapter_has_none() -> None:
