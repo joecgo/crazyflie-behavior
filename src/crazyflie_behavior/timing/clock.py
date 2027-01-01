@@ -6,22 +6,22 @@ either: they use the snapshot's time (ADR-0030, ADR-0046).
 """
 
 import time
-from abc import ABC, abstractmethod
+from typing import Protocol
 
 
-class Clock(ABC):
+class Clock(Protocol):
     """A source of time, in seconds. Only differences between readings matter."""
 
-    @abstractmethod
     def now(self) -> float:
         """The current time in seconds."""
+        ...
 
-    @abstractmethod
     def sleep_until(self, deadline: float) -> None:
         """Wait until `now()` reaches `deadline`. Returns at once if it already has."""
+        ...
 
 
-class RealClock(Clock):
+class RealClock:
     """The computer's own time.
 
     Uses `time.perf_counter`, not `time.monotonic`: on Windows, `monotonic` only
@@ -42,7 +42,7 @@ class RealClock(Clock):
             time.sleep(remaining)
 
 
-class SimClock(Clock):
+class SimClock:
     """A clock that only moves when told to.
 
     Sleeping jumps straight to the deadline, so simulated time runs as fast as

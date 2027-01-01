@@ -85,7 +85,7 @@ class FakeHangWatchdog(HangWatchdog):
         self.events.append("disarm")
 
 
-class LateWakingClock(Clock):
+class LateWakingClock:
     """A sim clock whose every wait wakes a little late, as a real operating system does.
 
     It wraps the `sim_clock` fixture, so it keeps that clock's sim time limit (ADR-0082).
