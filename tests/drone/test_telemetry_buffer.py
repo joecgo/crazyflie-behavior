@@ -1,6 +1,7 @@
 import dataclasses
 import threading
 from collections.abc import Callable
+from typing import cast
 
 import pytest
 
@@ -45,8 +46,9 @@ class ClockThatLetsAValueArrive(SimClock):
     """A clock that, once armed, stores a newer battery voltage the next time it's read.
 
     It stands in for cflib's background thread storing a value at the moment the
-    snapshot's time is read. It bypasses the lock, so it also shows a bug that
-    reads the time before taking the lock.
+    snapshot's time is read. The buffer needs a lock that lets the same thread in
+    twice, so the value gets past it. That also shows a bug that reads the time
+    before taking the lock.
     """
 
     def __init__(self, start: float) -> None:
@@ -58,15 +60,14 @@ class ClockThatLetsAValueArrive(SimClock):
         self.buffer = None
         if buffer is not None:
             self.advance(0.01)
-            late_value = Stamped(3.7, arrival_time=super().now(), drone_time=None)
-            buffer._battery_voltage = late_value  # pyright: ignore[reportPrivateUsage]  # a writer that skips the lock
+            buffer.write_battery_voltage(3.7, drone_time=None)
         return super().now()
 
 
 def test_the_snapshots_time_is_read_after_its_values_are_copied() -> None:
     """ADR-0046: no value in a snapshot is newer than the snapshot's time."""
     clock = ClockThatLetsAValueArrive(start=5.0)
-    buffer = TelemetryBuffer(clock)
+    buffer = TelemetryBuffer(clock, lock=cast(threading.Lock, threading.RLock()))
     buffer.write_battery_voltage(3.9, drone_time=None)
     clock.buffer = buffer
 
