@@ -9,7 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-31 (Pacific)
-- **Last commit:** `46e60a5`, then these records, all pushed to `origin/main` on 2026-12-31. Uncommitted: nothing.
+- **Last commit:** `3c1e397`, pushed to `origin/main` on 2026-12-31, then these records, not pushed. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -63,7 +63,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The next review pull request**, `e4abb18` to `main`, is being opened (2026-12-31).
+- **Pull request #101 waits for Joe's review**: `e4abb18` to `3c1e397`, everything since pull
+  request #99, for reading only. Its packet is `drafts/review-packets/2026-12-31.md` (not in the
+  repository), with E87 to E100 to answer by number. Nothing in it has flown.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -71,10 +73,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Open the next review pull request, `e4abb18` to `main`, with a comment for each finding and
-   decision (Joe, 2026-12-31). It takes E87 to E92 and the new explain-backs. All before the
-   flights, since these commits change the safety layer, the Crazyflie adapter and the tick loop.
-   Opus, high.
+1. Joe reads pull request #101. Then fix what comes up on `main`, close the pull request without
+   merging it, and give it a row in `REVIEW.md`'s review log. Before the flights, since these
+   commits change the safety layer, the Crazyflie adapter and the tick loop. Opus, high.
 2. The next field-test session (`/field-session`). Before the first flight, restart the laptop,
    keep PyCharm closed, and fly about 20 mock hovers to compare with 5 failsafe endings in 98: a
    freeze stops the tick loop too. Hover first, then Failsafe low and
