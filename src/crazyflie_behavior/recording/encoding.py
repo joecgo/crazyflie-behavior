@@ -23,6 +23,7 @@ from crazyflie_behavior.drone_commands import (
     HighLevelMove,
     LevelSetpoint,
     MovementCommand,
+    PlainCommand,
     RelativeHighLevelMove,
     ResetEstimate,
     Silence,
@@ -611,9 +612,6 @@ def _decode_movement_command(value: object) -> MovementCommand:
 
 # --- The other commands ------------------------------------------------------------------
 
-type _PlainCommand = Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
-"""The commands that start no flight phase."""
-
 
 def _encode_command(command: DroneCommand) -> dict[str, Json]:
     """A command, with its type's name in `type`."""
@@ -622,7 +620,7 @@ def _encode_command(command: DroneCommand) -> dict[str, Json]:
             return {"type": "start_take_off", "vertical_speed": encode_float(command.vertical_speed)}
         case LevelSetpoint() | VelocitySetpoint() | HighLevelMove() | RelativeHighLevelMove() | HighLevelDescent():
             return _encode_movement_command(command)
-        case Arm() | StopMotors() | ResetEstimate() | Chirp() | Tone() | Silence():
+        case _:
             return _encode_plain_command(command)
 
 
@@ -642,7 +640,7 @@ def _decode_command(value: object) -> DroneCommand:
             return _decode_plain_command(value)
 
 
-def _encode_plain_command(command: _PlainCommand) -> dict[str, Json]:
+def _encode_plain_command(command: PlainCommand) -> dict[str, Json]:
     match command:
         case Arm():
             return {"type": "arm"}
@@ -658,7 +656,7 @@ def _encode_plain_command(command: _PlainCommand) -> dict[str, Json]:
             return {"type": "silence"}
 
 
-def _decode_plain_command(value: object) -> _PlainCommand:
+def _decode_plain_command(value: object) -> PlainCommand:
     match _get_object(value).get("type"):
         case "arm":
             _get_fields(value, "type")

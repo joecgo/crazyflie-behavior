@@ -9,15 +9,10 @@ import math
 from dataclasses import dataclass
 
 from crazyflie_behavior.drone_commands import (
-    Arm,
-    Chirp,
     HighLevelMove,
     MovementCommand,
-    ResetEstimate,
-    Silence,
+    PlainCommand,
     StartTakeOff,
-    StopMotors,
-    Tone,
 )
 from crazyflie_behavior.flight_state import (
     Cruise,
@@ -63,7 +58,7 @@ class ApprovedFlightCommand:
 class ApprovedPlainCommand:
     """An approved command without a flight phase (glossary: Approved command)."""
 
-    command: Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
+    command: PlainCommand
 
 
 type ApprovedCommand = ApprovedFlightCommand | ApprovedPlainCommand

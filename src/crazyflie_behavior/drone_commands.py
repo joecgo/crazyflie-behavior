@@ -120,5 +120,8 @@ class Silence:
     """Stop the buzzer (ADR-0053)."""
 
 
-type DroneCommand = Arm | StartTakeOff | MovementCommand | StopMotors | ResetEstimate | Chirp | Tone | Silence
+type PlainCommand = Arm | StopMotors | ResetEstimate | Chirp | Tone | Silence
+"""The commands that start no flight phase."""
+
+type DroneCommand = StartTakeOff | MovementCommand | PlainCommand
 """Every command the drone interface sends."""

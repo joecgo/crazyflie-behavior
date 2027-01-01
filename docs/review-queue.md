@@ -14,12 +14,16 @@ One line each: date, backlog number, `file:line` where it shows in the code
 how it was made: decided while building (my call), kept as built (a choice I
 left unticked or skipped), or Claude's detail.
 
-- 2027-01-01, #216, `safety/approved_commands.py:145`: the plain commands are the default case, so a
+- 2027-01-01, #216, `safety/approved_commands.py:140`: the plain commands are the default case, so a
   new sound request needs no change here. Pyright still reports a flight request without a case,
   unless it holds a plain command (my call).
 - 2027-01-01, #216, `safety/rules.py:74`: the comment above the safety rules is rewritten in plain
   words, with an "in short" (my call). It no longer says that a rule always returns None when the
   rule that requires the value is in the same list: two take-off rules don't (Claude's detail).
+- 2027-01-01, #216, `recording/encoding.py:623`: the plain commands are the default case in
+  `_encode_command` too (my call).
+- 2027-01-01, #216, `drone_commands.py:123`: `PlainCommand` is defined once, beside the commands. The
+  approved plain command and the recording's encoding both use it (Claude's detail).
 
 ## Project reviews
 
