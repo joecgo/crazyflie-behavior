@@ -21,7 +21,6 @@ from collections.abc import Callable, Mapping
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.flight_state import FlightState
 from crazyflie_behavior.log_helpers import format_yes_or_no
-from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.programs.start_up import (
     add_set_option,
     add_take_off_log_option,
@@ -46,7 +45,7 @@ OWN_TUNING_DEFAULTS: Mapping[str, TuningGroup] = {}
 """The bench program has no tuning groups of its own (ADR-0115)."""
 
 
-class BenchTickStep(TickStep):
+class BenchTickStep:
     """Takes a snapshot each tick and logs a summary every second. Never commands the drone.
 
     With a recorder, each snapshot is recorded, with the flight state `connect()` returned and no attempts (ADR-0088).
@@ -58,7 +57,7 @@ class BenchTickStep(TickStep):
         self._flight_state: FlightState | None = None
         """None until `connect()` has returned. Nothing changes it after that: the bench never flies."""
         self._next_summary_time: float | None = None
-        self._is_stop_requested = False
+        self._has_error = False
 
     def connect(self) -> None:
         self._flight_state = self._drone.connect()
@@ -66,22 +65,19 @@ class BenchTickStep(TickStep):
     def disconnect(self) -> None:
         self._drone.disconnect(self._flight_state)
 
-    def request_stop(self) -> None:
-        """Makes the next `run()` report done. The bench never flies, so nothing lands (ADR-0083)."""
-        self._is_stop_requested = True
-
     def stop_after_error(self) -> None:
-        """As after a stop request: there's nothing to land."""
-        self._is_stop_requested = True
+        """Makes the next `run()` report done, as a stop request does."""
+        self._has_error = True
 
-    def run(self, time: float, dt: float) -> bool:
+    def run(self, time: float, dt: float, is_stop_requested: bool = False) -> bool:
+        """Done on the first tick with a stop request: the bench never flies, so there's nothing to land (ADR-0083)."""
         snapshot = self._drone.take_snapshot(dt)
         if self._recorder is not None and self._flight_state is not None:
             self._recorder.record_tick(TickStepRecord(snapshot, self._flight_state))
         if self._next_summary_time is None or time >= self._next_summary_time:
             logger.info("%s", format_snapshot_summary(snapshot))
             self._next_summary_time = time + SUMMARY_PERIOD
-        return self._is_stop_requested  # runs until stopped
+        return is_stop_requested or self._has_error  # runs until stopped
 
 
 def format_snapshot_summary(snapshot: Snapshot) -> str:

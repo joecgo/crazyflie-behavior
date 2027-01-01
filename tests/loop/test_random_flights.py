@@ -209,10 +209,9 @@ def test_random_flights_never_stop_the_motors_in_the_air(
     errors: list[str] = []
     while not is_done and len(errors) < 2:  # a second loop flies on after one error, as in a program
         assert len(drone.snapshots) < GIVE_UP_AFTER_TICKS, "the flight never ends"
-        if len(drone.snapshots) == stop_request_at:
-            tick_step.request_stop()
+        is_stop_requested = len(drone.snapshots) >= stop_request_at
         try:
-            is_done = tick_step.run(sim_clock.now(), TICK_PERIOD)
+            is_done = tick_step.run(sim_clock.now(), TICK_PERIOD, is_stop_requested)
         except (RuntimeError, TimeoutError) as error:
             tick_step.stop_after_error()
             errors.append(str(error))

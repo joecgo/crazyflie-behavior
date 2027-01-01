@@ -56,6 +56,7 @@ from crazyflie_behavior.safety.requests import (
     MoveToRequest,
     Refusal,
     SafetyRule,
+    StopMotorsRequest,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import RangeReading, Snapshot
@@ -92,7 +93,7 @@ def plan(
     behavior: Behavior[int],
     decision_tuning: DecisionTuning = DECISION_TUNING,
 ) -> TickPlan[int]:
-    return plan_tick(TickStepState(flight_state, 0), tick_snapshot, behavior, decision_tuning, TICK_TUNING)
+    return plan_tick(TickStepState(flight_state, 0), tick_snapshot, False, behavior, decision_tuning, TICK_TUNING)
 
 
 def test_the_same_values_give_the_same_plan() -> None:
@@ -171,8 +172,8 @@ def test_a_drone_still_flying_at_the_flight_ends_time_limit_is_an_error(
     )
     on_the_floor = replace(over, flight_state=NO_FLIGHT)
 
-    tick_plan = plan_tick(over, HIGH, asking_for(), DECISION_TUNING, TICK_TUNING)
-    floor_plan = plan_tick(on_the_floor, snapshot(ARMED), asking_for(), DECISION_TUNING, TICK_TUNING)
+    tick_plan = plan_tick(over, HIGH, False, asking_for(), DECISION_TUNING, TICK_TUNING)
+    floor_plan = plan_tick(on_the_floor, snapshot(ARMED), False, asking_for(), DECISION_TUNING, TICK_TUNING)
 
     assert isinstance(tick_plan.error, TimeoutError) == is_an_error
     assert floor_plan.error is None
@@ -234,15 +235,37 @@ def test_a_flight_ends_landing_takes_the_place_of_the_movement(movement: Movemen
     assert [type(judged.request) for judged in done_in_the_air.requests_to_send] == [ApproachFloorRequest, ChirpRequest]
 
 
-def test_a_flight_end_asked_for_between_ticks_starts_on_the_next_one_and_the_first_stays() -> None:
-    """A stop request, then an error before the next tick. It comes before that tick's safety pre-check, so a low
-    battery can't count as the failsafe, and the landing's time limit counts from that tick."""
-    asked = request_flight_end(TickStepState(IN_FLIGHT, 0), FlightEndReason.STOP_REQUEST)
-    asked = request_flight_end(asked, FlightEndReason.ERROR)
+@pytest.mark.parametrize(
+    ("flight_state", "tick_snapshot", "landing_step"),
+    [
+        (IN_FLIGHT, HIGH, ApproachFloorRequest),
+        (IN_FLIGHT, LOW_BATTERY, ApproachFloorRequest),
+        (NO_FLIGHT, snapshot(ARMED), StopMotorsRequest),
+    ],
+    ids=["in flight", "in flight with a low battery", "on the floor"],
+)
+def test_a_stop_request_ends_the_flight_and_starts_the_landing_instead_of_the_behavior(
+    flight_state: FlightState, tick_snapshot: Snapshot, landing_step: type
+) -> None:
+    """It comes before that tick's safety pre-check, so a low battery can't count as the failsafe, which the failsafe
+    program's pass needs (ADR-0041)."""
+    state = TickStepState(flight_state, 0)
 
-    landing = plan_tick(asked, LOW_BATTERY, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
+    landing = plan_tick(state, tick_snapshot, True, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
 
-    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, LOW_BATTERY.time)
+    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, tick_snapshot.time)
+    assert landing.attempts == ()
+    assert [type(approved.request) for approved in landing.requests_to_send] == [landing_step]
+
+
+def test_a_flight_end_asked_for_between_ticks_starts_on_the_next_one() -> None:
+    """After an error that ended the tick loop. It comes before that tick's safety pre-check, and the landing's time
+    limit counts from that tick."""
+    asked = request_flight_end(TickStepState(IN_FLIGHT, 0), FlightEndReason.ERROR)
+
+    landing = plan_tick(asked, LOW_BATTERY, False, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
+
+    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.ERROR, LOW_BATTERY.time)
     assert [type(approved.request) for approved in landing.requests_to_send] == [ApproachFloorRequest]
 
 
@@ -258,7 +281,7 @@ def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: Flig
     for tick_snapshot in (LOW_BATTERY, HIGH, HIGH):
         for other_reason in FlightEndReason:
             state = request_flight_end(state, other_reason)
-        tick_plan = plan_tick(state, tick_snapshot, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
+        tick_plan = plan_tick(state, tick_snapshot, True, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
         state = tick_plan.next_state
 
         assert state.flight_end == first

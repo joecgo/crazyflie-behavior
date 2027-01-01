@@ -27,10 +27,10 @@ from tests.loop.flight_test_helpers import WatchedDrone
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.loop import tick_plan
-from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs import start_up as start_up_module
 from crazyflie_behavior.programs.start_up import (
+    TickStep,
     compute_mode_without_quick_edit,
     compute_restored_mode,
     get_command_line_arguments,
@@ -272,10 +272,10 @@ def log_file(tmp_path: Path) -> Generator[TextIO]:
         yield file
 
 
-class FakeTickStep(TickStep):
-    """Notes each call the program makes, in order. It's done after `tick_count` ticks, or on the tick after a stop
-    request or an error. It sends the interrupt signal at each step in `interrupt_signal_at`, and raises an `error` at
-    each one in `breaks_at`."""
+class FakeTickStep:
+    """Notes each call the program makes, in order, and the first tick with a stop request. It's done after
+    `tick_count` ticks, on a tick with a stop request, or on the tick after an error. It sends the interrupt signal at
+    each step in `interrupt_signal_at`, and raises an `error` at each one in `breaks_at`."""
 
     def __init__(
         self,
@@ -299,14 +299,13 @@ class FakeTickStep(TickStep):
             self.steps.append("link closed")
             raise
 
-    def run(self, time: float, dt: float) -> bool:
+    def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
+        if is_stop_requested and "stop request" not in self.steps:
+            self._note("stop request")
         is_over = bool({"stop request", "stop after error"} & set(self.steps))
         ticks_run = sum(step.startswith("tick") for step in self.steps) + 1
         self._note(f"tick {ticks_run}")
         return is_over or ticks_run >= self._tick_count
-
-    def request_stop(self) -> None:
-        self._note("stop request")
 
     def stop_after_error(self) -> None:
         self._note("stop after error")

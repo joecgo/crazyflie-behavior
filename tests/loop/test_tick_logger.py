@@ -168,7 +168,7 @@ def plan_landing(flight_state: FlightState, tick_snapshot: Snapshot) -> TickPlan
     behavior = make_rescue_landing(RESCUE_LANDING_TUNING)
     flight_end = FlightEnd(FlightEndReason.STOP_REQUEST, NOW - 0.05)
     state = TickStepState(flight_state, behavior.start_state, flight_end=flight_end)
-    return plan_tick(state, tick_snapshot, behavior, DECISION_TUNING, TICK_TUNING)
+    return plan_tick(state, tick_snapshot, False, behavior, DECISION_TUNING, TICK_TUNING)
 
 
 @pytest.mark.parametrize(

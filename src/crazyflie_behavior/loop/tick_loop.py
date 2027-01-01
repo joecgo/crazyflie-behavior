@@ -9,7 +9,6 @@ import gc
 import logging
 import math
 import threading
-from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import TextIO
 
@@ -19,42 +18,10 @@ from crazyflie_behavior.timing.tick_rate import TICK_RATE
 logger = logging.getLogger(__name__)
 
 
-class TickStep(ABC):
-    """What one tick does, in a fixed order. The tick loop calls `run` once per tick, and `request_stop`.
-
-    The program calls the other three, and the loop never does: `connect` before the first tick, `stop_after_error` if
-    a loop ended with an error, and `disconnect` last. After an error, a second loop runs the same tick step.
-    """
-
-    @abstractmethod
-    def connect(self) -> None:
-        """Connect to the drone. May block."""
-
-    @abstractmethod
-    def disconnect(self) -> None:
-        """Close the link, however the run ended, also when `connect()` failed. May block."""
-
-    @abstractmethod
-    def stop_after_error(self) -> None:
-        """An error ended the tick loop: end the run, so the ticks of a second loop only bring it to its end."""
-
-    @abstractmethod
-    def run(self, time: float, dt: float) -> bool:
-        """Do one tick's work. Return True when the job is done and the loop should stop.
-
-        `time` is when this tick started, in seconds. `dt` is the seconds since
-        the previous tick started, or 0.0 on the first tick. `time` is the
-        loop's own: compare ages with `snapshot.time` (ADR-0046).
-        """
-
-    @abstractmethod
-    def request_stop(self) -> None:
-        """A stop request arrived: end the run, so a later `run()` reports done (ADR-0083).
-
-        The loop calls this once, on the same thread as `run()` and right
-        before it, so the tick step needs no lock. The loop then keeps ticking
-        until `run()` reports done, so a flying drone can land first.
-        """
+type RunTick = Callable[[float, float, bool], bool]
+"""Does one tick's work: the tick step's `run`. It gets when the tick started, in seconds, the seconds since the
+previous one started (0.0 on the first), and whether a stop request has arrived. It returns True when the job is done
+and the loop should stop."""
 
 
 class HangWatchdog:
@@ -178,8 +145,8 @@ class TickLoop:
     an overrun the next tick starts at once and the due times restart from there;
     missed ticks are skipped, never caught up.
 
-    A stop request doesn't end the loop. The loop calls the tick step's
-    `request_stop()` once, then keeps ticking until the tick step reports
+    A stop request doesn't end the loop. The loop passes it to the tick step
+    on every tick from then on, and keeps ticking until the tick step reports
     done, so a flying drone lands first (ADR-0083).
 
     Errors from the tick step aren't caught here. They rise to the program,
@@ -194,7 +161,7 @@ class TickLoop:
     def __init__(
         self,
         clock: Clock,
-        tick_step: TickStep,
+        run_tick: RunTick,
         hang_watchdog: HangWatchdog,
         tick_rate: float = TICK_RATE,
         *,
@@ -203,7 +170,7 @@ class TickLoop:
         if tick_rate <= 0.0:
             raise ValueError(f"The tick rate must be positive: {tick_rate}")
         self._clock = clock
-        self._tick_step = tick_step
+        self._run_tick = run_tick
         self._hang_watchdog = hang_watchdog
         self._on_tick_measured = on_tick_measured
         self._tick_rate = tick_rate
@@ -236,7 +203,6 @@ class TickLoop:
     def _run_ticks(self, record: _TimingRecord, pauses: _GarbageCollectorPauses) -> None:
         due_time = self._clock.now()
         previous_start: float | None = None
-        is_stop_request_passed_on = False
         while True:
             self._clock.sleep_until(due_time)
             start = self._clock.now()
@@ -248,12 +214,8 @@ class TickLoop:
                 # (a blocked console, say) is also reported.
                 self._hang_watchdog.arm()
                 try:
-                    # On this thread and only once, so the tick step needs no lock (ADR-0083).
-                    if not is_stop_request_passed_on and self._stop_requested.is_set():
-                        is_stop_request_passed_on = True
-                        logger.info("Stop request: passed to the tick step (ticks run: %d)", record.tick_count)
-                        self._tick_step.request_stop()
-                    done = self._tick_step.run(start, dt)
+                    # The stop request is read here, on the tick's thread, so the tick step needs no lock (ADR-0083).
+                    done = self._run_tick(start, dt, self._stop_requested.is_set())
                 finally:
                     # Also when the tick step raises, so that tick's timing is logged too.
                     due_time = self._finish_tick(record, pauses, due_time, start)

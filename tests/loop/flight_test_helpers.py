@@ -23,7 +23,6 @@ from crazyflie_behavior.drone_commands import (
     StopMotors,
     VelocitySetpoint,
 )
-from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
 from crazyflie_behavior.snapshot import Snapshot
@@ -119,17 +118,17 @@ def connect(
     return tick_step
 
 
-def fly(tick_step: TickStep, clock: SimClock) -> int:
+def fly(tick_step: BehaviorTickStep[Any], clock: SimClock, *, is_stop_requested: bool = False) -> int:
     """Tick until the tick step is done. Returns how many ticks it took."""
     for tick_number in range(1, GIVE_UP_AFTER_TICKS + 1):
-        is_done = tick_step.run(clock.now(), TICK_PERIOD)
+        is_done = tick_step.run(clock.now(), TICK_PERIOD, is_stop_requested)
         clock.advance(TICK_PERIOD)
         if is_done:
             return tick_number
     pytest.fail(f"Not done after {GIVE_UP_AFTER_TICKS} ticks")
 
 
-def fly_through_an_error(tick_step: TickStep, clock: SimClock) -> Exception:
+def fly_through_an_error(tick_step: BehaviorTickStep[Any], clock: SimClock) -> Exception:
     """Tick until a tick raises, then go on with the flight over, as a program does. Returns the error."""
     try:
         fly(tick_step, clock)
@@ -141,7 +140,7 @@ def fly_through_an_error(tick_step: TickStep, clock: SimClock) -> Exception:
     pytest.fail("No tick raised")
 
 
-def tick_until(tick_step: TickStep, clock: SimClock, is_reached: Callable[[], bool]) -> None:
+def tick_until(tick_step: BehaviorTickStep[Any], clock: SimClock, is_reached: Callable[[], bool]) -> None:
     """Tick until `is_reached`, which has to come before the tick step is done."""
     for _ in range(GIVE_UP_AFTER_TICKS):
         if is_reached():

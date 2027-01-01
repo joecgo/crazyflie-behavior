@@ -20,13 +20,13 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import Any, Self, TextIO
+from typing import Any, Protocol, Self, TextIO
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
-from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
+from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop
 from crazyflie_behavior.programs.console_output import console_output
 from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedFlightTuning, build_flight_tuning
 from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroupRecord
@@ -60,6 +60,37 @@ _STANDARD_INPUT_HANDLE = 0xFFFFFFF6  # STD_INPUT_HANDLE, (DWORD)-10
 
 # What signal.signal accepts and returns (typeshed spells it the same way).
 _SignalHandler = Callable[[int, FrameType | None], Any] | int | signal.Handlers | None
+
+
+class TickStep(Protocol):
+    """What one tick does, in a fixed order, and what the program calls around the ticks.
+
+    The tick loop gets only `run`. The program calls the other three: `connect` before the first tick,
+    `stop_after_error` if a loop ended with an error, and `disconnect` last. After an error, a second loop runs the same
+    tick step.
+    """
+
+    def connect(self) -> None:
+        """Connect to the drone. May block."""
+        ...
+
+    def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
+        """Do one tick's work. Return True when the job is done and the loop should stop.
+
+        `time` is when this tick started, in seconds. `dt` is the seconds since the previous tick started, or 0.0 on the
+        first tick. `time` is the loop's own: compare ages with `snapshot.time` (ADR-0046). `is_stop_requested` is
+        True on every tick after a stop request. The loop then keeps ticking until this reports done, so a flying
+        drone can land first (ADR-0083).
+        """
+        ...
+
+    def stop_after_error(self) -> None:
+        """An error ended the tick loop: end the run, so the ticks of a second loop only bring it to its end."""
+        ...
+
+    def disconnect(self) -> None:
+        """Close the link, however the run ended, also when `connect()` failed. May block."""
+        ...
 
 
 def make_drone(
@@ -463,7 +494,7 @@ def run_tick_loop(
     """
 
     def make_tick_loop() -> TickLoop:
-        return TickLoop(clock, tick_step, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
+        return TickLoop(clock, tick_step.run, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
 
     # Before connecting: the hang watchdog raises for a log file it can't write.
     tick_loop = make_tick_loop()

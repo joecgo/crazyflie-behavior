@@ -5,7 +5,6 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -75,19 +74,18 @@ def test_the_bench_tick_step_never_commands_the_drone(sim_clock: SimClock) -> No
     assert drone.link_closure is LinkClosure.AT_ONCE
 
 
-@pytest.mark.parametrize("stop", [BenchTickStep.request_stop, BenchTickStep.stop_after_error])
-def test_a_stop_request_or_an_error_makes_the_next_bench_tick_report_done(
-    stop: Callable[[BenchTickStep], None], sim_clock: SimClock
-) -> None:
+@pytest.mark.parametrize("has_error", [False, True], ids=["stop request", "error"])
+def test_a_stop_request_or_an_error_makes_the_next_bench_tick_report_done(has_error: bool, sim_clock: SimClock) -> None:
     """There's nothing to land."""
     tick_step = connected_bench(MockAdapter(sim_clock))
     is_done_before = tick_step.run(sim_clock.now(), TICK_PERIOD)
     sim_clock.advance(TICK_PERIOD)
 
-    stop(tick_step)
+    if has_error:
+        tick_step.stop_after_error()
 
     assert not is_done_before
-    assert tick_step.run(sim_clock.now(), TICK_PERIOD)
+    assert tick_step.run(sim_clock.now(), TICK_PERIOD, is_stop_requested=not has_error)
 
 
 def test_the_console_gets_a_summary_once_a_second(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:

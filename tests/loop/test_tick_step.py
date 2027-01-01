@@ -223,8 +223,7 @@ def test_a_stop_request_in_flight_lands_the_drone_and_skips_the_behavior_until_t
     tick_until(tick_step, sim_clock, lambda: is_hovering(drone))
     decisions_before_the_stop_request = len(states)
 
-    tick_step.request_stop()
-    fly(tick_step, sim_clock)
+    fly(tick_step, sim_clock, is_stop_requested=True)
 
     assert len(states) == decisions_before_the_stop_request
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
@@ -241,8 +240,7 @@ def test_a_stop_request_on_the_floor_sends_a_motor_stop_and_ends_the_run_on_that
     states: list[str] = []
     tick_step = connect(drone, taking_off(states=states))
 
-    tick_step.request_stop()
-    is_done = tick_step.run(sim_clock.now(), TICK_PERIOD)
+    is_done = tick_step.run(sim_clock.now(), TICK_PERIOD, is_stop_requested=True)
 
     assert is_done
     assert drone.sent_commands == [StopMotors()]
@@ -308,9 +306,7 @@ def test_a_landing_starts_on_its_way_down_at_once(
 
     if is_battery_low:
         drone.set_battery_voltage(3.0)
-    else:
-        tick_step.request_stop()
-    fly(tick_step, sim_clock)
+    fly(tick_step, sim_clock, is_stop_requested=not is_battery_low)
 
     # A low battery counts from its second reading on, so the climb goes on until then (ADR-0069).
     goes_on_first = is_battery_low and starts_on_the_floor

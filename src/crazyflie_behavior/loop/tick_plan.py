@@ -1,9 +1,9 @@
 """What one tick does, worked out by one pure function before anything is sent (glossary: Tick plan).
 
-`plan_tick` takes the tick step's state and a snapshot, and returns a plan: the next state and the commands to send.
-The tick step then stores that state and sends the commands. `plan_tick` itself sends, logs and records nothing: the
-tick step does that, from the plan. So a whole tick can be tested without a drone, and the same state and snapshot
-always give the same plan.
+`plan_tick` takes the tick step's state, a snapshot and whether a stop request has arrived, and returns a plan: the next
+state and the commands to send. The tick step then stores that state and sends the commands. `plan_tick` itself sends,
+logs and records nothing: the tick step does that, from the plan. So a whole tick can be tested without a drone, and the
+same arguments always give the same plan.
 """
 
 from dataclasses import dataclass, replace
@@ -65,8 +65,8 @@ class TickStepState[StateT]:
     """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122). None until it has finished
     a tick."""
     requested_flight_end: FlightEndReason | None = None
-    """The first one asked for between two ticks: a stop request, or an error that ended the tick loop. The next tick
-    makes it the flight end, unless the flight is over already."""
+    """Asked for between two ticks, after an error that ended the tick loop. The next tick makes it the flight end,
+    unless the flight is over already."""
     flight_end: FlightEnd | None = None
     """None while the flight isn't over. Once set, it never changes or clears within a run."""
 
@@ -96,12 +96,13 @@ class TickPlan[StateT]:
 def plan_tick[StateT](
     state: TickStepState[StateT],
     snapshot: Snapshot,
+    is_stop_requested: bool,
     behavior: Behavior[StateT],
     decision_tuning: DecisionTuning,
     tick_tuning: TickTuning,
 ) -> TickPlan[StateT]:
-    """Plan one tick, always in this order: the flight state takes in the snapshot, the safety pre-check, then the
-    behavior, or the failsafe landing once the flight is over.
+    """Plan one tick, always in this order: the flight state takes in the snapshot, a stop request, the safety
+    pre-check, then the behavior, or the failsafe landing once the flight is over.
 
     An error comes back in the plan, with the flight end and the attempts from before it.
     """
@@ -116,6 +117,8 @@ def plan_tick[StateT](
     state = replace(state, flight_state=flight_state)
     if state.requested_flight_end is not None:
         state = _end_flight(state, state.requested_flight_end, snapshot.time)
+    if is_stop_requested:  # before the pre-check, so it's the reason when both come on one tick
+        state = _end_flight(state, FlightEndReason.STOP_REQUEST, snapshot.time)
     plan = TickPlan(tick, state)
     try:
         plan = replace(plan, phase_end_reason=get_phase_end_reason_this_tick(tick))
