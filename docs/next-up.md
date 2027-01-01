@@ -9,8 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** the new climb and landing, with #221's plan and the records in it. Not pushed yet: `origin/main`
-  is at `1f5016b`. Uncommitted: nothing.
+- **Last commit:** the records of pull request #103, pushed to `main`. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -38,6 +37,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
+- **Pull request #103 waits for Joe's review** (2027-01-01): the new climb and landing, `a09c7db` to `e472ff7`, with
+  the review packet `drafts/review-packets/2027-01-01-2.md` (not in the repository). Five small findings are open, each a
+  comment at its line. When Joe is done, close it without merging and add its row to `REVIEW.md`'s log.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -100,8 +102,7 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 ## Last reviewed
 
 `a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
-Everything after it goes to the next review: the new flight order and the fixes of that pull
-request's findings, and the new climb and landing.
+Pull request #103 covers what came after it, up to `e472ff7`.
 
-Review queue: its first paragraph says which entries were read in pull request #102. The decisions on the
-new climb and landing and on #221, and explain-backs E101, E103 and E104, are new.
+Review queue: empty. Its decisions, findings and explain-backs (E101 to E105) went to pull request #103 and its
+review packet.
