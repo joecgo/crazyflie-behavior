@@ -9,19 +9,21 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2026-12-31 (Pacific)
-- **Last commit:** `add08e2`, then the simpler `TickLogger.write` with these records. Pushed to `origin/main` on
-  2026-12-31, before any project review (Joe). Uncommitted: nothing.
+- **Last commit:** `e1cbbe5`, then these records. Pushed to `origin/main` on 2026-12-31, before any project review (Joe). Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
 - **Names and readability in #216's code** (2026-12-31, from `cab512c` on): among them
-  `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link` and `LinkClosure`. A movement request
+  `get_climb_progress`, `get_next_landing_request`, `_prepare_to_close_link`, `LinkClosure` and
+  `failsafe_landing_request` (`7c23691`). A movement request
   is now an arm request or a flight request. `TickLogger.write` is five steps in one order, so a
-  flight end's line always comes after the behavior's messages. No flight behavior changes.
-- **The laptop froze for 5 to 7 s several times** (2026-12-31), with PyCharm, open for a long
-  time, using most of the processor each time. Its memory being nearly full is the likely cause, not
-  confirmed. Mock hovers ended by the failsafe: 5 of 98.
+  flight end's line always comes after the behavior's messages. A behavior has no status until it has finished a
+  tick (`e1cbbe5`). `668aaf3` and `7a7cfa8` are docstrings. No flight behavior changes.
+- **The laptop froze for 5 to 7 s several times** (2026-12-31), with PyCharm
+  using most of the processor each time. Mock hovers ended by the failsafe: 5 of 98. With PyCharm
+  closed, after a restart: 0 of 60, and no pause in 12 minutes. With a fresh PyCharm, pauses of up
+  to 1.1 s came back, so it's very likely the cause. Why it does it isn't settled.
 - **Three more changes to #216 are built** (2026-12-30), each a commit of its own. Behaviors make
   their commands and the safety layer only approves them (`c179deb`, recording format 12). A
   climb says how it is going (`641b55d`). The flight end lands a hover test whose take-off runs
@@ -53,7 +55,7 @@ move the item, renumber the list, and update "Last commit" and
 ## In progress
 
 - **Joe is still reviewing pull request #99**, so more findings may come. It stays open.
-  Remind Joe: `loop/tick_plan.py` and `loop/tick_step.py` are next, then Joe expects to move on.
+  Joe is reading `loop/tick_plan.py` and `loop/tick_step.py` now, then expects to move on.
 - **The project review of the commits from `4e7b1f4` on** hasn't run. It comes before the next
   review pull request (number 101 or later).
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
