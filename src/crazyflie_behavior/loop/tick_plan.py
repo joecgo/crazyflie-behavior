@@ -64,9 +64,9 @@ class TickStepState[StateT]:
     behavior_status: BehaviorStatus | None = None
     """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122). None until it has finished
     a tick."""
-    requested_flight_end: FlightEndReason | None = None
-    """Asked for between two ticks, after an error that ended the tick loop. The next tick makes it the flight end,
-    unless the flight is over already."""
+    has_loop_failed: bool = False
+    """Whether an error ended the tick loop. The next tick, a second loop's, then ends the flight, unless it's over
+    already."""
     flight_end: FlightEnd | None = None
     """None while the flight isn't over. Once set, it never changes or clears within a run."""
 
@@ -115,8 +115,8 @@ def plan_tick[StateT](
     )
     tick = TickContext(snapshot, flight_state, decision_tuning)
     state = replace(state, flight_state=flight_state)
-    if state.requested_flight_end is not None:
-        state = _end_flight(state, state.requested_flight_end, snapshot.time)
+    if state.has_loop_failed:
+        state = _end_flight(state, FlightEndReason.ERROR, snapshot.time)
     if is_stop_requested:  # before the pre-check, so it's the reason when both come on one tick
         state = _end_flight(state, FlightEndReason.STOP_REQUEST, snapshot.time)
     plan = TickPlan(tick, state)
@@ -132,11 +132,6 @@ def plan_tick[StateT](
     except Exception as error:  # noqa: BLE001  # the tick step raises it again, once the plan so far is logged
         plan = replace(plan, error=error)
     return plan if plan.error is None else replace(plan, requests_to_send=())
-
-
-def request_flight_end[StateT](state: TickStepState[StateT], reason: FlightEndReason) -> TickStepState[StateT]:
-    """The state once a flight end is asked for between two ticks. The first one stays (ADR-0083)."""
-    return state if state.requested_flight_end is not None else replace(state, requested_flight_end=reason)
 
 
 def is_run_done[StateT](state: TickStepState[StateT]) -> bool:

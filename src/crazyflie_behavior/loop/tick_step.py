@@ -22,12 +22,11 @@ from crazyflie_behavior.loop.tick_plan import (
     TickTuning,
     is_run_done,
     plan_tick,
-    request_flight_end,
 )
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
 from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, ApprovedPlainCommand, ApprovedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason, MoveToRequest
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, MoveToRequest
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
@@ -83,8 +82,8 @@ class BehaviorTickStep[StateT]:
         self._drone.disconnect(None if self._state is None else self._state.flight_state)
 
     def stop_after_error(self) -> None:
-        """Asks for the flight end, so the second tick loop lands a flying drone."""
-        self._state = request_flight_end(self._get_state(), FlightEndReason.ERROR)
+        """The next tick ends the flight, so the second tick loop lands a flying drone."""
+        self._state = replace(self._get_state(), has_loop_failed=True)
 
     def run(self, time: float, dt: float, is_stop_requested: bool = False) -> bool:
         """After a stop request, a flying drone lands inside the tick loop (ADR-0083)."""

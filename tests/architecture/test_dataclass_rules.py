@@ -1,6 +1,5 @@
 """Fitness functions for the shape of the project's classes and behaviors: a data record is a frozen dataclass with
-slots (ADR-0018), no class of the project is a base class, and a behavior's functions can't remember anything
-(ADR-0128).
+slots (ADR-0018), no class of the project is a base class, and nothing in a behavior can remember anything (ADR-0128).
 
 Reads the source files without running them.
 """
@@ -159,6 +158,44 @@ def test_the_scanner_sees_every_function_that_could_remember(source: str, found:
     (tmp_path / "module.py").write_text(source, encoding="utf-8")
 
     assert find_functions_that_could_remember(tmp_path) == found
+
+
+def find_classes_that_could_change(root: Path) -> list[str]:
+    """Each class under `root` that isn't a frozen dataclass, an `Enum` or a `NamedTuple`."""
+    return [
+        name
+        for name, definition in find_class_definitions(root)
+        if not any("frozen" in (dataclass_options(decorator) or ()) for decorator in definition.decorator_list)
+        and not get_base_names(definition) & {"Enum", "NamedTuple"}
+    ]
+
+
+def test_no_class_in_behaviors_could_change() -> None:
+    """ADR-0128: a behavior's function could be a method of an object that counts its calls, and so decide differently
+    on the next attempt."""
+    behaviors = PACKAGE_ROOT / "behaviors"
+
+    assert "behavior.py::Behavior" in {name for name, _ in find_class_definitions(behaviors)}  # it reads real ones
+    assert find_classes_that_could_change(behaviors) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "could_change"),
+    [
+        ("class Shape: ...", True),
+        ("@dataclass\nclass Shape: ...", True),
+        ("@dataclass(slots=True)\nclass Shape: ...", True),
+        ("class Shape(Protocol): ...", True),
+        ("def make():\n    class Shape: ...", True),
+        ("@dataclass(frozen=True, slots=True)\nclass Shape: ...", False),
+        ("class Shape(Enum): ...", False),
+        ("class Shape(NamedTuple): ...", False),
+    ],
+)
+def test_the_scanner_sees_every_class_that_could_change(source: str, could_change: bool, tmp_path: Path) -> None:
+    (tmp_path / "module.py").write_text(source, encoding="utf-8")
+
+    assert find_classes_that_could_change(tmp_path) == (["module.py::Shape"] if could_change else [])
 
 
 def test_the_dataclass_scanner_sees_real_dataclasses() -> None:

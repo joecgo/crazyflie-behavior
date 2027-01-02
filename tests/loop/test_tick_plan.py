@@ -43,7 +43,6 @@ from crazyflie_behavior.loop.tick_plan import (
     TickStepState,
     is_run_done,
     plan_tick,
-    request_flight_end,
 )
 from crazyflie_behavior.safety.limits import DecisionTuning
 from crazyflie_behavior.safety.requests import (
@@ -258,12 +257,11 @@ def test_a_stop_request_ends_the_flight_and_starts_the_landing_instead_of_the_be
     assert [type(approved.request) for approved in landing.requests_to_send] == [landing_step]
 
 
-def test_a_flight_end_asked_for_between_ticks_starts_on_the_next_one() -> None:
-    """After an error that ended the tick loop. It comes before that tick's safety pre-check, and the landing's time
-    limit counts from that tick."""
-    asked = request_flight_end(TickStepState(IN_FLIGHT, 0), FlightEndReason.ERROR)
+def test_after_an_error_ended_the_tick_loop_the_next_tick_ends_the_flight() -> None:
+    """It comes before that tick's safety pre-check, and the landing's time limit counts from that tick."""
+    state = TickStepState(IN_FLIGHT, 0, has_loop_failed=True)
 
-    landing = plan_tick(asked, LOW_BATTERY, False, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
+    landing = plan_tick(state, LOW_BATTERY, False, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
 
     assert landing.next_state.flight_end == FlightEnd(FlightEndReason.ERROR, LOW_BATTERY.time)
     assert [type(approved.request) for approved in landing.requests_to_send] == [ApproachFloorRequest]
@@ -279,8 +277,7 @@ def test_a_flight_end_never_clears_and_keeps_its_first_reason(first_reason: Flig
     assert not_over_yet.next_state.flight_end is not None  # this snapshot can end a flight, so the loop can too
 
     for tick_snapshot in (LOW_BATTERY, HIGH, HIGH):
-        for other_reason in FlightEndReason:
-            state = request_flight_end(state, other_reason)
+        state = replace(state, has_loop_failed=True)
         tick_plan = plan_tick(state, tick_snapshot, True, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
         state = tick_plan.next_state
 
