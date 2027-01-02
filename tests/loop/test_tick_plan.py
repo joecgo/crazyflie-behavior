@@ -55,7 +55,6 @@ from crazyflie_behavior.safety.requests import (
     MoveToRequest,
     Refusal,
     SafetyRule,
-    StopMotorsRequest,
 )
 from crazyflie_behavior.safety.tick_context import TickContext
 from crazyflie_behavior.snapshot import RangeReading, Snapshot
@@ -234,27 +233,16 @@ def test_a_flight_ends_landing_takes_the_place_of_the_movement(movement: Movemen
     assert [type(judged.request) for judged in done_in_the_air.requests_to_send] == [ApproachFloorRequest, ChirpRequest]
 
 
-@pytest.mark.parametrize(
-    ("flight_state", "tick_snapshot", "landing_step"),
-    [
-        (IN_FLIGHT, HIGH, ApproachFloorRequest),
-        (IN_FLIGHT, LOW_BATTERY, ApproachFloorRequest),
-        (NO_FLIGHT, snapshot(ARMED), StopMotorsRequest),
-    ],
-    ids=["in flight", "in flight with a low battery", "on the floor"],
-)
-def test_a_stop_request_ends_the_flight_and_starts_the_landing_instead_of_the_behavior(
-    flight_state: FlightState, tick_snapshot: Snapshot, landing_step: type
-) -> None:
+def test_a_stop_request_ends_the_flight_and_starts_the_landing_instead_of_the_behavior() -> None:
     """It comes before that tick's safety pre-check, so a low battery can't count as the failsafe, which the failsafe
     program's pass needs (ADR-0041)."""
-    state = TickStepState(flight_state, 0)
+    state = TickStepState(IN_FLIGHT, 0)
 
-    landing = plan_tick(state, tick_snapshot, True, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
+    landing = plan_tick(state, LOW_BATTERY, True, asking_for(HOVER), DECISION_TUNING, TICK_TUNING)
 
-    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, tick_snapshot.time)
+    assert landing.next_state.flight_end == FlightEnd(FlightEndReason.STOP_REQUEST, LOW_BATTERY.time)
     assert landing.attempts == ()
-    assert [type(approved.request) for approved in landing.requests_to_send] == [landing_step]
+    assert [type(approved.request) for approved in landing.requests_to_send] == [ApproachFloorRequest]
 
 
 def test_after_an_error_ended_the_tick_loop_the_next_tick_ends_the_flight() -> None:

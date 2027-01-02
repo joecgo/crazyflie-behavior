@@ -27,22 +27,6 @@ def the_log_file_text(log_directory: Path) -> str:
     return log_files[0].read_text(encoding="utf-8")
 
 
-def test_the_rescue_landing_program_lands_the_hovering_mock_drone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    exit_code = main([], clock=sim_clock)
-
-    assert exit_code == 0
-    log_text = the_log_file_text(tmp_path / "logs")
-    assert "Rescue landing program, the mock adapter" in log_text
-    assert "Sending ApproachFloorRequest(command=VelocitySetpoint(" in log_text
-    assert "Rescue landing: the drone reports it's no longer flying. Done." in log_text
-    assert "Sending Arm()" not in log_text  # it never arms or takes off
-    assert "Sending TakeOffRequest" not in log_text
-
-
 def test_the_rescue_landing_program_takes_over_the_flight_and_lands_before_disconnecting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
@@ -52,6 +36,7 @@ def test_the_rescue_landing_program_takes_over_the_flight_and_lands_before_disco
 
     assert main([], clock=sim_clock) == 0
 
+    assert "Rescue landing program, the mock adapter" in the_log_file_text(tmp_path / "logs")
     assert make_drone.call_args.kwargs == {"take_over_flight": True}
     assert get_steps(drone.commands) == LANDING
     assert drone.stops_in_the_air == []

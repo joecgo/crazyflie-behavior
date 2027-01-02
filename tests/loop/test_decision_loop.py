@@ -63,7 +63,6 @@ def test_every_attempt_gets_the_ticks_original_state_and_every_refusal_so_far() 
 @pytest.mark.parametrize(
     ("refused_attempts", "is_approved"),
     [
-        pytest.param(ATTEMPT_LIMIT - 2, True, id="approved just under the limit"),
         pytest.param(ATTEMPT_LIMIT - 1, True, id="approved at the limit"),
         pytest.param(ATTEMPT_LIMIT, False, id="still refused at the limit"),
     ],

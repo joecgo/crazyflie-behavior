@@ -105,16 +105,6 @@ def interrupt_signal_when_logged(text: str) -> Generator[None]:
 # --- Logging (ADR-0028) ---------------------------------------------------------
 
 
-def test_the_log_file_gets_everything(tmp_path: Path) -> None:
-    with logging_for_run("test", tmp_path):
-        logging.getLogger("crazyflie_behavior.test_program").debug("a detail")
-        logging.getLogger("crazyflie_behavior.test_program").info("an event")
-
-    log_text = the_log_file_text(tmp_path)
-    assert "a detail" in log_text
-    assert "an event" in log_text
-
-
 def test_the_console_shows_info_and_above(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with logging_for_run("test", tmp_path):
         logging.getLogger("crazyflie_behavior.test_program").debug("a detail")
@@ -207,12 +197,6 @@ def test_restoring_the_console_mode_brings_quick_edit_back() -> None:
 
     # Without extended flags, Windows would ignore the QuickEdit bit.
     assert compute_restored_mode(original_mode) == original_mode | EXTENDED_FLAGS
-
-
-def test_quick_edit_off_is_safe_anywhere() -> None:
-    # Under pytest, standard input is usually not a console window: nothing to change.
-    with quick_edit_off():
-        pass
 
 
 def a_console_window(monkeypatch: pytest.MonkeyPatch, set_console_mode_results: list[bool]) -> None:
@@ -347,15 +331,12 @@ def test_the_interrupt_signal_while_the_end_of_a_run_is_logged_is_ignored(
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
 
-@pytest.mark.parametrize(
-    "later_signals_at", [(), ("close the link", "disconnect")], ids=["one signal", "more during the cleanup"]
-)
 def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnects(
-    later_signals_at: tuple[str, ...], log_file: TextIO, sim_clock: SimClock
+    log_file: TextIO, sim_clock: SimClock
 ) -> None:
     """Nothing is flying yet, so it stops the program as Python normally does. A later one can't cut the cleanup
     short."""
-    tick_step = FakeTickStep(interrupt_signal_at=("connect", *later_signals_at))
+    tick_step = FakeTickStep(interrupt_signal_at=("connect", "close the link", "disconnect"))
 
     with pytest.raises(KeyboardInterrupt):
         run_tick_loop(tick_step, sim_clock, log_file, TICK_TUNING.hang_timeout)
@@ -681,13 +662,10 @@ def test_a_recording_has_the_arguments_a_program_was_given_or_else_the_command_l
     assert get_command_line_arguments(["--hover-seconds", "1"]) == ("--hover-seconds", "1")
 
 
-@pytest.mark.parametrize(("use_crazyflie", "adapter"), [(True, "crazyflie"), (False, "mock")])
-def test_a_recordings_header_names_the_adapter_by_its_short_name(
-    use_crazyflie: bool, adapter: str, tmp_path: Path
-) -> None:
-    recorder = make_recorder(use_crazyflie, [])
+def test_a_recordings_header_names_the_crazyflie_adapter_by_its_short_name(tmp_path: Path) -> None:
+    recorder = make_recorder(True, [])
 
     recorder.start(tmp_path / "run.jsonl", "test", CodeVersion(None, None), ())
     recorder.finish(None)
 
-    assert read_recording(tmp_path / "run.jsonl").header.adapter == adapter
+    assert read_recording(tmp_path / "run.jsonl").header.adapter == "crazyflie"

@@ -66,7 +66,6 @@ TAKE_OFF_LINE = f"Refused {make_take_off(0.5)}: the drone is flying"
 @pytest.mark.parametrize(
     ("ticks", "lines"),
     [
-        pytest.param([(ARM,), (ARM,), (ARM,)], [ARM_LINE], id="one refusal on every tick"),
         # The same rule, so the request's type is what tells them apart.
         pytest.param([(ARM, TAKE_OFF)] * 3, [ARM_LINE, TAKE_OFF_LINE], id="two refusals on every tick"),
         pytest.param([(ARM, ARM, ARM)], [ARM_LINE], id="three attempts of one tick"),

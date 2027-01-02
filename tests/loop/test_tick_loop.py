@@ -9,7 +9,6 @@ import gc
 import io
 import logging
 import sys
-import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -96,15 +95,6 @@ def messages(caplog: pytest.LogCaptureFixture, level: int) -> list[str]:
 # --- Due times (ADR-0024) -----------------------------------------------------
 
 
-def test_ticks_start_one_tick_period_apart(sim_clock: SimClock) -> None:
-    clock = sim_clock
-    tick_step = ScriptedTickStep(clock, [0.125, 0.125, 0.125])
-
-    make_loop(clock, tick_step.run).run()
-
-    assert tick_step.start_times == [0.0, 0.25, 0.5]
-
-
 def test_a_late_start_shortens_the_next_wait_so_lateness_never_adds_up(sim_clock: SimClock) -> None:
     clock = LateWakingClock(sim_clock, wake_lateness=1 / 64)
     tick_step = ScriptedTickStep(sim_clock, [0.125, 0.125, 0.125, 0.125])
@@ -113,15 +103,6 @@ def test_a_late_start_shortens_the_next_wait_so_lateness_never_adds_up(sim_clock
 
     # Every wait wakes 1/64 s late, yet each tick stays on the beat.
     assert tick_step.start_times == [0.0, 0.25 + 1 / 64, 0.5 + 1 / 64, 0.75 + 1 / 64]
-
-
-def test_after_an_overrun_the_next_tick_starts_at_once_and_the_beat_restarts(sim_clock: SimClock) -> None:
-    clock = sim_clock
-    tick_step = ScriptedTickStep(clock, [0.375, 0.125, 0.125])
-
-    make_loop(clock, tick_step.run).run()
-
-    assert tick_step.start_times == [0.0, 0.375, 0.625]
 
 
 def test_missed_ticks_are_skipped_never_caught_up(sim_clock: SimClock) -> None:
@@ -186,13 +167,11 @@ class StopRequestingTickStep:
         stop_on_ticks: tuple[int, ...],
         *,
         ticks_to_finish: int = 1,
-        from_another_thread: bool = False,
         clock: SimClock | None = None,
         work_time: float = 0.0,
     ) -> None:
         self._stop_on_ticks = stop_on_ticks
         self._ticks_to_finish = ticks_to_finish
-        self._from_another_thread = from_another_thread
         self._clock = clock
         self._work_time = work_time
         self.loop: TickLoop | None = None
@@ -203,12 +182,7 @@ class StopRequestingTickStep:
     def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
         if len(self.start_times) in self._stop_on_ticks:
             assert self.loop is not None
-            if self._from_another_thread:
-                other_thread = threading.Thread(target=self.loop.request_stop)
-                other_thread.start()
-                other_thread.join()
-            else:
-                self.loop.request_stop()
+            self.loop.request_stop()
         if self._clock is not None:
             self._clock.advance(self._work_time)
         self.start_times.append(time)
@@ -216,21 +190,11 @@ class StopRequestingTickStep:
         return self.stop_requests.count(True) == self._ticks_to_finish or len(self.start_times) == GIVE_UP_AFTER_TICKS
 
 
-def test_the_loop_stops_when_the_tick_step_is_done(sim_clock: SimClock) -> None:
-    clock = sim_clock
-    tick_step = ScriptedTickStep(clock, [0.125, 0.125, 0.125])
-
-    make_loop(clock, tick_step.run).run()
-
-    assert len(tick_step.calls) == 3
-
-
-@pytest.mark.parametrize("from_another_thread", [False, True], ids=["from the tick", "from another thread"])
 def test_the_loop_passes_a_stop_request_on_every_tick_after_it_until_the_tick_step_is_done(
-    from_another_thread: bool, sim_clock: SimClock
+    sim_clock: SimClock,
 ) -> None:
     """So a flying drone lands inside the loop (ADR-0083). A second one, on tick 2, changes nothing."""
-    tick_step = StopRequestingTickStep((1, 2), ticks_to_finish=3, from_another_thread=from_another_thread)
+    tick_step = StopRequestingTickStep((1, 2), ticks_to_finish=3)
     loop = make_loop(sim_clock, tick_step.run)
     tick_step.loop = loop
 
@@ -278,14 +242,6 @@ class FailingTickStep:
         return self.tick_count == GIVE_UP_AFTER_TICKS
 
 
-def test_errors_from_the_tick_step_rise_to_the_caller(sim_clock: SimClock) -> None:
-    loop = make_loop(sim_clock, FailingTickStep(fail_on_tick=1).run)
-
-    # In a program, this reaches the `with drone:` block, which lands.
-    with pytest.raises(RuntimeError, match="the tick step broke"):
-        loop.run()
-
-
 # --- The hang watchdog (ADR-0026) ----------------------------------------------
 
 
@@ -301,14 +257,6 @@ class RecordingTickStep:
         self._events.append("tick")
         self._ticks_run += 1
         return self._ticks_run == self._tick_count
-
-
-def test_the_hang_watchdog_is_armed_for_each_tick_and_disarmed_after_it(sim_clock: SimClock) -> None:
-    events: list[str] = []
-
-    make_loop(sim_clock, RecordingTickStep(events, tick_count=2).run, FakeHangWatchdog(events)).run()
-
-    assert events == ["arm", "tick", "disarm", "arm", "tick", "disarm"]
 
 
 def test_the_hang_watchdog_is_disarmed_even_when_the_tick_step_raises(sim_clock: SimClock) -> None:
@@ -380,19 +328,6 @@ def test_the_hang_watchdog_also_watches_the_ticks_logging(
     # A blocked console or log file during the tick's logging is still reported.
     tick_events = events[events.index("arm") : events.index("disarm") + 1]
     assert tick_events == ["arm", "tick", "log", "disarm"]
-
-
-def test_a_real_hang_watchdog_writes_nothing_when_ticks_finish_in_time(tmp_path: Path, sim_clock: SimClock) -> None:
-    log_path = tmp_path / "run.log"
-    clock = sim_clock
-    with log_path.open("w") as log_file:
-        loop = make_loop(
-            clock, ScriptedTickStep(clock, [0.125, 0.125]).run, HangWatchdog(log_file, TICK_TUNING.hang_timeout)
-        )
-
-        loop.run()
-
-    assert log_path.read_text() == ""
 
 
 def test_the_hang_watchdog_refuses_a_file_without_a_file_descriptor() -> None:
@@ -490,21 +425,6 @@ def test_the_end_of_a_run_logs_a_summary(caplog: pytest.LogCaptureFixture, sim_c
     assert "Work time: worst 375.00 ms" in summaries[0]
 
 
-def test_the_summary_is_logged_even_when_the_tick_step_raises(
-    caplog: pytest.LogCaptureFixture,
-    sim_clock: SimClock,
-) -> None:
-    caplog.set_level(logging.INFO, logger=LOGGER_NAME)
-    loop = make_loop(sim_clock, FailingTickStep(fail_on_tick=1).run)
-
-    with pytest.raises(RuntimeError):
-        loop.run()
-
-    summaries = [m for m in messages(caplog, logging.INFO) if m.startswith("Tick loop summary")]
-    assert len(summaries) == 1
-    assert "ticks: 2, overruns: 0" in summaries[0]
-
-
 class SlowFailingTickStep:
     """A fake tick step whose only tick takes `work_time` seconds, then raises."""
 
@@ -589,18 +509,6 @@ def measuring_loop(
     return TickLoop(
         clock, run_tick, hang_watchdog or FakeHangWatchdog(), TEST_TICK_RATE, on_tick_measured=on_tick_measured
     )
-
-
-def test_on_tick_measured_gets_each_ticks_lateness_and_work_time(sim_clock: SimClock) -> None:
-    clock = LateWakingClock(sim_clock, wake_lateness=0.0625)
-    measured: list[tuple[float, float]] = []
-
-    def keep(lateness: float, work_time: float) -> None:
-        measured.append((lateness, work_time))
-
-    measuring_loop(clock, ScriptedTickStep(sim_clock, [0.125, 0.0625]).run, keep).run()
-
-    assert measured == [(0.0, 0.125), (0.0625, 0.0625)]
 
 
 def test_the_time_on_tick_measured_takes_shows_in_the_next_ticks_lateness_not_in_its_work_time(

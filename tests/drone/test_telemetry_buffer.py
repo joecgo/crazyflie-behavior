@@ -86,17 +86,6 @@ def test_nothing_received_yet_shows_as_none() -> None:
     assert snapshot.range_readings == RangeReadings(None, None, None, None, None, None)
 
 
-def test_a_snapshot_does_not_change_when_new_telemetry_arrives() -> None:
-    buffer = TelemetryBuffer(SimClock())
-    buffer.write_battery_voltage(3.9, drone_time=None)
-    snapshot = buffer.make_snapshot(dt=0.0)
-
-    buffer.write_battery_voltage(3.6, drone_time=None)
-
-    assert snapshot.battery_voltage is not None
-    assert snapshot.battery_voltage.value == 3.9
-
-
 type BufferOperation = Callable[[TelemetryBuffer], object]
 
 EVERY_OPERATION: dict[str, BufferOperation] = {

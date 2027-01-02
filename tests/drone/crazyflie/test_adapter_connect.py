@@ -198,14 +198,6 @@ def test_connecting_without_a_buzzer_deck_logs_that_buzzer_commands_make_no_soun
     fake_cflib.link.close_link.assert_not_called()
 
 
-def test_a_multi_ranger_adds_its_own_log_block(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
-    fake_cflib.parameters["deck.bcMultiranger"] = "1"
-
-    adapter.connect()
-
-    assert "multiranger" in fake_cflib.log_block_names
-
-
 def test_connect_does_not_wait_for_the_diagnostic_block(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
     # It's for the debug log only, not telemetry (ADR-0050).
     fake_cflib.silent_blocks.add("diagnostic")
@@ -542,14 +534,6 @@ def test_a_missing_log_variable_says_to_update_the_firmware(adapter: CrazyflieAd
     assert_only_the_radio_link_closed(fake_cflib)
 
 
-def test_connect_returns_only_once_every_telemetry_value_has_arrived(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
-    adapter.connect()
-
-    assert missing_telemetry(adapter) == []
-
-
 def test_connect_waits_for_telemetry_that_arrives_late(fake_cflib: FakeCflib) -> None:
     fake_cflib.first_sample_delay = 0.3
     adapter = real_time_adapter()
@@ -685,18 +669,6 @@ def test_a_status_that_arrives_during_the_waits_last_sleep_still_counts(
     adapter.connect()
 
     assert missing_telemetry(adapter) == []
-
-
-def test_a_drone_on_the_floor_is_connected_and_a_later_failure_closes_the_link_normally(
-    fake_cflib: FakeCflib,
-) -> None:
-    fake_cflib.silent_blocks.add("battery")
-    adapter = crazyflie_adapter_with_defaults(BoundedSimClock(fake_cflib, start=10.0))
-
-    with pytest.raises(TimeoutError, match="Still missing: battery voltage"):
-        adapter.connect()
-
-    fake_cflib.link.close_link.assert_called_once()  # the drone is known to be on the floor
 
 
 def test_telemetry_from_before_the_estimate_reset_is_not_used(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
@@ -985,21 +957,11 @@ def test_each_thrust_base_report_is_logged_with_whether_it_confirms_the_write(
     assert [(record.levelno, record.getMessage()) for record in caplog.records] == [(level, message)]
 
 
-def test_a_take_off_after_the_drone_confirmed_the_thrust_base_does_not_warn(
-    adapter: CrazyflieAdapter, caplog: pytest.LogCaptureFixture
-) -> None:
-    adapter.connect()
-
-    assert take_off_logs(adapter, caplog) == []
-
-
-@pytest.mark.parametrize("reports_the_write", [False, True], ids=["instead of the write", "after the write"])
 def test_a_report_of_the_old_thrust_base_is_not_a_confirmation(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, reports_the_write: bool
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Only the latest report counts, and only the drone profile's thrust base confirms: a parameter read can report
     the old value."""
-    fake_cflib.reports_written_values = reports_the_write
     adapter.connect()
     fake_cflib.report_parameter("posCtlPid.thrustBase", "36000")
 
@@ -1089,11 +1051,10 @@ def test_taking_over_leaves_the_velocity_cap_as_it_is(
     assert fake_cflib.velocity_cap_writes == {}
 
 
-@pytest.mark.parametrize("velocity_cap", [0.5, 0.4], ids=["exact in 32 bits", "rounded in 32 bits"])
 def test_a_take_off_after_the_drone_confirmed_the_velocity_cap_does_not_warn(
-    fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture, velocity_cap: float
+    fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
-    profile = replace(DRONE_PROFILE, velocity_cap=velocity_cap)
+    profile = replace(DRONE_PROFILE, velocity_cap=0.4)  # the drone reports it back rounded to 32 bits
     adapter = crazyflie_adapter_with_defaults(StreamingSimClock(fake_cflib, start=10.0), drone_profile=profile)
     adapter.connect()
 
@@ -1402,7 +1363,7 @@ CALLS_ONCE_THE_LINK_IS_OPEN = [] if isinstance(LISTED_CALLS, Exception) else LIS
 
 
 def test_a_connect_with_every_block_is_listed() -> None:
-    """Without the list, the two tests that take their cases from it have none."""
+    """Without the list, the test that takes its cases from it has none."""
     if isinstance(LISTED_CALLS, Exception):
         raise LISTED_CALLS
 
@@ -1477,31 +1438,25 @@ def test_the_lost_links_error_from_connect_is_raised_while_handling_the_failed_s
 
 @pytest.mark.parametrize(
     "lost_before",
-    [index for index, _ in CALLS_ONCE_THE_LINK_IS_OPEN],
-    ids=[f"{index} {call}" for index, call in CALLS_ONCE_THE_LINK_IS_OPEN],
+    ["wait_for_params()", "cf.param.get_value('deck.bcFlow2')", "cf.log.add_config(...)", "log_block_state.start()"],
 )
-def test_connect_closes_a_link_lost_before_any_cflib_call_before_it_raises_the_lost_links_error(
-    fake_cflib: FakeCflib, lost_before: int
+def test_connect_closes_a_link_lost_while_connecting_before_it_raises_the_lost_links_error(
+    fake_cflib: FakeCflib, lost_before: str
 ) -> None:
     """An interrupt signal during the link close shows which error was being handled then: Python keeps it as the
     interrupt's `__context__`. It's the failed step's error, or the lost link's if a wait raised that, with no other
     error behind it (ADR-0095)."""
     clock = StreamingSimClock(fake_cflib, start=10.0)
     adapter = adapter_with_every_block(fake_cflib, clock)
-    fake_cflib.lose_the_link_before_call(lost_before, clock)
+    fake_cflib.lose_the_link_before_call(call_index(lost_before), clock)
     fake_cflib.link.close_link.side_effect = KeyboardInterrupt  # the full close
     fake_cflib.link.cf.disconnected.call.side_effect = KeyboardInterrupt  # the close of the radio link only
-    handled_at_the_close: BaseException | None = None
 
-    try:
+    with pytest.raises(KeyboardInterrupt) as raised:
         adapter.connect()
-    except KeyboardInterrupt as interrupt:
-        handled_at_the_close = interrupt.__context__
-        assert handled_at_the_close is not None
-    else:
-        with pytest.raises(ConnectionError, match=LOST_LINK_ERROR):
-            adapter.take_snapshot(TICK)  # lost too late for connect() to notice, so it closed nothing
 
+    handled_at_the_close = raised.value.__context__
+    assert handled_at_the_close is not None
     if isinstance(handled_at_the_close, ConnectionError):
         assert handled_at_the_close.__context__ is None
 

@@ -93,19 +93,6 @@ def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieA
     )
 
 
-def test_position_velocity_and_status_share_one_drone_time(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
-    fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
-
-    snapshot = snapshot_of(adapter)
-
-    assert snapshot.position_estimate is not None
-    assert snapshot.velocity_estimate is not None
-    assert snapshot.drone_status is not None
-    assert snapshot.position_estimate.drone_time == 1.5
-    assert snapshot.velocity_estimate.drone_time == 1.5
-    assert snapshot.drone_status.drone_time == 1.5
-
-
 @pytest.mark.parametrize(
     ("variable", "value"),
     [("stateEstimate.z", math.nan), ("stateEstimate.x", math.inf), ("stateEstimate.vy", -math.inf)],

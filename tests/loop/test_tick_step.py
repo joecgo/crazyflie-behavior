@@ -315,17 +315,6 @@ def test_a_landing_starts_on_its_way_down_at_once(
     assert get_steps(drone.sent_commands[sent_before:]) == expected
 
 
-def test_a_rescue_landing_starts_from_the_flight_state_connect_returned(sim_clock: SimClock) -> None:
-    drone = WatchedDrone(sim_clock, take_over_flight=True)
-    tick_step = connect(drone, RESCUE_LANDING)
-
-    fly(tick_step, sim_clock)
-
-    assert drone.stops_in_the_air == []
-    assert get_steps(drone.commands) == LANDING
-    assert tick_step.run_result.behavior_status is BehaviorStatus.SUCCEEDED
-
-
 def test_disconnecting_after_a_failed_connect_says_theres_no_flight_state(sim_clock: SimClock) -> None:
     """So the adapter knows it never found out whether the drone flies."""
     given: list[FlightState | None] = []

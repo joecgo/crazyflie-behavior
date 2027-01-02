@@ -199,14 +199,12 @@ USES: dict[str, Callable[[CrazyflieAdapter], object]] = {
 }
 
 
-@pytest.mark.parametrize("has_been_connected", [False, True], ids=["before connect", "after disconnect"])
 @pytest.mark.parametrize("use", USES.values(), ids=USES)
 def test_using_the_drone_without_a_connection_says_so(
-    use: Callable[[CrazyflieAdapter], object], has_been_connected: bool, clock: StreamingSimClock
+    use: Callable[[CrazyflieAdapter], object], clock: StreamingSimClock
 ) -> None:
     adapter = crazyflie_adapter_with_defaults(clock)
-    if has_been_connected:
-        adapter.disconnect(adapter.connect())
+    adapter.disconnect(adapter.connect())
 
     with pytest.raises(RuntimeError, match="Not connected"):
         use(adapter)

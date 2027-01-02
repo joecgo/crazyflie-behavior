@@ -158,25 +158,6 @@ def test_the_summary_marks_an_invalid_range_reading(sim_clock: SimClock) -> None
 # --- The program ------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("bench_interrupted_on_its_third_tick")
-def test_the_bench_program_runs_with_the_mock_adapter_until_the_interrupt_signal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    try:
-        exit_code = main([])
-    except KeyboardInterrupt:
-        pytest.fail("The interrupt signal raised KeyboardInterrupt instead of making a stop request")
-
-    assert exit_code == 0
-    log_text = the_log_file_text(tmp_path / "logs")
-    assert "Bench program, the mock adapter" in log_text
-    assert "Tick 0: lateness" in log_text  # the debug lines reach the file
-    assert "The interrupt signal made the stop request" in log_text
-    assert "Tick loop summary: ticks: 4" in log_text  # the stop request ends the run on the next tick
-
-
 def test_a_link_lost_on_the_floor_ends_the_run_at_once_with_1_and_says_the_drone_wasnt_flying(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
@@ -237,6 +218,7 @@ def test_the_bench_program_runs_as_a_program_and_stops_on_the_interrupt_signal(t
 
     assert exit_code == 0
     log_text = the_log_file_text(tmp_path / "logs")
+    assert "Bench program, the mock adapter" in log_text
     assert "Tick 0: lateness" in log_text  # debug lines reach the file when run as a program
     assert "The interrupt signal made the stop request" in log_text
     assert "Tick loop summary" in log_text

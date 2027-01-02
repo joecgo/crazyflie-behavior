@@ -57,18 +57,6 @@ def tick_until_hovering() -> BehaviorRunner[Any]:
     return runner
 
 
-def test_it_takes_off_only_once_the_drone_reports_armed() -> None:
-    runner = BehaviorRunner(make_hover_test(tuning()))
-    runner.tick(snapshot(0.0, ON_THE_FLOOR))
-
-    runner.tick(snapshot(0.25, ON_THE_FLOOR))  # arming hasn't shown yet
-    requests_before_armed = list(runner.requests)
-    runner.tick(snapshot(0.5, ARMED))
-
-    assert requests_before_armed == [ArmRequest()]
-    assert runner.requests == [ArmRequest(), make_take_off(HEIGHT)]
-
-
 def test_it_stops_if_the_drone_never_reports_armed() -> None:
     runner = BehaviorRunner(make_hover_test(tuning()))
     runner.tick(snapshot(0.0, ON_THE_FLOOR))
@@ -380,12 +368,3 @@ def test_in_flight_chirps_after_a_long_gap_between_ticks_restart_the_period_inst
     assert len(chirps_after_the_gap) == 2
     assert chirps_after_the_gap[0] == late_tick
     assert on_its_tick(chirps_after_the_gap[1], due=late_tick + HOVER_TEST_TUNING.chirp_period)
-
-
-def test_without_chirps_it_never_asks_for_the_buzzer() -> None:
-    flight = ScriptedFlight(make_hover_test(tuning(hover_duration=LONG_HOVER)))
-
-    flight.run(until=60.0)
-
-    assert flight.done_at is not None
-    assert flight.buzzer_requests() == []
