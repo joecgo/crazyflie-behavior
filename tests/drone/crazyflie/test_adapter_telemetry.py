@@ -147,11 +147,6 @@ def test_dropped_estimates_are_warned_once_per_streak(
     )
 
 
-def test_drone_status_is_unknown_until_the_first_state_arrives(clock: StreamingSimClock) -> None:
-    # Unknown is None, never a made-up "all flags false". Only before connecting: connect() waits for the status.
-    assert snapshot_of(crazyflie_adapter_with_defaults(clock)).drone_status is None
-
-
 @pytest.mark.parametrize("block_name", ["state", "diagnostic", "controller", "take_off", "down"])
 def test_each_block_fits_in_one_log_block(fake_cflib: FakeCflib, clock: StreamingSimClock, block_name: str) -> None:
     # A new variable without a size here fails this test, so the budget is

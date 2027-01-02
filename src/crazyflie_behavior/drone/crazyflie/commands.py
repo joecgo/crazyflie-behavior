@@ -50,11 +50,11 @@ _SOUND_EFFECT_TONE = 12
 class CrazyflieCommands:
     """The commands sent to the drone, and the setpoint stream's state (ADR-0093).
 
-    Looks up cflib's Crazyflie object on every call: `connect()` replaces it after building this.
+    New for each link, so no setpoint stream carries over from an earlier one.
     """
 
-    def __init__(self, current_crazyflie: Callable[[], Crazyflie], *, reading_limits: ReadingLimits) -> None:
-        self._current_crazyflie = current_crazyflie
+    def __init__(self, crazyflie: Crazyflie, *, reading_limits: ReadingLimits) -> None:
+        self._crazyflie = crazyflie
         self._reading_limits = reading_limits
         self._running_setpoint: LevelSetpoint | VelocitySetpoint | None = None
         """The setpoint stream's latest setpoint: a high-level command then needs a hand-over. None without a stream.
@@ -71,12 +71,12 @@ class CrazyflieCommands:
         packet.channel = SET_SETPOINT_CHANNEL
         packet.data = make_alt_hold_packet_data(vertical_speed)
         self._running_setpoint = LevelSetpoint(vertical_speed)
-        self._current_crazyflie().send_packet(packet)
+        self._crazyflie.send_packet(packet)
 
     def send_velocity_setpoint(self, velocity: Vector3, yaw_rate_rad_per_s: float) -> None:
         """One world-frame velocity setpoint."""
         self._running_setpoint = VelocitySetpoint(velocity, yaw_rate_rad_per_s)
-        self._current_crazyflie().commander.send_velocity_world_setpoint(
+        self._crazyflie.commander.send_velocity_world_setpoint(
             velocity.x, velocity.y, velocity.z, compute_yaw_rate_deg_per_s(yaw_rate_rad_per_s)
         )
 
@@ -84,7 +84,7 @@ class CrazyflieCommands:
 
     def go_to(self, position: Vector3, duration: float) -> None:
         """A high-level move to `position` in `duration` seconds."""
-        commander = self._current_crazyflie().high_level_commander
+        commander = self._crazyflie.high_level_commander
         with self._handing_over_to_high_level():
             commander.go_to(position.x, position.y, position.z, MOVE_YAW_RAD, duration)
 
@@ -92,7 +92,7 @@ class CrazyflieCommands:
         """A high-level move by `offset`, in `duration` seconds. It starts from the high-level commander's own
         setpoint, or from the drone's position estimate after a setpoint stream. `linear` asks for a constant
         speed instead of the smooth curve that slows to a stop."""
-        commander = self._current_crazyflie().high_level_commander
+        commander = self._crazyflie.high_level_commander
         with self._handing_over_to_high_level():
             commander.go_to(offset.x, offset.y, offset.z, MOVE_YAW_RAD, duration, relative=True, linear=linear)
 
@@ -115,7 +115,7 @@ class CrazyflieCommands:
         yield
         # 3. The setpoint priority's release.
         if running_setpoint is not None:
-            self._current_crazyflie().commander.send_notify_setpoint_stop()
+            self._crazyflie.commander.send_notify_setpoint_stop()
             self._running_setpoint = None
 
     # --- Motors ---------------------------------------------------------------
@@ -126,7 +126,7 @@ class CrazyflieCommands:
         Without the release, the stopped high-level commander's motors-off setpoints are refused, and a
         drone whose status still says flying locks once its last setpoint is 2 s old.
         """
-        crazyflie = self._current_crazyflie()
+        crazyflie = self._crazyflie
         commander = crazyflie.commander
         if self._running_setpoint is not None:
             commander.send_stop_setpoint()
@@ -137,11 +137,11 @@ class CrazyflieCommands:
 
     def arm(self) -> None:
         """Send an arming request."""
-        self._current_crazyflie().supervisor.send_arming_request(True)
+        self._crazyflie.supervisor.send_arming_request(True)
 
     def emergency_stop(self) -> None:
         """Cut the motors at once, which ends the setpoint stream: the drone stays locked until it's restarted."""
-        self._current_crazyflie().supervisor.send_emergency_stop()
+        self._crazyflie.supervisor.send_emergency_stop()
         self._running_setpoint = None
 
     # --- Buzzer ---------------------------------------------------------------
@@ -165,7 +165,7 @@ class CrazyflieCommands:
 
     def silence_at_disconnect(self) -> bool:
         """Silence the buzzer (ADR-0085). Returns whether the write was queued: one that fails gets a warning."""
-        crazyflie = self._current_crazyflie()
+        crazyflie = self._crazyflie
         try:
             crazyflie.param.set_value(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_OFF)
         except KeyError:
@@ -180,7 +180,7 @@ class CrazyflieCommands:
 
     def _write_buzzer_parameter(self, name: str, value: int) -> None:
         """Queue one parameter write, or skip it with a warning while the link is closed (ADR-0053)."""
-        crazyflie = self._current_crazyflie()
+        crazyflie = self._crazyflie
         # Once the link is lost, cflib forgets the parameter list and a write raises, while a
         # movement command is only dropped.
         if crazyflie.link is None:
@@ -197,7 +197,7 @@ class CrazyflieCommands:
         `snapshot`: the latest one from before the write, since telemetry that arrives after it may already show the
         reset. None if there's none yet.
         """
-        crazyflie = self._current_crazyflie()
+        crazyflie = self._crazyflie
         # Once the link is lost, cflib forgets the parameter list and a write raises.
         if crazyflie.link is None:
             logger.warning("Estimate reset not sent: the link is closed.")
@@ -237,7 +237,7 @@ class CrazyflieCommands:
 
 
 def land_as_a_last_resort(
-    current_crazyflie: Callable[[], Crazyflie],
+    crazyflie: Crazyflie,
     duration: float,
     clock: Clock,
     close_radio_link_only: Callable[[], None],
@@ -250,7 +250,6 @@ def land_as_a_last_resort(
     """
     logger.critical("Our landing failed: sending the firmware's land as a last resort.")
     try:
-        crazyflie = current_crazyflie()
         crazyflie.high_level_commander.land(0.0, duration)
     except Exception:
         logger.exception(

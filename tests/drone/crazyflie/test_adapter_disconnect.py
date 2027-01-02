@@ -98,6 +98,22 @@ def test_a_failed_connect_or_a_started_flight_never_gets_a_zero_thrust_setpoint(
         assert "cf.commander.send_setpoint" not in calls
 
 
+@pytest.mark.parametrize("take_over_flight", [False, True], ids=["on the floor", "taken over"])
+def test_a_disconnect_right_after_connect_without_its_flight_state_closes_by_what_connect_saw(
+    take_over_flight: bool, clock: StreamingSimClock, fake_cflib: FakeCflib
+) -> None:
+    """The interrupt signal can come after connect() returns and before the tick step keeps the flight state."""
+    adapter = crazyflie_adapter_with_defaults(clock, take_over_flight=take_over_flight)
+    adapter.connect()
+    fake_cflib.mark_calls()
+
+    adapter.disconnect(None)
+
+    calls = fake_cflib.call_names_since_mark()
+    assert ("close_link" in calls) == (not take_over_flight)
+    assert ("cf.link.close" in calls) == take_over_flight
+
+
 # --- The last-resort landing (ADR-0084) -------------------------------------------------
 
 

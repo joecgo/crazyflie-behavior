@@ -4,6 +4,7 @@
 # pyright: reportMissingTypeStubs=false
 
 import logging
+from collections.abc import Callable
 
 import pytest
 from tests.command_examples import COMMAND_EXAMPLES
@@ -191,11 +192,24 @@ def test_an_emergency_stop_cuts_the_motors_and_ends_the_setpoint_stream(
     assert sent(fake_cflib) == ["supervisor.send_emergency_stop()", *SENDS[HighLevelMove]]
 
 
-def test_a_command_before_connect_says_so(clock: StreamingSimClock) -> None:
+USES: dict[str, Callable[[CrazyflieAdapter], object]] = {
+    "a command": lambda adapter: adapter.send(Arm()),
+    "a snapshot": lambda adapter: adapter.take_snapshot(0.05),
+    "an emergency stop": lambda adapter: adapter.emergency_stop(),
+}
+
+
+@pytest.mark.parametrize("has_been_connected", [False, True], ids=["before connect", "after disconnect"])
+@pytest.mark.parametrize("use", USES.values(), ids=USES)
+def test_using_the_drone_without_a_connection_says_so(
+    use: Callable[[CrazyflieAdapter], object], has_been_connected: bool, clock: StreamingSimClock
+) -> None:
     adapter = crazyflie_adapter_with_defaults(clock)
+    if has_been_connected:
+        adapter.disconnect(adapter.connect())
 
     with pytest.raises(RuntimeError, match="Not connected"):
-        adapter.send(Arm())
+        use(adapter)
 
 
 # --- The low-light warning at a take-off (ADR-0054) -------------------------------------

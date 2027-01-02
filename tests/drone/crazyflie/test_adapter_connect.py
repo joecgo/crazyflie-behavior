@@ -837,7 +837,7 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
         super().__init__(fake_cflib, start)
         self._arrive = arrive
         self._wait_started_at: float | None = None
-        self._has_arrived = False
+        self.has_arrived = False
         self._is_sleeping = False
 
     def sleep_until(self, deadline: float) -> None:
@@ -849,14 +849,14 @@ class ValueArrivesAtTheDeadlineClock(BoundedSimClock):
 
     def now(self) -> float:
         now = super().now()
-        if self._has_arrived or self._is_sleeping or "start battery" not in self._fake_cflib.events:
+        if self.has_arrived or self._is_sleeping or "start battery" not in self._fake_cflib.events:
             return now
         if self._wait_started_at is None:
             # The first clock reading after the battery block starts. Simulated time doesn't move between
             # then and the start of the wait, so it is the wait's start time.
             self._wait_started_at = now
         elif now >= self._wait_started_at + LINK_TUNING.telemetry_wait_time_limit:
-            self._has_arrived = True  # set first: the write reads the clock too
+            self.has_arrived = True  # set first: the write reads the clock too
             self._arrive()
         return now
 
@@ -869,7 +869,7 @@ def test_the_time_limit_message_names_what_was_missing_when_the_wait_ran_out(fak
     with pytest.raises(TimeoutError, match=r"Still missing: battery voltage\. "):
         adapter.connect()
 
-    assert missing_telemetry(adapter) == []  # it did arrive, after the check that timed out
+    assert clock.has_arrived  # after the check that timed out
 
 
 def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_emergency_stop(
@@ -885,7 +885,7 @@ def test_an_estimate_arriving_after_a_take_over_times_out_still_points_to_the_em
     with pytest.raises(TimeoutError, match=r"Still missing: position estimate\. If the drone is in the air"):
         adapter.connect()
 
-    assert missing_telemetry(adapter) == []
+    assert clock.has_arrived
     assert_only_the_radio_link_closed(fake_cflib)
 
 
@@ -1529,6 +1529,5 @@ def test_the_interrupt_signal_after_a_lost_link_gets_through_and_closes_the_link
     with pytest.raises(KeyboardInterrupt):
         adapter.connect()
 
+    assert fake_cflib.is_link_lost
     assert_no_link_left_to_close(adapter, fake_cflib)
-    with pytest.raises(ConnectionError, match=LOST_LINK_ERROR):
-        adapter.take_snapshot(TICK)  # the link was lost, and the adapter knows it

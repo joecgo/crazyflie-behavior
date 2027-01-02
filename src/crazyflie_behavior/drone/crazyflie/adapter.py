@@ -17,6 +17,7 @@ It only sends and receives: what to send, and whether it's safe, was decided bef
 
 import logging
 from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from typing import assert_never
 
 from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED
@@ -66,6 +67,24 @@ logger = logging.getLogger(__name__)
 DEFAULT_URI = "radio://0/80/2M/E7E7E7E7E7"
 
 
+@dataclass(frozen=True, slots=True)
+class _Connection:
+    """What the adapter keeps for one radio link, from just before it opens until it's closed. `connect()` starts a new
+    one, so nothing carries over from an earlier link (ADR-0093)."""
+
+    link: CrazyflieLink
+    commands: CrazyflieCommands
+    log_blocks: LogBlocks
+    has_seen_drone_on_floor: bool = False
+    """Whether `connect()` has checked that the drone status says not flying. A take-over never checks. Until then a
+    failed connect closes only the radio link, with no zero-thrust setpoint (ADR-0038)."""
+    take_off_block: TakeOffBlock | None = None
+    """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
+    latest_snapshot: Snapshot | None = None
+    """The last one taken. The take-off block's run counts from its time, the low-light warning judges the image quality
+    at it, and an estimate reset logs its estimate."""
+
+
 class CrazyflieAdapter:
     """Provides the drone interface over the Crazyradio."""
 
@@ -102,27 +121,11 @@ class CrazyflieAdapter:
         self._link_tuning = link_tuning
         self._log_periods = log_periods
         self._drone_profile = drone_profile
-        self._has_seen_drone_on_floor = False
-        """Whether `connect()` has checked that the drone status says not flying. A take-over never checks. Until then a
-        failed connect closes only the radio link, with no zero-thrust setpoint (ADR-0038)."""
-        self._build_parts()
+        self._connection: _Connection | None = None
+        """None while there's no link to close: before `connect()`, and once the link is closed."""
 
-    def _build_parts(self) -> None:
-        """Build fresh parts, so nothing carries over from an earlier link (ADR-0093)."""
-        self._commands = CrazyflieCommands(lambda: self._link.crazyflie, reading_limits=self._reading_limits)
-        """Sends the commands to the drone (ADR-0093). No setpoint stream has started yet."""
-        self._log_blocks = LogBlocks(
-            self._clock,
-            lambda: self._link.crazyflie,
-            take_over_flight=self._take_over_flight,
-            log_periods=self._log_periods,
-        )
-        """The log blocks, which own the telemetry buffer (ADR-0093). They're new for each link, so an old value never
-        counts as the first telemetry (ADR-0031). They keep no old drone timestamp either: the drone may have rebooted
-        and restarted its clock."""
-        self._take_off_block: TakeOffBlock | None = None
-        """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
-        self._link = CrazyflieLink(
+    def _make_connection(self) -> _Connection:
+        link = CrazyflieLink(
             self._clock,
             self._uri,
             self._cache_directory,
@@ -130,7 +133,21 @@ class CrazyflieAdapter:
             link_tuning=self._link_tuning,
             drone_profile=self._drone_profile,
         )
-        """The radio link (ADR-0093), with no lost link, and no thrust base or velocity cap confirmed yet."""
+        return _Connection(
+            link,
+            CrazyflieCommands(link.crazyflie, reading_limits=self._reading_limits),
+            LogBlocks(
+                self._clock,
+                link.crazyflie,
+                take_over_flight=self._take_over_flight,
+                log_periods=self._log_periods,
+            ),
+        )
+
+    def _get_connection(self) -> _Connection:
+        if self._connection is None:
+            raise RuntimeError("Not connected: call connect() first.")
+        return self._connection
 
     def make_interface(self) -> DroneInterface:
         """This adapter as the drone interface."""
@@ -152,39 +169,43 @@ class CrazyflieAdapter:
         When a step fails and the link is lost, connect raises the lost link's error, and the traceback shows the step's
         error before it. If the step was a wait that raised the lost link's error itself, connect raises only that one
         (ADR-0095)."""
-        if self._link.has_link_to_close:
-            # Before anything changes: new parts would lose track of the open link, and a check after them would
-            # read the new, unopened one and never raise.
-            raise RuntimeError(ALREADY_CONNECTED_MESSAGE)
-        self._has_seen_drone_on_floor = False
-        self._build_parts()
+        if self._connection is not None:
+            raise RuntimeError(ALREADY_CONNECTED_MESSAGE)  # a new connection would lose track of the open link
+        connection = self._make_connection()
+        self._connection = connection  # tracked from before the link opens, so cleanup always finds it
+        link, log_blocks = connection.link, connection.log_blocks
         try:
-            self._link.open()
-            if not self._link.is_deck_attached("deck.bcFlow2", "deck.bcFlow"):  # Flow deck v2 or v1
+            link.open()
+            if not link.is_deck_attached("deck.bcFlow2", "deck.bcFlow"):  # Flow deck v2 or v1
                 raise RuntimeError("Flow deck not detected: autonomous flight needs it.")
             # Find out whether the drone is flying before anything else touches it: the
             # estimate reset below expects a drone sitting still (ADR-0038).
-            self._log_blocks.start_state_block()
+            log_blocks.start_state_block()
             drone_status = self._wait_for_drone_status()
             if self._take_over_flight:
                 flight_state = self._take_over_the_flight()
             else:
                 self._raise_if_flying(drone_status)
-                self._has_seen_drone_on_floor = True  # a normal link close is safe from here
+                # A normal link close is safe from here.
+                self._connection = replace(self._get_connection(), has_seen_drone_on_floor=True)
                 self._reset_the_estimate_and_the_telemetry_buffer()
                 flight_state = FlightState()
-            self._link.write_drone_profile()
-            self._log_blocks.start_remaining_blocks(has_multiranger=self._link.is_deck_attached("deck.bcMultiranger"))
+            link.write_drone_profile()
+            log_blocks.start_remaining_blocks(has_multiranger=link.is_deck_attached("deck.bcMultiranger"))
             self._wait_for_first_telemetry()
             self._log_whether_the_drone_arms_itself()
             self._log_whether_the_buzzer_deck_is_attached()
             if self._is_take_off_log_enabled:
                 # Last, so it starts just before the first tick: cflib starts a block once it's created, and its run
                 # counts from the first tick (ADR-0065, ADR-0104).
-                self._take_off_block = self._log_blocks.create_take_off_block()
+                take_off_block = log_blocks.create_take_off_block()
+                self._connection = replace(self._get_connection(), take_off_block=take_off_block)
         except Exception:
             self._close_link(flight_state=None)
-            self._raise_if_lost_while_connecting()
+            # After a lost link, its error, unless a wait already raised it. Python attaches the step's error as this
+            # one's context (ADR-0095).
+            if not link.is_lost_link_raised:
+                link.raise_if_lost()
             raise
         except BaseException:  # the interrupt signal among them: never replaced by the lost link's error (ADR-0095)
             self._close_link(flight_state=None)
@@ -193,38 +214,40 @@ class CrazyflieAdapter:
 
     def disconnect(self, flight_state: FlightState | None) -> None:
         """Blocks: it waits for what it sends to arrive, and for the drone to report not flying after a motor stop."""
-        if not self._link.has_link_to_close:
+        if self._connection is None:
             return
+        link, log_blocks = self._connection.link, self._connection.log_blocks
         try:
-            if flight_state is not None and not self._link.is_lost:
+            if flight_state is not None and not link.is_lost:
                 self._prepare_to_close_link(flight_state)
-            if not self._link.is_lost_link_raised:
+            if not link.is_lost_link_raised:
                 # Lost since the last snapshot, or while disconnecting: the run must still end with an error.
-                self._link.raise_if_lost()
+                link.raise_if_lost()
         finally:
             # After a lost link, also one found while waiting here.
-            if flight_state is not None and self._link.is_lost:
+            if flight_state is not None and link.is_lost:
                 logger.error("%s", make_lost_link_message(flight_state))
-            self._log_blocks.stop_log_blocks()
+            log_blocks.stop_log_blocks()
             self._close_link(flight_state)
 
     def _prepare_to_close_link(self, flight_state: FlightState) -> None:
         """Disconnecting with the link up: the last-resort landing for a flight that's still started (ADR-0084).
         Otherwise silence the buzzer and, after a motor stop, wait for not flying (ADR-0058)."""
+        connection = self._get_connection()
         link_closure = choose_link_closure(flight_state)
         if link_closure is LinkClosure.LAST_RESORT_LANDING:
             # First of all, so nothing that raises can keep it from going out.
             tuning = self._take_off_and_landing_tuning
             land_as_a_last_resort(
-                lambda: self._link.crazyflie,
+                connection.link.crazyflie,
                 tuning.height_if_unknown / tuning.last_resort_landing_speed,
                 self._clock,
-                self._link.close_radio_link_only,
+                connection.link.close_radio_link_only,
             )
             return
         # No tick takes a snapshot any more, so nothing else would stop the take-off block (ADR-0065).
-        if self._take_off_block is not None:
-            self._take_off_block.stop()
+        if connection.take_off_block is not None:
+            connection.take_off_block.stop()
         self._silence_and_keep_the_link_open()
         if link_closure is LinkClosure.WAIT_FOR_NOT_FLYING:
             # cflib's zero-thrust setpoint at close_link() also locks a drone that still reports flying (ADR-0058).
@@ -235,23 +258,25 @@ class CrazyflieAdapter:
     def take_snapshot(self, dt: float) -> Snapshot:
         """Raises after a lost link (ADR-0084). Every tick starts with a snapshot, so nothing else a tick calls
         needs its own check (ADR-0086). It also stops the take-off block once its run is over."""
-        self._link.raise_if_lost()
-        snapshot = self._log_blocks.make_snapshot(dt)
-        if self._take_off_block is not None:
-            self._take_off_block.update(snapshot.time)
+        connection = self._get_connection()
+        connection.link.raise_if_lost()
+        snapshot = connection.log_blocks.telemetry_buffer.make_snapshot(dt)
+        self._connection = replace(connection, latest_snapshot=snapshot)
+        if connection.take_off_block is not None:
+            connection.take_off_block.update(snapshot.time)
         return snapshot
 
     def send(self, command: DroneCommand) -> None:
-        commands = self._commands
+        connection = self._get_connection()
+        commands, snapshot = connection.commands, connection.latest_snapshot
         match command:
             case Arm():
                 commands.arm()
             case StartTakeOff():
-                self._log_take_off_warnings()  # before the command, so a send that hangs can't lose them
+                self._log_take_off_warnings(connection)  # before the command, so a send that hangs can't lose them
                 commands.send_level_setpoint(command.vertical_speed)
-                snapshot = self._log_blocks.latest_snapshot
-                if self._take_off_block is not None and snapshot is not None:
-                    self._take_off_block.start(snapshot.time)  # after the take-off's own command (ADR-0065)
+                if connection.take_off_block is not None and snapshot is not None:
+                    connection.take_off_block.start(snapshot.time)  # after the take-off's own command (ADR-0065)
             case LevelSetpoint():
                 commands.send_level_setpoint(command.vertical_speed)
             case VelocitySetpoint():
@@ -265,7 +290,7 @@ class CrazyflieAdapter:
             case StopMotors():
                 commands.stop_motors()
             case ResetEstimate():
-                commands.send_estimate_reset(self._log_blocks.latest_snapshot)
+                commands.send_estimate_reset(snapshot)
             case Chirp():
                 commands.chirp()
             case Tone():
@@ -277,46 +302,55 @@ class CrazyflieAdapter:
                 assert_never(command)
 
     def emergency_stop(self) -> None:
-        self._commands.emergency_stop()
+        self._get_connection().commands.emergency_stop()
 
     # --- Internals ----------------------------------------------------------
 
     def _close_link(self, flight_state: FlightState | None) -> None:
         """Only the radio link while a flight is started, or if `connect()` failed before it saw the drone on the floor:
-        cflib's close_link() would drop a flying drone (ADR-0038). `flight_state` is None when `connect()` failed."""
-        may_be_flying = (
-            not self._has_seen_drone_on_floor if flight_state is None else flight_state.flight_started_at is not None
-        )
-        self._link.close(radio_link_only=may_be_flying)
+        cflib's close_link() would drop a flying drone (ADR-0038). `flight_state` is None when `connect()` never
+        returned one.
 
-    def _raise_if_lost_while_connecting(self) -> None:
-        """After a lost link, raise its error, unless a wait already did. Called in the failed step's except block,
-        so Python attaches the step's error as this error's context (ADR-0095)."""
-        if not self._link.is_lost_link_raised:
-            self._link.raise_if_lost()
+        A close counts as done however it ends, also by the interrupt signal or its own error, so no link is closed
+        twice (ADR-0114)."""
+        connection = self._get_connection()
+        may_be_flying = (
+            not connection.has_seen_drone_on_floor
+            if flight_state is None
+            else flight_state.flight_started_at is not None
+        )
+        try:
+            connection.link.close(radio_link_only=may_be_flying)
+        finally:
+            self._connection = None
 
     def _silence_and_keep_the_link_open(self) -> None:
         """Silence the buzzer, then keep the link open for `wait_after_silence` (ADR-0085). A write that fails gets
         a warning instead, and no wait."""
-        if self._commands.silence_at_disconnect():
+        if self._get_connection().commands.silence_at_disconnect():
             self._clock.sleep_until(self._clock.now() + self._link_tuning.wait_after_silence)
 
-    def _log_take_off_warnings(self) -> None:
+    def _log_take_off_warnings(self, connection: _Connection) -> None:
         """Just before an initial climb: the low-light, thrust base and velocity cap warnings. None of them refuses
         the take-off."""
         warnings = (
-            self._get_low_light_warning(),
-            self._get_thrust_base_warning(),
-            self._get_velocity_cap_warning(),
+            self._get_low_light_warning(connection),
+            self._get_thrust_base_warning(connection),
+            self._get_velocity_cap_warning(connection),
         )
         for warning in warnings:
             if warning is not None:
                 logger.warning("%s", warning)
 
-    def _get_low_light_warning(self) -> str | None:
+    def _get_low_light_warning(self, connection: _Connection) -> str | None:
         """The take-off may drift sideways when the Flow deck sees little (ADR-0054). Image quality isn't in the
         snapshot (ADR-0050)."""
-        quality = self._log_blocks.get_fresh_image_quality(self._reading_limits.stale_after)
+        snapshot = connection.latest_snapshot
+        quality = (
+            None
+            if snapshot is None
+            else connection.log_blocks.get_fresh_image_quality(snapshot.time, self._reading_limits.stale_after)
+        )
         low_light_image_quality = self._drone_profile.low_light_image_quality
         if quality is None:
             return "Taking off with the Flow deck's image quality unknown: it may be low light."
@@ -327,15 +361,15 @@ class CrazyflieAdapter:
             )
         return None
 
-    def _get_thrust_base_warning(self) -> str | None:
+    def _get_thrust_base_warning(self, connection: _Connection) -> str | None:
         """The climb may be slow unless the drone confirmed the thrust base (ADR-0061)."""
-        if self._link.is_thrust_base_confirmed:
+        if connection.link.is_thrust_base_confirmed:
             return None
         return "Taking off without a confirmed thrust base: the climb may be slow."
 
-    def _get_velocity_cap_warning(self) -> str | None:
+    def _get_velocity_cap_warning(self, connection: _Connection) -> str | None:
         """Moves may be faster than planned unless the drone confirmed the velocity cap (ADR-0126)."""
-        if self._link.is_velocity_cap_confirmed:
+        if connection.link.is_velocity_cap_confirmed:
             return None
         return "Taking off without a confirmed velocity cap: moves may be faster than planned."
 
@@ -348,9 +382,10 @@ class CrazyflieAdapter:
         It arrived after the state block started, so it's fresh. A status that
         never arrives is a time-limit error: unknown fails safe.
         """
+        log_blocks = self._get_connection().log_blocks
         time_limit = self._link_tuning.telemetry_wait_time_limit
         for _ in self._repeat_for(time_limit):
-            drone_status_flags = self._log_blocks.latest_drone_status_flags
+            drone_status_flags = log_blocks.latest_drone_status_flags
             if drone_status_flags is not None:
                 return make_drone_status_from_flags(drone_status_flags)
         raise TimeoutError(
@@ -376,17 +411,20 @@ class CrazyflieAdapter:
         (ADR-0038, ADR-0054)."""
         # No wait for the estimate to settle: the safety layer judges it at each take-off request (ADR-0054).
         # The snapshot, taken just before, is only for the reset's log line (ADR-0104).
-        self._commands.send_estimate_reset(self.take_snapshot(0.0))
+        snapshot = self.take_snapshot(0.0)
+        connection = self._get_connection()
+        connection.commands.send_estimate_reset(snapshot)
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
         # reaches the drone, and a take-off judged on them may be refused (ADR-0054).
-        self._log_blocks.telemetry_buffer.clear()
+        connection.log_blocks.telemetry_buffer.clear()
 
     def _wait_for_first_telemetry(self) -> None:
         """Return once every telemetry value has arrived once (ADR-0031)."""
+        telemetry_buffer = self._get_connection().log_blocks.telemetry_buffer
         missing_values: list[str] = []
         for _ in self._repeat_for(self._link_tuning.telemetry_wait_time_limit):
-            missing_values = self._log_blocks.telemetry_buffer.find_missing_values()
+            missing_values = telemetry_buffer.find_missing_values()
             if not missing_values:
                 return
         # The message uses the list from the last check: a value arriving just after
@@ -442,10 +480,11 @@ class CrazyflieAdapter:
         Unlike cflib's waits (ADR-0029), a plain sleep ends at once on the interrupt signal, so this needs no helper
         thread. A lost link ends the wait at the next pass, with its error (ADR-0084).
         """
+        link = self._get_connection().link
         deadline = self._clock.now() + time_limit
         while True:
             yield
-            self._link.raise_if_lost()
+            link.raise_if_lost()
             now = self._clock.now()
             if now >= deadline:
                 return
@@ -453,7 +492,7 @@ class CrazyflieAdapter:
 
     def _log_whether_the_drone_arms_itself(self) -> None:
         """Log once whether the firmware arms the drone by itself (ADR-0037)."""
-        drone_status_flags = self._log_blocks.latest_drone_status_flags
+        drone_status_flags = self._get_connection().log_blocks.latest_drone_status_flags
         if drone_status_flags is None:
             return  # can't happen once the first telemetry has arrived (ADR-0031)
         if (drone_status_flags >> BIT_IS_AUTO_ARMED) & 1:
@@ -463,7 +502,7 @@ class CrazyflieAdapter:
 
     def _log_whether_the_buzzer_deck_is_attached(self) -> None:
         """Log once whether the Buzzer deck is attached (ADR-0053). Flying doesn't need it."""
-        if self._link.is_deck_attached("deck.bcBuzzer"):
+        if self._get_connection().link.is_deck_attached("deck.bcBuzzer"):
             logger.info("Buzzer deck detected.")
         else:
             logger.info("No Buzzer deck: buzzer commands will make no sound.")

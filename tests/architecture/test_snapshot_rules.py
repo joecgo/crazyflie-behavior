@@ -33,8 +33,7 @@ one outside the tick loop (ADR-0104)."""
 BUFFER_READERS = {"make_snapshot", "find_missing_values"}
 """The telemetry buffer's only public methods that don't change it."""
 BUFFER_READER_CALLERS = {
-    f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot, through the log blocks",
-    "drone/crazyflie/log_blocks.py::LogBlocks.make_snapshot": "the same",
+    f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot",
     "drone/mock_adapter.py::MockAdapter.take_snapshot": "the mock adapter's snapshot",
     f"{ADAPTER}._wait_for_first_telemetry": "connect()'s check that every value has arrived",
 }

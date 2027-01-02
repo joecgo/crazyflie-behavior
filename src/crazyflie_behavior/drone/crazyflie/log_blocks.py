@@ -30,7 +30,7 @@ from crazyflie_behavior.drone.crazyflie.conversions import (
 )
 from crazyflie_behavior.drone.telemetry_buffer import TelemetryBuffer
 from crazyflie_behavior.geometry import Vector3
-from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot, Stamped
+from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Stamped
 from crazyflie_behavior.timing.clock import Clock
 
 logger = logging.getLogger(__name__)
@@ -165,13 +165,14 @@ class TakeOffBlock:
 class LogBlocks:
     """The log blocks, and their callbacks that write the telemetry buffer on cflib's background thread (ADR-0093).
 
-    Looks up cflib's Crazyflie object on every call and keeps no reference to it (ADR-0093).
+    New for each link, so an old value never counts as the first telemetry (ADR-0031). It keeps no old drone timestamp
+    either: the drone may have rebooted and restarted its clock.
     """
 
     def __init__(
         self,
         clock: Clock,
-        current_crazyflie: Callable[[], Crazyflie],
+        crazyflie: Crazyflie,
         *,
         take_over_flight: bool,
         log_periods: LogPeriods,
@@ -179,7 +180,7 @@ class LogBlocks:
         """`take_over_flight`: skip the diagnostic and controller blocks (ADR-0067)."""
         self._clock = clock
         self._log_periods = log_periods
-        self._current_crazyflie = current_crazyflie
+        self._crazyflie = crazyflie
         self._take_over_flight = take_over_flight
         self._telemetry = TelemetryBuffer(clock)
         self._log_configs: list[LogConfig] = []
@@ -193,9 +194,6 @@ class LogBlocks:
         self._latest_image_quality: Stamped[int] | None = None
         """The latest image quality (`motion.squal`), for the low-light warning (ADR-0054).
         Written on cflib's background thread."""
-        self._latest_snapshot: Snapshot | None = None
-        """The last one `make_snapshot` made. The take-off block's run counts from its time, and an estimate reset logs
-        its estimate. None before the first."""
 
     @property
     def telemetry_buffer(self) -> TelemetryBuffer:
@@ -206,23 +204,11 @@ class LogBlocks:
     def latest_drone_status_flags(self) -> int | None:
         return self._latest_drone_status_flags
 
-    @property
-    def latest_snapshot(self) -> Snapshot | None:
-        return self._latest_snapshot
-
-    def get_fresh_image_quality(self, stale_after: float) -> int | None:
-        """The latest image quality (`motion.squal`), or None if it's missing or was over `stale_after` seconds old at
-        the latest snapshot."""
-        quality, snapshot = self._latest_image_quality, self._latest_snapshot
-        if quality is None or snapshot is None or quality.is_stale(snapshot.time, stale_after):
-            return None
-        return quality.value
-
-    def make_snapshot(self, dt: float) -> Snapshot:
-        """This tick's snapshot from the telemetry buffer, kept as the latest."""
-        snapshot = self._telemetry.make_snapshot(dt)
-        self._latest_snapshot = snapshot
-        return snapshot
+    def get_fresh_image_quality(self, time: float, stale_after: float) -> int | None:
+        """The latest image quality (`motion.squal`), or None if it's missing or over `stale_after` seconds old at
+        `time`."""
+        quality = self._latest_image_quality
+        return None if quality is None or quality.is_stale(time, stale_after) else quality.value
 
     def start_state_block(self) -> None:
         self._create_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)
@@ -281,7 +267,7 @@ class LogBlocks:
         for variable in variables:
             log_config.add_variable(variable, fetch_as)
         try:
-            self._current_crazyflie().log.add_config(log_config)
+            self._crazyflie.log.add_config(log_config)
         except KeyError as error:
             raise RuntimeError(
                 f"The drone's firmware doesn't log a variable this adapter needs ({error}). Update the firmware."
