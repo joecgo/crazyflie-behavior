@@ -10,7 +10,7 @@ move the item, renumber the list, and update "Last commit" and
 
 - **Date:** 2027-01-02 (Pacific)
 - **Last commit:** `main` merged into `build-221-no-base-classes`, the no-base-class build's branch (pull request #104),
-  pushed. `main` is at the merge of pull request #105. Uncommitted: nothing.
+  pushed. `main` holds pull request #105 and its records. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -91,6 +91,9 @@ request #90's review summary, part of it fixed in `c9d0054`.
    before its first state is written. Opus, high.
 5. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
+6. Fly a landing in the middle of a move at 0.5 m (#224), in Fetch's next flight test, after the refactor's
+    regression flights (#212) (Joe, 2027-01-02). It needs a program that flies a move first. It shows how much
+    sideways speed is left after 0.5 s of braking.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 #211 (steering mode, before it's built).
@@ -107,8 +110,8 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`e472ff7`, 2027-01-02 (pull request #103, closed): the last filled row of `REVIEW.md`'s review log.
-Pull request #105 covers what came after it.
+`dc795c4`, 2027-01-02 (pull request #105, merged): the last filled row of `REVIEW.md`'s review log.
 
 Review queue: the no-base-class build's decisions and findings, already comments on pull request #104, and the project
 reviews. It's emptied when that pull request is merged.
+No explain-backs are waiting: E101 to E105 are closed (Joe, 2027-01-02).
