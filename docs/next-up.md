@@ -9,8 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-02 (Pacific)
-- **Last commit:** `main` merged into `build-221-no-base-classes`, the no-base-class build's branch (pull request #104),
-  pushed. `main` holds pull request #105 and its records. Uncommitted: nothing.
+- **Last commit:** the Crazyflie adapter's settings and pure functions, from the review of pull request #104, on its
+  branch `build-221-no-base-classes`, pushed. `main` holds pull request #105 and its records. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
