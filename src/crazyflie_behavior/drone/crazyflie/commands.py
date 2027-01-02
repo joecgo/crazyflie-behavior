@@ -1,7 +1,7 @@
 # pyright: basic
 # Basic mode because cflib has no type hints (ADR-0004). Everything this module
 # exposes is fully typed; the looseness stays inside this file.
-"""The commands sent to a Crazyflie, and the setpoint stream's state (ADR-0093).
+"""The commands sent to a Crazyflie (ADR-0093). Only the movement commands have a state, the setpoint stream's.
 
 Setpoints, high-level moves, the motor stop, arming, the emergency stop, the buzzer, the estimate reset and the
 last-resort landing. Opening and closing the link and the thrust base write are in `link.py`, the log blocks in
@@ -47,15 +47,15 @@ _SOUND_EFFECT_TONE = 12
 """A steady tone at `sound.freq`. The firmware's own description of `sound.effect` numbers it wrongly."""
 
 
-class CrazyflieCommands:
-    """The commands sent to the drone, and the setpoint stream's state (ADR-0093).
+class MovementCommands:
+    """The commands that move the drone or stop its motors, and the setpoint stream's state: a high-level move and a
+    motor stop end the stream (ADR-0093).
 
     New for each link, so no setpoint stream carries over from an earlier one.
     """
 
-    def __init__(self, crazyflie: Crazyflie, *, reading_limits: ReadingLimits) -> None:
+    def __init__(self, crazyflie: Crazyflie) -> None:
         self._crazyflie = crazyflie
-        self._reading_limits = reading_limits
         self._running_setpoint: LevelSetpoint | VelocitySetpoint | None = None
         """The setpoint stream's latest setpoint: a high-level command then needs a hand-over. None without a stream.
 
@@ -135,105 +135,117 @@ class CrazyflieCommands:
         commander.send_notify_setpoint_stop()
         self._running_setpoint = None
 
-    def arm(self) -> None:
-        """Send an arming request."""
-        self._crazyflie.supervisor.send_arming_request(True)
-
     def emergency_stop(self) -> None:
         """Cut the motors at once, which ends the setpoint stream: the drone stays locked until it's restarted."""
         self._crazyflie.supervisor.send_emergency_stop()
         self._running_setpoint = None
 
-    # --- Buzzer ---------------------------------------------------------------
 
-    def chirp(self) -> None:
-        """Play the firmware's two-note chirp (ADR-0053)."""
-        # A chirp that a silence or a tone cuts short leaves the firmware partway through its
-        # tune, so the next chirp plays only the rest.
-        self._write_buzzer_parameter(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_CHIRP)
+# --- Arming ---------------------------------------------------------------
 
-    def play_tone(self, pitch: float) -> None:
-        """Play a steady tone at `pitch` (ADR-0053)."""
-        frequency = compute_sound_frequency_from_pitch(pitch)
-        # The pitch first: the tone plays whatever `sound.freq` holds when it starts.
-        self._write_buzzer_parameter(_SOUND_FREQUENCY_PARAMETER, frequency)
-        self._write_buzzer_parameter(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_TONE)
 
-    def silence(self) -> None:
-        """Stop any sound (ADR-0053)."""
-        self._write_buzzer_parameter(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_OFF)
+def send_arm(crazyflie: Crazyflie) -> None:
+    """Send an arming request."""
+    crazyflie.supervisor.send_arming_request(True)
 
-    def silence_at_disconnect(self) -> bool:
-        """Silence the buzzer (ADR-0085). Returns whether the write was queued: one that fails gets a warning."""
-        crazyflie = self._crazyflie
-        try:
-            crazyflie.param.set_value(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_OFF)
-        except KeyError:
-            # Once the link is lost, cflib forgets the parameter list and a write raises.
-            # The firmware may also lack it without a Buzzer deck: not checked (backlog #136).
-            if crazyflie.link is None:
-                logger.warning("Buzzer not silenced: the link is closed.")
-            else:
-                logger.warning("Buzzer not silenced: the drone has no %s parameter.", _SOUND_EFFECT_PARAMETER)
-            return False
-        return True
 
-    def _write_buzzer_parameter(self, name: str, value: int) -> None:
-        """Queue one parameter write, or skip it with a warning while the link is closed (ADR-0053)."""
-        crazyflie = self._crazyflie
-        # Once the link is lost, cflib forgets the parameter list and a write raises, while a
-        # movement command is only dropped.
-        if crazyflie.link is None:
-            logger.warning("Buzzer command not sent: the link is closed.")
-            return
-        crazyflie.param.set_value(name, value)
+# --- Buzzer ---------------------------------------------------------------
 
-    # --- Estimate -------------------------------------------------------------
 
-    def send_estimate_reset(self, snapshot: Snapshot | None) -> None:
-        """Write the reset without waiting (ADR-0054), then log the estimate it erases, as `snapshot` shows it
-        (ADR-0020, ADR-0104).
+def send_chirp(crazyflie: Crazyflie) -> None:
+    """Play the firmware's two-note chirp (ADR-0053)."""
+    # A chirp that a silence or a tone cuts short leaves the firmware partway through its
+    # tune, so the next chirp plays only the rest.
+    _write_buzzer_parameter(crazyflie, _SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_CHIRP)
 
-        `snapshot`: the latest one from before the write, since telemetry that arrives after it may already show the
-        reset. None if there's none yet.
-        """
-        crazyflie = self._crazyflie
+
+def send_tone(crazyflie: Crazyflie, pitch: float) -> None:
+    """Play a steady tone at `pitch` (ADR-0053)."""
+    frequency = compute_sound_frequency_from_pitch(pitch)
+    # The pitch first: the tone plays whatever `sound.freq` holds when it starts.
+    _write_buzzer_parameter(crazyflie, _SOUND_FREQUENCY_PARAMETER, frequency)
+    _write_buzzer_parameter(crazyflie, _SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_TONE)
+
+
+def send_silence(crazyflie: Crazyflie) -> None:
+    """Stop any sound (ADR-0053)."""
+    _write_buzzer_parameter(crazyflie, _SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_OFF)
+
+
+def silence_at_disconnect(crazyflie: Crazyflie) -> bool:
+    """Silence the buzzer (ADR-0085). Returns whether the write was queued: one that fails gets a warning."""
+    try:
+        crazyflie.param.set_value(_SOUND_EFFECT_PARAMETER, _SOUND_EFFECT_OFF)
+    except KeyError:
         # Once the link is lost, cflib forgets the parameter list and a write raises.
+        # The firmware may also lack it without a Buzzer deck: not checked (backlog #136).
         if crazyflie.link is None:
-            logger.warning("Estimate reset not sent: the link is closed.")
-            return
-        try:
-            crazyflie.param.set_value(_RESET_ESTIMATE_PARAMETER, 1)
-        except (KeyError, AttributeError):
-            # The link can be lost after the check above. The drone is on the floor, so carry on (ADR-0020).
-            cause = "the link is closed" if crazyflie.link is None else "the firmware can't write it"
-            logger.warning("Estimate reset not sent: %s.", cause)
-            return
-        self._log_estimate_before_reset(snapshot)
+            logger.warning("Buzzer not silenced: the link is closed.")
+        else:
+            logger.warning("Buzzer not silenced: the drone has no %s parameter.", _SOUND_EFFECT_PARAMETER)
+        return False
+    return True
 
-    def _log_estimate_before_reset(self, snapshot: Snapshot | None) -> None:
-        position = None if snapshot is None else snapshot.position_estimate
-        velocity = None if snapshot is None else snapshot.velocity_estimate
-        if position is None or velocity is None:
-            logger.info("Estimate reset, with no estimate before it.")
-            return
-        p = position.value
-        v = velocity.value
-        speed = math.hypot(v.x, v.y)
-        # The comparison is false for NaN too: a horizontal speed that isn't finite is implausible.
-        floor_max_speed = self._reading_limits.floor_max_speed
-        is_plausible = speed < floor_max_speed
-        logger.log(
-            logging.INFO if is_plausible else logging.WARNING,
-            "Estimate reset. Before it: position (%.3f, %.3f, %.3f) m, velocity (%.3f, %.3f, %.3f) m/s%s",
-            p.x,
-            p.y,
-            p.z,
-            v.x,
-            v.y,
-            v.z,
-            "" if is_plausible else f": implausible on the floor, the speed must be under {floor_max_speed:g} m/s",
-        )
+
+def _write_buzzer_parameter(crazyflie: Crazyflie, name: str, value: int) -> None:
+    """Queue one parameter write, or skip it with a warning while the link is closed (ADR-0053)."""
+    # Once the link is lost, cflib forgets the parameter list and a write raises, while a
+    # movement command is only dropped.
+    if crazyflie.link is None:
+        logger.warning("Buzzer command not sent: the link is closed.")
+        return
+    crazyflie.param.set_value(name, value)
+
+
+# --- Estimate -------------------------------------------------------------
+
+
+def send_estimate_reset(crazyflie: Crazyflie, snapshot: Snapshot | None, reading_limits: ReadingLimits) -> None:
+    """Write the reset without waiting (ADR-0054), then log the estimate it erases, as `snapshot` shows it
+    (ADR-0020, ADR-0104).
+
+    `snapshot`: the latest one from before the write, since telemetry that arrives after it may already show the
+    reset. None if there's none yet. The log warns unless the erased speed was under `floor_max_speed`.
+    """
+    # Once the link is lost, cflib forgets the parameter list and a write raises.
+    if crazyflie.link is None:
+        logger.warning("Estimate reset not sent: the link is closed.")
+        return
+    try:
+        crazyflie.param.set_value(_RESET_ESTIMATE_PARAMETER, 1)
+    except (KeyError, AttributeError):
+        # The link can be lost after the check above. The drone is on the floor, so carry on (ADR-0020).
+        cause = "the link is closed" if crazyflie.link is None else "the firmware can't write it"
+        logger.warning("Estimate reset not sent: %s.", cause)
+        return
+    _log_estimate_before_reset(snapshot, reading_limits.floor_max_speed)
+
+
+def _log_estimate_before_reset(snapshot: Snapshot | None, floor_max_speed: float) -> None:
+    position = None if snapshot is None else snapshot.position_estimate
+    velocity = None if snapshot is None else snapshot.velocity_estimate
+    if position is None or velocity is None:
+        logger.info("Estimate reset, with no estimate before it.")
+        return
+    p = position.value
+    v = velocity.value
+    speed = math.hypot(v.x, v.y)
+    # The comparison is false for NaN too: a horizontal speed that isn't finite is implausible.
+    is_plausible = speed < floor_max_speed
+    logger.log(
+        logging.INFO if is_plausible else logging.WARNING,
+        "Estimate reset. Before it: position (%.3f, %.3f, %.3f) m, velocity (%.3f, %.3f, %.3f) m/s%s",
+        p.x,
+        p.y,
+        p.z,
+        v.x,
+        v.y,
+        v.z,
+        "" if is_plausible else f": implausible on the floor, the speed must be under {floor_max_speed:g} m/s",
+    )
+
+
+# --- Disconnecting ----------------------------------------------------------
 
 
 def land_as_a_last_resort(

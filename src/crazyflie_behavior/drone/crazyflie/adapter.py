@@ -34,7 +34,16 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     LinkTuning,
     LogPeriods,
 )
-from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
+from crazyflie_behavior.drone.crazyflie.commands import (
+    MovementCommands,
+    land_as_a_last_resort,
+    send_arm,
+    send_chirp,
+    send_estimate_reset,
+    send_silence,
+    send_tone,
+    silence_at_disconnect,
+)
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink, WrittenProfile
 from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, TakeOffBlock, make_drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
@@ -73,7 +82,7 @@ class _Connection:
     one, so nothing carries over from an earlier link (ADR-0093)."""
 
     link: CrazyflieLink
-    commands: CrazyflieCommands
+    movement_commands: MovementCommands
     log_blocks: LogBlocks
     written_profile: WrittenProfile
     has_seen_drone_on_floor: bool = False
@@ -129,7 +138,7 @@ class CrazyflieAdapter:
         link = CrazyflieLink(self._clock, self._uri, self._cache_directory, link_tuning=self._link_tuning)
         return _Connection(
             link,
-            CrazyflieCommands(link.crazyflie, reading_limits=self._reading_limits),
+            MovementCommands(link.crazyflie),
             LogBlocks(
                 self._clock,
                 link.crazyflie,
@@ -263,41 +272,42 @@ class CrazyflieAdapter:
 
     def send(self, command: DroneCommand) -> None:
         connection = self._get_connection()
-        commands, snapshot = connection.commands, connection.latest_snapshot
+        crazyflie, movement_commands = connection.link.crazyflie, connection.movement_commands
+        snapshot = connection.latest_snapshot
         match command:
             case Arm():
-                commands.arm()
+                send_arm(crazyflie)
             case StartTakeOff():
                 self._log_take_off_warnings(connection)  # before the command, so a send that hangs can't lose them
-                commands.send_level_setpoint(command.vertical_speed)
+                movement_commands.send_level_setpoint(command.vertical_speed)
                 if connection.take_off_block is not None and snapshot is not None:
                     connection.take_off_block.start(snapshot.time)  # after the take-off's own command (ADR-0065)
             case LevelSetpoint():
-                commands.send_level_setpoint(command.vertical_speed)
+                movement_commands.send_level_setpoint(command.vertical_speed)
             case VelocitySetpoint():
-                commands.send_velocity_setpoint(command.velocity, command.yaw_rate_rad_per_s)
+                movement_commands.send_velocity_setpoint(command.velocity, command.yaw_rate_rad_per_s)
             case HighLevelMove():
-                commands.go_to(command.position, command.duration)
+                movement_commands.go_to(command.position, command.duration)
             case RelativeHighLevelMove():
-                commands.go_to_relative(command.offset, command.duration)
+                movement_commands.go_to_relative(command.offset, command.duration)
             case HighLevelDescent():
-                commands.go_to_relative(Vector3(0.0, 0.0, -command.distance), command.duration, linear=True)
+                movement_commands.go_to_relative(Vector3(0.0, 0.0, -command.distance), command.duration, linear=True)
             case StopMotors():
-                commands.stop_motors()
+                movement_commands.stop_motors()
             case ResetEstimate():
-                commands.send_estimate_reset(snapshot)
+                send_estimate_reset(crazyflie, snapshot, self._reading_limits)
             case Chirp():
-                commands.chirp()
+                send_chirp(crazyflie)
             case Tone():
-                commands.play_tone(command.pitch)
+                send_tone(crazyflie, command.pitch)
             case Silence():
-                commands.silence()
+                send_silence(crazyflie)
             case _:
                 # Pyright's basic mode doesn't report a command without a case, so this does.
                 assert_never(command)
 
     def emergency_stop(self) -> None:
-        self._get_connection().commands.emergency_stop()
+        self._get_connection().movement_commands.emergency_stop()
 
     # --- Internals ----------------------------------------------------------
 
@@ -322,7 +332,7 @@ class CrazyflieAdapter:
     def _silence_and_keep_the_link_open(self) -> None:
         """Silence the buzzer, then keep the link open for `wait_after_silence` (ADR-0085). A write that fails gets
         a warning instead, and no wait."""
-        if self._get_connection().commands.silence_at_disconnect():
+        if silence_at_disconnect(self._get_connection().link.crazyflie):
             self._clock.sleep_until(self._clock.now() + self._link_tuning.wait_after_silence)
 
     def _log_take_off_warnings(self, connection: _Connection) -> None:
@@ -408,7 +418,7 @@ class CrazyflieAdapter:
         # The snapshot, taken just before, is only for the reset's log line (ADR-0104).
         snapshot = self.take_snapshot(0.0)
         connection = self._get_connection()
-        connection.commands.send_estimate_reset(snapshot)
+        send_estimate_reset(connection.link.crazyflie, snapshot, self._reading_limits)
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
         # reaches the drone, and a take-off judged on them may be refused (ADR-0054).
