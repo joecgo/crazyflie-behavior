@@ -124,8 +124,10 @@ def compute_note_pitch(name: str, octave: int) -> float:
 
 # Built on import, and `Tone` raises for a pitch people can't hear, so such a note fails every run, not just a
 # flight with chirps.
-_CHARGE_TONES = [ToneRequest(Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up))) for note in CHARGE]
-_CHARGE_NOTE_STARTS = list(accumulate((note.length for note in CHARGE[:-1]), initial=0.0))
+_CHARGE_TONES = tuple(
+    ToneRequest(Tone(compute_note_pitch(note.name, CHARGE_OCTAVE + note.octaves_up))) for note in CHARGE
+)
+_CHARGE_NOTE_STARTS = tuple(accumulate((note.length for note in CHARGE[:-1]), initial=0.0))
 """Seconds from the start of "Charge" to each note."""
 _CHARGE_LENGTH = sum(note.length for note in CHARGE)
 """Seconds from the start of "Charge" to its silence."""
