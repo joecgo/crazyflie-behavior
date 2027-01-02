@@ -174,9 +174,9 @@ layer, then the drone, then the shared values.
 
 Forbidden:
 
-1. cflib anywhere but `tools/` and four modules in `drone/crazyflie/`:
-   `adapter.py`, `link.py`, `log_blocks.py` and `commands.py` (ADR-0002,
-   ADR-0093). **[fitness]**
+1. cflib anywhere but `tools/` and five modules in `drone/crazyflie/`:
+   `adapter.py`, `link.py`, `written_profile.py`, `log_blocks.py` and
+   `commands.py` (ADR-0002, ADR-0093). **[fitness]**
 2. `tools/` or `analysis/` from `src/` (ADR-0002, ADR-0092). **[fitness]**
 3. In a behavior: the drone package (ADR-0002); anything in `safety/` but
    `requests.py`, `limits.py` and `tick_context.py` (ADR-0132); a clock,
