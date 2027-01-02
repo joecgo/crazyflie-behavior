@@ -43,6 +43,7 @@ Milestones so far:
 
 | Date | Hours | Milestone | Worked on |
 |---|---|---|---|
+| 2027-01-02 | ~2.5 | Fetch | **Reviewed and closed pull request #103**, and closed its five explain-backs. Its changes, clearer names and docstrings and one new test, are merged with **pull request #105**. New in the backlog: #223, a failsafe landing that flies to a safe place first, and #224, whether 0.5 s of braking is enough. A model says it stops up to about 1.1 m/s if the speed estimate is right. A little work on pull request #104, #221's build, in Duet. Nothing flown. (The hours are Joe's own count.) |
 | 2027-01-01 | ~3.75 | Fetch | **Reviewed and closed pull request #101**, with 13 explain-backs answered and E95 skipped. What came up is on `main`: simpler safety rules and plain commands, `add_movement` takes a take-off too, clearer docstrings, and `REVIEW.md` says a review's pull request is closed without merging. No test calls private code any more, which is now a coding style rule. **Pull request #102**, with all of it, is reviewed and closed too: its project review found no bug, and its eight wording findings are fixed. **#217 is decided and built**: a climb without the pause, and a landing that drifts less. Two project reviews, with their findings fixed. Out of them came a simpler landing: it always brakes for its first 0.5 s, where the code used to guess whether the drone was moving. A third project review, of that change, found no important issues. The next flights come after #221. Nothing flown. (The morning's hours are worked out from message times, like the two rows below. The afternoon is 1 h, by Joe's own count.) |
 | 2026-12-31 | ~2.75 | Fetch | Clearer names and small readability changes in #216's code, and *Flight request* defined as a type and in the glossary. Looked into the laptop's freezes, with mock runs only. Pushed, with no project review yet. |
 | 2026-12-30 | ~3.0 | Fetch | Reviewing pull request #99 (still open). Built the fixes for its findings and three more changes to #216: behaviors make their commands, a climb says how it is going, and the flight end lands a hover test whose take-off runs out of time. |
@@ -236,5 +237,5 @@ from sensing ([ADR-0016](decisions/0016-first-game-hide-and-seek-drone-lands.md)
 |---|---|
 | First flight | ~79.75 |
 | Airworthy | ~93.25 |
-| Fetch | ~41.75 |
-| **Total** | **~214.75** |
+| Fetch | ~44.25 |
+| **Total** | **~217.25** |
