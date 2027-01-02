@@ -143,6 +143,12 @@ def is_run_done[StateT](state: TickStepState[StateT]) -> bool:
     return state.flight_state.flight_started_at is None
 
 
+def get_new_flight_end[StateT](plan: TickPlan[StateT]) -> FlightEnd | None:
+    """The flight end, on the tick it was set only."""
+    flight_end = plan.next_state.flight_end
+    return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
+
+
 def _end_flight[StateT](
     state: TickStepState[StateT],
     reason: FlightEndReason,

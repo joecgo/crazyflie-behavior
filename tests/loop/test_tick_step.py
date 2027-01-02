@@ -258,7 +258,8 @@ def test_a_behavior_done_in_flight_sets_the_flight_end_and_the_drone_lands_befor
 
     fly(tick_step, sim_clock)
 
-    assert recorder.records[-1].flight_end_reason is FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT
+    reasons = [record.flight_end_reason for record in recorder.records if record.flight_end_reason is not None]
+    assert reasons == [FlightEndReason.BEHAVIOR_DONE_IN_FLIGHT]
     assert get_steps(drone.sent_commands) == WHOLE_FLIGHT
     assert "cruising" not in states  # it never ran again
     assert tick_step.run_result.behavior_status is BehaviorStatus.FAILED  # kept through the landing, for the exit code
@@ -591,6 +592,23 @@ def test_a_failed_pre_checks_record_has_its_reasons_the_landing_and_the_flight_e
     assert record.pre_check_failures == (BrokenRule(SafetyRule.LOW_BATTERY, "battery at 3.00 V (land below 3.20 V)"),)
     assert record.failsafe_landing_request == JudgedRequest(StopMotorsRequest(), ApprovedPlainCommand(StopMotors()))
     assert record.flight_end_reason is FlightEndReason.PRE_CHECK_FAILED
+
+
+def test_the_flight_end_and_its_broken_rules_are_in_the_record_only_on_the_tick_they_were_set(
+    sim_clock: SimClock,
+) -> None:
+    """The landing's later ticks don't repeat it."""
+    drone = taken_over(sim_clock)
+    recorder = FakeRecorder()
+    tick_step = connect(drone, asking_always(HOVER), recorder)
+    drone.set_battery_voltage(3.0)
+
+    for _ in range(3):
+        tick_step.run(sim_clock.now(), TICK_PERIOD)
+        sim_clock.advance(TICK_PERIOD)
+
+    recorded = [(record.flight_end_reason, len(record.pre_check_failures)) for record in recorder.records]
+    assert recorded == [(FlightEndReason.PRE_CHECK_FAILED, 1), (None, 0), (None, 0)]
 
 
 def break_when_refused(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:

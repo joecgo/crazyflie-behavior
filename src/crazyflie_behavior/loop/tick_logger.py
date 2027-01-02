@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogLevel, LogMessage
 from crazyflie_behavior.flight_state import PhaseEndReason, is_in_initial_climb, is_landing
-from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, get_new_flight_end
 from crazyflie_behavior.safety.requests import (
     DescendBlindRequest,
     DescendLevelRequest,
@@ -108,7 +108,7 @@ def _write_phase_end(plan: TickPlan[object]) -> None:
 
 def _write_flight_end(plan: TickPlan[object]) -> None:
     """Why the flight ended, on the tick it was set only, then where that interrupted the behavior."""
-    flight_end = _get_new_flight_end(plan)
+    flight_end = get_new_flight_end(plan)
     if flight_end is None:
         return
     _write_messages((_make_flight_end_message(flight_end),))
@@ -116,12 +116,6 @@ def _write_flight_end(plan: TickPlan[object]) -> None:
         # The behavior state too, so the log says where a stalled behavior was.
         state = plan.next_state.behavior_state
         _write_messages((LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}"),))
-
-
-def _get_new_flight_end(plan: TickPlan[object]) -> FlightEnd | None:
-    """The flight end, on the tick it was set only."""
-    flight_end = plan.next_state.flight_end
-    return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
 
 
 def _write_skipped_approach(plan: TickPlan[object]) -> None:

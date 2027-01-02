@@ -20,6 +20,7 @@ from crazyflie_behavior.loop.tick_plan import (
     TickPlan,
     TickStepState,
     TickTuning,
+    get_new_flight_end,
     is_run_done,
     plan_tick,
 )
@@ -140,7 +141,7 @@ class BehaviorTickStep[StateT]:
     def _record(self, plan: TickPlan[StateT]) -> None:
         if self._recorder is None:
             return
-        flight_end = plan.next_state.flight_end
+        flight_end = get_new_flight_end(plan)
         self._recorder.record_tick(
             TickStepRecord(
                 snapshot=plan.tick.snapshot,
