@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import assert_never
 
+from cflib.crazyflie.log import LogConfig
 from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED
 
 from crazyflie_behavior.drone.connection_helpers import (
@@ -45,7 +46,14 @@ from crazyflie_behavior.drone.crazyflie.commands import (
     silence_at_disconnect,
 )
 from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink, WrittenProfile
-from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, TakeOffBlock, make_drone_status_from_flags
+from crazyflie_behavior.drone.crazyflie.log_blocks import (
+    PacketReceiver,
+    TakeOffBlock,
+    make_drone_status_from_flags,
+    start_remaining_blocks,
+    start_state_block,
+    start_take_off_block,
+)
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import (
@@ -83,11 +91,13 @@ class _Connection:
 
     link: CrazyflieLink
     movement_commands: MovementCommands
-    log_blocks: LogBlocks
+    receiver: PacketReceiver
     written_profile: WrittenProfile
     has_seen_drone_on_floor: bool = False
     """Whether `connect()` has checked that the drone status says not flying. A take-over never checks. Until then a
     failed connect closes only the radio link, with no zero-thrust setpoint (ADR-0038)."""
+    log_configs: tuple[LogConfig, ...] = ()
+    """Every log block started, for `disconnect()` to stop. Empty until the end of `connect()`."""
     take_off_block: TakeOffBlock | None = None
     """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
     latest_snapshot: Snapshot | None = None
@@ -139,12 +149,7 @@ class CrazyflieAdapter:
         return _Connection(
             link,
             MovementCommands(link.crazyflie),
-            LogBlocks(
-                self._clock,
-                link.crazyflie,
-                take_over_flight=self._take_over_flight,
-                log_periods=self._log_periods,
-            ),
+            PacketReceiver(self._clock),
             WrittenProfile(self._drone_profile),
         )
 
@@ -177,14 +182,14 @@ class CrazyflieAdapter:
             raise RuntimeError(ALREADY_CONNECTED_MESSAGE)  # a new connection would lose track of the open link
         connection = self._make_connection()
         self._connection = connection  # tracked from before the link opens, so cleanup always finds it
-        link, log_blocks = connection.link, connection.log_blocks
+        link, crazyflie, receiver = connection.link, connection.link.crazyflie, connection.receiver
         try:
             link.open()
             if not link.is_deck_attached("deck.bcFlow2", "deck.bcFlow"):  # Flow deck v2 or v1
                 raise RuntimeError("Flow deck not detected: autonomous flight needs it.")
             # Find out whether the drone is flying before anything else touches it: the
             # estimate reset below expects a drone sitting still (ADR-0038).
-            log_blocks.start_state_block()
+            state_block = start_state_block(crazyflie, receiver, self._log_periods)
             drone_status = self._wait_for_drone_status()
             if self._take_over_flight:
                 flight_state = self._take_over_the_flight()
@@ -194,16 +199,26 @@ class CrazyflieAdapter:
                 self._connection = replace(self._get_connection(), has_seen_drone_on_floor=True)
                 self._reset_the_estimate_and_the_telemetry_buffer()
                 flight_state = FlightState()
-            connection.written_profile.write(link.crazyflie, take_over_flight=self._take_over_flight)
-            log_blocks.start_remaining_blocks(has_multiranger=link.is_deck_attached("deck.bcMultiranger"))
+            connection.written_profile.write(crazyflie, take_over_flight=self._take_over_flight)
+            remaining_blocks = start_remaining_blocks(
+                crazyflie,
+                receiver,
+                self._log_periods,
+                has_multiranger=link.is_deck_attached("deck.bcMultiranger"),
+                take_over_flight=self._take_over_flight,
+            )
             self._wait_for_first_telemetry()
             self._log_whether_the_drone_arms_itself()
             self._log_whether_the_buzzer_deck_is_attached()
+            log_configs = (state_block, *remaining_blocks)
+            take_off_block: TakeOffBlock | None = None
             if self._is_take_off_log_enabled:
                 # Last, so it starts just before the first tick: cflib starts a block once it's created, and its run
                 # counts from the first tick (ADR-0065, ADR-0104).
-                take_off_block = log_blocks.create_take_off_block()
-                self._connection = replace(self._get_connection(), take_off_block=take_off_block)
+                take_off_config = start_take_off_block(crazyflie, receiver, self._log_periods)
+                log_configs = (*log_configs, take_off_config)
+                take_off_block = TakeOffBlock(take_off_config, self._log_periods.take_off_block_duration)
+            self._connection = replace(self._get_connection(), log_configs=log_configs, take_off_block=take_off_block)
         except Exception:
             self._close_link(flight_state=None)
             # After a lost link, its error, unless a wait already raised it. Python attaches the step's error as this
@@ -220,7 +235,7 @@ class CrazyflieAdapter:
         """Blocks: it waits for what it sends to arrive, and for the drone to report not flying after a motor stop."""
         if self._connection is None:
             return
-        link, log_blocks = self._connection.link, self._connection.log_blocks
+        link, log_configs = self._connection.link, self._connection.log_configs
         try:
             if flight_state is not None and not link.is_lost:
                 self._prepare_to_close_link(flight_state)
@@ -231,7 +246,8 @@ class CrazyflieAdapter:
             # After a lost link, also one found while waiting here.
             if flight_state is not None and link.is_lost:
                 logger.error("%s", make_lost_link_message(flight_state))
-            log_blocks.stop_log_blocks()
+            for log_config in log_configs:
+                log_config.stop()
             self._close_link(flight_state)
 
     def _prepare_to_close_link(self, flight_state: FlightState) -> None:
@@ -264,7 +280,7 @@ class CrazyflieAdapter:
         needs its own check (ADR-0086). It also stops the take-off block once its run is over."""
         connection = self._get_connection()
         connection.link.raise_if_lost()
-        snapshot = connection.log_blocks.telemetry_buffer.make_snapshot(dt)
+        snapshot = connection.receiver.telemetry_buffer.make_snapshot(dt)
         self._connection = replace(connection, latest_snapshot=snapshot)
         if connection.take_off_block is not None:
             connection.take_off_block.update(snapshot.time)
@@ -354,7 +370,7 @@ class CrazyflieAdapter:
         quality = (
             None
             if snapshot is None
-            else connection.log_blocks.get_fresh_image_quality(snapshot.time, self._reading_limits.stale_after)
+            else connection.receiver.get_fresh_image_quality(snapshot.time, self._reading_limits.stale_after)
         )
         low_light_image_quality = self._drone_profile.low_light_image_quality
         if quality is None:
@@ -387,10 +403,10 @@ class CrazyflieAdapter:
         It arrived after the state block started, so it's fresh. A status that
         never arrives is a time-limit error: unknown fails safe.
         """
-        log_blocks = self._get_connection().log_blocks
+        receiver = self._get_connection().receiver
         time_limit = self._link_tuning.telemetry_wait_time_limit
         for _ in self._repeat_for(time_limit):
-            drone_status_flags = log_blocks.latest_drone_status_flags
+            drone_status_flags = receiver.latest_drone_status_flags
             if drone_status_flags is not None:
                 return make_drone_status_from_flags(drone_status_flags)
         raise TimeoutError(
@@ -422,11 +438,11 @@ class CrazyflieAdapter:
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
         # reaches the drone, and a take-off judged on them may be refused (ADR-0054).
-        connection.log_blocks.telemetry_buffer.clear()
+        connection.receiver.telemetry_buffer.clear()
 
     def _wait_for_first_telemetry(self) -> None:
         """Return once every telemetry value has arrived once (ADR-0031)."""
-        telemetry_buffer = self._get_connection().log_blocks.telemetry_buffer
+        telemetry_buffer = self._get_connection().receiver.telemetry_buffer
         missing_values: list[str] = []
         for _ in self._repeat_for(self._link_tuning.telemetry_wait_time_limit):
             missing_values = telemetry_buffer.find_missing_values()
@@ -497,7 +513,7 @@ class CrazyflieAdapter:
 
     def _log_whether_the_drone_arms_itself(self) -> None:
         """Log once whether the firmware arms the drone by itself (ADR-0037)."""
-        drone_status_flags = self._get_connection().log_blocks.latest_drone_status_flags
+        drone_status_flags = self._get_connection().receiver.latest_drone_status_flags
         if drone_status_flags is None:
             return  # can't happen once the first telemetry has arrived (ADR-0031)
         if (drone_status_flags >> BIT_IS_AUTO_ARMED) & 1:

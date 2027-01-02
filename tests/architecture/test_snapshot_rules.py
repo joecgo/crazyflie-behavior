@@ -61,7 +61,7 @@ CLOCK_READERS = {
     f"{ADAPTER}._repeat_for": "the deadlines of connect()'s and disconnect()'s waits",
     "drone/crazyflie/commands.py::land_as_a_last_resort": "the last-resort landing's fixed time, at disconnect()",
     "drone/crazyflie/time_limit.py::run_with_time_limit": "a cflib call's time limit, in connect() and disconnect()",
-    "drone/crazyflie/log_blocks.py::LogBlocks._on_diagnostic": "image quality's arrival time: it isn't in the buffer",
+    "drone/crazyflie/log_blocks.py::PacketReceiver.on_diagnostic": "image quality's arrival time: not in the buffer",
     "drone/telemetry_buffer.py::TelemetryBuffer.make_snapshot": "the snapshot's own time (ADR-0007)",
     "drone/mock_adapter.py::MockAdapter._publish_state": "the fake drone's own time stamp on its telemetry",
     "drone/mock_adapter.py::MockAdapter.set_battery_voltage": "a test's value, stamped as the fake drone's telemetry",

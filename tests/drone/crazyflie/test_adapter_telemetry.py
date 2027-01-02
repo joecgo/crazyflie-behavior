@@ -14,6 +14,7 @@ from tests.default_tuning import crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
 from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.conversions import LOG_TIMESTAMP_RANGE_MS
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot
 
@@ -295,3 +296,18 @@ def test_the_down_range_block_writes_the_velocity_uncertainty_from_the_larger_va
     assert uncertainty is not None
     assert uncertainty.value == pytest.approx(0.02)
     assert uncertainty.drone_time == 2.0
+
+
+def test_the_drones_time_goes_on_when_its_timestamp_starts_over(
+    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+) -> None:
+    """Every block's packets count on one drone clock, so the next block after the wrap is later too."""
+    fake_cflib.send("state", timestamp_ms=LOG_TIMESTAMP_RANGE_MS - 10)
+    before = snapshot_of(adapter).position_estimate
+    fake_cflib.send("battery", timestamp_ms=15)
+    after = snapshot_of(adapter).battery_voltage
+
+    assert before is not None
+    assert before.drone_time is not None
+    assert after is not None
+    assert after.drone_time == pytest.approx(before.drone_time + 0.025)
