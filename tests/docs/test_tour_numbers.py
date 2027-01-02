@@ -11,6 +11,7 @@ import re
 import pytest
 from tools.tour_numbers import (
     CONSTANTS,
+    GROUP_CLASSES,
     TOUR_ROOT,
     CodeConstant,
     ConstantSpec,
@@ -205,10 +206,8 @@ def test_a_constant_counts_as_assigned_at_its_top_level_only() -> None:
     assert assigned == ["SPEED", "PERIOD_MS"]
 
 
-GROUP_SOURCE = '''class TickTuning(TuningGroup):
+GROUP_SOURCE = '''class TickTuning:
     """The tick's time limits."""
-
-    NAME: ClassVar[str] = "tick"
 
     hang_timeout: float = 1.0
     """Seconds a tick may run
@@ -219,12 +218,12 @@ GROUP_SOURCE = '''class TickTuning(TuningGroup):
 def test_a_tuning_group_field_is_read_by_its_groups_name_and_its_own() -> None:
     hang = read_constant(GROUP_SOURCE, ConstantSpec("tick.hang_timeout", (MODULE,), "s"))
 
-    assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "tick.hang_timeout = 1.0", 6, 8)
+    assert (hang.value, hang.code, hang.first_line, hang.last_line) == (1.0, "tick.hang_timeout = 1.0", 4, 6)
     assert hang.description == "Seconds a tick may run before it's reported (ADR-0026)."
 
 
 def test_a_tuning_group_field_counts_as_assigned_only_in_the_group_with_that_name() -> None:
-    """The group is found by its `NAME`, the name `--set` takes (ADR-0116), not by its class's name."""
+    """A page names the group as `--set` takes it (ADR-0116), not by its class."""
     in_group = ConstantSpec("tick.hang_timeout", (MODULE,), "s")
     other_group = ConstantSpec("safety.hang_timeout", (MODULE,), "s")
     by_class_name = ConstantSpec("TickTuning.hang_timeout", (MODULE,), "s")
@@ -234,6 +233,11 @@ def test_a_tuning_group_field_counts_as_assigned_only_in_the_group_with_that_nam
     assert assigned == [True, False, False, False]
     with pytest.raises(TourNumbersError):
         read_constant(GROUP_SOURCE, other_group)
+
+
+def test_every_group_the_tour_shows_has_its_class() -> None:
+    """A group without one would leave its numbers out, as if the commit were from before the groups."""
+    assert {spec.group for spec in CONSTANTS} - {""} == set(GROUP_CLASSES)
 
 
 def test_a_formulas_names_are_read_once_each_in_order() -> None:
