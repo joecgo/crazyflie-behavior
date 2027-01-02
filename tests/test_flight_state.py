@@ -7,7 +7,11 @@ from dataclasses import replace
 
 import pytest
 from tests.command_examples import COMMAND_EXAMPLES
-from tests.default_tuning import READING_LIMITS, TAKE_OFF_AND_LANDING_TUNING
+from tests.default_tuning import (
+    ALL_DIFFERENT_TAKE_OFF_AND_LANDING_TUNING,
+    READING_LIMITS,
+    TAKE_OFF_AND_LANDING_TUNING,
+)
 from tests.limit_test_helpers import limit_cases_in_seconds
 from tests.type_alias_helpers import one_case_per_class_in
 
@@ -36,6 +40,8 @@ from crazyflie_behavior.flight_state import (
     end_flight_with_motor_stop,
     get_fresh_down_distance,
     get_highest_down_distance,
+    get_or_make_landing_approach,
+    get_or_make_steady_climb,
     get_phase_end_reason,
     has_fresh_flow,
     has_touched_down,
@@ -300,7 +306,8 @@ def with_a_stale_distance(distance: float, time: float) -> Snapshot:
 
 def make_phase_ends(reason: PhaseEndReason, past_the_end: float) -> list[tuple[FlightState, Snapshot]]:
     """For each way a phase ends for `reason`: a flight state, and a snapshot just before, at or just after that end.
-    `past_the_end`: seconds past a time limit, or meters or meters per second past any other."""
+    `past_the_end`: seconds past a time limit, or meters or meters per second past any other. An approach without a
+    down range distance has no limit to be past: below 0 there's a distance, from 0 on there's none."""
     climbing = replace(FLYING, phase=SteadyClimb(height=0.5, ends_at=2.0))
     approaching = replace(FLYING, phase=LandingApproach(ends_at=2.0, brakes_until=0.0))
     braking = replace(FLYING, phase=LandingApproach(ends_at=2.0, brakes_until=1.0))
@@ -379,6 +386,20 @@ def test_when_two_reasons_hold_on_one_tick_the_first_one_wins(
     """Every phase here is also long out of time. An initial climb then lands, even once it's high enough. A steady
     climb that got near its height goes on. A landing that did get down says so."""
     assert get_phase_end_reason(flight_state, snapshot, READING_LIMITS, TUNING) is first_reason
+
+
+def test_a_steady_climb_and_a_landing_approach_plan_their_times_from_their_own_tuning_values() -> None:
+    tuning = ALL_DIFFERENT_TAKE_OFF_AND_LANDING_TUNING
+    at_half_a_meter = snapshot_with(height=0.5)
+    flew_to_one_meter = add_down_range(FLYING, down_reading_at(1.0, NOW), READING_LIMITS, tuning)
+
+    climb = get_or_make_steady_climb(FLYING, at_half_a_meter, 1.625, READING_LIMITS, tuning)
+    approach = get_or_make_landing_approach(flew_to_one_meter, snapshot_at(NOW), tuning)
+
+    # 1 m at 2 m/s takes 0.5 s, then the backup time of 2.5 s.
+    assert climb == SteadyClimb(height=1.625, ends_at=NOW + 3.0)
+    # 0.75 m at 0.0625 m/s takes 12 s, then the backup time of 3 s.
+    assert approach == LandingApproach(ends_at=NOW + 15.0, brakes_until=NOW + 0.75)
 
 
 # --- Flow -------------------------------------------------------------------------------
