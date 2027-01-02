@@ -59,7 +59,7 @@ READ_OUTSIDE_SNAPSHOTS = {
 
 CLOCK_READERS = {
     f"{ADAPTER}._silence_and_keep_the_link_open": "disconnect()'s wait after the silence (ADR-0085)",
-    f"{ADAPTER}._wait_until": "the deadlines of connect()'s and disconnect()'s waits",
+    f"{ADAPTER}._repeat_for": "the deadlines of connect()'s and disconnect()'s waits",
     "drone/crazyflie/commands.py::land_as_a_last_resort": "the last-resort landing's fixed time, at disconnect()",
     "drone/crazyflie/time_limit.py::run_with_time_limit": "a cflib call's time limit, in connect() and disconnect()",
     "drone/crazyflie/log_blocks.py::LogBlocks._on_diagnostic": "image quality's arrival time: it isn't in the buffer",

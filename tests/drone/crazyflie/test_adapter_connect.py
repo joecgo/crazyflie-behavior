@@ -665,6 +665,28 @@ def test_a_status_that_never_arrives_is_a_time_limit_error_that_closes_only_the_
     assert_only_the_radio_link_closed(fake_cflib)
 
 
+def test_a_status_that_arrives_during_the_waits_last_sleep_still_counts(
+    fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_cflib.silent_blocks.add("state")
+    clock = BoundedSimClock(fake_cflib, start=10.0)
+    last_sleep_ends_at = clock.now() + LINK_TUNING.telemetry_wait_time_limit
+    sleep_until = clock.sleep_until
+
+    def sleep_until_the_status_arrives(deadline: float) -> None:
+        sleep_until(deadline)
+        if deadline == last_sleep_ends_at:
+            fake_cflib.confirm_start("state")
+
+    monkeypatch.setattr(clock, "sleep_until", sleep_until_the_status_arrives)
+
+    adapter = crazyflie_adapter_with_defaults(clock)
+
+    adapter.connect()
+
+    assert missing_telemetry(adapter) == []
+
+
 def test_a_drone_on_the_floor_is_connected_and_a_later_failure_closes_the_link_normally(
     fake_cflib: FakeCflib,
 ) -> None:

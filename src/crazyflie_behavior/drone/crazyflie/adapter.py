@@ -16,8 +16,8 @@ It only sends and receives: what to send, and whether it's safe, was decided bef
 """
 
 import logging
-from collections.abc import Callable
-from typing import assert_never, cast
+from collections.abc import Iterator
+from typing import assert_never
 
 from cflib.crazyflie.supervisor import BIT_IS_AUTO_ARMED
 
@@ -57,7 +57,7 @@ from crazyflie_behavior.flight_state import FlightState, take_over_flight
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import format_yes_or_no
 from crazyflie_behavior.reading_limits import ReadingLimits
-from crazyflie_behavior.snapshot import DroneStatus, Snapshot, Stamped
+from crazyflie_behavior.snapshot import DroneStatus, Snapshot
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
 from crazyflie_behavior.timing.clock import Clock
 
@@ -349,18 +349,14 @@ class CrazyflieAdapter:
         never arrives is a time-limit error: unknown fails safe.
         """
         time_limit = self._link_tuning.telemetry_wait_time_limit
-        self._wait_until(
-            lambda: self._log_blocks.latest_drone_status_flags is not None,
-            time_limit,
-            lambda: (
-                f"Waiting for the drone's status took longer than {time_limit:g} s. "
-                "Check the Crazyflie is in range, and that its firmware logs its status."
-            ),
+        for _ in self._repeat_for(time_limit):
+            drone_status_flags = self._log_blocks.latest_drone_status_flags
+            if drone_status_flags is not None:
+                return make_drone_status_from_flags(drone_status_flags)
+        raise TimeoutError(
+            f"Waiting for the drone's status took longer than {time_limit:g} s. "
+            "Check the Crazyflie is in range, and that its firmware logs its status."
         )
-        drone_status_flags = self._log_blocks.latest_drone_status_flags
-        if drone_status_flags is None:
-            raise RuntimeError("The drone's status vanished after it arrived")  # the callback never clears it
-        return make_drone_status_from_flags(drone_status_flags)
 
     def _take_over_the_flight(self) -> FlightState:
         """Take over the flight: count it as started, with no take-off grace, so whether the drone is possibly flying
@@ -389,19 +385,13 @@ class CrazyflieAdapter:
     def _wait_for_first_telemetry(self) -> None:
         """Return once every telemetry value has arrived once (ADR-0031)."""
         missing_values: list[str] = []
-
-        def has_every_value() -> bool:
-            nonlocal missing_values
+        for _ in self._repeat_for(self._link_tuning.telemetry_wait_time_limit):
             missing_values = self._log_blocks.telemetry_buffer.find_missing_values()
-            return not missing_values
-
-        # The message uses the list from the check that timed out: a value arriving just after
+            if not missing_values:
+                return
+        # The message uses the list from the last check: a value arriving just after
         # it can't change what the message says.
-        self._wait_until(
-            has_every_value,
-            self._link_tuning.telemetry_wait_time_limit,
-            lambda: self._format_first_telemetry_time_limit_message(missing_values),
-        )
+        raise TimeoutError(self._format_first_telemetry_time_limit_message(missing_values))
 
     def _format_first_telemetry_time_limit_message(self, missing_values: list[str]) -> str:
         message = (
@@ -424,55 +414,41 @@ class CrazyflieAdapter:
 
         At the time limit, warns and returns: the link closes anyway. Each pass takes a snapshot (ADR-0104).
         """
-        # The last pass's drone status. A cast, not an annotation: pyright can't see is_not_flying() set it, so after
-        # a plain `= None` it would take the lines below the None check as unreachable and not check them.
-        status = cast(Stamped[DroneStatus] | None, None)
-
-        def is_not_flying() -> bool:
-            nonlocal status
+        time_limit = self._link_tuning.not_flying_time_limit
+        for _ in self._repeat_for(time_limit):
             snapshot = self.take_snapshot(0.0)
             status = snapshot.drone_status
             if status is None or status.is_stale(snapshot.time, self._reading_limits.stale_after):
-                return False
-            return not status.value.is_flying
-
-        time_limit = self._link_tuning.not_flying_time_limit
-        try:
-            self._wait_until(
-                is_not_flying,
-                time_limit,
-                lambda: (
-                    f"The drone still didn't report not flying after {time_limit:g} s of waiting. "
-                    "Closing the link anyway: if it still counts as flying, it may lock and need a power cycle."
-                ),
-            )
-        except TimeoutError as error:
-            logger.warning("%s", error)
+                continue
+            if status.value.is_flying:
+                continue
+            # Not flying: the link can close.
+            if status.value.is_locked:
+                logger.warning("The drone reports it's locked: it refuses to arm until it's power cycled.")
+            else:
+                can_arm = format_yes_or_no(status.value.can_arm)
+                logger.info("The drone reports not flying and isn't locked. Can arm: %s.", can_arm)
             return
-        if status is None:
-            return  # can't happen: the wait just saw it in the last pass's snapshot
-        if status.value.is_locked:
-            logger.warning("The drone reports it's locked: it refuses to arm until it's power cycled.")
-        else:
-            logger.info(
-                "The drone reports not flying and isn't locked. Can arm: %s.", format_yes_or_no(status.value.can_arm)
-            )
+        logger.warning(
+            "The drone still didn't report not flying after %g s of waiting. "
+            "Closing the link anyway: if it still counts as flying, it may lock and need a power cycle.",
+            time_limit,
+        )
 
-    def _wait_until(
-        self, is_done: Callable[[], bool], time_limit: float, time_limit_message: Callable[[], str]
-    ) -> None:
-        """Wait up to `time_limit` seconds for `is_done()`, or raise a TimeoutError.
+    def _repeat_for(self, time_limit: float) -> Iterator[None]:
+        """Repeat a `for` loop's body every wait slice, for up to `time_limit` seconds, with one last pass at the time
+        limit. The body returns once what it waits for is there, so the code after the loop is for a timeout.
 
-        Checks every wait slice. Unlike cflib's waits (ADR-0029), a plain sleep
-        ends at once on the interrupt signal, so this needs no helper thread.
-        A lost link ends the wait at the next check, with its error (ADR-0084).
+        Unlike cflib's waits (ADR-0029), a plain sleep ends at once on the interrupt signal, so this needs no helper
+        thread. A lost link ends the wait at the next pass, with its error (ADR-0084).
         """
         deadline = self._clock.now() + time_limit
-        while not is_done():
+        while True:
+            yield
             self._link.raise_if_lost()
             now = self._clock.now()
             if now >= deadline:
-                raise TimeoutError(time_limit_message())
+                return
             self._clock.sleep_until(min(deadline, now + WAIT_SLICE))
 
     def _log_whether_the_drone_arms_itself(self) -> None:
