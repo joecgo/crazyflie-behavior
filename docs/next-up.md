@@ -9,11 +9,20 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-01 (Pacific)
-- **Last commit:** the records of pull request #103, pushed to `main`. Uncommitted: nothing.
+- **Last commit:** the no-base-class build, on the branch `build-221-no-base-classes`, pushed. `main` is at the
+  records of pull request #103. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
 
+- **#221, the no-base-class build, is done** (2027-01-01), on its branch: no class of the project is a base class, the
+  Crazyflie adapter's waits are plain loops, and five classes that tied things together are apart. Read its plan with
+  `git show a33cffd:docs/decision-backlog/221.md`. Joe added the five classes while it was built. 25 tests that caught
+  nothing of their own went. All tests pass, and random simulated flights send the drone the same calls as on `main`.
+- **Its project review found no bug that would change a flight**, and ten findings (`docs/review-queue.md`). Joe had 6 to
+  10 fixed and left 1 to 5: no test notices a program that loses its exit code, or a failsafe program that doesn't
+  start; the crashed and tumbled flags could be swapped; the rule against behaviors that remember misses some forms; and
+  a flight end can be recorded twice on the sim clock.
 - **#217 is built** (2027-01-01), reviewed and committed: a climb without the pause, and a landing that
   drifts less. Read its plan with `git show 525a1ca:docs/decision-backlog/217.md`. Joe dropped the plan's step 3, the
   test double. All tests pass, each new one is proven by bug planting, and the mock runs of Hover, both failsafe tests
@@ -37,6 +46,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
+- **The no-base-class build goes into `main` with a pull request that Joe reviews and merges** (Joe, 2027-01-01). It
+  holds every finding and decision. If pull request #103's review leads to fixes on `main` first, merge those into the branch.
 - **Pull request #103 waits for Joe's review** (2027-01-01): the new climb and landing, `a09c7db` to `e472ff7`, with
   the review packet `drafts/review-packets/2027-01-01-2.md` (not in the repository). Five small findings are open, each a
   comment at its line. When Joe is done, close it without merging and add its row to `REVIEW.md`'s log.
@@ -47,15 +58,7 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. Build #221: no class of the project is a base class, and the Crazyflie adapter's waits become plain
-   loops. Read `docs/decision-backlog/221.md` first. Then `/project-review`.
-   Before the flights (Joe, 2027-01-01) and the tour rebuild, since the tour shows some of
-   these classes (Joe, 2026-12-27). Opus, high, and Extra for the tick loop and the adapter.
-   Still to decide (`/decide #221`), and not in that plan: six more candidates that aren't base classes (Joe,
-   2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks` (after the next field tests), `CrazyflieCommands`,
-   `DroneInterface.emergency_stop` and `TickLogger` (low priority). They're sections 5 to 10 of
-   `drafts/221-choices.md` (not in the repository).
-2. The next field-test session (`/field-session`), after #221 (Joe, 2027-01-01). Before
+1. The next field-test session (`/field-session`), once the no-base-class build is in `main` (Joe, 2027-01-01). Before
    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
@@ -63,7 +66,9 @@ move the item, renumber the list, and update "Last commit" and
    then Opus, high for `/debrief`.
    **All of this flies for the first time together:** the safety rules, the flight state, the
    `MoveTo` build, the decision loop, the climb and landing build, the velocity cap,
-   the new climb and landing, and #221's changes. So a problem in the air will be harder to trace to one change.
+   the new climb and landing, and the no-base-class build. So a problem in the air will be harder to trace to one change.
+   **One stop request in the air** on one of these flights, from the console: how it reaches a flying drone
+   changed.
    **The new climb flies at 0.5 m first:** if the program hangs or the link is lost in the climb, the drone goes on up
    for about 2 s before its motors cut, to about 1.1 m then, and 1.6 m on a take-off to 1 m. From the recordings, look at:
    the slowest climb speed between 0.2 m and 2 cm below the height (model: 0.06 m/s, in the last centimeters only; if it
@@ -71,19 +76,19 @@ move the item, renumber the list, and update "Last commit" and
    (model: 0.7 s from 0.15 m, 1.1 s before); the sideways speed at 0.15 m on the way down (0.06 to 0.24 m/s before) and
    the drift from there; and how close the velocity uncertainty comes to its limit on the way down (89% at most on
    2026-12-15).
-3. Rebuild the project tour (`/project-tour`) once the new climb and landing are
-   flown, and #221 is built: the overview, chapters 1 to
+2. Rebuild the project tour (`/project-tour`) once the new climb and landing are
+   flown, and the no-base-class build is in `main`: the overview, chapters 1 to
    3 and the Flight Viewer, on a newer commit. Not earlier: chapter 1 shows
    the old climb and landing. Opus, high.
+3. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+   before its first state is written. Opus, high.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. `/decide #213`: Fetch's states in one `match` or a table of transitions,
-    before its first state is written. Opus, high.
-5. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+4. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
