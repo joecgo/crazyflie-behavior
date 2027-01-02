@@ -133,27 +133,24 @@ def _update_trigger(
     tuning: ForgedLowBatteryTuning,
     failsafe_test_tuning: FailsafeTestTuning,
 ) -> _TriggerState:
-    """The trigger's state once it has seen this snapshot. Only this function fires a trigger."""
+    """The trigger's state once it has seen this snapshot."""
     match state:
         case _WaitingToClearTheFloor():
-            waiting = _count_clear_readings(state, snapshot, tuning)
-            return _Fired() if waiting.clear_reading_count >= tuning.climb_fault_readings else waiting
+            return _wait_to_clear_the_floor(state, snapshot, tuning)
         case _WaitingToHover():
             if not _is_hovering(snapshot, failsafe_test_tuning):
                 return state
-            hovering = _Hovering(started_at=snapshot.time)
-            return _Fired() if _has_hover_lasted(hovering, snapshot, tuning) else hovering
+            return _wait_for_the_hover_to_last(_Hovering(started_at=snapshot.time), snapshot, tuning)
         case _Hovering():
-            return _Fired() if _has_hover_lasted(state, snapshot, tuning) else state
+            return _wait_for_the_hover_to_last(state, snapshot, tuning)
         case _Fired():
             return state
 
 
-def _count_clear_readings(
+def _wait_to_clear_the_floor(
     state: _WaitingToClearTheFloor, snapshot: Snapshot, tuning: ForgedLowBatteryTuning
-) -> _WaitingToClearTheFloor:
-    """`state` with this snapshot's down range reading counted. One that isn't clear of the floor, or is missing,
-    starts the count again."""
+) -> _WaitingToClearTheFloor | _Fired:
+    """Fires once enough down range readings in a row are clear of the floor."""
     status = snapshot.drone_status
     down = snapshot.range_readings.down
     if down is None:
@@ -168,12 +165,14 @@ def _count_clear_readings(
         and down.value.distance >= tuning.climb_fault_down_range
     )
     count = state.clear_reading_count + 1 if is_clear_of_floor else 0
-    return _WaitingToClearTheFloor(count, down.arrival_time)
+    return _Fired() if count >= tuning.climb_fault_readings else _WaitingToClearTheFloor(count, down.arrival_time)
 
 
-def _has_hover_lasted(state: _Hovering, snapshot: Snapshot, tuning: ForgedLowBatteryTuning) -> bool:
-    """Whether the hover has lasted `hover_duration_before_fault`. With 0, it has from its first snapshot."""
-    return snapshot.time - state.started_at >= tuning.hover_duration_before_fault
+def _wait_for_the_hover_to_last(
+    state: _Hovering, snapshot: Snapshot, tuning: ForgedLowBatteryTuning
+) -> _Hovering | _Fired:
+    """Fires once the hover has lasted `hover_duration_before_fault`."""
+    return _Fired() if snapshot.time - state.started_at >= tuning.hover_duration_before_fault else state
 
 
 def _is_hovering(snapshot: Snapshot, tuning: FailsafeTestTuning) -> bool:
