@@ -30,6 +30,8 @@ drone, which a real drone wouldn't: the run ends at the next snapshot anyway.
 """
 
 import logging
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from typing import assert_never
 
 from crazyflie_behavior.drone.connection_helpers import (
@@ -79,6 +81,23 @@ VELOCITY_UNCERTAINTY_WITHOUT_FLOW = 0.5
 """Meters per second: the velocity uncertainty without flow, well over any threshold."""
 
 
+@dataclass(frozen=True, slots=True)
+class _Conditions:
+    """What a test has asked for: the battery, the surroundings and the faults. The defaults are a normal flight."""
+
+    battery_voltage: float = CHARGED_BATTERY_VOLTAGE
+    fixed_range_readings: Mapping[RangeDirection, RangeReading] = field(
+        default_factory=dict[RangeDirection, RangeReading]
+    )
+    """Each one set by a test. The others read clear, and the down range follows the height."""
+    dark_floor_height: float = 0.0
+    """Meters: no flow below this height."""
+    is_flow_cut: bool = False
+    is_telemetry_stopped: bool = False
+    is_link_lost: bool = False
+    """No snapshot shows telemetry from after this: `take_snapshot` raises."""
+
+
 class MockAdapter:
     """Provides the drone interface with a fake drone (ADR-0118)."""
 
@@ -96,15 +115,7 @@ class MockAdapter:
         self.fake_drone = FakeDrone()
         """Where the drone really is, for tests to check. The telemetry shows it later, or not at all."""
         self._is_connected = False
-        self._range_readings = dict.fromkeys(RangeDirection, RangeReading.out_of_range())
-        self._is_down_range_set_by_test = False
-        """Once a test sets the down range, it stays as set instead of following the height."""
-        self._battery_voltage = CHARGED_BATTERY_VOLTAGE
-        self._is_telemetry_streaming = True
-        self._dark_floor_height = 0.0
-        """Meters: no flow below this height."""
-        self._is_flow_cut = False
-        self._is_link_lost = False
+        self._conditions = _Conditions()
         self._is_lost_link_raised = False
         """A snapshot has raised for the lost link, so `disconnect()` doesn't raise for it again."""
         self._buzzer_writes: list[float | None] = []
@@ -131,35 +142,33 @@ class MockAdapter:
 
     def set_range_reading(self, direction: RangeDirection, reading: RangeReading) -> None:
         """Fixes one reading from now on. For the down range, that replaces following the height."""
-        self._range_readings[direction] = reading
-        if direction is RangeDirection.DOWN:
-            self._is_down_range_set_by_test = True
-        if self._is_telemetry_streaming:
+        fixed_range_readings = {**self._conditions.fixed_range_readings, direction: reading}
+        self._conditions = replace(self._conditions, fixed_range_readings=fixed_range_readings)
+        if not self._conditions.is_telemetry_stopped:
             self._telemetry.write_range_readings({direction: reading}, self._clock.now())
 
     def set_battery_voltage(self, voltage: float) -> None:
-        self._battery_voltage = voltage
-        if self._is_telemetry_streaming:
+        self._conditions = replace(self._conditions, battery_voltage=voltage)
+        if not self._conditions.is_telemetry_stopped:
             self._telemetry.write_battery_voltage(voltage, self._clock.now())
 
     def set_dark_floor(self, height: float) -> None:
         """No flow below `height` meters from now on, as over a dark floor (ADR-0054)."""
-        self._dark_floor_height = height
+        self._conditions = replace(self._conditions, dark_floor_height=height)
         self._publish_state()
 
     def cut_flow(self) -> None:
         """A fault: no flow at any height from now on, so the velocity uncertainty is high (ADR-0054)."""
-        self._is_flow_cut = True
+        self._conditions = replace(self._conditions, is_flow_cut=True)
         self._publish_state()
 
     def stop_telemetry(self) -> None:
         """Stop streaming, as if the link went quiet: every value goes stale from now on."""
-        self._is_telemetry_streaming = False
+        self._conditions = replace(self._conditions, is_telemetry_stopped=True)
 
     def lose_link(self) -> None:
         """A fault: the link is lost from now on (ADR-0084). The telemetry stops, and the next snapshot raises."""
-        self._is_link_lost = True
-        self._is_telemetry_streaming = False
+        self._conditions = replace(self._conditions, is_link_lost=True)
         logger.error("The radio link to the drone was lost: the mock adapter lost it on cue")
 
     # --- The drone interface ------------------------------------------------------
@@ -218,7 +227,7 @@ class MockAdapter:
         """Closes as the Crazyflie adapter does, but lands at once where that one sends the last-resort landing, and
         waits for nothing."""
         self._is_connected = False
-        if self._is_link_lost:
+        if self._conditions.is_link_lost:
             self._buzzer_writes.clear()  # the link closed with them still waiting
             if flight_state is not None:
                 logger.error("%s", make_lost_link_message(flight_state))
@@ -243,7 +252,7 @@ class MockAdapter:
     # --- Internals --------------------------------------------------------------
 
     def _raise_if_the_link_is_lost(self) -> None:
-        if self._is_link_lost:
+        if self._conditions.is_link_lost:
             self._is_lost_link_raised = True
             raise ConnectionError("The radio link to the drone was lost: the mock adapter lost it on cue")
 
@@ -253,22 +262,23 @@ class MockAdapter:
             self._playing_tone = self._buzzer_writes[-1]
         self._buzzer_writes.clear()
 
-    def _has_flow(self) -> bool:
-        return not self._is_flow_cut and self.fake_drone.position.z >= self._dark_floor_height
-
     def _publish_state(self) -> None:
-        if not self._is_telemetry_streaming:
+        conditions = self._conditions
+        if conditions.is_telemetry_stopped:
             return
         drone_time = self._clock.now()
         drone = self.fake_drone
-        if not self._is_down_range_set_by_test:
-            down_range = max(drone.position.z, FLOOR_DOWN_RANGE)
-            self._range_readings[RangeDirection.DOWN] = RangeReading.at_distance(down_range)
-        self._telemetry.write_range_readings(self._range_readings, drone_time)
-        self._telemetry.write_battery_voltage(self._battery_voltage, drone_time)
+        range_readings = {
+            **dict.fromkeys(RangeDirection, RangeReading.out_of_range()),
+            RangeDirection.DOWN: RangeReading.at_distance(max(drone.position.z, FLOOR_DOWN_RANGE)),
+            **conditions.fixed_range_readings,
+        }
+        self._telemetry.write_range_readings(range_readings, drone_time)
+        self._telemetry.write_battery_voltage(conditions.battery_voltage, drone_time)
         self._telemetry.write_position_estimate(drone.position, drone_time)
         self._telemetry.write_velocity_estimate(drone.velocity, drone_time)
-        uncertainty = VELOCITY_UNCERTAINTY_WITH_FLOW if self._has_flow() else VELOCITY_UNCERTAINTY_WITHOUT_FLOW
+        has_flow = not conditions.is_flow_cut and drone.position.z >= conditions.dark_floor_height
+        uncertainty = VELOCITY_UNCERTAINTY_WITH_FLOW if has_flow else VELOCITY_UNCERTAINTY_WITHOUT_FLOW
         self._telemetry.write_velocity_uncertainty(uncertainty, drone_time)
         self._telemetry.write_drone_status(
             DroneStatus(
