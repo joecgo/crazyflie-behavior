@@ -13,8 +13,8 @@ from cflib.crazyflie.supervisor import BIT_IS_ARMED, BIT_IS_FLYING
 from tests.default_tuning import crazyflie_adapter_with_defaults
 from tests.fake_cflib import FakeCflib, StreamingSimClock
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.conversions import LOG_TIMESTAMP_RANGE_MS
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeReading, Snapshot
 
@@ -68,17 +68,17 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 
 
 @pytest.fixture
-def adapter(clock: StreamingSimClock) -> CrazyflieAdapter:
+def adapter(clock: StreamingSimClock) -> DroneInterface:
     adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
     return adapter
 
 
-def snapshot_of(adapter: CrazyflieAdapter) -> Snapshot:
+def snapshot_of(adapter: DroneInterface) -> Snapshot:
     return adapter.take_snapshot(0.05)
 
 
-def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+def test_the_state_block_writes_position_velocity_and_status(adapter: DroneInterface, fake_cflib: FakeCflib) -> None:
     fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
 
     snapshot = snapshot_of(adapter)
@@ -98,7 +98,7 @@ def test_the_state_block_writes_position_velocity_and_status(adapter: CrazyflieA
     [("stateEstimate.z", math.nan), ("stateEstimate.x", math.inf), ("stateEstimate.vy", -math.inf)],
 )
 def test_an_estimate_that_isnt_finite_is_dropped_and_the_last_finite_one_goes_stale(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, clock: StreamingSimClock, variable: str, value: float
+    adapter: DroneInterface, fake_cflib: FakeCflib, clock: StreamingSimClock, variable: str, value: float
 ) -> None:
     fake_cflib.send("state", STATE_SAMPLE, timestamp_ms=1500)
     clock.advance(1.0)
@@ -117,7 +117,7 @@ def test_an_estimate_that_isnt_finite_is_dropped_and_the_last_finite_one_goes_st
 
 
 def test_dropped_estimates_are_warned_once_per_streak(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO, logger=ADAPTER_LOGGER)
     nan_sample = {**STATE_SAMPLE, "stateEstimate.z": math.nan}
@@ -151,7 +151,7 @@ def test_each_block_fits_in_one_log_block(fake_cflib: FakeCflib, clock: Streamin
 
 
 def test_a_controller_sample_is_one_debug_line_and_never_telemetry(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     sample = {  # a value with 4 significant digits in each pair: FP16 keeps about 3.3
         "pid_attitude.roll_outI": 1.234,
@@ -206,7 +206,7 @@ def test_a_take_off_block_sample_is_one_debug_line_and_never_telemetry(
 
 
 def test_a_diagnostic_sample_is_one_debug_line_and_never_telemetry(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     sample = {
         "stateEstimate.roll": 1.5,
@@ -233,7 +233,7 @@ def test_a_diagnostic_sample_is_one_debug_line_and_never_telemetry(
     assert snapshot_of(adapter) == before
 
 
-def test_the_down_range_arrives_in_meters(adapter: CrazyflieAdapter, fake_cflib: FakeCflib) -> None:
+def test_the_down_range_arrives_in_meters(adapter: DroneInterface, fake_cflib: FakeCflib) -> None:
     fake_cflib.send("down", {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 1e-4}, timestamp_ms=2000)
 
     down = snapshot_of(adapter).range_readings.down
@@ -275,7 +275,7 @@ def test_each_multi_ranger_direction_reads_its_own_variable(fake_cflib: FakeCfli
 
 
 def test_the_down_range_block_writes_the_velocity_uncertainty_from_the_larger_variance(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    adapter: DroneInterface, fake_cflib: FakeCflib
 ) -> None:
     fake_cflib.send("down", {"range.zrange": 250.0, "kalman.varPX": 1e-4, "kalman.varPY": 4e-4}, timestamp_ms=2000)
 
@@ -285,9 +285,7 @@ def test_the_down_range_block_writes_the_velocity_uncertainty_from_the_larger_va
     assert uncertainty.drone_time == 2.0
 
 
-def test_the_drones_time_goes_on_when_its_timestamp_starts_over(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
-) -> None:
+def test_the_drones_time_goes_on_when_its_timestamp_starts_over(adapter: DroneInterface, fake_cflib: FakeCflib) -> None:
     """Every block's packets count on one drone clock, so the next block after the wrap is later too."""
     fake_cflib.send("state", timestamp_ms=LOG_TIMESTAMP_RANGE_MS - 10)
     before = snapshot_of(adapter).position_estimate

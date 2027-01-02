@@ -56,7 +56,7 @@ def test_a_low_battery_after_a_take_off_lands_or_stops_the_motors_of_a_drone_tha
 ) -> None:
     clock = StreamingSimClock(fake_cflib, start=10.0)
     adapter = crazyflie_adapter_with_defaults(clock)
-    tick_step = BehaviorTickStep(adapter.make_interface(), Behavior(None, take_off), DECISION_TUNING, TICK_TUNING)
+    tick_step = BehaviorTickStep(adapter, Behavior(None, take_off), DECISION_TUNING, TICK_TUNING)
     tick_step.connect()
     send_state(fake_cflib, status=ON_THE_FLOOR)
     tick_step.run(clock.now(), 0.0)  # the take-off

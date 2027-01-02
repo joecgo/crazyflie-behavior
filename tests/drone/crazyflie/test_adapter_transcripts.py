@@ -137,9 +137,7 @@ class ScriptedFlight:
         adapter = crazyflie_adapter_with_defaults(
             self.clock, take_over_flight=take_over_flight, is_take_off_log_enabled=is_take_off_log_enabled
         )
-        self.tick_step = BehaviorTickStep(
-            adapter.make_interface(), Behavior(None, self.pilot.decide), DECISION_TUNING, TICK_TUNING
-        )
+        self.tick_step = BehaviorTickStep(adapter, Behavior(None, self.pilot.decide), DECISION_TUNING, TICK_TUNING)
         self.tick_step.connect()
 
     def tick(self) -> None:

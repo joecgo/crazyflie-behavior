@@ -22,7 +22,7 @@ from pathlib import Path
 from types import FrameType, TracebackType
 from typing import Any, Protocol, Self, TextIO
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter, CrazyflieSettings
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
@@ -108,8 +108,7 @@ def make_drone(
     Crazyflie adapter runs its take-off block (ADR-0063), which the mock adapter doesn't have.
     """
     if use_crazyflie:
-        return CrazyflieAdapter(
-            clock,
+        settings = CrazyflieSettings(
             reading_limits=shared_tuning.reading_limits,
             take_off_and_landing_tuning=shared_tuning.take_off_and_landing,
             link_tuning=shared_tuning.link,
@@ -117,7 +116,8 @@ def make_drone(
             drone_profile=shared_tuning.drone_profile,
             take_over_flight=take_over_flight,
             is_take_off_log_enabled=is_take_off_log_enabled,
-        ).make_interface()
+        )
+        return CrazyflieAdapter(clock).make_interface(settings)
     return MockAdapter(clock, take_over_flight=take_over_flight).make_interface()
 
 

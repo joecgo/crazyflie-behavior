@@ -19,8 +19,8 @@ from tests.fake_cflib import FakeCflib, StreamingSimClock
 from tests.limit_test_helpers import limit_cases_in_seconds
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import Chirp, LevelSetpoint, StartTakeOff
 from crazyflie_behavior.flight_state import FlightState, end_flight_with_motor_stop, start_flight
 from crazyflie_behavior.snapshot import DroneStatus
@@ -46,7 +46,7 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 
 
 @pytest.fixture
-def adapter(clock: StreamingSimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
+def adapter(clock: StreamingSimClock, fake_cflib: FakeCflib) -> DroneInterface:
     """Connected, with no wait after the silence. The calls a test checks start here."""
     adapter = crazyflie_adapter_with_defaults(clock, link_tuning=NO_WAIT_AFTER_THE_SILENCE)
     adapter.connect()
@@ -118,7 +118,7 @@ def test_a_disconnect_right_after_connect_without_its_flight_state_closes_by_wha
 
 
 def test_the_last_resort_landing_is_the_firmwares_land_then_the_release_with_the_link_open_until_its_down(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     land_times: list[float] = []
     close_times: list[float] = []
@@ -151,7 +151,7 @@ def test_the_last_resort_landing_takes_its_fixed_time_from_its_own_speed(
 
 
 def test_an_error_in_the_last_resort_is_logged_not_raised_and_the_radio_link_still_closes(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake_cflib.link.cf.high_level_commander.land.side_effect = OSError("made-up error in the last resort")
 
@@ -165,7 +165,7 @@ def test_an_error_in_the_last_resort_is_logged_not_raised_and_the_radio_link_sti
 
 
 def test_a_release_that_raises_in_the_last_resort_is_logged_and_the_link_stays_open_for_the_land(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     close_times: list[float] = []
     fake_cflib.link.cf.commander.send_notify_setpoint_stop.side_effect = OSError("made-up error in the release")
@@ -180,7 +180,7 @@ def test_a_release_that_raises_in_the_last_resort_is_logged_and_the_link_stays_o
 
 
 def test_the_radio_link_closes_after_the_last_resort_even_if_a_log_block_cant_stop(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    adapter: DroneInterface, fake_cflib: FakeCflib
 ) -> None:
     fake_cflib.link.log_block_state.stop.side_effect = OSError("made-up error stopping a log block")
 
@@ -223,7 +223,7 @@ def stream_status_while_waiting(
 
 
 def test_after_a_motor_stop_the_link_closes_once_the_drone_reports_not_flying(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     """cflib's close sends a zero-thrust setpoint, which locks a drone that still counts as flying."""
     stopped_at = clock.now()
@@ -236,7 +236,7 @@ def test_after_a_motor_stop_the_link_closes_once_the_drone_reports_not_flying(
 
 
 def test_the_wait_for_not_flying_ends_at_its_time_limit_with_a_warning(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     stopped_at = clock.now()
     stream_status_while_waiting(fake_cflib, clock, after=math.inf, status=ON_THE_FLOOR)
@@ -250,7 +250,7 @@ def test_the_wait_for_not_flying_ends_at_its_time_limit_with_a_warning(
 
 @pytest.mark.parametrize(("status_age", "is_stale"), limit_cases_in_seconds(READING_LIMITS.stale_after))
 def test_a_not_flying_status_ends_the_wait_until_its_age_limit(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib, status_age: float, is_stale: bool
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib, status_age: float, is_stale: bool
 ) -> None:
     """Sent once, never refreshed: the link may have gone quiet. Once it's stale, the wait runs to its time limit."""
     send_state(fake_cflib, status=ON_THE_FLOOR)
@@ -265,7 +265,7 @@ def test_a_not_flying_status_ends_the_wait_until_its_age_limit(
 
 
 def test_a_locked_drone_is_reported_before_the_link_closes(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     locked = replace(ON_THE_FLOOR, is_armed=False, is_locked=True)
     stream_status_while_waiting(fake_cflib, clock, after=2.0, status=locked)
@@ -277,7 +277,7 @@ def test_a_locked_drone_is_reported_before_the_link_closes(
 
 
 def test_without_a_motor_stop_the_link_closes_at_once(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib
 ) -> None:
     """Never flown, and no fresh status: a wait for not flying would run out its whole time limit."""
     fake_cflib.muted_blocks.add("state")
@@ -346,7 +346,7 @@ def commands_sent(fake_cflib: FakeCflib) -> list[str]:
 
 
 def test_after_a_lost_link_the_next_snapshot_raises_and_a_started_flight_is_left_flying(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The rest of the tick's commands never raise: cflib drops them. The tick's error is on its way, so disconnecting
     raises no second one."""
@@ -366,7 +366,7 @@ def test_after_a_lost_link_the_next_snapshot_raises_and_a_started_flight_is_left
 
 @pytest.mark.parametrize("flight_state", [NEVER_FLEW, FLIGHT_STARTED], ids=["never flew", "flying"])
 def test_a_link_lost_since_the_last_snapshot_makes_disconnect_raise_and_sends_nothing(
-    flight_state: FlightState, adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    flight_state: FlightState, adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """So the run ends with an error."""
     fake_cflib.lose_the_link()
@@ -379,7 +379,7 @@ def test_a_link_lost_since_the_last_snapshot_makes_disconnect_raise_and_sends_no
 
 
 def test_a_link_lost_while_waiting_for_not_flying_ends_the_wait_at_once(
-    adapter: CrazyflieAdapter, clock: StreamingSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
+    adapter: DroneInterface, clock: StreamingSimClock, fake_cflib: FakeCflib, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     send_state(fake_cflib, status=FLYING)  # the status still says flying for 2 s after the motors stop
     started_at = clock.now()
@@ -400,7 +400,7 @@ def test_a_link_lost_while_waiting_for_not_flying_ends_the_wait_at_once(
 
 @pytest.mark.parametrize("flight_state", [NEVER_FLEW, MOTORS_STOPPED], ids=["no motor stop", "after a motor stop"])
 def test_a_link_lost_at_the_silence_still_ends_the_run_with_an_error(
-    flight_state: FlightState, adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    flight_state: FlightState, adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     write = fake_cflib.link.cf.param.set_value.side_effect
 
