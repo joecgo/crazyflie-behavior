@@ -20,6 +20,8 @@ One line for each project review, even one that found nothing: date, what it
 reviewed (a commit or range, or "uncommitted" and the files), its level, and
 `fresh` if it ran.
 
+- 2027-01-02: the changes from pull request #103's review (`adc8515`), low, before the commit. It found nothing.
+
 ## Findings
 
 One line each: date, `file:line`, the finding in a few words, its outcome
