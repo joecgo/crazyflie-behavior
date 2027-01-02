@@ -45,7 +45,7 @@ from crazyflie_behavior.drone.crazyflie.commands import (
     send_tone,
     silence_at_disconnect,
 )
-from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink, WrittenProfile
+from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
 from crazyflie_behavior.drone.crazyflie.log_blocks import (
     PacketReceiver,
     TakeOffBlock,
@@ -55,6 +55,7 @@ from crazyflie_behavior.drone.crazyflie.log_blocks import (
     start_take_off_block,
 )
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
+from crazyflie_behavior.drone.crazyflie.written_profile import WrittenProfile
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import (
     Arm,

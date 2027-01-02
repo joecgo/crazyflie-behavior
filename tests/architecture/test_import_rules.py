@@ -21,7 +21,10 @@ TOOLS_ROOT = REPO_ROOT / "tools"
 ANALYSIS_ROOT = REPO_ROOT / "analysis"
 TESTS_ROOT = REPO_ROOT / "tests"
 CRAZYFLIE_ADAPTER_ROOT = PACKAGE_ROOT / "drone" / "crazyflie"
-CFLIB_IMPORTERS = [CRAZYFLIE_ADAPTER_ROOT / name for name in ["adapter.py", "commands.py", "link.py", "log_blocks.py"]]
+CFLIB_IMPORTERS = [
+    CRAZYFLIE_ADAPTER_ROOT / name
+    for name in ["adapter.py", "commands.py", "link.py", "log_blocks.py", "written_profile.py"]
+]
 """The Crazyflie adapter's modules that import cflib, the only ones that pass cflib objects to each other (ADR-0093)."""
 TYPE_CHECK_COMMENT = re.compile(r"#\s*(pyright\s*:|type\s*:\s*ignore)")
 """A comment that changes what pyright checks: a `# pyright:` setting or ignore, or a `# type: ignore`."""

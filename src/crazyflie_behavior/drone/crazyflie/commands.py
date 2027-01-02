@@ -4,8 +4,8 @@
 """The commands sent to a Crazyflie (ADR-0093). Only the movement commands have a state, the setpoint stream's.
 
 Setpoints, high-level moves, the motor stop, arming, the emergency stop, the buzzer, the estimate reset and the
-last-resort landing. Opening and closing the link and the thrust base write are in `link.py`, the log blocks in
-`log_blocks.py`.
+last-resort landing. Opening and closing the link are in `link.py`, the thrust base write in `written_profile.py`, the
+log blocks in `log_blocks.py`.
 """
 
 import logging
