@@ -78,7 +78,6 @@ class Case(NamedTuple):
 LOW = with_down_range(snapshot(FLYING), RangeReading.at_distance(0.1))
 HIGH = snapshot(FLYING)
 TUNING = TAKE_OFF_AND_LANDING_TUNING
-MOVE = HighLevelMove(Vector3(1.0, 1.0, 0.5), duration=2.0)
 FLEW_HIGHER = replace(
     IN_FLIGHT, was_taken_over=False, current_highest_down_distance=0.75, last_down_distance_at=NOW - 0.5
 )

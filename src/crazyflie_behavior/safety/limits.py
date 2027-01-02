@@ -27,14 +27,9 @@ class SafetyTuning:
     position estimate may be (ADR-0054). How fast the estimate may be moving then is in the reading limits:
     `floor_max_speed` (ADR-0060)."""
     # Move-to mode's pace and flight box (ADR-0123, ADR-0126).
-
-    # A move that starts from rest has a top speed of 2.19 times its average speed. Counting on 2.5 times leaves some
-    # room, so the highest average under the velocity cap of 0.5 m/s is 0.5 / 2.5 = 0.2. Planned any faster, a move
-    # could ask for more than the cap allows, and the drone would fall behind it.
     move_max_average_speed: float = make_overridable_field(0.2, lowest=0.04, highest=0.2, unit="m/s")
-    """Meters per second: a move's distance divided by its duration never exceeds this, so a long move can't be
-    planned over a short time. It says nothing about the speed at any moment inside the move; the firmware's
-    velocity cap limits that, on each axis (ADR-0126)."""
+    """Meters per second: the fastest a move may go on average, from its start to its end. Consider adjusting it when
+    the drone's velocity cap changes: 0.2 m/s is a good value for a cap of 0.5 m/s."""
     flight_box_min_x: float = make_overridable_field(0.0, lowest=-3.0, highest=0.0, unit="m")
     """The flight box, in meters in the estimate's frame, whose origin is the launch point (ADR-0054).
     Whatever x and y limits a run sets, the launch point stays inside. The lowest height is always above the floor."""

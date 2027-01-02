@@ -8,9 +8,9 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2027-01-01 (Pacific)
-- **Last commit:** the no-base-class build, on the branch `build-221-no-base-classes`, pushed. `main` is at the
-  records of pull request #103. Uncommitted: nothing.
+- **Date:** 2027-01-02 (Pacific)
+- **Last commit:** `main` merged into `build-221-no-base-classes`, the no-base-class build's branch (pull request #104),
+  pushed. `main` is at the merge of pull request #105. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -46,11 +46,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **The no-base-class build goes into `main` with a pull request that Joe reviews and merges** (Joe, 2027-01-01). It
-  holds every finding and decision. If pull request #103's review leads to fixes on `main` first, merge those into the branch.
-- **Pull request #103 waits for Joe's review** (2027-01-01): the new climb and landing, `a09c7db` to `e472ff7`, with
-  the review packet `drafts/review-packets/2027-01-01-2.md` (not in the repository). Five small findings are open, each a
-  comment at its line. When Joe is done, close it without merging and add its row to `REVIEW.md`'s log.
+- **The no-base-class build goes into `main` with pull request #104, which Joe reviews and merges** (Joe, 2027-01-01).
+  It holds every finding and decision. The changes from pull request #103's review, merged with pull request #105
+  (2027-01-02), are in its branch too.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -109,8 +107,8 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
-Pull request #103 covers what came after it, up to `e472ff7`.
+`e472ff7`, 2027-01-02 (pull request #103, closed): the last filled row of `REVIEW.md`'s review log.
+Pull request #105 covers what came after it.
 
-Review queue: empty. Its decisions, findings and explain-backs (E101 to E105) went to pull request #103 and its
-review packet.
+Review queue: the no-base-class build's decisions and findings, already comments on pull request #104, and the project
+reviews. It's emptied when that pull request is merged.

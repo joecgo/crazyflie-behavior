@@ -32,8 +32,8 @@ from crazyflie_behavior.safety.requests import (
 )
 from crazyflie_behavior.safety.tick_context import (
     TickContext,
-    get_landing_approach_this_tick,
-    get_steady_climb_this_tick,
+    get_or_make_landing_approach_this_tick,
+    get_or_make_steady_climb_this_tick,
 )
 
 
@@ -108,11 +108,11 @@ def make_approved_command(request: CommandRequest, tick: TickContext) -> Approve
         case TakeOffRequest() | ClimbLevelRequest():
             return ApprovedFlightCommand(request.command, InitialClimb())
         case ClimbSteadyRequest():
-            return ApprovedFlightCommand(request.command, get_steady_climb_this_tick(tick, request.height))
+            return ApprovedFlightCommand(request.command, get_or_make_steady_climb_this_tick(tick, request.height))
         case ClimbToRequest():
             return ApprovedFlightCommand(request.command, Cruise())
         case ApproachFloorRequest():
-            return ApprovedFlightCommand(request.command, get_landing_approach_this_tick(tick))
+            return ApprovedFlightCommand(request.command, get_or_make_landing_approach_this_tick(tick))
         case DescendLevelRequest():
             return ApprovedFlightCommand(request.command, FinalDescent(is_level=True))
         case DescendBlindRequest():
