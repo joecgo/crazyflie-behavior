@@ -9,8 +9,7 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-02 (Pacific)
-- **Last commit:** the changes from pull request #103's review, on `claude/project-thread-mepf7h` (pull request #105),
-  not on `main` yet. Uncommitted: nothing.
+- **Last commit:** pull request #105, merged into `main`.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -38,9 +37,8 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **Pull request #105 waits for Joe's review** (2027-01-02): the changes from pull request #103's review. Its commits
-  aren't on `main`, so it's merged, not only closed. It conflicts with pull request #104 (#221's build, also open) in
-  `safety/limits.py`.
+- **Pull request #104 is open** (#221's build): it conflicts with `main` in `safety/limits.py`, since pull request #105
+  changed the comment on `move_max_average_speed`, and in this page and the backlog.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -86,6 +84,9 @@ request #90's review summary, part of it fixed in `c9d0054`.
     before its first state is written. Opus, high.
 5. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
+6. Fly a landing in the middle of a move at 0.5 m (#224), in Fetch's next flight test, after the refactor's
+    regression flights (#212) (Joe, 2027-01-02). It needs a program that flies a move first. It shows how much
+    sideways speed is left after 0.5 s of braking.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 #211 (steering mode, before it's built).
@@ -102,8 +103,6 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`e472ff7`, 2027-01-02 (pull request #103, closed): the last filled row of `REVIEW.md`'s review log.
-Pull request #105 covers what came after it.
+`dc795c4`, 2027-01-02 (pull request #105, merged): the last filled row of `REVIEW.md`'s review log.
 
-Review queue: one project review. Its decisions, findings and explain-backs (E101 to E105) went to pull request #103 and its
-review packet.
+Review queue: empty. No explain-backs are waiting: E101 to E105 are closed (Joe, 2027-01-02).
