@@ -20,10 +20,43 @@ One line for each project review, even one that found nothing: date, what it
 reviewed (a commit or range, or "uncommitted" and the files), its level, and
 `fresh` if it ran.
 
+- 2027-01-01, #221: 0e3e42e..ee3072f, high, fresh. No bug that would change a flight. 2,000 random flights of
+  whole programs on the fake cflib, main against the branch, sent the drone the same calls in the same order.
+  Ten findings, below, most serious first.
+
 ## Findings
 
 One line each: date, `file:line`, the finding in a few words, its outcome
 (fixed in `<hash>`, open, or the user's call).
+
+- 2027-01-01, #221, `programs/rescue_landing.py:76`: no test fails if `sys.exit(main())` stops passing the exit
+  code on, so a failed rescue, hover, failsafe or bench run would end as a success. The code is right today, and
+  the gap is older than #221 (open).
+- 2027-01-01, #221, `programs/failsafe.py:103`: no test runs the failsafe program as a program, so a lost clock or
+  start line (line 153) would show up first at the field session. Older than #221 (open).
+- 2027-01-01, #221, `tests/drone/crazyflie/test_adapter_status.py:17`: it sets crashed and tumbled together, so the
+  two flags could be swapped. The drone would still land, but the log and the recording would name the wrong one.
+  Older than #221 (open).
+- 2027-01-01, #221, `tests/architecture/test_dataclass_rules.py:118`: the check that no behavior can remember
+  something between ticks misses `Behavior[State](...)`, `behavior.Behavior(...)`, a lambda that gets a name first
+  and a mutable default argument. No behavior does this today (open).
+- 2027-01-01, #221, `loop/tick_plan.py:149`: `get_new_flight_end` compares times, so after an error a second tick at
+  the same time records the flight end twice. It needs two equal clock readings: seen on the sim clock only (open).
+- 2027-01-01, #221, `drone/crazyflie/adapter.py:103`: `_Connection` ties how to close the link to the tick's latest
+  snapshot, so each tick replaces the whole connection, and `connect()`'s own copy is out of date after line 199.
+  Using that copy would forget that the drone was seen on the floor: one test catches it (open).
+- 2027-01-01, #221, `docs/coding-style.md:358`: "one frozen dataclass, in one field ... as the tick step does with
+  `_state`", but the tick step has two such fields now (`loop/tick_step.py:70`), and `PacketReceiver` has four. Both
+  were approved, so it's the sentence that's out of date (open).
+- 2027-01-01, #221, `docs/next-up.md:48`: the records still have #221 to build, and its five classes to decide on:
+  there, in backlog row 221 and in the plan. The decisions made while building aren't in the list above (open).
+- 2027-01-01, #221, `loop/tick_step.py:90`: new wording that misleads or is hard to read. `run`'s docstring only says
+  what a stop request does. Also `drone/fake_drone.py:49`, `programs/faults/forged_low_battery.py:75`,
+  `drone/mock_adapter.py:98`, `drone/crazyflie/link.py:107` (a subclass, which is forbidden now), `link.py:185`,
+  `adapter.py:224` and `tests/architecture/test_dataclass_rules.py:94`, `:130` and `:164` (open).
+- 2027-01-01, `programs/rescue_landing.py:14`: older wording, not from #221, that the same read stopped at: this
+  docstring and the comment at line 70 don't agree at first sight, `drone/fake_drone.py:118` moves the drone in
+  `reset_estimate`, and `timing/clock.py:32` names a backlog item that doesn't exist (open).
 
 ## Explain-backs
 
