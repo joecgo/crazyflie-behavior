@@ -111,6 +111,7 @@ EVERY_OPERATION: dict[str, BufferOperation] = {
     "write_battery_voltage": lambda buffer: buffer.write_battery_voltage(4.0, None),
     "write_drone_status": lambda buffer: buffer.write_drone_status(LANDED, None),
     "write_estimates_and_status": lambda buffer: buffer.write_estimates_and_status(ORIGIN, ORIGIN, LANDED, None),
+    "clear": lambda buffer: buffer.clear(),
 }
 
 
@@ -219,6 +220,36 @@ def test_missing_values_names_only_what_has_not_arrived() -> None:
     buffer.write_battery_voltage(4.0, None)
 
     assert buffer.find_missing_values() == []
+
+
+def test_clearing_the_buffer_drops_every_value() -> None:
+    buffer = TelemetryBuffer(SimClock())
+    nothing_arrived = buffer.make_snapshot(dt=0.0)
+    for name, operation in EVERY_OPERATION.items():
+        if name.startswith("write_"):
+            operation(buffer)
+
+    buffer.clear()
+
+    assert buffer.make_snapshot(dt=0.0) == nothing_arrived
+
+
+def test_each_range_reading_keeps_its_direction_and_leaves_the_others() -> None:
+    buffer = TelemetryBuffer(SimClock())
+
+    for number, direction in enumerate(RangeDirection):
+        buffer.write_range_readings({direction: RangeReading.at_distance(float(number))}, None)
+
+    readings = buffer.make_snapshot(dt=0.0).range_readings
+    in_order = (readings.front, readings.back, readings.left, readings.right, readings.up, readings.down)
+    assert [None if stamped is None else stamped.value.distance for stamped in in_order] == [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+    ]
 
 
 def count_not_yet_arrived(value: object) -> int:

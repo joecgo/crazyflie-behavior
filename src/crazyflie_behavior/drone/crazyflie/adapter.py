@@ -372,7 +372,7 @@ class CrazyflieAdapter:
             raise RuntimeError(STILL_FLYING_MESSAGE)
 
     def _reset_the_estimate_and_the_telemetry_buffer(self) -> None:
-        """Send the estimate reset, then replace the telemetry buffer, dropping every value from before it
+        """Send the estimate reset, then clear the telemetry buffer, dropping every value from before it
         (ADR-0038, ADR-0054)."""
         # No wait for the estimate to settle: the safety layer judges it at each take-off request (ADR-0054).
         # The snapshot, taken just before, is only for the reset's log line (ADR-0104).
@@ -380,7 +380,7 @@ class CrazyflieAdapter:
         # The state block kept streaming, so drop what it wrote before the reset (ADR-0038).
         # Nothing waits for the reset, so values from before it can still arrive until it
         # reaches the drone, and a take-off judged on them may be refused (ADR-0054).
-        self._log_blocks.replace_telemetry_buffer()
+        self._log_blocks.telemetry_buffer.clear()
 
     def _wait_for_first_telemetry(self) -> None:
         """Return once every telemetry value has arrived once (ADR-0031)."""

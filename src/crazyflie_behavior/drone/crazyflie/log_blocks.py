@@ -3,8 +3,7 @@
 # exposes is fully typed; the looseness stays inside this file.
 """The Crazyflie adapter's log blocks, and their callbacks that write the telemetry buffer (ADR-0093).
 
-Owns the telemetry buffer: the adapter and its other parts read `telemetry_buffer` on every call and keep no reference
-to it.
+Owns the telemetry buffer.
 """
 
 import logging
@@ -200,8 +199,7 @@ class LogBlocks:
 
     @property
     def telemetry_buffer(self) -> TelemetryBuffer:
-        """The telemetry buffer the callbacks write now. Read it on every use: `replace_telemetry_buffer()`
-        replaces it."""
+        """The telemetry buffer the callbacks write."""
         return self._telemetry
 
     @property
@@ -225,10 +223,6 @@ class LogBlocks:
         snapshot = self._telemetry.make_snapshot(dt)
         self._latest_snapshot = snapshot
         return snapshot
-
-    def replace_telemetry_buffer(self) -> None:
-        """Start a new, empty telemetry buffer: the callbacks write the new one from their next sample."""
-        self._telemetry = TelemetryBuffer(self._clock)
 
     def start_state_block(self) -> None:
         self._create_log_block("state", self._log_periods.state_period_ms, list(_STATE_VARIABLES), self._on_state)

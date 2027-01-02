@@ -31,7 +31,7 @@ TAKE_SNAPSHOT_USERS = {
 one outside the tick loop (ADR-0104)."""
 
 BUFFER_READERS = {"make_snapshot", "find_missing_values"}
-"""The telemetry buffer's only public methods that don't write."""
+"""The telemetry buffer's only public methods that don't change it."""
 BUFFER_READER_CALLERS = {
     f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot, through the log blocks",
     "drone/crazyflie/log_blocks.py::LogBlocks.make_snapshot": "the same",
@@ -123,11 +123,11 @@ def test_snapshots_are_taken_only_where_listed() -> None:
     assert users_of("take_snapshot") == set(TAKE_SNAPSHOT_USERS)
 
 
-def test_the_telemetry_buffer_has_two_reading_methods_and_every_other_public_method_writes() -> None:
+def test_the_telemetry_buffer_has_two_reading_methods_and_every_other_public_method_writes_or_clears() -> None:
     """A new way to read the buffer fails here until it's a reader on the list below."""
     methods = public_methods(TELEMETRY_BUFFER, "TelemetryBuffer")
 
-    assert {method for method in methods if not method.startswith("write_")} == BUFFER_READERS
+    assert {method for method in methods if not method.startswith("write_")} == {*BUFFER_READERS, "clear"}
 
 
 def test_the_telemetry_buffer_is_read_only_where_listed() -> None:
