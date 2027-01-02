@@ -58,7 +58,10 @@ move the item, renumber the list, and update "Last commit" and
 
 ## Next three
 
-1. The next field-test session (`/field-session`), once the no-base-class build is in `main` (Joe, 2027-01-01). Before
+1. Build #222, right after the no-base-class build (Joe, 2027-01-01): five parts of `start_up.py`, `log_blocks.py`,
+   `recorder.py` and `tick_loop.py` each get a module of their own. Pure moves, one commit each. Read
+   `docs/decision-backlog/222.md` first: one question on the tick loop's imports is open. Opus, high.
+2. The next field-test session (`/field-session`), once the no-base-class build is in `main` (Joe, 2027-01-01). Before
    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
@@ -76,19 +79,19 @@ move the item, renumber the list, and update "Last commit" and
    (model: 0.7 s from 0.15 m, 1.1 s before); the sideways speed at 0.15 m on the way down (0.06 to 0.24 m/s before) and
    the drift from there; and how close the velocity uncertainty comes to its limit on the way down (89% at most on
    2026-12-15).
-2. Rebuild the project tour (`/project-tour`) once the new climb and landing are
+3. Rebuild the project tour (`/project-tour`) once the new climb and landing are
    flown, and the no-base-class build is in `main`: the overview, chapters 1 to
    3 and the Flight Viewer, on a newer commit. Not earlier: chapter 1 shows
    the old climb and landing. Opus, high.
-3. `/decide #213`: Fetch's states in one `match` or a table of transitions,
-   before its first state is written. Opus, high.
 
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
 ## Then, in order
 
-4. `/decide #205`: the launch button, before Fetch's first flight. Opus,
+4. `/decide #213`: Fetch's states in one `match` or a table of transitions,
+   before its first state is written. Opus, high.
+5. `/decide #205`: the launch button, before Fetch's first flight. Opus,
     high.
 
 Later, when their time comes: #204 (replay tests, if Fetch needs them) and
