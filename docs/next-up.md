@@ -99,6 +99,9 @@ build in item 1, and its branch has the list of what comes next.
 **Small, ready any time** (Sonnet, medium): the older wording listed in pull
 request #90's review summary, part of it fixed in `c9d0054`.
 
+**Small, once pull request #104 is merged** (Opus, high, with a project review, since it changes a safety rule): #225,
+the shortest hover goes, and the shortest move's tuning value moves to the safety group.
+
 ## Then, in order
 
 4. `/decide #213`: Fetch's states in one `match` or a table of transitions,
