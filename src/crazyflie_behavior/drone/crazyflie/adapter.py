@@ -92,6 +92,8 @@ class _Connection:
 
     link: CrazyflieLink
     movement_commands: MovementCommands
+    """The commands that move the drone or stop its motors. It remembers the running setpoint stream, which a high-level
+    move or a motor stop has to end."""
     receiver: PacketReceiver
     written_profile: WrittenProfile
     has_seen_drone_on_floor: bool = False
