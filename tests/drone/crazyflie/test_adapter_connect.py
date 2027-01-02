@@ -39,7 +39,12 @@ from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LinkTuning
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone_commands import LevelSetpoint, StartTakeOff, StopMotors
-from crazyflie_behavior.flight_state import FlightState, end_flight_with_motor_stop, start_flight, take_over_flight
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    end_flight_with_motor_stop,
+    make_taken_over_flight,
+    start_flight,
+)
 from crazyflie_behavior.snapshot import RangeStatus
 from crazyflie_behavior.timing.clock import RealClock, SimClock
 
@@ -699,7 +704,7 @@ def test_taking_over_accepts_a_flying_drone_and_never_resets_its_estimate(
     with caplog.at_level(logging.WARNING, logger=adapter_module.__package__):
         flight_state = taking_over_adapter.connect()
 
-    assert flight_state == take_over_flight(10.0)
+    assert flight_state == make_taken_over_flight(10.0)
     assert fake_cflib.reset_count == 0
     fake_cflib.link.close_link.assert_not_called()
     assert "Taking over the flight" in caplog.text

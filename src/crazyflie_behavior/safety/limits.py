@@ -28,9 +28,9 @@ class SafetyTuning:
     `floor_max_speed` (ADR-0060)."""
     # Move-to mode's pace and flight box (ADR-0123, ADR-0126).
 
-    # 0.2 is 0.5 / 2.5: the velocity cap, divided by how many times its average speed a move's top speed may be. From
-    # rest that's 2.19 times, and 2.5 leaves some room. Planned any faster, a move could ask for more than the cap
-    # allows, and the drone would fall behind it.
+    # A move that starts from rest has a top speed of 2.19 times its average speed. Counting on 2.5 times leaves some
+    # room, so the highest average under the velocity cap of 0.5 m/s is 0.5 / 2.5 = 0.2. Planned any faster, a move
+    # could ask for more than the cap allows, and the drone would fall behind it.
     move_max_average_speed: float = make_overridable_field(0.2, lowest=0.04, highest=0.2, unit="m/s")
     """Meters per second: a move's distance divided by its duration never exceeds this, so a long move can't be
     planned over a short time. It says nothing about the speed at any moment inside the move; the firmware's

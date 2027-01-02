@@ -1,8 +1,8 @@
 """The type of any tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116).
 
-A tuning group is a frozen dataclass in the package that uses it. Its defaults are the values a run flies
-unless `--set` overrides one, and only a value with an override range can be overridden. The run that lists
-a group gives it its name.
+A tuning group is a frozen dataclass in the package that uses it. Its defaults are the values a run flies.
+`--set` can override a value for one run, if the value has an override range. A group has no name of its own: a
+program lists its groups by name, and `--set` and the recording use that name.
 """
 
 import math
@@ -55,7 +55,8 @@ def make_overridable_field[T: (int, float)](
 
 
 class TuningGroup(Protocol):
-    """Any frozen dataclass whose fields are all numbers (ADR-0115). Its name comes from where a run lists it."""
+    """Any frozen dataclass whose fields are all numbers (ADR-0115). It has no base class and no name: a
+    program lists its groups by name."""
 
     __dataclass_fields__: ClassVar[dict[str, Field[Any]]]
 

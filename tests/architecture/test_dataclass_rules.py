@@ -91,7 +91,7 @@ def find_classes_with_a_project_base(root: Path) -> list[str]:
 def test_no_class_of_the_project_is_a_base_class() -> None:
     """A base class ties every class built on it to one type. A library's is fine: `Enum`, `NamedTuple`, `Protocol`, a
     logging handler. See "Patterns to avoid" in docs/coding-style.md."""
-    assert "snapshot.py::Snapshot" in {name for name, _ in find_class_definitions(PACKAGE_ROOT)}  # it reads real ones
+    assert "snapshot.py::Snapshot" in {name for name, _ in find_class_definitions(PACKAGE_ROOT)}  # the scan isn't empty
     assert find_classes_with_a_project_base(PACKAGE_ROOT) == []
 
 
@@ -127,7 +127,7 @@ def test_no_behavior_has_a_function_that_could_remember_something() -> None:
     behavior's function could still grow, which `BehaviorRunner` notices only once it changes a decision."""
     behaviors = PACKAGE_ROOT / "behaviors"
 
-    assert (behaviors / "hover_test.py").is_file()  # the scan reads real ones
+    assert (behaviors / "hover_test.py").is_file()  # the scan isn't empty
     assert find_functions_that_could_remember(behaviors) == []
 
 
@@ -161,7 +161,7 @@ def test_no_class_in_behaviors_could_change() -> None:
     on the next attempt."""
     behaviors = PACKAGE_ROOT / "behaviors"
 
-    assert "behavior.py::Behavior" in {name for name, _ in find_class_definitions(behaviors)}  # it reads real ones
+    assert "behavior.py::Behavior" in {name for name, _ in find_class_definitions(behaviors)}  # the scan isn't empty
     assert find_classes_that_could_change(behaviors) == []
 
 

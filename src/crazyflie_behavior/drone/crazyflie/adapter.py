@@ -71,7 +71,7 @@ from crazyflie_behavior.drone_commands import (
     Tone,
     VelocitySetpoint,
 )
-from crazyflie_behavior.flight_state import FlightState, take_over_flight
+from crazyflie_behavior.flight_state import FlightState, make_taken_over_flight
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.log_helpers import format_yes_or_no
 from crazyflie_behavior.reading_limits import ReadingLimits
@@ -222,8 +222,8 @@ class CrazyflieAdapter:
             self._connection = replace(self._get_connection(), log_configs=log_configs, take_off_block=take_off_block)
         except Exception:
             self._close_link(flight_state=None)
-            # After a lost link, its error, unless a wait already raised it. Python attaches the step's error as this
-            # one's context (ADR-0095).
+            # After a lost link, raise its error instead of the step's, unless a wait raised it already. Python keeps
+            # the step's error as its context (ADR-0095).
             if not link.is_lost_link_raised:
                 link.raise_if_lost()
             raise
@@ -239,7 +239,7 @@ class CrazyflieAdapter:
         link, log_configs = self._connection.link, self._connection.log_configs
         try:
             if flight_state is not None and not link.is_lost:
-                self._prepare_to_close_link(flight_state)
+                self._send_last_commands(flight_state)
             if not link.is_lost_link_raised:
                 # Lost since the last snapshot, or while disconnecting: the run must still end with an error.
                 link.raise_if_lost()
@@ -251,9 +251,9 @@ class CrazyflieAdapter:
                 log_config.stop()
             self._close_link(flight_state)
 
-    def _prepare_to_close_link(self, flight_state: FlightState) -> None:
-        """Disconnecting with the link up: the last-resort landing for a flight that's still started (ADR-0084).
-        Otherwise silence the buzzer and, after a motor stop, wait for not flying (ADR-0058)."""
+    def _send_last_commands(self, flight_state: FlightState) -> None:
+        """Only with the link up. For a flight that's still started, the last-resort landing, which also closes the
+        radio link (ADR-0084). Otherwise silence the buzzer and, after a motor stop, wait for not flying (ADR-0058)."""
         connection = self._get_connection()
         link_closure = choose_link_closure(flight_state)
         if link_closure is LinkClosure.LAST_RESORT_LANDING:
@@ -419,7 +419,7 @@ class CrazyflieAdapter:
         """Take over the flight: count it as started, with no take-off grace, so whether the drone is possibly flying
         follows its status (ADR-0038, ADR-0039). `connect()` skips the estimate reset for it."""
         logger.warning("Taking over the flight: no estimate reset.")
-        return take_over_flight(self.take_snapshot(0.0).time)
+        return make_taken_over_flight(self.take_snapshot(0.0).time)
 
     def _raise_if_flying(self, drone_status: DroneStatus) -> None:
         """Refuse a drone whose status says flying, before the estimate reset (ADR-0038)."""

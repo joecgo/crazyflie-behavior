@@ -115,8 +115,9 @@ def _read_vector(data: _LogData, variables: tuple[str, str, str]) -> Vector3:
 
 
 class PacketReceiver:
-    """Receives the log blocks' packets, on cflib's background thread (ADR-0093). It writes the telemetry buffer, keeps
-    the two latest values that aren't in a snapshot, and writes the blocks that are only for debugging to the log.
+    """Receives the log blocks' packets, on cflib's background thread (ADR-0093). Telemetry goes into the telemetry
+    buffer, and the blocks that are only for debugging go into the log. It keeps two latest values itself, since no
+    snapshot has them: the drone status's flags and the image quality.
 
     New for each link, so an old value never counts as the first telemetry (ADR-0031). It keeps no old drone timestamp
     either: the drone may have rebooted and restarted its clock.

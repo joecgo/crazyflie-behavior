@@ -72,7 +72,7 @@ class _WaitingToHover:
 
 @dataclass(frozen=True, slots=True)
 class _Hovering:
-    """The hover trigger, until the hover has lasted long enough."""
+    """The hover trigger, once the drone hovers at the take-off height, until the hover has lasted long enough."""
 
     started_at: float
     """The snapshot time of the first snapshot that showed the drone hovering at the take-off height."""
@@ -171,6 +171,7 @@ def _count_reading(
 def _wait_for_the_hover_to_last(
     state: _Hovering, snapshot: Snapshot, tuning: ForgedLowBatteryTuning
 ) -> _Hovering | _Fired:
+    """Fires once the hover has lasted `hover_duration_before_fault`."""
     return _Fired() if snapshot.time - state.started_at >= tuning.hover_duration_before_fault else state
 
 

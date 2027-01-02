@@ -28,8 +28,7 @@ class RealClock:
     ticks every ~15.6 ms, while `perf_counter` resolves well under a microsecond.
     Both are monotonic (they never jump backward).
 
-    Deadline scheduling, sleep-then-spin and garbage-collector control belong
-    to the backlog item "Tick timing strategy"; this is the simple version.
+    A wait only sleeps. It doesn't spin at the end to wake more exactly.
     """
 
     def now(self) -> float:

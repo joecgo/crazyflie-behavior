@@ -21,11 +21,11 @@ class TakeOffAndLandingTuning:
     """Seconds from the take-off to the end of the initial climb, or the drone lands."""
 
     # Above the bad-flow zone, on velocity setpoints.
-    take_off_height_speed: float = 0.4
+    steady_climb_speed: float = 0.4
     """Meters per second: up in the steady climb."""
     climb_braking_distance: float = 0.2
     """Meters below the take-off height where the steady climb ends and the climb's last high-level move takes over. It
-    goes with `take_off_height_speed`: from this far, that move asks for the same speed, so the drone neither slows down
+    goes with `steady_climb_speed`: from this far, that move asks for the same speed, so the drone neither slows down
     nor speeds up there. The last move never goes further than this."""
     steady_climb_backup_time: float = 1.0
     """Seconds the steady climb may take longer than planned before the drone lands."""

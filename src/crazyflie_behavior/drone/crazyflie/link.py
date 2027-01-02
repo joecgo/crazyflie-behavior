@@ -103,8 +103,8 @@ class CrazyflieLink:
     @staticmethod
     def _init_drivers_once() -> None:
         # cflib.crtp.init_drivers() appends to a global driver list on every call,
-        # so a second call would register every driver twice. The flag is set on CrazyflieLink itself,
-        # so a subclass shares it.
+        # so a second call would register every driver twice. The flag is the class's, so a second
+        # link in the same program knows about the first one.
         if not CrazyflieLink._are_drivers_initialized:
             cflib.crtp.init_drivers()
             CrazyflieLink._are_drivers_initialized = True
@@ -182,17 +182,18 @@ class CrazyflieLink:
 
 
 class WrittenProfile:
-    """The drone profile's parameters, written once at connect, and whether the drone confirmed each one (ADR-0061,
-    ADR-0126)."""
+    """Writes the drone profile's parameters to the drone, once at connect, and keeps whether the drone confirmed each
+    one (ADR-0061, ADR-0126)."""
 
     def __init__(self, drone_profile: DroneProfile) -> None:
         self._parameters: dict[str, tuple[str, int | float]] = {
             _THRUST_BASE_PARAMETER: ("Thrust base", drone_profile.thrust_base),
             **{name: (label, drone_profile.velocity_cap) for name, label in _VELOCITY_CAP_PARAMETERS.items()},
         }
-        """Each one's name in the log and its value."""
+        """By each parameter's name in the firmware: its name in the log, and the value to write."""
         self._is_confirmed = dict.fromkeys(self._parameters, False)
-        """Whether the drone's latest report of each was the value written. Written on cflib's background thread."""
+        """By each parameter's name in the firmware: whether the drone's latest report of it is the value written. Only
+        cflib's background thread changes it."""
 
     @property
     def is_thrust_base_confirmed(self) -> bool:

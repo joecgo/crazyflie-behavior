@@ -127,7 +127,8 @@ class TelemetryBuffer:
             )
 
     def clear(self) -> None:
-        """Drop every value, as if none had arrived yet: the estimate reset's (ADR-0038)."""
+        """Drop every value, as if none had arrived yet. `connect()` does this after its estimate reset, so nothing from
+        before the reset is used (ADR-0038)."""
         with self._lock:
             self._latest = _NOTHING_ARRIVED
 

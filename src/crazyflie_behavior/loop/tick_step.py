@@ -87,7 +87,8 @@ class BehaviorTickStep[StateT]:
         self._state = replace(self._get_state(), has_loop_failed=True)
 
     def run(self, time: float, dt: float, is_stop_requested: bool = False) -> bool:
-        """After a stop request, a flying drone lands inside the tick loop (ADR-0083)."""
+        """Run one tick, and return whether the run is done. After a stop request, that's once a flying drone has landed
+        (ADR-0083)."""
         snapshot = self._drone.take_snapshot(dt)
         plan = plan_tick(
             self._get_state(), snapshot, is_stop_requested, self._behavior, self._decision_tuning, self._tick_tuning

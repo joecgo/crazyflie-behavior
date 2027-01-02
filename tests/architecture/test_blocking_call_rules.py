@@ -40,7 +40,7 @@ BLOCKING_FUNCTIONS = {
     "adapter.py::CrazyflieAdapter.connect",
     "adapter.py::CrazyflieAdapter.disconnect",
     "adapter.py::CrazyflieAdapter._close_link",
-    "adapter.py::CrazyflieAdapter._prepare_to_close_link",
+    "adapter.py::CrazyflieAdapter._send_last_commands",
     "adapter.py::CrazyflieAdapter._repeat_for",
     "adapter.py::CrazyflieAdapter._silence_and_keep_the_link_open",
     "adapter.py::CrazyflieAdapter._wait_for_drone_status",
@@ -56,7 +56,7 @@ BLOCKING_FUNCTIONS = {
 blocking goes on this list, so the change shows in review."""
 
 ALLOWED_STORED_CALLABLES: dict[tuple[str, str], str] = {
-    ("adapter.py::CrazyflieAdapter._prepare_to_close_link", "close_radio_link_only"): "land_as_a_last_resort runs it",
+    ("adapter.py::CrazyflieAdapter._send_last_commands", "close_radio_link_only"): "land_as_a_last_resort runs it",
     ("link.py::CrazyflieLink.open", "open_link"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "wait_for_params"): "run_with_time_limit's helper thread runs it",
     ("link.py::CrazyflieLink.open", "close_radio_link_only"): "run_with_time_limit runs it as on_abandon",

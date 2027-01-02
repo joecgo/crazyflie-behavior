@@ -173,8 +173,9 @@ def _plan_pre_check[StateT](plan: TickPlan[StateT]) -> TickPlan[StateT]:
 
 
 def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], attempt_limit: int) -> TickPlan[StateT]:
-    """The behavior decides. A status it may not report is an error. The flight is over if it's done with its flight
-    still started, or if it leaves a phase without a command that the phase needs (ADR-0083)."""
+    """Let the behavior decide, and check its answer. Two answers are an error: a status it may not report, and being
+    done on the tick of its take-off. Two end the flight: being done with the flight still started, and no command for a
+    phase that needs one (ADR-0083)."""
     result = decide_until_approved(behavior, plan.next_state.behavior_state, plan.tick, attempt_limit)
     plan = replace(plan, attempts=result.attempts)
     match result:

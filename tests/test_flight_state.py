@@ -44,9 +44,9 @@ from crazyflie_behavior.flight_state import (
     is_landing,
     is_possibly_flying,
     is_taking_off,
+    make_taken_over_flight,
     start_flight,
     start_phase,
-    take_over_flight,
 )
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import compute_in_flight_velocity_uncertainty_limit
@@ -160,7 +160,7 @@ def test_the_status_may_say_on_the_floor_for_a_while_after_a_take_off_but_not_af
     snapshot = replace(snapshot_at(time), drone_status=Stamped(ON_THE_FLOOR, time, None))
 
     after_a_take_off = is_possibly_flying(start_flight(FlightState(), 0.0), snapshot, READING_LIMITS, TUNING)
-    after_a_take_over = is_possibly_flying(take_over_flight(0.0), snapshot, READING_LIMITS, TUNING)
+    after_a_take_over = is_possibly_flying(make_taken_over_flight(0.0), snapshot, READING_LIMITS, TUNING)
 
     assert after_a_take_off is not is_over
     assert not after_a_take_over
@@ -238,7 +238,7 @@ def test_each_phase_is_part_of_a_take_off_a_landing_or_neither(phase_type: type)
 
 
 def test_a_take_over_starts_in_the_cruise() -> None:
-    assert take_over_flight(NOW).phase == Cruise()
+    assert make_taken_over_flight(NOW).phase == Cruise()
 
 
 def flying_at(
@@ -583,7 +583,7 @@ def test_the_highest_distance_always_covers_the_window_and_never_much_over_twice
 def test_after_a_take_over_a_low_height_isnt_trusted_until_the_first_down_window_is_over(
     time: float, is_window_over: bool
 ) -> None:
-    taken_over = after(take_over_flight(0.0), down_reading_at(0.9, 0.0), down_reading_at(0.8, time))
+    taken_over = after(make_taken_over_flight(0.0), down_reading_at(0.9, 0.0), down_reading_at(0.8, time))
 
     expected = 0.9 if is_window_over else TUNING.height_if_unknown
     assert get_highest_down_distance(taken_over, time, TUNING) == expected
@@ -592,7 +592,7 @@ def test_after_a_take_over_a_low_height_isnt_trusted_until_the_first_down_window
 def test_after_a_take_over_a_reading_above_the_unknown_height_counts_at_once() -> None:
     # The unsafe case: the low outlier can start the final descent, and the time limit has to cover the real height.
     height = TUNING.height_if_unknown + 0.7
-    taken_over = after(take_over_flight(0.0), down_reading_at(height, 0.0), down_reading_at(0.1, 0.05))
+    taken_over = after(make_taken_over_flight(0.0), down_reading_at(height, 0.0), down_reading_at(0.1, 0.05))
 
     assert get_highest_down_distance(taken_over, 0.05, TUNING) == height
 

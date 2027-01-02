@@ -47,6 +47,7 @@ class ConstantSpec:
         return self.name.partition(".")[0] if "." in self.name else ""
 
 
+# The modules each tuning group has been in, newest first: an older commit has it in an older one.
 ADAPTER_TUNING = (ADAPTER_FOLDER + "adapter_tuning.py",)
 TAKE_OFF_AND_LANDING_TUNING = ("src/crazyflie_behavior/take_off_and_landing_tuning.py", *ADAPTER_TUNING)
 READING_LIMITS = ("src/crazyflie_behavior/reading_limits.py", "src/crazyflie_behavior/drone/interface.py")
@@ -83,7 +84,8 @@ CONSTANTS = (
     ConstantSpec("take_off_and_landing.landing_approach_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.landing_approach_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
     ConstantSpec("take_off_and_landing.landing_brake_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.steady_climb_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),  # its older name
     ConstantSpec("take_off_and_landing.climb_braking_distance", TAKE_OFF_AND_LANDING_TUNING, "m"),
     ConstantSpec("take_off_and_landing.steady_climb_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.hover_settle_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),

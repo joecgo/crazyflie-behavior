@@ -59,7 +59,7 @@ from crazyflie_behavior.drone_commands import (
     Tone,
     VelocitySetpoint,
 )
-from crazyflie_behavior.flight_state import FlightState, take_over_flight
+from crazyflie_behavior.flight_state import FlightState, make_taken_over_flight
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.snapshot import DroneStatus, RangeDirection, RangeReading, Snapshot
 from crazyflie_behavior.timing.clock import Clock
@@ -95,7 +95,7 @@ class _Conditions:
     is_flow_cut: bool = False
     is_telemetry_stopped: bool = False
     is_link_lost: bool = False
-    """No snapshot shows telemetry from after this: `take_snapshot` raises."""
+    """Once it is, `take_snapshot` raises, so no snapshot shows telemetry from after the loss."""
 
 
 class MockAdapter:
@@ -183,7 +183,7 @@ class MockAdapter:
         if self._take_over_flight:
             self.fake_drone.hover_at(TAKEN_OVER_HEIGHT)
         self._publish_state()
-        return take_over_flight(self.take_snapshot(0.0).time) if self._take_over_flight else FlightState()
+        return make_taken_over_flight(self.take_snapshot(0.0).time) if self._take_over_flight else FlightState()
 
     def take_snapshot(self, dt: float) -> Snapshot:
         """Copies the telemetry. Then the buzzer commands sent since the last call reach the fake buzzer, the fake drone

@@ -46,7 +46,8 @@ class _HighLevelMove:
 
 @dataclass(frozen=True, slots=True)
 class _SetpointStream:
-    """The fake drone follows setpoints, velocity or level ones: `velocity` holds what the last one asked for."""
+    """The fake drone follows setpoints, velocity or level ones. The speed the last one asked for is the fake drone's
+    own `velocity`, so this holds only its time."""
 
     latest_at: float
     """When the last one arrived."""
@@ -116,6 +117,8 @@ class FakeDrone:
         self.is_armed = True
 
     def reset_estimate(self) -> None:
+        """Put the fake drone at the reset point, at its own height. It has no estimate apart from where it is, so
+        that's how a reset shows in the telemetry."""
         self.position = Vector3(0.0, 0.0, self.position.z)
         self.velocity = Vector3.ZERO
 

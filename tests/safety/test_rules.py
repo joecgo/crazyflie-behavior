@@ -647,7 +647,7 @@ def test_a_climb_is_approved_a_little_behind_or_beside_the_launch_point(offset: 
 # --- The command in a hover or in a step of a climb or a landing -------------------------
 
 TUNING = TAKE_OFF_AND_LANDING_TUNING
-SPEED_UP = TUNING.take_off_height_speed
+SPEED_UP = TUNING.steady_climb_speed
 SPEED_DOWN = TUNING.landing_approach_speed
 ON_ITS_WAY_UP = tick_context(IN_THE_BAD_FLOW_ZONE, IN_THE_INITIAL_CLIMB)
 END_OF_THE_INITIAL_CLIMB = tick_context(HIGH_ENOUGH, IN_THE_INITIAL_CLIMB)

@@ -154,7 +154,7 @@ def start_flight(previous: FlightState, time: float) -> FlightState:
     return FlightState(flight_started_at=time, battery_low_since=previous.battery_low_since)
 
 
-def take_over_flight(time: float) -> FlightState:
+def make_taken_over_flight(time: float) -> FlightState:
     """The flight state for a drone another program left flying."""
     return FlightState(flight_started_at=time, was_taken_over=True, phase=Cruise())
 
@@ -334,7 +334,7 @@ def _make_steady_climb(
     if estimated_height is None:
         raise RuntimeError("A steady climb needs a position estimate: the safety pre-check should rule this out")
     distance = height - tuning.climb_braking_distance - estimated_height
-    duration = _compute_duration(distance, tuning.take_off_height_speed)
+    duration = _compute_duration(distance, tuning.steady_climb_speed)
     return SteadyClimb(height, snapshot.time + duration + tuning.steady_climb_backup_time)
 
 

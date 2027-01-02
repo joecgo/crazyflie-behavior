@@ -163,7 +163,7 @@ def test_the_take_off_time_limit_leaves_room_for_the_slowest_take_off_to_the_hig
     # The initial climb's whole time limit, then the steady climb's from the final descent height (ADR-0077).
     flight_tuning = TAKE_OFF_AND_LANDING_TUNING
     climb = take_off_height_range.highest - flight_tuning.climb_braking_distance - flight_tuning.final_descent_height
-    steady_climb_time_limit = climb / flight_tuning.take_off_height_speed + flight_tuning.steady_climb_backup_time
+    steady_climb_time_limit = climb / flight_tuning.steady_climb_speed + flight_tuning.steady_climb_backup_time
     slowest = flight_tuning.initial_climb_time_limit + steady_climb_time_limit
 
     assert slowest < HOVER_TEST_TUNING.take_off_time_limit
