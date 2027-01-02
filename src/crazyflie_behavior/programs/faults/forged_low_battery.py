@@ -55,6 +55,42 @@ class FaultTrigger(Enum):
     """After hovering at the take-off height for `hover_duration_before_fault` (Failsafe high)."""
 
 
+@dataclass(frozen=True, slots=True)
+class _WaitingToClearTheFloor:
+    """The climb trigger, before it fires."""
+
+    clear_reading_count: int = 0
+    """How many down range readings in a row have been at least `climb_fault_down_range`, while flying."""
+    last_down_range_arrival: float | None = None
+    """The arrival time of the last down range reading counted, so a repeated one isn't counted twice."""
+
+
+@dataclass(frozen=True, slots=True)
+class _WaitingToHover:
+    """The hover trigger, before the drone is seen hovering at the take-off height."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Hovering:
+    """The hover trigger, until the hover has lasted long enough."""
+
+    started_at: float
+    """The snapshot time of the first snapshot that showed the drone hovering at the take-off height."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Fired:
+    """Either trigger, once it has fired. It stays fired."""
+
+
+type _TriggerState = _WaitingToClearTheFloor | _WaitingToHover | _Hovering | _Fired
+
+_START_STATES: dict[FaultTrigger, _TriggerState] = {
+    FaultTrigger.CLIMB: _WaitingToClearTheFloor(),
+    FaultTrigger.HOVER: _WaitingToHover(),
+}
+
+
 class ForgedLowBattery:
     """The fault, with its trigger. `make_fault_drone` puts it into a drone, the Crazyflie adapter's or the mock's."""
 
@@ -63,17 +99,9 @@ class ForgedLowBattery:
     ) -> None:
         """`trigger`: when the fault is injected. `failsafe_test_tuning`: the failsafe test's, for when the drone
         counts as hovering at the take-off height."""
-        self._trigger = trigger
         self._tuning = tuning
         self._failsafe_test_tuning = failsafe_test_tuning
-        self._clear_of_floor_reading_count = 0
-        """How many down range readings in a row have been at least `climb_fault_down_range`, while flying."""
-        self._last_down_range_arrival: float | None = None
-        """The arrival time of the last down range reading counted, so a repeated one isn't counted twice."""
-        self._has_climb_trigger_fired = False
-        """Whether the climb trigger has fired. Once fired, it stays fired."""
-        self._hover_started_at: float | None = None
-        """The snapshot time of the first snapshot that showed the drone hovering at the take-off height."""
+        self._trigger_state = _START_STATES[trigger]
         self._has_forged = False
 
     @property
@@ -87,11 +115,10 @@ class ForgedLowBattery:
 
     def _forge_if_triggered(self, snapshot: Snapshot) -> Snapshot:
         """Also updates the trigger: once it has fired, every snapshot's battery reading is forged low (ADR-0049)."""
-        if not self._update_trigger(snapshot):
-            return snapshot
+        self._trigger_state = _update_trigger(self._trigger_state, snapshot, self._tuning, self._failsafe_test_tuning)
         battery_voltage = snapshot.battery_voltage
-        if battery_voltage is None:
-            return snapshot  # nothing to forge: the pre-check fails on its own without a battery voltage
+        if not isinstance(self._trigger_state, _Fired) or battery_voltage is None:
+            return snapshot  # without a battery voltage there's nothing to forge: the pre-check fails on its own
         if not self._has_forged:
             logger.warning("FAULT INJECTED: battery voltage forged")
             self._has_forged = True
@@ -99,46 +126,62 @@ class ForgedLowBattery:
         forged = replace(battery_voltage, value=self._tuning.forged_battery_voltage, arrival_time=snapshot.time)
         return replace(snapshot, battery_voltage=forged)
 
-    def _update_trigger(self, snapshot: Snapshot) -> bool:
-        """Updates the trigger with this snapshot; returns whether it has fired. Once fired, it stays fired."""
-        if self._trigger is FaultTrigger.CLIMB:
-            self._update_climb_trigger(snapshot)
-            return self._has_climb_trigger_fired
-        if self._hover_started_at is None and self._is_hovering(snapshot):
-            self._hover_started_at = snapshot.time
-        return (
-            self._hover_started_at is not None
-            and snapshot.time - self._hover_started_at >= self._tuning.hover_duration_before_fault
-        )
 
-    def _update_climb_trigger(self, snapshot: Snapshot) -> None:
-        status = snapshot.drone_status
-        down = snapshot.range_readings.down
-        if down is not None:
-            if down.arrival_time == self._last_down_range_arrival:
-                return  # the same reading as last time: it neither adds to the streak nor breaks it
-            self._last_down_range_arrival = down.arrival_time
-        is_clear_of_floor = (
-            status is not None
-            and status.value.is_flying
-            and down is not None
-            and down.value.status is RangeStatus.DISTANCE
-            and down.value.distance is not None
-            and down.value.distance >= self._tuning.climb_fault_down_range
-        )
-        self._clear_of_floor_reading_count = self._clear_of_floor_reading_count + 1 if is_clear_of_floor else 0
-        if self._clear_of_floor_reading_count >= self._tuning.climb_fault_readings:
-            self._has_climb_trigger_fired = True
+def _update_trigger(
+    state: _TriggerState,
+    snapshot: Snapshot,
+    tuning: ForgedLowBatteryTuning,
+    failsafe_test_tuning: FailsafeTestTuning,
+) -> _TriggerState:
+    """The trigger's state once it has seen this snapshot."""
+    match state:
+        case _WaitingToClearTheFloor():
+            return _count_reading(state, snapshot, tuning)
+        case _WaitingToHover():
+            if not _is_hovering(snapshot, failsafe_test_tuning):
+                return state
+            return _wait_for_the_hover_to_last(_Hovering(started_at=snapshot.time), snapshot, tuning)
+        case _Hovering():
+            return _wait_for_the_hover_to_last(state, snapshot, tuning)
+        case _Fired():
+            return state
 
-    def _is_hovering(self, snapshot: Snapshot) -> bool:
-        status = snapshot.drone_status
-        position = snapshot.position_estimate
-        if status is None or position is None:
-            return False
-        tuning = self._failsafe_test_tuning
-        return status.value.is_flying and is_at_take_off_height(
-            position.value.z, tuning.take_off_height, tuning.height_tolerance
-        )
+
+def _count_reading(
+    state: _WaitingToClearTheFloor, snapshot: Snapshot, tuning: ForgedLowBatteryTuning
+) -> _WaitingToClearTheFloor | _Fired:
+    """Fires once enough down range readings in a row are clear of the floor."""
+    status = snapshot.drone_status
+    down = snapshot.range_readings.down
+    if down is None:
+        return replace(state, clear_reading_count=0)
+    if down.arrival_time == state.last_down_range_arrival:
+        return state  # the same reading as last time: it neither adds to the streak nor breaks it
+    is_clear_of_floor = (
+        status is not None
+        and status.value.is_flying
+        and down.value.status is RangeStatus.DISTANCE
+        and down.value.distance is not None
+        and down.value.distance >= tuning.climb_fault_down_range
+    )
+    count = state.clear_reading_count + 1 if is_clear_of_floor else 0
+    return _Fired() if count >= tuning.climb_fault_readings else _WaitingToClearTheFloor(count, down.arrival_time)
+
+
+def _wait_for_the_hover_to_last(
+    state: _Hovering, snapshot: Snapshot, tuning: ForgedLowBatteryTuning
+) -> _Hovering | _Fired:
+    return _Fired() if snapshot.time - state.started_at >= tuning.hover_duration_before_fault else state
+
+
+def _is_hovering(snapshot: Snapshot, tuning: FailsafeTestTuning) -> bool:
+    status = snapshot.drone_status
+    position = snapshot.position_estimate
+    if status is None or position is None:
+        return False
+    return status.value.is_flying and is_at_take_off_height(
+        position.value.z, tuning.take_off_height, tuning.height_tolerance
+    )
 
 
 def _swap_take_snapshot(drone: DroneInterface, take_snapshot: Callable[[float], Snapshot]) -> DroneInterface:
