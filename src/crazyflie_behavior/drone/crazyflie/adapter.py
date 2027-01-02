@@ -100,9 +100,6 @@ class _Connection:
     """Every log block started, for `disconnect()` to stop. Empty until the end of `connect()`."""
     take_off_block: TakeOffBlock | None = None
     """None until the end of `connect()`, and without `--take-off-log` (ADR-0065)."""
-    latest_snapshot: Snapshot | None = None
-    """The last one taken. The take-off block's run counts from its time, the low-light warning judges the image quality
-    at it, and an estimate reset logs its estimate."""
 
 
 class CrazyflieAdapter:
@@ -143,6 +140,9 @@ class CrazyflieAdapter:
         self._drone_profile = drone_profile
         self._connection: _Connection | None = None
         """None while there's no link to close: before `connect()`, and once the link is closed."""
+        self._latest_snapshot: Snapshot | None = None
+        """The last one taken since `connect()` started. The take-off block's run counts from its time, the low-light
+        warning judges the image quality at it, and an estimate reset logs its estimate."""
 
     def _make_connection(self) -> _Connection:
         link = CrazyflieLink(self._clock, self._uri, self._cache_directory, link_tuning=self._link_tuning)
@@ -180,9 +180,10 @@ class CrazyflieAdapter:
         (ADR-0095)."""
         if self._connection is not None:
             raise RuntimeError(ALREADY_CONNECTED_MESSAGE)  # a new connection would lose track of the open link
-        connection = self._make_connection()
-        self._connection = connection  # tracked from before the link opens, so cleanup always finds it
-        link, crazyflie, receiver = connection.link, connection.link.crazyflie, connection.receiver
+        self._connection = self._make_connection()  # tracked from before the link opens, so cleanup always finds it
+        self._latest_snapshot = None
+        link, receiver = self._connection.link, self._connection.receiver
+        crazyflie = link.crazyflie
         try:
             link.open()
             if not link.is_deck_attached("deck.bcFlow2", "deck.bcFlow"):  # Flow deck v2 or v1
@@ -199,7 +200,7 @@ class CrazyflieAdapter:
                 self._connection = replace(self._get_connection(), has_seen_drone_on_floor=True)
                 self._reset_the_estimate_and_the_telemetry_buffer()
                 flight_state = FlightState()
-            connection.written_profile.write(crazyflie, take_over_flight=self._take_over_flight)
+            self._get_connection().written_profile.write(crazyflie, take_over_flight=self._take_over_flight)
             remaining_blocks = start_remaining_blocks(
                 crazyflie,
                 receiver,
@@ -281,7 +282,7 @@ class CrazyflieAdapter:
         connection = self._get_connection()
         connection.link.raise_if_lost()
         snapshot = connection.receiver.telemetry_buffer.make_snapshot(dt)
-        self._connection = replace(connection, latest_snapshot=snapshot)
+        self._latest_snapshot = snapshot
         if connection.take_off_block is not None:
             connection.take_off_block.update(snapshot.time)
         return snapshot
@@ -289,7 +290,7 @@ class CrazyflieAdapter:
     def send(self, command: DroneCommand) -> None:
         connection = self._get_connection()
         crazyflie, movement_commands = connection.link.crazyflie, connection.movement_commands
-        snapshot = connection.latest_snapshot
+        snapshot = self._latest_snapshot
         match command:
             case Arm():
                 send_arm(crazyflie)
@@ -366,7 +367,7 @@ class CrazyflieAdapter:
     def _get_low_light_warning(self, connection: _Connection) -> str | None:
         """The take-off may drift sideways when the Flow deck sees little (ADR-0054). Image quality isn't in the
         snapshot (ADR-0050)."""
-        snapshot = connection.latest_snapshot
+        snapshot = self._latest_snapshot
         quality = (
             None
             if snapshot is None
