@@ -192,7 +192,7 @@ class CrazyflieAdapter:
             if settings.take_over_flight:
                 flight_state = self._take_over_the_flight()
             else:
-                self._raise_if_flying(drone_status)
+                _raise_if_flying(drone_status)
                 # A normal link close is safe from here.
                 self._connection = replace(self._get_connection(), has_seen_drone_on_floor=True)
                 self._reset_the_estimate_and_the_telemetry_buffer()
@@ -326,18 +326,13 @@ class CrazyflieAdapter:
     # --- Internals ----------------------------------------------------------
 
     def _close_link(self, flight_state: FlightState | None) -> None:
-        """Only the radio link while a flight is started, or if `connect()` failed before it saw the drone on the floor:
-        cflib's close_link() would drop a flying drone (ADR-0038). `flight_state` is None when `connect()` never
-        returned one.
+        """Only the radio link if the drone may be flying: cflib's close_link() would drop it (ADR-0038). `flight_state`
+        is None when `connect()` never returned one.
 
         A close counts as done however it ends, also by the interrupt signal or its own error, so no link is closed
         twice (ADR-0114)."""
         connection = self._get_connection()
-        may_be_flying = (
-            not connection.has_seen_drone_on_floor
-            if flight_state is None
-            else flight_state.flight_started_at is not None
-        )
+        may_be_flying = _may_be_flying(flight_state, has_seen_drone_on_floor=connection.has_seen_drone_on_floor)
         try:
             connection.link.close(radio_link_only=may_be_flying)
         finally:
@@ -353,47 +348,21 @@ class CrazyflieAdapter:
     def _log_take_off_warnings(self, connection: _Connection) -> None:
         """Just before an initial climb: the low-light, thrust base and velocity cap warnings. None of them refuses
         the take-off."""
+        settings, snapshot = connection.settings, self._latest_snapshot
+        # Image quality isn't in the snapshot (ADR-0050).
+        image_quality = (
+            None
+            if snapshot is None
+            else connection.receiver.get_fresh_image_quality(snapshot.time, settings.reading_limits.stale_after)
+        )
         warnings = (
-            self._get_low_light_warning(connection),
-            self._get_thrust_base_warning(connection),
-            self._get_velocity_cap_warning(connection),
+            _get_low_light_warning(image_quality, settings.drone_profile.low_light_image_quality),
+            _get_thrust_base_warning(connection.written_profile.is_thrust_base_confirmed),
+            _get_velocity_cap_warning(connection.written_profile.is_velocity_cap_confirmed),
         )
         for warning in warnings:
             if warning is not None:
                 logger.warning("%s", warning)
-
-    def _get_low_light_warning(self, connection: _Connection) -> str | None:
-        """The take-off may drift sideways when the Flow deck sees little (ADR-0054). Image quality isn't in the
-        snapshot (ADR-0050)."""
-        snapshot = self._latest_snapshot
-        quality = (
-            None
-            if snapshot is None
-            else connection.receiver.get_fresh_image_quality(
-                snapshot.time, connection.settings.reading_limits.stale_after
-            )
-        )
-        low_light_image_quality = connection.settings.drone_profile.low_light_image_quality
-        if quality is None:
-            return "Taking off with the Flow deck's image quality unknown: it may be low light."
-        if quality < low_light_image_quality:
-            return (
-                f"Low light: the Flow deck's image quality is {quality} (under {low_light_image_quality}). "
-                "The take-off may drift sideways until flow arrives."
-            )
-        return None
-
-    def _get_thrust_base_warning(self, connection: _Connection) -> str | None:
-        """The climb may be slow unless the drone confirmed the thrust base (ADR-0061)."""
-        if connection.written_profile.is_thrust_base_confirmed:
-            return None
-        return "Taking off without a confirmed thrust base: the climb may be slow."
-
-    def _get_velocity_cap_warning(self, connection: _Connection) -> str | None:
-        """Moves may be faster than planned unless the drone confirmed the velocity cap (ADR-0126)."""
-        if connection.written_profile.is_velocity_cap_confirmed:
-            return None
-        return "Taking off without a confirmed velocity cap: moves may be faster than planned."
 
     # --- Connect's and disconnect's steps -----------------------------------
 
@@ -421,13 +390,6 @@ class CrazyflieAdapter:
         logger.warning("Taking over the flight: no estimate reset.")
         return make_taken_over_flight(self.take_snapshot(0.0).time)
 
-    def _raise_if_flying(self, drone_status: DroneStatus) -> None:
-        """Refuse a drone whose status says flying, before the estimate reset (ADR-0038)."""
-        if drone_status.is_flying:
-            # A drone that just landed ends up here too: its status says flying for a while after the motors
-            # stop (ADR-0032).
-            raise RuntimeError(STILL_FLYING_MESSAGE)
-
     def _reset_the_estimate_and_the_telemetry_buffer(self) -> None:
         """Send the estimate reset, then clear the telemetry buffer, dropping every value from before it
         (ADR-0038, ADR-0054)."""
@@ -444,34 +406,20 @@ class CrazyflieAdapter:
     def _wait_for_first_telemetry(self) -> None:
         """Return once every telemetry value has arrived once (ADR-0031)."""
         connection = self._get_connection()
-        telemetry_buffer = connection.receiver.telemetry_buffer
+        settings, telemetry_buffer = connection.settings, connection.receiver.telemetry_buffer
+        time_limit = settings.link_tuning.telemetry_wait_time_limit
         missing_values: list[str] = []
-        for _ in self._repeat_for(connection.settings.link_tuning.telemetry_wait_time_limit):
+        for _ in self._repeat_for(time_limit):
             missing_values = telemetry_buffer.find_missing_values()
             if not missing_values:
                 return
         # The message uses the list from the last check: a value arriving just after
         # it can't change what the message says.
-        raise TimeoutError(self._format_first_telemetry_time_limit_message(missing_values))
-
-    def _format_first_telemetry_time_limit_message(self, missing_values: list[str]) -> str:
-        settings = self._get_connection().settings
-        message = (
-            f"Waiting for the first telemetry took longer than "
-            f"{settings.link_tuning.telemetry_wait_time_limit:g} s. Still missing: {', '.join(missing_values)}. "
-        )
-        if settings.take_over_flight and (
-            "position estimate" in missing_values or "velocity estimate" in missing_values
-        ):
-            # The status wait already got a packet of the state block, which carries the estimates too. One that
-            # isn't finite is dropped, so an estimate that's still missing was never finite (ADR-0045). A
-            # take-over's drone may be in the air or on the floor: in the air, it can't follow our landings, which
-            # steer by the estimate.
-            return message + (
-                "If the drone is in the air, it can't land under control without its estimate: "
-                "use tools/emergency_stop.py, with something soft under the drone first."
+        raise TimeoutError(
+            _format_first_telemetry_time_limit_message(
+                missing_values, time_limit, take_over_flight=settings.take_over_flight
             )
-        return message + "Check the Crazyflie is in range, and that its firmware logs these values."
+        )
 
     def _wait_for_not_flying(self) -> None:
         """Wait until a fresh drone status says not flying, so the link close can't lock the drone (ADR-0058).
@@ -533,3 +481,68 @@ class CrazyflieAdapter:
             logger.info("Buzzer deck detected.")
         else:
             logger.info("No Buzzer deck: buzzer commands will make no sound.")
+
+
+# --- Pure functions: each one only works out its answer -----------------------
+
+
+def _raise_if_flying(drone_status: DroneStatus) -> None:
+    """Refuse a drone whose status says flying, before the estimate reset (ADR-0038)."""
+    if drone_status.is_flying:
+        # A drone that just landed ends up here too: its status says flying for a while after the motors
+        # stop (ADR-0032).
+        raise RuntimeError(STILL_FLYING_MESSAGE)
+
+
+def _may_be_flying(flight_state: FlightState | None, *, has_seen_drone_on_floor: bool) -> bool:
+    """Whether the drone may be flying as its link closes: a flight is started, or `connect()` failed before it saw the
+    drone on the floor. `flight_state` is None when `connect()` never returned one."""
+    if flight_state is None:
+        return not has_seen_drone_on_floor
+    return flight_state.flight_started_at is not None
+
+
+def _format_first_telemetry_time_limit_message(
+    missing_values: list[str], time_limit: float, *, take_over_flight: bool
+) -> str:
+    message = (
+        f"Waiting for the first telemetry took longer than {time_limit:g} s. "
+        f"Still missing: {', '.join(missing_values)}. "
+    )
+    if take_over_flight and ("position estimate" in missing_values or "velocity estimate" in missing_values):
+        # The status wait already got a packet of the state block, which carries the estimates too. One that
+        # isn't finite is dropped, so an estimate that's still missing was never finite (ADR-0045). A
+        # take-over's drone may be in the air or on the floor: in the air, it can't follow our landings, which
+        # steer by the estimate.
+        return message + (
+            "If the drone is in the air, it can't land under control without its estimate: "
+            "use tools/emergency_stop.py, with something soft under the drone first."
+        )
+    return message + "Check the Crazyflie is in range, and that its firmware logs these values."
+
+
+def _get_low_light_warning(image_quality: int | None, low_light_image_quality: int) -> str | None:
+    """The take-off may drift sideways when the Flow deck sees little (ADR-0054). `image_quality` is None when it's
+    unknown."""
+    if image_quality is None:
+        return "Taking off with the Flow deck's image quality unknown: it may be low light."
+    if image_quality < low_light_image_quality:
+        return (
+            f"Low light: the Flow deck's image quality is {image_quality} (under {low_light_image_quality}). "
+            "The take-off may drift sideways until flow arrives."
+        )
+    return None
+
+
+def _get_thrust_base_warning(is_thrust_base_confirmed: bool) -> str | None:
+    """The climb may be slow unless the drone confirmed the thrust base (ADR-0061)."""
+    if is_thrust_base_confirmed:
+        return None
+    return "Taking off without a confirmed thrust base: the climb may be slow."
+
+
+def _get_velocity_cap_warning(is_velocity_cap_confirmed: bool) -> str | None:
+    """Moves may be faster than planned unless the drone confirmed the velocity cap (ADR-0126)."""
+    if is_velocity_cap_confirmed:
+        return None
+    return "Taking off without a confirmed velocity cap: moves may be faster than planned."

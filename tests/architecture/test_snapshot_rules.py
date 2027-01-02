@@ -45,13 +45,13 @@ READ_OUTSIDE_SNAPSHOTS = {
         f"{ADAPTER}._log_whether_the_drone_arms_itself": "a bit the drone status doesn't carry (ADR-0037)",
     },
     "get_fresh_image_quality": {
-        f"{ADAPTER}._get_low_light_warning": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
+        f"{ADAPTER}._log_take_off_warnings": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
     },
     "is_velocity_cap_confirmed": {
-        f"{ADAPTER}._get_velocity_cap_warning": "what the drone confirmed at connect, not telemetry (ADR-0126)",
+        f"{ADAPTER}._log_take_off_warnings": "what the drone confirmed at connect, not telemetry (ADR-0126)",
     },
     "is_thrust_base_confirmed": {
-        f"{ADAPTER}._get_thrust_base_warning": "what the drone confirmed at connect, not telemetry (ADR-0061)",
+        f"{ADAPTER}._log_take_off_warnings": "what the drone confirmed at connect, not telemetry (ADR-0061)",
     },
 }
 """The adapter's values that aren't in the snapshot, and every function that reads each (ADR-0104)."""
