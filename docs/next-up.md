@@ -34,6 +34,10 @@ move the item, renumber the list, and update "Last commit" and
 - **Pull requests #101 and #102 are reviewed and closed**, not merged (Joe, 2027-01-01). Out of them came simpler
   safety rules and plain commands, `add_movement` taking a take-off too, and tests that use only public names.
   Pull request #102's project review found no bug. Its eight wording findings are fixed, and four stay.
+- **Pull request #103 is reviewed and closed, and #105, its changes, is merged** (Joe, 2027-01-02): clearer names and
+  docstrings. Its five explain-backs are closed. New in the backlog: #223 and #224. In a model, 0.5 s of braking
+  stops up to about 1.1 m/s, twice the velocity cap, if the speed estimate is right. Without flow, the estimate's
+  error decides.
 - **The flights wait until after #217 and #221** (Joe, 2027-01-01).
 - **Built since the last flight, not flown:** the safety rules as rule lists, the flight state, `MoveTo`
   (`ebbd4b9`), the decision loop (`b514e7e`), and behaviors and the failsafe landing that ask for each step of a
@@ -55,6 +59,8 @@ move the item, renumber the list, and update "Last commit" and
   README.md, lines 23-27, and the footers of the tour's pages.
 
 ## Next three
+
+**Start here while pull request #104 is open:** Joe finishes reviewing it, and it's merged.
 
 1. Build #222, right after the no-base-class build (Joe, 2027-01-01): five parts of `start_up.py`, `log_blocks.py`,
    `recorder.py` and `tick_loop.py` each get a module of their own. Pure moves, one commit each. Read
