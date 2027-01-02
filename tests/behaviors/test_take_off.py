@@ -34,8 +34,8 @@ from tests.safety.safety_test_helpers import (
 from tests.type_alias_helpers import classes_in, one_case_per_class_in
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
-from crazyflie_behavior.behaviors.hover_test import HoverTest
+from crazyflie_behavior.behaviors.failsafe_test import make_failsafe_test
+from crazyflie_behavior.behaviors.hover_test import make_hover_test
 from crazyflie_behavior.behaviors.take_off import (
     AtTakeOffHeight,
     Climbing,
@@ -225,7 +225,7 @@ def test_a_take_off_starts_with_its_command() -> None:
 @pytest.mark.parametrize("speed", [0.0, -0.5])
 def test_a_climb_speed_that_isnt_positive_is_a_bug(speed: float) -> None:
     """A negative one would put the end of the climb in the past."""
-    no_speed = replace(DECISION_TUNING.take_off_and_landing, take_off_height_speed=speed)
+    no_speed = replace(DECISION_TUNING.take_off_and_landing, steady_climb_speed=speed)
     tuning = replace(DECISION_TUNING, take_off_and_landing=no_speed)
 
     with pytest.raises(ValueError, match="Speed must be positive"):
@@ -255,7 +255,7 @@ def test_every_step_of_a_climb_passes_the_safety_rules(tuning: DecisionTuning) -
 
 @pytest.mark.parametrize(
     "behavior",
-    [HoverTest(HOVER_TEST_TUNING), FailsafeTest(FAILSAFE_TEST_TUNING)],
+    [make_hover_test(HOVER_TEST_TUNING), make_failsafe_test(FAILSAFE_TEST_TUNING)],
     ids=["hover test", "failsafe test"],
 )
 @pytest.mark.parametrize(

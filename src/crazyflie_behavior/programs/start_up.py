@@ -14,19 +14,19 @@ import platform
 import signal
 import sys
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import Any, Self, TextIO
+from typing import Any, Protocol, Self, TextIO
 
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
+from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter, CrazyflieSettings
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import LogPeriods
 from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone.mock_adapter import MockAdapter
-from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop, TickStep
+from crazyflie_behavior.loop.tick_loop import HangWatchdog, TickLoop
 from crazyflie_behavior.programs.console_output import console_output
 from crazyflie_behavior.programs.tuning_values import FlightTuning, SharedFlightTuning, build_flight_tuning
 from crazyflie_behavior.recording.encoding import CodeVersion, TuningGroupRecord
@@ -62,6 +62,37 @@ _STANDARD_INPUT_HANDLE = 0xFFFFFFF6  # STD_INPUT_HANDLE, (DWORD)-10
 _SignalHandler = Callable[[int, FrameType | None], Any] | int | signal.Handlers | None
 
 
+class TickStep(Protocol):
+    """What one tick does, in a fixed order, and what the program calls around the ticks.
+
+    The tick loop gets only `run`. The program calls the other three: `connect` before the first tick,
+    `stop_after_error` if a loop ended with an error, and `disconnect` last. After an error, a second loop runs the same
+    tick step.
+    """
+
+    def connect(self) -> None:
+        """Connect to the drone. May block."""
+        ...
+
+    def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
+        """Do one tick's work. Return True when the job is done and the loop should stop.
+
+        `time` is when this tick started, in seconds. `dt` is the seconds since the previous tick started, or 0.0 on the
+        first tick. `time` is the loop's own: compare ages with `snapshot.time` (ADR-0046). `is_stop_requested` is
+        True on every tick after a stop request. The loop then keeps ticking until this reports done, so a flying
+        drone can land first (ADR-0083).
+        """
+        ...
+
+    def stop_after_error(self) -> None:
+        """An error ended the tick loop: end the run, so the ticks of a second loop only bring it to its end."""
+        ...
+
+    def disconnect(self) -> None:
+        """Close the link, however the run ended, also when `connect()` failed. May block."""
+        ...
+
+
 def make_drone(
     use_crazyflie: bool,
     clock: Clock,
@@ -77,8 +108,7 @@ def make_drone(
     Crazyflie adapter runs its take-off block (ADR-0063), which the mock adapter doesn't have.
     """
     if use_crazyflie:
-        return CrazyflieAdapter(
-            clock,
+        settings = CrazyflieSettings(
             reading_limits=shared_tuning.reading_limits,
             take_off_and_landing_tuning=shared_tuning.take_off_and_landing,
             link_tuning=shared_tuning.link,
@@ -86,7 +116,8 @@ def make_drone(
             drone_profile=shared_tuning.drone_profile,
             take_over_flight=take_over_flight,
             is_take_off_log_enabled=is_take_off_log_enabled,
-        ).make_interface()
+        )
+        return CrazyflieAdapter(clock).make_interface(settings)
     return MockAdapter(clock, take_over_flight=take_over_flight).make_interface()
 
 
@@ -118,7 +149,7 @@ def add_set_option(parser: argparse.ArgumentParser) -> None:
 
 
 def build_tuning_for_run(
-    parser: argparse.ArgumentParser, set_arguments: list[str], own: tuple[TuningGroup, ...]
+    parser: argparse.ArgumentParser, set_arguments: list[str], own: Mapping[str, TuningGroup]
 ) -> FlightTuning:
     """The run's tuning groups with its `--set` overrides. A refused override is a usage error, exit code 2, before
     connecting (ADR-0116)."""
@@ -209,15 +240,15 @@ def log_versions_and_tuning(code_version: CodeVersion, tuning: FlightTuning) -> 
         platform.python_version(),
         _get_cflib_version(),
     )
-    for group in tuning.get_groups():
+    for group_name, group in tuning.get_groups().items():
         lines = "\n".join(
-            _format_tuning_value_line(tuning, group, name, value) for name, value in get_tuning_values_for(group)
+            _format_tuning_value_line(tuning, group_name, name, value) for name, value in get_tuning_values_for(group)
         )
-        logger.debug("Tuning values, %s:\n%s", group.NAME, lines)
+        logger.debug("Tuning values, %s:\n%s", group_name, lines)
 
 
-def _format_tuning_value_line(tuning: FlightTuning, group: TuningGroup, name: str, value: float | int) -> str:
-    override = tuning.get_override_for(group.NAME, name)
+def _format_tuning_value_line(tuning: FlightTuning, group_name: str, name: str, value: float | int) -> str:
+    override = tuning.get_override_for(group_name, name)
     marker = "" if override is None else f" (default {override.default!r})"
     return f"    {name} = {value!r}{marker}"
 
@@ -463,7 +494,7 @@ def run_tick_loop(
     """
 
     def make_tick_loop() -> TickLoop:
-        return TickLoop(clock, tick_step, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
+        return TickLoop(clock, tick_step.run, HangWatchdog(log_file, hang_timeout), on_tick_measured=on_tick_measured)
 
     # Before connecting: the hang watchdog raises for a log file it can't write.
     tick_loop = make_tick_loop()

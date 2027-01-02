@@ -3,7 +3,7 @@
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 
 from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
@@ -40,17 +40,9 @@ class SharedFlightTuning:
             safety=self.safety, reading_limits=self.reading_limits, take_off_and_landing=self.take_off_and_landing
         )
 
-    def get_groups(self) -> tuple[TuningGroup, ...]:
-        """Returns the shared tuning groups, in the order the log lists them."""
-        return (
-            self.reading_limits,
-            self.safety,
-            self.take_off_and_landing,
-            self.link,
-            self.log_periods,
-            self.drone_profile,
-            self.tick,
-        )
+    def get_groups(self) -> dict[str, TuningGroup]:
+        """Returns the shared tuning groups by name, in the order the log lists them. A group's name is its field's."""
+        return {group_field.name: getattr(self, group_field.name) for group_field in fields(self)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,24 +60,25 @@ class FlightTuning:
     """A flight's tuning groups, after its tuning overrides: the shared ones, then its program's own."""
 
     shared: SharedFlightTuning
-    own: tuple[TuningGroup, ...]
+    own: Mapping[str, TuningGroup]
+    """By name."""
     overrides: tuple[TuningOverride, ...] = ()
 
-    def get_groups(self) -> tuple[TuningGroup, ...]:
-        """Returns every tuning group: the shared ones, then the program's own."""
-        return (*self.shared.get_groups(), *self.own)
+    def get_groups(self) -> dict[str, TuningGroup]:
+        """Returns every tuning group by name: the shared ones, then the program's own."""
+        return {**self.shared.get_groups(), **self.own}
 
     def get_own_group[G: TuningGroup](self, kind: type[G]) -> G:
         """Returns the program's own tuning group of class `kind`. Raises LookupError if there is none: a bug in the
         program."""
-        for group in self.own:
+        for group in self.own.values():
             if isinstance(group, kind):
                 return group
-        raise LookupError(f"This run has no {kind.NAME} tuning group")
+        raise LookupError(f"This run has no {kind.__name__}")
 
     def get_group_records(self) -> tuple[TuningGroupRecord, ...]:
         """Returns every tuning group as the recording's header keeps it."""
-        return tuple(TuningGroupRecord(group.NAME, get_tuning_values_for(group)) for group in self.get_groups())
+        return tuple(TuningGroupRecord(name, get_tuning_values_for(group)) for name, group in self.get_groups().items())
 
     def get_override_for(self, group_name: str, name: str) -> TuningOverride | None:
         """Returns the tuning override of the value `name` in the group named `group_name`, or None if it isn't
@@ -97,7 +90,7 @@ class FlightTuning:
 
 
 def build_flight_tuning(
-    shared: SharedFlightTuning, own: tuple[TuningGroup, ...], set_arguments: Sequence[str]
+    shared: SharedFlightTuning, own: Mapping[str, TuningGroup], set_arguments: Sequence[str]
 ) -> FlightTuning:
     """Returns a new FlightTuning: `shared` and `own` with each `--set GROUP.NAME=VALUE` applied (ADR-0116).
 
@@ -105,35 +98,32 @@ def build_flight_tuning(
     a value that isn't a finite number, isn't whole when it has to be or is outside the range, or the same
     value set twice.
     """
-    groups = (*shared.get_groups(), *own)
-    groups_by_name = {group.NAME: group for group in groups}
-    if len(groups_by_name) != len(groups):
-        raise RuntimeError(f"Two tuning groups share a name: {[group.NAME for group in groups]}")  # a bug
+    shared_groups = shared.get_groups()
+    names_used_twice = shared_groups.keys() & own.keys()
+    if names_used_twice:
+        raise RuntimeError(f"Two tuning groups share a name: {sorted(names_used_twice)}")  # a bug
+    groups = {**shared_groups, **own}
     overrides: list[TuningOverride] = []
     for argument in set_arguments:
-        override = _parse_tuning_override(argument, groups_by_name)
+        override = _parse_tuning_override(argument, groups)
         if any(
             (earlier_override.group_name, earlier_override.name) == (override.group_name, override.name)
             for earlier_override in overrides
         ):
             raise ValueError(f"{override.group_name}.{override.name} is set twice")
         overrides.append(override)
-        group = groups_by_name[override.group_name]
-        groups_by_name[override.group_name] = replace(group, **{override.name: override.value})
-    overridden_shared = replace(
-        shared,
-        **{value_field.name: groups_by_name[getattr(shared, value_field.name).NAME] for value_field in fields(shared)},
-    )
-    return FlightTuning(overridden_shared, tuple(groups_by_name[group.NAME] for group in own), tuple(overrides))
+        groups[override.group_name] = replace(groups[override.group_name], **{override.name: override.value})
+    overridden_shared = replace(shared, **{name: groups[name] for name in shared_groups})
+    return FlightTuning(overridden_shared, {name: groups[name] for name in own}, tuple(overrides))
 
 
-def _parse_tuning_override(argument: str, groups_by_name: dict[str, TuningGroup]) -> TuningOverride:
+def _parse_tuning_override(argument: str, groups: Mapping[str, TuningGroup]) -> TuningOverride:
     """Returns one `--set` argument as a tuning override. Raises ValueError with why it's refused (ADR-0116)."""
     target, equals, value_text = argument.partition("=")
     group_name, dot, name = target.partition(".")
     if not (equals and dot and group_name and name and value_text):
         raise ValueError(f"expected GROUP.NAME=VALUE: {argument}")
-    group = groups_by_name.get(group_name)
+    group = groups.get(group_name)
     if group is None:
         raise ValueError(f"no tuning group is named {group_name}")
     try:

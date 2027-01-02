@@ -1,12 +1,13 @@
-"""The base every tuning group inherits, and the override range a tuning value may have (ADR-0115, ADR-0116).
+"""The type of any tuning group, and the override range a tuning value may have (ADR-0115, ADR-0116).
 
-A tuning group is a frozen dataclass in the package that uses it. Its defaults are the values a run flies
-unless `--set` overrides one, and only a value with an override range can be overridden.
+A tuning group is a frozen dataclass in the package that uses it. Its defaults are the values a run flies.
+`--set` can override a value for one run, if the value has an override range. A group has no name of its own: a
+program lists its groups by name, and `--set` and the recording use that name.
 """
 
 import math
-from dataclasses import dataclass, field, fields
-from typing import ClassVar
+from dataclasses import Field, dataclass, field, fields
+from typing import Any, ClassVar, Protocol
 
 _OVERRIDE_RANGE = "override_range"
 """The key of a field's override range in its metadata."""
@@ -53,12 +54,11 @@ def make_overridable_field[T: (int, float)](
     return field(default=default, metadata={_OVERRIDE_RANGE: override_range})
 
 
-@dataclass(frozen=True, slots=True)
-class TuningGroup:
-    """A named set of tuning values that do one job (ADR-0115). Each group is a frozen dataclass inheriting it."""
+class TuningGroup(Protocol):
+    """Any frozen dataclass whose fields are all numbers (ADR-0115). It has no base class and no name: a
+    program lists its groups by name."""
 
-    NAME: ClassVar[str]
-    """The group's name in the log, the recording and `--set`, such as "safety"."""
+    __dataclass_fields__: ClassVar[dict[str, Field[Any]]]
 
 
 def get_tuning_values_for(group: TuningGroup) -> tuple[tuple[str, float | int], ...]:
@@ -67,7 +67,7 @@ def get_tuning_values_for(group: TuningGroup) -> tuple[tuple[str, float | int], 
     for value_field in fields(group):
         value: object = getattr(group, value_field.name)
         if isinstance(value, bool) or not isinstance(value, int | float):
-            raise TypeError(f"{group.NAME}.{value_field.name} isn't a number: {value!r}")
+            raise TypeError(f"{type(group).__name__}.{value_field.name} isn't a number: {value!r}")
         values.append((value_field.name, value))
     return tuple(values)
 

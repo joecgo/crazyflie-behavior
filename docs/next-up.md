@@ -9,8 +9,8 @@ move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
 - **Date:** 2027-01-02 (Pacific)
-- **Last commit:** `main` merged into `build-221-no-base-classes`, the no-base-class build's branch (pull request #104),
-  pushed. `main` holds pull request #105 and its records. Uncommitted: nothing.
+- **Last commit:** the Crazyflie adapter's settings and pure functions, from the review of pull request #104, on its
+  branch `build-221-no-base-classes`, pushed. `main` holds pull request #105 and its records. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -55,25 +55,17 @@ move the item, renumber the list, and update "Last commit" and
   (2027-01-02), are in its branch too.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
-- **Where pull request #104 stood on 2027-01-02** (`0256501`): open, with no comment of Joe's own on it. GitHub's checks
-  passed, and it had no conflicts with `main`. That morning's review in Duet changed one name, `_count_reading` to
-  `_wait_to_clear_the_floor` in `forged_low_battery.py`. Its findings are in the review queue on that branch.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
   README.md, lines 23-27, and the footers of the tour's pages.
 
 ## Next three
-**Start here while pull request #104 is open:** Joe finishes reviewing it, and it's merged. It already holds the
-build in item 1, and its branch has the list of what comes next.
 
-1. Build #221: no class of the project is a base class, and the Crazyflie adapter's waits become plain
-   loops. Read `docs/decision-backlog/221.md` first. Then `/project-review`.
-   Before the flights (Joe, 2027-01-01) and the tour rebuild, since the tour shows some of
-   these classes (Joe, 2026-12-27). Opus, high, and Extra for the tick loop and the adapter.
-   Still to decide (`/decide #221`), and not in that plan: six more candidates that aren't base classes (Joe,
-   2026-12-30): `FakeDrone`, `ForgedLowBattery`, `LogBlocks` (after the next field tests), `CrazyflieCommands`,
-   `DroneInterface.emergency_stop` and `TickLogger` (low priority). They're sections 5 to 10 of
-   `drafts/221-choices.md` (not in the repository).
-2. The next field-test session (`/field-session`), after #221 (Joe, 2027-01-01). Before
+**Start here while pull request #104 is open:** Joe finishes reviewing it, and it's merged.
+
+1. Build #222, right after the no-base-class build (Joe, 2027-01-01): five parts of `start_up.py`, `log_blocks.py`,
+   `recorder.py` and `tick_loop.py` each get a module of their own. Pure moves, one commit each. Read
+   `docs/decision-backlog/222.md` first: one question on the tick loop's imports is open. Opus, high.
+2. The next field-test session (`/field-session`), once the no-base-class build is in `main` (Joe, 2027-01-01). Before
    the first flight, restart the laptop, keep PyCharm closed, and fly about 20 mock hovers to
    compare with 5 failsafe endings in 98: a freeze stops the tick loop too. Hover first, then
    Failsafe low and Failsafe high (#212). Then a take-off to 1 m and its landing, to look at the
@@ -126,4 +118,6 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 `dc795c4`, 2027-01-02 (pull request #105, merged): the last filled row of `REVIEW.md`'s review log.
 
-Review queue: empty. No explain-backs are waiting: E101 to E105 are closed (Joe, 2027-01-02).
+Review queue: the no-base-class build's decisions and findings, already comments on pull request #104, and the project
+reviews. It's emptied when that pull request is merged.
+No explain-backs are waiting: E101 to E105 are closed (Joe, 2027-01-02).

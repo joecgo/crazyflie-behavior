@@ -191,29 +191,6 @@ def test_each_line_is_on_disk_once_its_tick_is_written(tmp_path: Path) -> None:
     assert recording.last_line is None
 
 
-def test_the_flight_end_and_its_broken_rules_are_recorded_only_on_the_tick_they_were_set(tmp_path: Path) -> None:
-    """The tick step hands both over on every tick after, too."""
-    path = tmp_path / "run.jsonl"
-    recorder = started_recorder(path)
-    crashed = BrokenRule(SafetyRule.CRASHED, "the drone reports a crash")
-
-    for tick_number in range(3):
-        is_over = tick_number > 0
-        recorder.record_tick(
-            TickStepRecord(
-                snapshot_at(tick_number * 0.05),
-                FLIGHT_STATE,
-                pre_check_failures=(crashed,) if is_over else (),
-                flight_end_reason=FlightEndReason.PRE_CHECK_FAILED if is_over else None,
-            )
-        )
-        recorder.write_tick(0.0, 0.002)
-    recorder.finish(None)
-
-    recorded = [(tick.flight_end_reason, len(tick.pre_check_failures)) for tick in read_recording(path).ticks]
-    assert recorded == [(None, 0), (FlightEndReason.PRE_CHECK_FAILED, 1), (None, 0)]
-
-
 def test_a_tick_with_no_snapshot_handed_over_gets_its_timing_only(tmp_path: Path) -> None:
     """As when taking the snapshot raised: the tick loop still measured that tick."""
     path = tmp_path / "run.jsonl"

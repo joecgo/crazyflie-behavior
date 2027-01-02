@@ -120,8 +120,40 @@ class TickStepRecord:
     attempts: tuple[Attempt, ...] = ()
     failsafe_landing_request: JudgedRequest | None = None
     pre_check_failures: tuple[BrokenRule, ...] = ()
-    """Kept for the rest of the run, as the flight end reason is. Each is recorded only on the tick it was set."""
+    """Only on the tick it failed, as the flight end reason is."""
     flight_end_reason: FlightEndReason | None = None
+    """Only on the tick the flight ended, not on those after."""
+
+
+def _make_recorded_tick(
+    tick_number: int, record: TickStepRecord | None, lateness: float, work_time: float
+) -> RecordedTick:
+    if record is None:
+        return RecordedTick(
+            tick_number=tick_number,
+            snapshot=None,
+            flight_state=None,
+            phase_end_reason=None,
+            attempts=(),
+            failsafe_landing=None,
+            pre_check_failures=(),
+            flight_end_reason=None,
+            lateness=lateness,
+            work_time=work_time,
+        )
+    landing = record.failsafe_landing_request
+    return RecordedTick(
+        tick_number=tick_number,
+        snapshot=record.snapshot,
+        flight_state=record.flight_state,
+        phase_end_reason=record.phase_end_reason,
+        attempts=tuple(_make_recorded_attempt(attempt) for attempt in record.attempts),
+        failsafe_landing=None if landing is None else _make_recorded_judged_request(landing),
+        pre_check_failures=_make_recorded_broken_rules(record.pre_check_failures),
+        flight_end_reason=record.flight_end_reason,
+        lateness=lateness,
+        work_time=work_time,
+    )
 
 
 class Recorder:
@@ -137,7 +169,6 @@ class Recorder:
         self._file: TextIO | None = None
         self._tick_number = 0
         self._tick_step_record: TickStepRecord | None = None
-        self._is_flight_end_recorded = False
 
     @property
     def is_recording(self) -> bool:
@@ -186,48 +217,12 @@ class Recorder:
         if self._file is None:
             return
         try:
-            recorded_tick = self._make_recorded_tick(tick_number, record, lateness, work_time)
-            if record is not None:
-                self._is_flight_end_recorded = record.flight_end_reason is not None
-            self._write(encode_tick(recorded_tick))
+            self._write(encode_tick(_make_recorded_tick(tick_number, record, lateness, work_time)))
         except Exception:
             logger.exception(
                 "Couldn't write tick %d to the recording. Recording stopped; the flight goes on.", tick_number
             )
             self._stop()
-
-    def _make_recorded_tick(
-        self, tick_number: int, record: TickStepRecord | None, lateness: float, work_time: float
-    ) -> RecordedTick:
-        if record is None:
-            return RecordedTick(
-                tick_number=tick_number,
-                snapshot=None,
-                flight_state=None,
-                phase_end_reason=None,
-                attempts=(),
-                failsafe_landing=None,
-                pre_check_failures=(),
-                flight_end_reason=None,
-                lateness=lateness,
-                work_time=work_time,
-            )
-        # The flight end is recorded on the tick it was set, with the broken rules that set it, and not on every tick
-        # after.
-        is_flight_end_new = record.flight_end_reason is not None and not self._is_flight_end_recorded
-        landing = record.failsafe_landing_request
-        return RecordedTick(
-            tick_number=tick_number,
-            snapshot=record.snapshot,
-            flight_state=record.flight_state,
-            phase_end_reason=record.phase_end_reason,
-            attempts=tuple(_make_recorded_attempt(attempt) for attempt in record.attempts),
-            failsafe_landing=None if landing is None else _make_recorded_judged_request(landing),
-            pre_check_failures=_make_recorded_broken_rules(record.pre_check_failures) if is_flight_end_new else (),
-            flight_end_reason=record.flight_end_reason if is_flight_end_new else None,
-            lateness=lateness,
-            work_time=work_time,
-        )
 
     def finish(self, error: BaseException | None) -> None:
         """Write the last line, saying how the run ended, and close the recording (ADR-0087)."""

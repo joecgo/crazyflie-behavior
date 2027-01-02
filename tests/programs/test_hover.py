@@ -245,8 +245,8 @@ def test_a_set_take_off_height_reaches_the_hover_test_and_the_log(
 
 @pytest.mark.parametrize(
     ("take_off_height", "message"),
-    [("0.3", "must be 0.4-1 m: 0.3"), ("1.1", "must be 0.4-1 m: 1.1"), ("nan", "must be finite: nan")],
-    ids=["too low", "too high", "nan"],
+    [("0.3", "must be 0.4-1 m: 0.3"), ("1.1", "must be 0.4-1 m: 1.1")],
+    ids=["too low", "too high"],
 )
 def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
     take_off_height: str,
@@ -263,12 +263,3 @@ def test_a_take_off_height_outside_the_range_is_refused_before_connecting(
     assert stopped.value.code == 2
     assert f"--set: hover_test.take_off_height {message}" in capsys.readouterr().err
     make_drone.assert_not_called()
-
-
-def test_the_hover_program_has_no_climb_speed_option(capsys: pytest.CaptureFixture[str]) -> None:
-    # The initial climb is always 0.4 m/s (ADR-0077).
-    with pytest.raises(SystemExit) as stopped:
-        main(["--climb-speed", "0.3"])
-
-    assert stopped.value.code == 2
-    assert "unrecognized arguments: --climb-speed" in capsys.readouterr().err

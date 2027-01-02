@@ -202,8 +202,8 @@ What didn't work:
   writes beside the longest module with a bar on the page. `PATH` is from the
   repository's root.
 - `NAME` is a tuning group's field as `--set` names it, `GROUP.FIELD`
-  (`reading_limits.stale_after`), found by the group's `NAME`, or a module
-  constant's own name (`TICK_RATE`).
+  (`reading_limits.stale_after`), found by its class in `GROUP_CLASSES`, or
+  a module constant's own name (`TICK_RATE`).
 - `tour.js` reads a constant with `value("NAME")` or `text("NAME")`, never a
   copy.
 - A constant not in the script's `CONSTANTS` list gets a row there, with its

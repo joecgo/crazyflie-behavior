@@ -14,7 +14,7 @@ from collections.abc import Generator
 import pytest
 
 from crazyflie_behavior.drone.crazyflie.time_limit import run_with_time_limit
-from crazyflie_behavior.timing.clock import Clock, RealClock, SimClock
+from crazyflie_behavior.timing.clock import RealClock, SimClock
 
 TIME_LIMIT_LOGGER = "crazyflie_behavior.drone.crazyflie.time_limit"
 
@@ -202,7 +202,7 @@ def test_a_failing_cleanup_keeps_the_time_limit_message(
     assert "Cleaning up after A stuck step failed" in caplog.messages
 
 
-class FinishesBetweenWaitAndCheck(Clock):
+class FinishesBetweenWaitAndCheck:
     """A clock that lets the step finish just after a wait slice gave up, then reads late.
 
     That's the moment between the wait and the time-limit check.

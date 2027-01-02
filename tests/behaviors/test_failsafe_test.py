@@ -8,7 +8,7 @@ from tests.behaviors.behavior_test_helpers import ARMED, FLYING, ON_THE_FLOOR, B
 from tests.default_tuning import FAILSAFE_TEST_TUNING
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus
-from crazyflie_behavior.behaviors.failsafe_test import FailsafeTest
+from crazyflie_behavior.behaviors.failsafe_test import make_failsafe_test
 from crazyflie_behavior.drone_commands import HighLevelMove
 from crazyflie_behavior.safety.requests import (
     ArmRequest,
@@ -21,7 +21,7 @@ from crazyflie_behavior.safety.requests import (
 
 HEIGHT = 0.75
 """Meters: a take-off height other than the default, so a test that ignores its setting fails."""
-FAILSAFE_TEST = FailsafeTest(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
+FAILSAFE_TEST = make_failsafe_test(replace(FAILSAFE_TEST_TUNING, take_off_height=HEIGHT))
 WHOLE_TAKE_OFF = [ArmRequest, TakeOffRequest, ClimbSteadyRequest, ClimbToRequest]
 
 

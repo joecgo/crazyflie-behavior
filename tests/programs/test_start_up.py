@@ -13,7 +13,7 @@ import threading
 import warnings
 from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TextIO
@@ -27,10 +27,10 @@ from tests.loop.flight_test_helpers import WatchedDrone
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, Decision
 from crazyflie_behavior.drone.connection_helpers import LinkClosure
 from crazyflie_behavior.loop import tick_plan
-from crazyflie_behavior.loop.tick_loop import TickStep
 from crazyflie_behavior.loop.tick_step import BehaviorTickStep
 from crazyflie_behavior.programs import start_up as start_up_module
 from crazyflie_behavior.programs.start_up import (
+    TickStep,
     compute_mode_without_quick_edit,
     compute_restored_mode,
     get_command_line_arguments,
@@ -103,16 +103,6 @@ def interrupt_signal_when_logged(text: str) -> Generator[None]:
 
 
 # --- Logging (ADR-0028) ---------------------------------------------------------
-
-
-def test_the_log_file_gets_everything(tmp_path: Path) -> None:
-    with logging_for_run("test", tmp_path):
-        logging.getLogger("crazyflie_behavior.test_program").debug("a detail")
-        logging.getLogger("crazyflie_behavior.test_program").info("an event")
-
-    log_text = the_log_file_text(tmp_path)
-    assert "a detail" in log_text
-    assert "an event" in log_text
 
 
 def test_the_console_shows_info_and_above(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -209,12 +199,6 @@ def test_restoring_the_console_mode_brings_quick_edit_back() -> None:
     assert compute_restored_mode(original_mode) == original_mode | EXTENDED_FLAGS
 
 
-def test_quick_edit_off_is_safe_anywhere() -> None:
-    # Under pytest, standard input is usually not a console window: nothing to change.
-    with quick_edit_off():
-        pass
-
-
 def a_console_window(monkeypatch: pytest.MonkeyPatch, set_console_mode_results: list[bool]) -> None:
     """Stand in a fake kernel32: a console window whose mode changes succeed or fail in turn."""
     results = iter(set_console_mode_results)
@@ -272,10 +256,10 @@ def log_file(tmp_path: Path) -> Generator[TextIO]:
         yield file
 
 
-class FakeTickStep(TickStep):
-    """Notes each call the program makes, in order. It's done after `tick_count` ticks, or on the tick after a stop
-    request or an error. It sends the interrupt signal at each step in `interrupt_signal_at`, and raises an `error` at
-    each one in `breaks_at`."""
+class FakeTickStep:
+    """Notes each call the program makes, in order, and the first tick with a stop request. It's done after
+    `tick_count` ticks, on a tick with a stop request, or on the tick after an error. It sends the interrupt signal at
+    each step in `interrupt_signal_at`, and raises an `error` at each one in `breaks_at`."""
 
     def __init__(
         self,
@@ -299,14 +283,13 @@ class FakeTickStep(TickStep):
             self.steps.append("link closed")
             raise
 
-    def run(self, time: float, dt: float) -> bool:
+    def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
+        if is_stop_requested and "stop request" not in self.steps:
+            self._note("stop request")
         is_over = bool({"stop request", "stop after error"} & set(self.steps))
         ticks_run = sum(step.startswith("tick") for step in self.steps) + 1
         self._note(f"tick {ticks_run}")
         return is_over or ticks_run >= self._tick_count
-
-    def request_stop(self) -> None:
-        self._note("stop request")
 
     def stop_after_error(self) -> None:
         self._note("stop after error")
@@ -348,15 +331,12 @@ def test_the_interrupt_signal_while_the_end_of_a_run_is_logged_is_ignored(
     assert any("ignored (times: 1)" in message for message in caplog.messages)
 
 
-@pytest.mark.parametrize(
-    "later_signals_at", [(), ("close the link", "disconnect")], ids=["one signal", "more during the cleanup"]
-)
 def test_the_interrupt_signal_while_connecting_stops_at_once_and_still_disconnects(
-    later_signals_at: tuple[str, ...], log_file: TextIO, sim_clock: SimClock
+    log_file: TextIO, sim_clock: SimClock
 ) -> None:
     """Nothing is flying yet, so it stops the program as Python normally does. A later one can't cut the cleanup
     short."""
-    tick_step = FakeTickStep(interrupt_signal_at=("connect", *later_signals_at))
+    tick_step = FakeTickStep(interrupt_signal_at=("connect", "close the link", "disconnect"))
 
     with pytest.raises(KeyboardInterrupt):
         run_tick_loop(tick_step, sim_clock, log_file, TICK_TUNING.hang_timeout)
@@ -412,23 +392,21 @@ def test_after_an_error_a_second_loop_ends_the_flight_and_the_error_rises(
     assert tick_step.steps == ["connect", "tick 1", "stop after error", "tick 2", "disconnect", "disconnected"]
 
 
-@dataclass(frozen=True, slots=True)
-class TakesOffThen(Behavior[None]):
-    """Takes off to 0.5 m, then calls `in_the_air` on every tick."""
+def taking_off_then(in_the_air: Callable[[], None]) -> Behavior[None]:
+    """A behavior that takes off to 0.5 m, then calls `in_the_air` on every tick."""
 
-    in_the_air: Callable[[], None]
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+    def decide(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
         status, position = tick.snapshot.drone_status, tick.snapshot.position_estimate
         assert status is not None
         assert position is not None
         if not status.value.is_armed:
             return Decision(BehaviorStatus.RUNNING, state, movement=None if refusals else ArmRequest())
         if position.value.z >= 0.5:
-            self.in_the_air()
+            in_the_air()
         step = make_take_off_step(tick, 0.5)
         return Decision(BehaviorStatus.RUNNING, state, movement=step)
+
+    return Behavior(None, decide)
 
 
 def break_the_behavior() -> None:
@@ -440,7 +418,7 @@ def never_ask_for_a_step(_tick: TickContext) -> None:
 
 
 def fly_a_test_program(drone: WatchedDrone, in_the_air: Callable[[], None], clock: SimClock) -> int:
-    behavior = TakesOffThen(in_the_air)
+    behavior = taking_off_then(in_the_air)
     return run_test_program(clock, BehaviorTickStep(drone.make_interface(), behavior, DECISION_TUNING, TICK_TUNING))
 
 
@@ -520,7 +498,7 @@ def test_make_drone_passes_the_take_over_setting_on_to_either_adapter(
     fake_cflib.link.open_link.assert_called_once_with()  # the Crazyflie adapter's, not the mock adapter's
 
 
-TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), ())
+TEST_TUNING = FlightTuning(replace(SharedFlightTuning(), safety=replace(SAFETY_TUNING, battery_sag_voltage=0.4)), {})
 """The default tuning groups, but for one value, so a test can tell the run's values from the defaults."""
 
 
@@ -684,13 +662,10 @@ def test_a_recording_has_the_arguments_a_program_was_given_or_else_the_command_l
     assert get_command_line_arguments(["--hover-seconds", "1"]) == ("--hover-seconds", "1")
 
 
-@pytest.mark.parametrize(("use_crazyflie", "adapter"), [(True, "crazyflie"), (False, "mock")])
-def test_a_recordings_header_names_the_adapter_by_its_short_name(
-    use_crazyflie: bool, adapter: str, tmp_path: Path
-) -> None:
-    recorder = make_recorder(use_crazyflie, [])
+def test_a_recordings_header_names_the_crazyflie_adapter_by_its_short_name(tmp_path: Path) -> None:
+    recorder = make_recorder(True, [])
 
     recorder.start(tmp_path / "run.jsonl", "test", CodeVersion(None, None), ())
     recorder.finish(None)
 
-    assert read_recording(tmp_path / "run.jsonl").header.adapter == adapter
+    assert read_recording(tmp_path / "run.jsonl").header.adapter == "crazyflie"

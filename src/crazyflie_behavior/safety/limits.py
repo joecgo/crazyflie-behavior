@@ -2,20 +2,17 @@
 package."""
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from crazyflie_behavior.geometry import Vector3
 from crazyflie_behavior.reading_limits import ReadingLimits
 from crazyflie_behavior.take_off_and_landing_tuning import TakeOffAndLandingTuning
-from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
+from crazyflie_behavior.tuning import make_overridable_field
 
 
 @dataclass(frozen=True, slots=True)
-class SafetyTuning(TuningGroup):
+class SafetyTuning:
     """The safety layer's limits (ADR-0115). The ones it shares with the adapters are in `ReadingLimits`
     and `TakeOffAndLandingTuning`."""
-
-    NAME: ClassVar[str] = "safety"
 
     battery_stale_after: float = 3.0
     """Seconds. The battery voltage streams once a second. Every other value's age limit is the reading

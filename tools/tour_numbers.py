@@ -47,6 +47,7 @@ class ConstantSpec:
         return self.name.partition(".")[0] if "." in self.name else ""
 
 
+# The modules each tuning group has been in, newest first: an older commit has it in an older one.
 ADAPTER_TUNING = (ADAPTER_FOLDER + "adapter_tuning.py",)
 TAKE_OFF_AND_LANDING_TUNING = ("src/crazyflie_behavior/take_off_and_landing_tuning.py", *ADAPTER_TUNING)
 READING_LIMITS = ("src/crazyflie_behavior/reading_limits.py", "src/crazyflie_behavior/drone/interface.py")
@@ -56,6 +57,17 @@ SAFETY_TUNING = (
     "src/crazyflie_behavior/safety/safety_layer.py",
 )
 TICK_TUNING = ("src/crazyflie_behavior/loop/tick_plan.py", "src/crazyflie_behavior/loop/tick_step.py")
+
+GROUP_CLASSES: Mapping[str, str] = {
+    "reading_limits": "ReadingLimits",
+    "take_off_and_landing": "TakeOffAndLandingTuning",
+    "link": "LinkTuning",
+    "log_periods": "LogPeriods",
+    "safety": "SafetyTuning",
+    "tick": "TickTuning",
+}
+"""Each tuning group the tour shows, by the name `--set` takes, to its class, which is the same in every commit that
+has the groups."""
 
 CONSTANTS = (
     ConstantSpec("reading_limits.stale_after", READING_LIMITS, "s"),
@@ -72,7 +84,8 @@ CONSTANTS = (
     ConstantSpec("take_off_and_landing.landing_approach_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.landing_approach_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
     ConstantSpec("take_off_and_landing.landing_brake_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
-    ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.steady_climb_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),
+    ConstantSpec("take_off_and_landing.take_off_height_speed", TAKE_OFF_AND_LANDING_TUNING, "m/s"),  # its older name
     ConstantSpec("take_off_and_landing.climb_braking_distance", TAKE_OFF_AND_LANDING_TUNING, "m"),
     ConstantSpec("take_off_and_landing.steady_climb_backup_time", TAKE_OFF_AND_LANDING_TUNING, "s"),
     ConstantSpec("take_off_and_landing.hover_settle_duration", TAKE_OFF_AND_LANDING_TUNING, "s"),
@@ -280,26 +293,15 @@ def _get_docstring(statement: ast.stmt | None) -> str | None:
     return None
 
 
-def _get_group_name(statement: ast.stmt) -> str | None:
-    """The tuning group's name a class declares, from `NAME: ClassVar[str] = "safety"` in its body."""
-    if not isinstance(statement, ast.ClassDef):
-        return None
-    for item in statement.body:
-        assignment = _get_assignment(item)
-        if assignment is not None and assignment[0] == "NAME" and isinstance(assignment[1], ast.Constant):
-            value = assignment[1].value
-            return value if isinstance(value, str) else None
-    return None
-
-
 def _get_spec_body(source: str, spec: ConstantSpec) -> list[ast.stmt]:
-    """The statements `spec` is assigned among: the module's top level, or the class body of the tuning group with
-    its group's name. Empty if the module has no such group, or more than one."""
+    """The statements `spec` is assigned among: the module's top level, or the body of its tuning group's class.
+    Empty if the module has no such class, or more than one."""
     body = ast.parse(source).body
     if not spec.group:
         return body
-    groups = [statement for statement in body if _get_group_name(statement) == spec.group]
-    return groups[0].body if len(groups) == 1 and isinstance(groups[0], ast.ClassDef) else []
+    class_name = GROUP_CLASSES.get(spec.group)
+    classes = [statement for statement in body if isinstance(statement, ast.ClassDef) and statement.name == class_name]
+    return classes[0].body if len(classes) == 1 else []
 
 
 def get_assigned_name(spec: ConstantSpec) -> str:

@@ -20,8 +20,8 @@ class InterruptSignalOnThirdTick(BenchTickStep):
         super().__init__(drone, recorder)
         self._ticks_run = 0
 
-    def run(self, time: float, dt: float) -> bool:
-        done = super().run(time, dt)
+    def run(self, time: float, dt: float, is_stop_requested: bool = False) -> bool:
+        done = super().run(time, dt, is_stop_requested)
         self._ticks_run += 1
         if self._ticks_run == 3:
             signal.raise_signal(signal.SIGINT)

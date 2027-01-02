@@ -15,20 +15,19 @@ from crazyflie_behavior.flight_state import (
     start_phase,
 )
 from crazyflie_behavior.log_helpers import format_yes_or_no
-from crazyflie_behavior.loop.tick_logger import TickLogger
-from crazyflie_behavior.loop.tick_loop import TickStep
+from crazyflie_behavior.loop.tick_logger import LogStreaks, write_tick_messages
 from crazyflie_behavior.loop.tick_plan import (
     TickPlan,
     TickStepState,
     TickTuning,
+    get_new_flight_end,
     is_run_done,
     plan_tick,
-    request_flight_end,
 )
 from crazyflie_behavior.recording.recorder import Recorder, TickStepRecord
 from crazyflie_behavior.safety.approved_commands import ApprovedFlightCommand, ApprovedPlainCommand, ApprovedRequest
 from crazyflie_behavior.safety.limits import DecisionTuning
-from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, FlightEndReason, MoveToRequest
+from crazyflie_behavior.safety.requests import BrokenRule, CommandRequest, MoveToRequest
 from crazyflie_behavior.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
@@ -46,7 +45,7 @@ class RunResult:
     such as after a stop request."""
 
 
-class BehaviorTickStep[StateT](TickStep):
+class BehaviorTickStep[StateT]:
     """One tick, always in the same order (ADR-0025, ADR-0026): take the snapshot, plan the tick, keep its next state,
     log, send, record.
 
@@ -68,7 +67,7 @@ class BehaviorTickStep[StateT](TickStep):
         self._decision_tuning = decision_tuning
         self._tick_tuning = tick_tuning
         self._recorder = recorder
-        self._tick_logger = TickLogger()
+        self._log_streaks = LogStreaks()
         self._state: TickStepState[StateT] | None = None
         """None until `connect()` has returned."""
 
@@ -83,20 +82,20 @@ class BehaviorTickStep[StateT](TickStep):
     def disconnect(self) -> None:
         self._drone.disconnect(None if self._state is None else self._state.flight_state)
 
-    def request_stop(self) -> None:
-        """Asks for the flight end: a flying drone lands inside the tick loop (ADR-0083)."""
-        self._state = request_flight_end(self._get_state(), FlightEndReason.STOP_REQUEST)
-
     def stop_after_error(self) -> None:
-        """Asks for the flight end, so the second tick loop lands a flying drone."""
-        self._state = request_flight_end(self._get_state(), FlightEndReason.ERROR)
+        """The next tick ends the flight, so the second tick loop lands a flying drone."""
+        self._state = replace(self._get_state(), has_loop_failed=True)
 
-    def run(self, time: float, dt: float) -> bool:
+    def run(self, time: float, dt: float, is_stop_requested: bool = False) -> bool:
+        """Run one tick, and return whether the run is done. After a stop request, that's once a flying drone has landed
+        (ADR-0083)."""
         snapshot = self._drone.take_snapshot(dt)
-        plan = plan_tick(self._get_state(), snapshot, self._behavior, self._decision_tuning, self._tick_tuning)
+        plan = plan_tick(
+            self._get_state(), snapshot, is_stop_requested, self._behavior, self._decision_tuning, self._tick_tuning
+        )
         self._state = plan.next_state
         # Before the send, so the log gives the behavior's message before the command it led to (ADR-0129).
-        self._tick_logger.write(plan)
+        self._log_streaks = write_tick_messages(plan, self._log_streaks)
         try:
             if plan.error is not None:
                 raise plan.error
@@ -143,7 +142,7 @@ class BehaviorTickStep[StateT](TickStep):
     def _record(self, plan: TickPlan[StateT]) -> None:
         if self._recorder is None:
             return
-        flight_end = plan.next_state.flight_end
+        flight_end = get_new_flight_end(plan)
         self._recorder.record_tick(
             TickStepRecord(
                 snapshot=plan.tick.snapshot,

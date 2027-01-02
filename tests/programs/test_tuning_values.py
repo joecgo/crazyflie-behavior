@@ -39,7 +39,7 @@ from crazyflie_behavior.tuning import make_overridable_field
 )
 def test_a_set_argument_is_refused_with_its_message(arguments: list[str], message: str) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):
-        build_flight_tuning(SharedFlightTuning(), (HOVER_TEST_TUNING,), arguments)
+        build_flight_tuning(SharedFlightTuning(), {"hover_test": HOVER_TEST_TUNING}, arguments)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +54,7 @@ class SafetyTuningWithARange(SafetyTuning):
 def test_a_set_shared_value_reaches_its_group_and_keeps_its_default() -> None:
     shared_tuning = replace(SharedFlightTuning(), safety=SafetyTuningWithARange())
 
-    tuning = build_flight_tuning(shared_tuning, (), ["safety.low_battery_voltage=3.3"])
+    tuning = build_flight_tuning(shared_tuning, {}, ["safety.low_battery_voltage=3.3"])
 
     assert tuning.shared.safety.low_battery_voltage == 3.3
     assert tuning.overrides == (

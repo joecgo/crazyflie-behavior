@@ -328,6 +328,11 @@ each.
 Shapes this project has moved away from, each with the better one and where
 it was found.
 
+- **A base class of our own.** It ties every class built on it to one type, and
+  its callers to everything it has. Pass a function when that's all the caller
+  needs. Use a frozen dataclass of functions when something swaps one (the
+  drone interface), and a `Protocol` beside its caller when classes keep state
+  (the tick steps, the clock).
 - **The same guard call at the top of many methods.** A call made only to
   raise, repeated at the start of each method, reads like a line that does
   nothing, and a new method can leave it out. Check once where every call
@@ -349,9 +354,10 @@ it was found.
   (Joe, 2026-12-15).
 - **Loose plain values as a class's state.** A status, a flag and a start
   time kept in fields of their own, each changed on its own line, can
-  disagree, and nothing says which combinations make sense. Keep state in one
-  frozen dataclass, in one field, and replace the whole object when something
-  changes, as the tick step does with `_state`.
+  disagree, and nothing says which combinations make sense. Keep values that
+  must agree in one frozen dataclass, in one field, and replace the whole
+  object when something changes, as the tick step does with `_state`. Values
+  that can't disagree get a field each, as its `_log_streaks` does.
   The exception, for now, is a reference to an object that lives as long as
   the class does, passed in and never reassigned: `self._drone`,
   `self._behavior`, `self._recorder`, a tuning group.

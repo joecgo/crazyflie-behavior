@@ -239,8 +239,3 @@ def test_once_the_climb_trigger_fires_the_battery_stays_forged_even_back_near_th
     climbing.height = 0.02
 
     assert is_forged(climbing.take_snapshot_at(2.0))
-
-
-def test_the_climb_trigger_needs_more_than_one_reading() -> None:
-    # One reading is one possibly bad sample (ADR-0049).
-    assert READINGS_IN_A_ROW >= 2

@@ -1,7 +1,7 @@
 """Random flights on the mock adapter: a behavior that often asks for the wrong thing, values that go quiet and sends
 that raise. Whatever the mix, the drone comes down with its motors running."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from random import Random
 from typing import NamedTuple, cast
 
@@ -54,25 +54,21 @@ MOVEMENTS = [
 MOVING_COMMANDS = (StartTakeOff, StopMotors, *classes_in(MovementCommand))
 
 
-@dataclass(frozen=True, slots=True)
-class OftenWrong(Behavior[None]):
-    """Takes off to `TAKE_OFF_HEIGHT` and hovers until it ends at random, but on many ticks it asks for any movement at
-    all. Once one of those starts a landing, it goes on with it."""
+def often_wrong(random: Random, sense: float) -> Behavior[None]:
+    """A behavior that takes off to `TAKE_OFF_HEIGHT` and hovers until it ends at random, but on many ticks it asks for
+    any movement at all. Once one of those starts a landing, it goes on with it. `sense`: how often it asks for the
+    right one."""
 
-    random: Random
-    sense: float
-    """How often it asks for the right one."""
-    start_state: None = None
-
-    def decide(self, state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+    def decide(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
         if len(refusals) > 1:
             return Decision(BehaviorStatus.RUNNING, state)
-        if self.random.random() < 0.004:
-            return Decision(self.random.choice([BehaviorStatus.SUCCEEDED, BehaviorStatus.FAILED]), state)
+        if random.random() < 0.004:
+            return Decision(random.choice([BehaviorStatus.SUCCEEDED, BehaviorStatus.FAILED]), state)
         # Once refused, it mostly asks for the right one: without a next setpoint, few flights would get off the floor.
-        sense = 0.95 if refusals else self.sense
-        movement = _choose_right(tick) if self.random.random() < sense else self.random.choice(MOVEMENTS)
+        movement = _choose_right(tick) if random.random() < (0.95 if refusals else sense) else random.choice(MOVEMENTS)
         return Decision(BehaviorStatus.RUNNING, state, movement)
+
+    return Behavior(None, decide)
 
 
 def _choose_right(tick: TickContext) -> MovementRequest | None:
@@ -206,17 +202,16 @@ def test_random_flights_never_stop_the_motors_in_the_air(
     caplog.set_level("CRITICAL")
     random = Random(seed)
     drone = FlakyDrone(sim_clock, random)
-    tick_step = connect(drone, OftenWrong(random, sense=random.choice([0.0, 0.5, 0.9, 0.97])))
+    tick_step = connect(drone, often_wrong(random, sense=random.choice([0.0, 0.5, 0.9, 0.97])))
     stop_request_at = random.randrange(40, 240)
 
     is_done = False
     errors: list[str] = []
     while not is_done and len(errors) < 2:  # a second loop flies on after one error, as in a program
         assert len(drone.snapshots) < GIVE_UP_AFTER_TICKS, "the flight never ends"
-        if len(drone.snapshots) == stop_request_at:
-            tick_step.request_stop()
+        is_stop_requested = len(drone.snapshots) >= stop_request_at
         try:
-            is_done = tick_step.run(sim_clock.now(), TICK_PERIOD)
+            is_done = tick_step.run(sim_clock.now(), TICK_PERIOD, is_stop_requested)
         except (RuntimeError, TimeoutError) as error:
             tick_step.stop_after_error()
             errors.append(str(error))

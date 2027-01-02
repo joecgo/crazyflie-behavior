@@ -3,13 +3,18 @@
 import pytest
 
 from crazyflie_behavior.drone.connection_helpers import LinkClosure, choose_link_closure, make_lost_link_message
-from crazyflie_behavior.flight_state import FlightState, end_flight_with_motor_stop, start_flight, take_over_flight
+from crazyflie_behavior.flight_state import (
+    FlightState,
+    end_flight_with_motor_stop,
+    make_taken_over_flight,
+    start_flight,
+)
 
 NEVER_FLEW = FlightState()
 FLYING = start_flight(NEVER_FLEW, 10.0)
 STOPPED = end_flight_with_motor_stop(FLYING, 15.0)
 FLYING_AGAIN = start_flight(STOPPED, 20.0)
-TAKEN_OVER = take_over_flight(10.0)
+TAKEN_OVER = make_taken_over_flight(10.0)
 
 
 @pytest.mark.parametrize(

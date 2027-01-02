@@ -91,7 +91,7 @@ def _get_steady_climb_progress(tick: TickContext, height: float) -> Climbing | T
     last move once it's close enough."""
     reason = get_steady_climb_end_reason_this_tick(tick, height)
     if reason is None:
-        speed = tick.tuning.take_off_and_landing.take_off_height_speed
+        speed = tick.tuning.take_off_and_landing.steady_climb_speed
         return Climbing(ClimbSteadyRequest(height, VelocitySetpoint(Vector3(0.0, 0.0, speed), yaw_rate_rad_per_s=0.0)))
     if reason is PhaseEndReason.STEADY_CLIMB_DONE:
         return Climbing(_make_climb_to_request(tick, height))

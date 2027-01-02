@@ -5,11 +5,13 @@ A command isn't logged here but right before the call that sends it, so its line
 
 import logging
 import math
+from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import NamedTuple
 
 from crazyflie_behavior.behaviors.behavior import BehaviorStatus, LogLevel, LogMessage
 from crazyflie_behavior.flight_state import PhaseEndReason, is_in_initial_climb, is_landing
-from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan
+from crazyflie_behavior.loop.tick_plan import FlightEnd, TickPlan, get_new_flight_end
 from crazyflie_behavior.safety.requests import (
     DescendBlindRequest,
     DescendLevelRequest,
@@ -44,87 +46,90 @@ class _RefusalCondition(NamedTuple):
     rule: SafetyRule
 
 
-class TickLogger:
-    """Writes how a phase ended, why a landing skips its approach, why the flight ended and the behavior's log messages.
-    Once per streak, it writes each refusal and a move's duration that isn't finite (glossary: Tick logger). It
-    remembers only what the streaks need.
+@dataclass(frozen=True, slots=True)
+class LogStreaks:
+    """What goes on from one tick to the next, so it's logged once per streak."""
+
+    refused: frozenset[_RefusalCondition] = frozenset()
+    """What was refused on the last tick."""
+    is_move_duration_finite: bool = True
+    """Whether the latest move sent asked for a finite duration, or for none."""
+
+
+def write_tick_messages(plan: TickPlan[object], streaks: LogStreaks) -> LogStreaks:
+    """Write this tick's messages (glossary: Tick logger). Returns the streaks for the next tick. Call it on every tick,
+    also one whose plan holds an error: a streak ends on the first tick without its refusal.
 
     It never raises, since an error here would stop the landing that's sent next.
     """
-
-    def __init__(self) -> None:
-        self._held_last_tick: frozenset[_RefusalCondition] = frozenset()
-        """What was refused on the last tick."""
-        self._was_move_duration_finite = True
-        """Whether the latest move sent asked for a finite duration, or for none."""
-
-    def write(self, plan: TickPlan[object]) -> None:
-        """Write this tick's messages. Call it on every tick, also one whose plan holds an error: a streak ends on the
-        first tick without its refusal."""
-        try:
-            _write_phase_end(plan)
-            self._write_new_refusals(plan)
-            _write_messages(plan.log_messages)
-            _write_flight_end(plan)
-            _write_skipped_approach(plan)
-            self._warn_if_a_duration_is_not_finite(plan)
-        except Exception:
-            logger.exception("Couldn't write this tick's log messages. The flight goes on.")
-
-    def _write_new_refusals(self, plan: TickPlan[object]) -> None:
-        refusals = tuple(refusal for attempt in plan.attempts for refusal in attempt.refusals)
-        new_refusals = _find_new_refusals(refusals, self._held_last_tick)
-        self._held_last_tick = frozenset(
-            condition for refusal in refusals for condition in _get_conditions_for(refusal)
-        )
-        for refusal in new_refusals:
-            logger.info("Refused %s: %s", refusal.request, format_broken_rules(refusal.broken_rules))
-
-    def _warn_if_a_duration_is_not_finite(self, plan: TickPlan[object]) -> None:
-        """A NaN or infinite duration is a behavior's bug, but its move still goes ahead, with the safety layer's own.
-        Warned once per streak of such moves (ADR-0020), and only for a move that's sent."""
-        for approved in plan.requests_to_send:
-            if not isinstance(approved.request, MoveToRequest):
-                continue
-            duration = approved.request.duration
-            is_finite = duration is None or math.isfinite(duration)
-            if not is_finite and self._was_move_duration_finite:
-                logger.warning(
-                    "A move's duration isn't finite (%s): using the safety layer's own. Warned once per streak.",
-                    duration,
-                )
-            self._was_move_duration_finite = is_finite
+    try:
+        for message in _make_tick_messages(plan, streaks):
+            logger.log(_LOGGING_LEVELS[message.level], "%s", message.text)
+        return _get_next_streaks(plan, streaks)
+    except Exception:
+        logger.exception("Couldn't write this tick's log messages. The flight goes on.")
+        return streaks
 
 
-def _write_messages(messages: tuple[LogMessage, ...]) -> None:
-    for message in messages:
-        logger.log(_LOGGING_LEVELS[message.level], "%s", message.text)
-
-
-def _write_phase_end(plan: TickPlan[object]) -> None:
+def _make_tick_messages(plan: TickPlan[object], streaks: LogStreaks) -> Iterator[LogMessage]:
+    """One at a time, so an error in one doesn't lose those before it."""
     if plan.phase_end_reason is not None:
-        _write_messages((_make_phase_end_message(plan.phase_end_reason, plan.tick),))
+        yield _make_phase_end_message(plan.phase_end_reason, plan.tick)
+    for refusal in _find_new_refusals(_get_refusals(plan), streaks.refused):
+        yield LogMessage.info(f"Refused {refusal.request}: {format_broken_rules(refusal.broken_rules)}")
+    yield from plan.log_messages
+    yield from _make_flight_end_messages(plan)
+    yield from _make_skipped_approach_messages(plan)
+    yield from _make_move_duration_messages(plan, streaks)
 
 
-def _write_flight_end(plan: TickPlan[object]) -> None:
+def _get_next_streaks(plan: TickPlan[object], streaks: LogStreaks) -> LogStreaks:
+    move = _get_move_to_send(plan)
+    return LogStreaks(
+        refused=frozenset(condition for refusal in _get_refusals(plan) for condition in _get_conditions_for(refusal)),
+        is_move_duration_finite=streaks.is_move_duration_finite if move is None else _has_finite_duration(move),
+    )
+
+
+def _get_refusals(plan: TickPlan[object]) -> tuple[Refusal, ...]:
+    """Every attempt's."""
+    return tuple(refusal for attempt in plan.attempts for refusal in attempt.refusals)
+
+
+def _get_move_to_send(plan: TickPlan[object]) -> MoveToRequest | None:
+    """The move that's sent on this tick. A tick sends at most one movement (ADR-0133)."""
+    return next(
+        (approved.request for approved in plan.requests_to_send if isinstance(approved.request, MoveToRequest)), None
+    )
+
+
+def _has_finite_duration(move: MoveToRequest) -> bool:
+    return move.duration is None or math.isfinite(move.duration)
+
+
+def _make_move_duration_messages(plan: TickPlan[object], streaks: LogStreaks) -> Iterator[LogMessage]:
+    """A NaN or infinite duration is a behavior's bug, but its move still goes ahead, with the safety layer's own.
+    Warned once per streak of such moves (ADR-0020), and only for a move that's sent."""
+    move = _get_move_to_send(plan)
+    if move is not None and not _has_finite_duration(move) and streaks.is_move_duration_finite:
+        yield LogMessage.warning(
+            f"A move's duration isn't finite ({move.duration}): using the safety layer's own. Warned once per streak."
+        )
+
+
+def _make_flight_end_messages(plan: TickPlan[object]) -> Iterator[LogMessage]:
     """Why the flight ended, on the tick it was set only, then where that interrupted the behavior."""
-    flight_end = _get_new_flight_end(plan)
+    flight_end = get_new_flight_end(plan)
     if flight_end is None:
         return
-    _write_messages((_make_flight_end_message(flight_end),))
+    yield _make_flight_end_message(flight_end)
     if plan.next_state.behavior_status is BehaviorStatus.INTERRUPTED:
         # The behavior state too, so the log says where a stalled behavior was.
         state = plan.next_state.behavior_state
-        _write_messages((LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}"),))
+        yield LogMessage.info(f"The behavior was interrupted in {state}: {flight_end.reason.value}")
 
 
-def _get_new_flight_end(plan: TickPlan[object]) -> FlightEnd | None:
-    """The flight end, on the tick it was set only."""
-    flight_end = plan.next_state.flight_end
-    return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
-
-
-def _write_skipped_approach(plan: TickPlan[object]) -> None:
+def _make_skipped_approach_messages(plan: TickPlan[object]) -> Iterator[LogMessage]:
     """Why a landing starts with the final descent, on the tick it does. One in the initial climb always does, so that
     isn't logged."""
     tick = plan.tick
@@ -137,7 +142,7 @@ def _write_skipped_approach(plan: TickPlan[object]) -> None:
         return
     text = f"The landing skips its approach: {_format_approach_end(reason, tick)}. Starting the final descent."
     is_low_enough = reason is PhaseEndReason.APPROACH_DONE
-    _write_messages((LogMessage.info(text) if is_low_enough else LogMessage.warning(text),))
+    yield LogMessage.info(text) if is_low_enough else LogMessage.warning(text)
 
 
 def _make_flight_end_message(flight_end: FlightEnd) -> LogMessage:

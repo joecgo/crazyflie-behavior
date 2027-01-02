@@ -1,12 +1,12 @@
-"""What every behavior implements.
+"""What every behavior is made of.
 
-A behavior is a pure function: from its behavior state and the tick context, it
-decides which command requests to make (ADR-0128). The decision loop has the
-safety rules judge them. A behavior never commands the drone itself: the tick
-step sends what was approved (ADR-0008).
+A behavior is a pure function and the state it starts from. The function decides
+which command requests to make, from the behavior state and the tick context
+(ADR-0128). The decision loop has the safety rules judge them. A behavior never
+commands the drone itself: the tick step sends what was approved (ADR-0008).
 """
 
-from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Self
@@ -84,22 +84,18 @@ class Decision[StateT]:
         return tuple(request for request in requests if request is not None)
 
 
-class Behavior[StateT](ABC):
-    """Decision-making logic, run while the safety pre-check passes. A frozen dataclass: its behavior state is passed in
-    and handed back, never kept (ADR-0128)."""
-
-    __slots__ = ()
+@dataclass(frozen=True, slots=True)
+class Behavior[StateT]:
+    """Decision-making logic, run while the safety pre-check passes: a pure function, and the state it starts from. The
+    behavior state is passed in and handed back, never kept (ADR-0128)."""
 
     start_state: StateT
     """The behavior state on the first tick."""
+    decide: Callable[[StateT, TickContext, tuple[Refusal, ...]], Decision[StateT]]
+    """Decides what to do this tick, from the behavior state, the tick context and the requests refused so far on this
+    tick, which are empty on the first attempt. The same arguments must always give the same decision, because this can
+    run several times in a tick.
 
-    @abstractmethod
-    def decide(self, state: StateT, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[StateT]:
-        """Decide what to do this tick. The same arguments must always give the same decision, because this can run
-        several times in a tick.
-
-        `refusals`: the requests refused so far on this tick. Empty on the first attempt.
-
-        This only runs after the safety pre-check passed, so the values it requires are present and fresh (see
-        `get_pre_check_failures`). Check any other value with `is_value_usable` before using it.
-        """
+    This only runs after the safety pre-check passed, so the values it requires are present and fresh (see
+    `get_pre_check_failures`). Check any other value with `is_value_usable` before using it.
+    """

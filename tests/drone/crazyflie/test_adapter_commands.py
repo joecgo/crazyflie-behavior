@@ -4,6 +4,7 @@
 # pyright: reportMissingTypeStubs=false
 
 import logging
+from collections.abc import Callable
 
 import pytest
 from tests.command_examples import COMMAND_EXAMPLES
@@ -14,8 +15,8 @@ from tests.limit_test_helpers import TIME_LIMIT_STEP
 from tests.type_alias_helpers import one_case_per_class_in
 
 from crazyflie_behavior.drone.crazyflie import adapter as adapter_module
-from crazyflie_behavior.drone.crazyflie.adapter import CrazyflieAdapter
 from crazyflie_behavior.drone.crazyflie.conversions import make_alt_hold_packet_data
+from crazyflie_behavior.drone.interface import DroneInterface
 from crazyflie_behavior.drone_commands import (
     Arm,
     Chirp,
@@ -40,7 +41,7 @@ def clock(fake_cflib: FakeCflib) -> StreamingSimClock:
 
 
 @pytest.fixture
-def adapter(clock: StreamingSimClock, fake_cflib: FakeCflib) -> CrazyflieAdapter:
+def adapter(clock: StreamingSimClock, fake_cflib: FakeCflib) -> DroneInterface:
     """Connected, on the floor, after its first tick's snapshot. The calls a test checks start here."""
     adapter = crazyflie_adapter_with_defaults(clock)
     adapter.connect()
@@ -80,7 +81,7 @@ SENDS: dict[type, list[str]] = {
 
 @pytest.mark.parametrize("command_type", one_case_per_class_in(DroneCommand))
 def test_each_command_is_sent_as_its_own_cflib_calls(
-    command_type: type, adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    command_type: type, adapter: DroneInterface, fake_cflib: FakeCflib
 ) -> None:
     adapter.send(COMMAND_EXAMPLES[command_type])
 
@@ -103,7 +104,7 @@ def test_a_high_level_move_goes_out_before_the_setpoint_stream_is_released(
     stream: list[DroneCommand],
     sent_again: list[str],
     command_type: type,
-    adapter: CrazyflieAdapter,
+    adapter: DroneInterface,
     fake_cflib: FakeCflib,
 ) -> None:
     """Released first, the high-level commander, stopped by the stream, would command the motors off. A second move has
@@ -120,7 +121,7 @@ def test_a_high_level_move_goes_out_before_the_setpoint_stream_is_released(
 
 
 def test_a_motor_stop_ends_the_setpoint_stream_and_releases_the_setpoint_priority_last(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    adapter: DroneInterface, fake_cflib: FakeCflib
 ) -> None:
     """Without the release, the firmware refuses the stopped high-level commander's setpoints and locks, as it
     did after First flight 2 (ADR-0058)."""
@@ -160,7 +161,7 @@ def test_after_a_send_that_raised_the_next_high_level_move_still_releases_the_se
     command: DroneCommand,
     raising_call: str,
     sent_again: list[str],
-    adapter: CrazyflieAdapter,
+    adapter: DroneInterface,
     fake_cflib: FakeCflib,
 ) -> None:
     """The drone may have received the setpoint, or may not have received the release. It ignores a high-level move
@@ -180,7 +181,7 @@ def test_after_a_send_that_raised_the_next_high_level_move_still_releases_the_se
 
 
 def test_an_emergency_stop_cuts_the_motors_and_ends_the_setpoint_stream(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib
+    adapter: DroneInterface, fake_cflib: FakeCflib
 ) -> None:
     adapter.send(LevelSetpoint(0.4))
     fake_cflib.mark_calls()
@@ -191,11 +192,22 @@ def test_an_emergency_stop_cuts_the_motors_and_ends_the_setpoint_stream(
     assert sent(fake_cflib) == ["supervisor.send_emergency_stop()", *SENDS[HighLevelMove]]
 
 
-def test_a_command_before_connect_says_so(clock: StreamingSimClock) -> None:
+USES: dict[str, Callable[[DroneInterface], object]] = {
+    "a command": lambda adapter: adapter.send(Arm()),
+    "a snapshot": lambda adapter: adapter.take_snapshot(0.05),
+    "an emergency stop": lambda adapter: adapter.emergency_stop(),
+}
+
+
+@pytest.mark.parametrize("use", USES.values(), ids=USES)
+def test_using_the_drone_without_a_connection_says_so(
+    use: Callable[[DroneInterface], object], clock: StreamingSimClock
+) -> None:
     adapter = crazyflie_adapter_with_defaults(clock)
+    adapter.disconnect(adapter.connect())
 
     with pytest.raises(RuntimeError, match="Not connected"):
-        adapter.send(Arm())
+        use(adapter)
 
 
 # --- The low-light warning at a take-off (ADR-0054) -------------------------------------
@@ -215,7 +227,7 @@ def test_a_take_off_warns_of_low_light_or_an_unknown_image_quality_and_still_goe
     quality: int,
     age: float,
     warning: str | None,
-    adapter: CrazyflieAdapter,
+    adapter: DroneInterface,
     clock: StreamingSimClock,
     fake_cflib: FakeCflib,
     caplog: pytest.LogCaptureFixture,
@@ -238,7 +250,7 @@ def test_a_take_off_warns_of_low_light_or_an_unknown_image_quality_and_still_goe
 
 @pytest.mark.parametrize("command", [Chirp(), Tone(523.25), Silence()])
 def test_a_buzzer_command_on_a_closed_link_is_skipped_with_a_warning(
-    command: DroneCommand, adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    command: DroneCommand, adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """cflib's parameter write raises once the link is lost, unlike a movement command (ADR-0053)."""
     fake_cflib.link.cf.link = None
@@ -250,7 +262,7 @@ def test_a_buzzer_command_on_a_closed_link_is_skipped_with_a_warning(
 
 
 def test_an_estimate_reset_logs_the_estimate_in_its_ticks_snapshot(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Telemetry that arrives after the snapshot may already show the reset."""
     send_state(fake_cflib, position=Vector3(0.1, -0.2, 0.3))
@@ -271,7 +283,7 @@ def test_an_estimate_reset_logs_the_estimate_in_its_ticks_snapshot(
     ids=["link lost", "firmware"],
 )
 def test_an_estimate_reset_whose_write_fails_logs_only_that_it_wasnt_sent_and_why(
-    adapter: CrazyflieAdapter,
+    adapter: DroneInterface,
     fake_cflib: FakeCflib,
     caplog: pytest.LogCaptureFixture,
     error: type[Exception],
@@ -292,7 +304,7 @@ def test_an_estimate_reset_whose_write_fails_logs_only_that_it_wasnt_sent_and_wh
 
 
 def test_an_estimate_reset_on_a_closed_link_is_skipped_with_a_warning(
-    adapter: CrazyflieAdapter, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
+    adapter: DroneInterface, fake_cflib: FakeCflib, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake_cflib.link.cf.link = None
 

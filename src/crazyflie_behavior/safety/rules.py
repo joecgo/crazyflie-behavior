@@ -655,7 +655,7 @@ def _require_steady_climb_velocity(setpoint: VelocitySetpoint, tick: TickContext
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
-    return _require_vertical_velocity(setpoint, tick.tuning.take_off_and_landing.take_off_height_speed)
+    return _require_vertical_velocity(setpoint, tick.tuning.take_off_and_landing.steady_climb_speed)
 
 
 def _require_landing_approach_velocity(setpoint: VelocitySetpoint, tick: TickContext) -> BrokenRule | None:

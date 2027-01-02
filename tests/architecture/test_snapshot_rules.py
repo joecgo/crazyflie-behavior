@@ -31,10 +31,9 @@ TAKE_SNAPSHOT_USERS = {
 one outside the tick loop (ADR-0104)."""
 
 BUFFER_READERS = {"make_snapshot", "find_missing_values"}
-"""The telemetry buffer's only public methods that don't write."""
+"""The telemetry buffer's only public methods that don't change it."""
 BUFFER_READER_CALLERS = {
-    f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot, through the log blocks",
-    "drone/crazyflie/log_blocks.py::LogBlocks.make_snapshot": "the same",
+    f"{ADAPTER}.take_snapshot": "the Crazyflie adapter's snapshot",
     "drone/mock_adapter.py::MockAdapter.take_snapshot": "the mock adapter's snapshot",
     f"{ADAPTER}._wait_for_first_telemetry": "connect()'s check that every value has arrived",
 }
@@ -46,23 +45,23 @@ READ_OUTSIDE_SNAPSHOTS = {
         f"{ADAPTER}._log_whether_the_drone_arms_itself": "a bit the drone status doesn't carry (ADR-0037)",
     },
     "get_fresh_image_quality": {
-        f"{ADAPTER}._get_low_light_warning": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
+        f"{ADAPTER}._log_take_off_warnings": "kept out of the snapshot (ADR-0050), its age at the snapshot's time",
     },
     "is_velocity_cap_confirmed": {
-        f"{ADAPTER}._get_velocity_cap_warning": "the link's own state, not telemetry (ADR-0126)",
+        f"{ADAPTER}._log_take_off_warnings": "what the drone confirmed at connect, not telemetry (ADR-0126)",
     },
     "is_thrust_base_confirmed": {
-        f"{ADAPTER}._get_thrust_base_warning": "the link's own state, not telemetry (ADR-0061)",
+        f"{ADAPTER}._log_take_off_warnings": "what the drone confirmed at connect, not telemetry (ADR-0061)",
     },
 }
 """The adapter's values that aren't in the snapshot, and every function that reads each (ADR-0104)."""
 
 CLOCK_READERS = {
     f"{ADAPTER}._silence_and_keep_the_link_open": "disconnect()'s wait after the silence (ADR-0085)",
-    f"{ADAPTER}._wait_until": "the deadlines of connect()'s and disconnect()'s waits",
+    f"{ADAPTER}._repeat_for": "the deadlines of connect()'s and disconnect()'s waits",
     "drone/crazyflie/commands.py::land_as_a_last_resort": "the last-resort landing's fixed time, at disconnect()",
     "drone/crazyflie/time_limit.py::run_with_time_limit": "a cflib call's time limit, in connect() and disconnect()",
-    "drone/crazyflie/log_blocks.py::LogBlocks._on_diagnostic": "image quality's arrival time: it isn't in the buffer",
+    "drone/crazyflie/log_blocks.py::PacketReceiver.on_diagnostic": "image quality's arrival time: not in the buffer",
     "drone/telemetry_buffer.py::TelemetryBuffer.make_snapshot": "the snapshot's own time (ADR-0007)",
     "drone/mock_adapter.py::MockAdapter._publish_state": "the fake drone's own time stamp on its telemetry",
     "drone/mock_adapter.py::MockAdapter.set_battery_voltage": "a test's value, stamped as the fake drone's telemetry",
@@ -123,11 +122,11 @@ def test_snapshots_are_taken_only_where_listed() -> None:
     assert users_of("take_snapshot") == set(TAKE_SNAPSHOT_USERS)
 
 
-def test_the_telemetry_buffer_has_two_reading_methods_and_every_other_public_method_writes() -> None:
+def test_the_telemetry_buffer_has_two_reading_methods_and_every_other_public_method_writes_or_clears() -> None:
     """A new way to read the buffer fails here until it's a reader on the list below."""
     methods = public_methods(TELEMETRY_BUFFER, "TelemetryBuffer")
 
-    assert {method for method in methods if not method.startswith("write_")} == BUFFER_READERS
+    assert {method for method in methods if not method.startswith("write_")} == {*BUFFER_READERS, "clear"}
 
 
 def test_the_telemetry_buffer_is_read_only_where_listed() -> None:

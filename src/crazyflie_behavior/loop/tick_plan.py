@@ -1,13 +1,12 @@
 """What one tick does, worked out by one pure function before anything is sent (glossary: Tick plan).
 
-`plan_tick` takes the tick step's state and a snapshot, and returns a plan: the next state and the commands to send.
-The tick step then stores that state and sends the commands. `plan_tick` itself sends, logs and records nothing: the
-tick step does that, from the plan. So a whole tick can be tested without a drone, and the same state and snapshot
-always give the same plan.
+`plan_tick` takes the tick step's state, a snapshot and whether a stop request has arrived, and returns a plan: the next
+state and the commands to send. The tick step then stores that state and sends the commands. `plan_tick` itself sends,
+logs and records nothing: the tick step does that, from the plan. So a whole tick can be tested without a drone, and the
+same arguments always give the same plan.
 """
 
 from dataclasses import dataclass, replace
-from typing import ClassVar
 
 from crazyflie_behavior.behaviors.behavior import Behavior, BehaviorStatus, LogMessage
 from crazyflie_behavior.behaviors.landing import get_next_landing_request
@@ -26,15 +25,13 @@ from crazyflie_behavior.safety.requests import (
 from crazyflie_behavior.safety.rules import get_pre_check_failures, is_run_ending_in_a_take_off, judge
 from crazyflie_behavior.safety.tick_context import TickContext, get_phase_end_reason_this_tick
 from crazyflie_behavior.snapshot import Snapshot
-from crazyflie_behavior.tuning import TuningGroup, make_overridable_field
+from crazyflie_behavior.tuning import make_overridable_field
 
 
 @dataclass(frozen=True, slots=True)
-class TickTuning(TuningGroup):
+class TickTuning:
     """The tick's limits (ADR-0115). The tick loop takes `hang_timeout` as a number: it imports only the
     clock (ADR-0026)."""
-
-    NAME: ClassVar[str] = "tick"
 
     flight_end_time_limit: float = 60.0
     """Seconds from the flight end until a flight that is still on is an error: the tick step raises, and the
@@ -67,9 +64,9 @@ class TickStepState[StateT]:
     behavior_status: BehaviorStatus | None = None
     """The behavior's last status, or interrupted once the flight end cut it off (ADR-0122). None until it has finished
     a tick."""
-    requested_flight_end: FlightEndReason | None = None
-    """The first one asked for between two ticks: a stop request, or an error that ended the tick loop. The next tick
-    makes it the flight end, unless the flight is over already."""
+    has_loop_failed: bool = False
+    """Whether an error ended the tick loop. The next tick, a second loop's, then ends the flight, unless it's over
+    already."""
     flight_end: FlightEnd | None = None
     """None while the flight isn't over. Once set, it never changes or clears within a run."""
 
@@ -99,12 +96,13 @@ class TickPlan[StateT]:
 def plan_tick[StateT](
     state: TickStepState[StateT],
     snapshot: Snapshot,
+    is_stop_requested: bool,
     behavior: Behavior[StateT],
     decision_tuning: DecisionTuning,
     tick_tuning: TickTuning,
 ) -> TickPlan[StateT]:
-    """Plan one tick, always in this order: the flight state takes in the snapshot, the safety pre-check, then the
-    behavior, or the failsafe landing once the flight is over.
+    """Plan one tick, always in this order: the flight state takes in the snapshot, a stop request, the safety
+    pre-check, then the behavior, or the failsafe landing once the flight is over.
 
     An error comes back in the plan, with the flight end and the attempts from before it.
     """
@@ -117,8 +115,10 @@ def plan_tick[StateT](
     )
     tick = TickContext(snapshot, flight_state, decision_tuning)
     state = replace(state, flight_state=flight_state)
-    if state.requested_flight_end is not None:
-        state = _end_flight(state, state.requested_flight_end, snapshot.time)
+    if state.has_loop_failed:
+        state = _end_flight(state, FlightEndReason.ERROR, snapshot.time)
+    if is_stop_requested:  # before the pre-check, so it's the reason when both come on one tick
+        state = _end_flight(state, FlightEndReason.STOP_REQUEST, snapshot.time)
     plan = TickPlan(tick, state)
     try:
         plan = replace(plan, phase_end_reason=get_phase_end_reason_this_tick(tick))
@@ -134,11 +134,6 @@ def plan_tick[StateT](
     return plan if plan.error is None else replace(plan, requests_to_send=())
 
 
-def request_flight_end[StateT](state: TickStepState[StateT], reason: FlightEndReason) -> TickStepState[StateT]:
-    """The state once a flight end is asked for between two ticks. The first one stays (ADR-0083)."""
-    return state if state.requested_flight_end is not None else replace(state, requested_flight_end=reason)
-
-
 def is_run_done[StateT](state: TickStepState[StateT]) -> bool:
     """Whether the run is done, once a tick's commands are sent. Without a flight end, when the behavior is. With one,
     when no flight is started any more, so a landing is done on the tick of its motor stop. Not when the drone "isn't
@@ -146,6 +141,12 @@ def is_run_done[StateT](state: TickStepState[StateT]) -> bool:
     if state.flight_end is None:
         return state.behavior_status not in (None, BehaviorStatus.RUNNING)
     return state.flight_state.flight_started_at is None
+
+
+def get_new_flight_end[StateT](plan: TickPlan[StateT]) -> FlightEnd | None:
+    """The flight end, on the tick it was set only."""
+    flight_end = plan.next_state.flight_end
+    return flight_end if flight_end is not None and flight_end.ended_at == plan.tick.snapshot.time else None
 
 
 def _end_flight[StateT](
@@ -172,8 +173,9 @@ def _plan_pre_check[StateT](plan: TickPlan[StateT]) -> TickPlan[StateT]:
 
 
 def _plan_behavior[StateT](plan: TickPlan[StateT], behavior: Behavior[StateT], attempt_limit: int) -> TickPlan[StateT]:
-    """The behavior decides. A status it may not report is an error. The flight is over if it's done with its flight
-    still started, or if it leaves a phase without a command that the phase needs (ADR-0083)."""
+    """Let the behavior decide, and check its answer. Two answers are an error: a status it may not report, and being
+    done on the tick of its take-off. Two end the flight: being done with the flight still started, and no command for a
+    phase that needs one (ADR-0083)."""
     result = decide_until_approved(behavior, plan.next_state.behavior_state, plan.tick, attempt_limit)
     plan = replace(plan, attempts=result.attempts)
     match result:
