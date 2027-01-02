@@ -1,14 +1,9 @@
 """What every behavior is made of.
 
-A behavior decides what the drone does, such as taking off, hovering and then
-landing. On every tick it looks at the latest snapshot and at how far it has
-come, and asks for the commands it wants. It never commands the drone itself:
-the safety rules judge each request, and the tick step sends what was approved
-(ADR-0008).
-
-In code, a behavior is one function, `decide`, with the behavior state to call
-it with on the first tick. The function is pure: it remembers nothing, and
-returns the next behavior state with its requests (ADR-0128).
+A behavior is a pure function and the state it starts from. The function decides
+which command requests to make, from the behavior state and the tick context
+(ADR-0128). The decision loop has the safety rules judge them. A behavior never
+commands the drone itself: the tick step sends what was approved (ADR-0008).
 """
 
 from collections.abc import Callable
@@ -91,8 +86,8 @@ class Decision[StateT]:
 
 @dataclass(frozen=True, slots=True)
 class Behavior[StateT]:
-    """Decides what the drone does, on every tick whose safety pre-check passes. It remembers nothing itself: the
-    behavior state is passed to `decide`, which returns the next one (ADR-0128)."""
+    """Decision-making logic, run while the safety pre-check passes: a pure function, and the state it starts from. The
+    behavior state is passed in and handed back, never kept (ADR-0128)."""
 
     start_state: StateT
     """The behavior state on the first tick."""
