@@ -44,6 +44,14 @@ class _HighLevelMove:
         return (self.target - self.start) * (1.0 / self.duration)
 
 
+@dataclass(frozen=True, slots=True)
+class _SetpointStream:
+    """The fake drone follows setpoints, velocity or level ones: `velocity` holds what the last one asked for."""
+
+    latest_at: float
+    """When the last one arrived."""
+
+
 class FakeDrone:
     """The mock's drone: no physics, at once for setpoints and in a straight line for high-level moves (ADR-0118).
 
@@ -58,13 +66,9 @@ class FakeDrone:
         self.velocity = Vector3.ZERO
         self._time: float | None = None
         """The time of the snapshot the latest `move_on` was given, which every command takes its time from."""
-        self._move: _HighLevelMove | None = None
-        """The high-level move it's flying or holding the target of; None while following a setpoint or on the
-        floor."""
-        self._last_velocity_setpoint_time: float | None = None
-        """When the last velocity setpoint arrived; None when not following velocity setpoints."""
-        self._last_level_setpoint_time: float | None = None
-        """When the last level setpoint arrived; None when not following level setpoints."""
+        self._following: _HighLevelMove | _SetpointStream | None = None
+        """What it follows: the high-level move it's flying or holding the target of, or a setpoint stream. None on the
+        floor, and for a drone that `hover_at` put in the air."""
 
     # --- Commands -------------------------------------------------------------
 
@@ -73,19 +77,15 @@ class FakeDrone:
         if not self.is_armed:
             return
         self.is_flying = True
-        self._move = None
         self.velocity = Vector3(0.0, 0.0, vertical_speed)
-        self._last_velocity_setpoint_time = None
-        self._last_level_setpoint_time = self._get_time()
+        self._following = _SetpointStream(latest_at=self._get_time())
 
     def send_velocity_setpoint(self, velocity: Vector3, yaw_rate_rad_per_s: float) -> None:
         """A velocity setpoint, ignored on the floor. The fake drone has no yaw, so it ignores the yaw rate."""
         if not self.is_flying:
             return
-        self._move = None
         self.velocity = velocity
-        self._last_velocity_setpoint_time = self._get_time()
-        self._last_level_setpoint_time = None
+        self._following = _SetpointStream(latest_at=self._get_time())
 
     def go_to(self, position: Vector3, duration: float) -> None:
         """A high-level move to `position` over `duration`, in a straight line, ending any setpoint stream. It starts
@@ -93,10 +93,9 @@ class FakeDrone:
         if not self.is_armed:
             return
         self.is_flying = True
-        self._move = _HighLevelMove(start=self.position, target=position, starts_at=self._get_time(), duration=duration)
-        self.velocity = self._move.compute_velocity(self._get_time())
-        self._last_velocity_setpoint_time = None
-        self._last_level_setpoint_time = None
+        move = _HighLevelMove(start=self.position, target=position, starts_at=self._get_time(), duration=duration)
+        self.velocity = move.compute_velocity(move.starts_at)
+        self._following = move
 
     def go_to_relative(self, offset: Vector3, duration: float, *, linear: bool = False) -> None:
         """A high-level move by `offset` from the fake drone's position now, which during a move is the point it has
@@ -141,9 +140,9 @@ class FakeDrone:
         self._apply_setpoint_timeout(time)
         if not self.is_flying:
             return
-        if self._move is not None:
-            self.position = self._move.compute_position(time)
-            self.velocity = self._move.compute_velocity(time)
+        if isinstance(self._following, _HighLevelMove):
+            self.position = self._following.compute_position(time)
+            self.velocity = self._following.compute_velocity(time)
         else:
             self.position = self.position + self.velocity * dt
         if self.position.z < FLOOR_HEIGHT:  # the floor stops a descent: still flying, with no vertical speed
@@ -157,18 +156,14 @@ class FakeDrone:
         return self._time
 
     def _apply_setpoint_timeout(self, now: float) -> None:
-        if self._last_level_setpoint_time is not None:
-            # A level setpoint is level already, so the level-out changes nothing: only the motor cut applies.
-            if now - self._last_level_setpoint_time > SETPOINT_CUT_MOTORS_AFTER:
-                self._cut_the_motors()
+        if not isinstance(self._following, _SetpointStream):
             return
-        if self._last_velocity_setpoint_time is None:
-            return
-        time_since_setpoint = now - self._last_velocity_setpoint_time
+        time_since_setpoint = now - self._following.latest_at
         if time_since_setpoint > SETPOINT_CUT_MOTORS_AFTER:
             self._cut_the_motors()
         elif time_since_setpoint > SETPOINT_LEVEL_OUT_AFTER:
-            self.velocity = Vector3(0.0, 0.0, self.velocity.z)  # the level-out keeps the setpoint's z
+            # The level-out keeps the setpoint's z. A level setpoint is level already, so this changes nothing for one.
+            self.velocity = Vector3(0.0, 0.0, self.velocity.z)
 
     def _cut_the_motors(self) -> None:
         """The setpoint timeout's motor cut. It disarms too, so the next level setpoint can't start the motors again. On
@@ -181,6 +176,4 @@ class FakeDrone:
         self.is_flying = False
         self.position = Vector3(self.position.x, self.position.y, FLOOR_HEIGHT)
         self.velocity = Vector3.ZERO
-        self._move = None
-        self._last_velocity_setpoint_time = None
-        self._last_level_setpoint_time = None
+        self._following = None
