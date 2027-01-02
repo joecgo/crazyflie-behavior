@@ -8,8 +8,9 @@ request merged, a step built), update this page in the same step: remove or
 move the item, renumber the list, and update "Last commit" and
 "Uncommitted".
 
-- **Date:** 2027-01-01 (Pacific)
-- **Last commit:** the records of pull request #103, pushed to `main`. Uncommitted: nothing.
+- **Date:** 2027-01-02 (Pacific)
+- **Last commit:** the changes from pull request #103's review, on `claude/project-thread-mepf7h` (pull request #105),
+  not on `main` yet. Uncommitted: nothing.
 - **Milestone:** *Fetch*, milestone 3 (Joe, 2026-12-16).
 
 ## Done last
@@ -37,9 +38,9 @@ move the item, renumber the list, and update "Last commit" and
 
 ## In progress
 
-- **Pull request #103 waits for Joe's review** (2027-01-01): the new climb and landing, `a09c7db` to `e472ff7`, with
-  the review packet `drafts/review-packets/2027-01-01-2.md` (not in the repository). Five small findings are open, each a
-  comment at its line. When Joe is done, close it without merging and add its row to `REVIEW.md`'s log.
+- **Pull request #105 waits for Joe's review** (2027-01-02): the changes from pull request #103's review. Its commits
+  aren't on `main`, so it's merged, not only closed. It conflicts with pull request #104 (#221's build, also open) in
+  `safety/limits.py`.
 - **The tour still says "may be flying"**: its excerpts and glossary pop-ups come
   from an older commit. The wording changes when the tour moves to a newer one.
 - **Two texts for Joe to edit** still say every decision is recorded in the ADRs:
@@ -101,8 +102,8 @@ Later, when their time comes: #204 (replay tests, if Fetch needs them) and
 
 ## Last reviewed
 
-`a09c7db`, 2027-01-01 (pull request #102): the last filled row of `REVIEW.md`'s review log.
-Pull request #103 covers what came after it, up to `e472ff7`.
+`e472ff7`, 2027-01-02 (pull request #103, closed): the last filled row of `REVIEW.md`'s review log.
+Pull request #105 covers what came after it.
 
-Review queue: empty. Its decisions, findings and explain-backs (E101 to E105) went to pull request #103 and its
+Review queue: one project review. Its decisions, findings and explain-backs (E101 to E105) went to pull request #103 and its
 review packet.

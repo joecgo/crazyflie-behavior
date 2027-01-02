@@ -421,9 +421,9 @@ def _require_initial_climb(tick: TickContext) -> BrokenRule | None:
     return BrokenRule(SafetyRule.NOT_IN_INITIAL_CLIMB, "the drone isn't in the initial climb")
 
 
-def _require_climb_going_on(tick: TickContext) -> BrokenRule | None:
-    """The initial climb must have no phase end reason: past one, going on up could leave the bad-flow zone without
-    flow. Outside the initial climb, only `_require_initial_climb` is broken.
+def _require_initial_climb_not_over(tick: TickContext) -> BrokenRule | None:
+    """The initial climb must not be over yet. If it went on, it could leave the bad-flow zone without flow. Outside the
+    initial climb, only `_require_initial_climb` is broken.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -455,9 +455,9 @@ def _require_climb_done(tick: TickContext) -> BrokenRule | None:
     return BrokenRule(SafetyRule.CLIMB_NOT_DONE, "the initial climb isn't done")
 
 
-def _require_steady_climb_going_on(height: float, tick: TickContext) -> BrokenRule | None:
-    """The steady climb, under way or starting now, must have no phase end reason: past one, it would fly past the
-    take-off height or go on too long.
+def _require_steady_climb_not_over(height: float, tick: TickContext) -> BrokenRule | None:
+    """The steady climb, under way or starting now, must not be over yet. If it went on, it would fly past the take-off
+    height or take too long. Outside a take-off, only `_require_taking_off` is sure to be broken.
 
     Returns the broken rule with its message, or None if it isn't broken.
     """
@@ -469,8 +469,8 @@ def _require_steady_climb_going_on(height: float, tick: TickContext) -> BrokenRu
     return BrokenRule(SafetyRule.CLIMB_OVER, f"the steady climb can't go on: {reason.value}")
 
 
-def _require_landing_approach_going_on(tick: TickContext) -> BrokenRule | None:
-    """The landing approach, under way or starting now, must have no phase end reason: past one, its velocity setpoints
+def _require_landing_approach_not_over(tick: TickContext) -> BrokenRule | None:
+    """The landing approach, under way or starting now, must not be over yet. If it went on, its velocity setpoints
     would follow an estimate that can't be trusted.
 
     Returns the broken rule with its message, or None if it isn't broken.
@@ -780,7 +780,7 @@ _MOVE_TO_RULES: tuple[_Rule, ...] = (
 
 _HOVER_RULES: tuple[_Rule, ...] = (_require_flying, _require_no_take_off, _require_no_landing)
 
-_CLIMB_LEVEL_RULES: tuple[_Rule, ...] = (_require_initial_climb, _require_climb_going_on)
+_CLIMB_LEVEL_RULES: tuple[_Rule, ...] = (_require_initial_climb, _require_initial_climb_not_over)
 
 _CLIMB_STEADY_RULES: tuple[_Rule, ...] = (_require_flying, _require_taking_off, _require_climb_done)
 
@@ -791,7 +791,7 @@ _APPROACH_FLOOR_RULES: tuple[_Rule, ...] = (
     _require_flying,
     _require_no_initial_climb,
     _require_no_final_descent,
-    _require_landing_approach_going_on,
+    _require_landing_approach_not_over,
 )
 """Approved during the steady climb: a landing may cut that short."""
 
@@ -883,7 +883,7 @@ def _get_rules_for(request: CommandRequest) -> tuple[_Rule, ...]:
         case ClimbSteadyRequest():
             return (
                 *_CLIMB_STEADY_RULES,
-                partial(_require_steady_climb_going_on, request.height),
+                partial(_require_steady_climb_not_over, request.height),
                 partial(_require_height_in_flight_box, request.height),
                 partial(_require_steady_climb_velocity, request.command),
             )

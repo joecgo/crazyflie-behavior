@@ -50,8 +50,8 @@ class LandingApproach:
     ends_at: float
     """When its backup time is up, if nothing else has ended it first."""
     brakes_until: float
-    """Until then it goes on without flow too, to stop any sideways movement first. The final descent can't: it only
-    holds the drone level."""
+    """Until then it goes on without flow too, to stop any sideways movement first. The final descent can't stop one:
+    it only holds the drone level."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +312,7 @@ def is_landing(flight_state: FlightState) -> bool:
             return False
 
 
-def get_steady_climb(
+def get_or_make_steady_climb(
     flight_state: FlightState,
     snapshot: Snapshot,
     height: float,
@@ -338,7 +338,7 @@ def _make_steady_climb(
     return SteadyClimb(height, snapshot.time + duration + tuning.steady_climb_backup_time)
 
 
-def get_landing_approach(
+def get_or_make_landing_approach(
     flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
 ) -> LandingApproach:
     """The landing approach under way, or the one that would start now.
@@ -352,10 +352,10 @@ def get_landing_approach(
 def _make_landing_approach(
     flight_state: FlightState, snapshot: Snapshot, tuning: TakeOffAndLandingTuning
 ) -> LandingApproach:
-    """Planned for the way down from the highest the drone can be, or from `height_if_unknown` if that isn't known. The
-    backup time comes on top.
+    """Plans how long the way down takes from the highest the drone can be, or from `height_if_unknown` if that isn't
+    known. Then adds the backup time, in case the drone comes down more slowly than planned.
 
-    It always brakes first: without flow, our code can't tell whether the drone is moving sideways.
+    It always brakes first, whether or not the drone is moving sideways.
     """
     highest = get_highest_down_distance(flight_state, snapshot.time, tuning)
     height = tuning.height_if_unknown if highest is None else highest
