@@ -35,7 +35,7 @@ from crazyflie_behavior.drone.crazyflie.adapter_tuning import (
     LogPeriods,
 )
 from crazyflie_behavior.drone.crazyflie.commands import CrazyflieCommands, land_as_a_last_resort
-from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink
+from crazyflie_behavior.drone.crazyflie.link import CrazyflieLink, WrittenProfile
 from crazyflie_behavior.drone.crazyflie.log_blocks import LogBlocks, TakeOffBlock, make_drone_status_from_flags
 from crazyflie_behavior.drone.crazyflie.time_limit import WAIT_SLICE
 from crazyflie_behavior.drone.interface import DroneInterface
@@ -75,6 +75,7 @@ class _Connection:
     link: CrazyflieLink
     commands: CrazyflieCommands
     log_blocks: LogBlocks
+    written_profile: WrittenProfile
     has_seen_drone_on_floor: bool = False
     """Whether `connect()` has checked that the drone status says not flying. A take-over never checks. Until then a
     failed connect closes only the radio link, with no zero-thrust setpoint (ADR-0038)."""
@@ -125,14 +126,7 @@ class CrazyflieAdapter:
         """None while there's no link to close: before `connect()`, and once the link is closed."""
 
     def _make_connection(self) -> _Connection:
-        link = CrazyflieLink(
-            self._clock,
-            self._uri,
-            self._cache_directory,
-            take_over_flight=self._take_over_flight,
-            link_tuning=self._link_tuning,
-            drone_profile=self._drone_profile,
-        )
+        link = CrazyflieLink(self._clock, self._uri, self._cache_directory, link_tuning=self._link_tuning)
         return _Connection(
             link,
             CrazyflieCommands(link.crazyflie, reading_limits=self._reading_limits),
@@ -142,6 +136,7 @@ class CrazyflieAdapter:
                 take_over_flight=self._take_over_flight,
                 log_periods=self._log_periods,
             ),
+            WrittenProfile(self._drone_profile),
         )
 
     def _get_connection(self) -> _Connection:
@@ -190,7 +185,7 @@ class CrazyflieAdapter:
                 self._connection = replace(self._get_connection(), has_seen_drone_on_floor=True)
                 self._reset_the_estimate_and_the_telemetry_buffer()
                 flight_state = FlightState()
-            link.write_drone_profile()
+            connection.written_profile.write(link.crazyflie, take_over_flight=self._take_over_flight)
             log_blocks.start_remaining_blocks(has_multiranger=link.is_deck_attached("deck.bcMultiranger"))
             self._wait_for_first_telemetry()
             self._log_whether_the_drone_arms_itself()
@@ -363,13 +358,13 @@ class CrazyflieAdapter:
 
     def _get_thrust_base_warning(self, connection: _Connection) -> str | None:
         """The climb may be slow unless the drone confirmed the thrust base (ADR-0061)."""
-        if connection.link.is_thrust_base_confirmed:
+        if connection.written_profile.is_thrust_base_confirmed:
             return None
         return "Taking off without a confirmed thrust base: the climb may be slow."
 
     def _get_velocity_cap_warning(self, connection: _Connection) -> str | None:
         """Moves may be faster than planned unless the drone confirmed the velocity cap (ADR-0126)."""
-        if connection.link.is_velocity_cap_confirmed:
+        if connection.written_profile.is_velocity_cap_confirmed:
             return None
         return "Taking off without a confirmed velocity cap: moves may be faster than planned."
 

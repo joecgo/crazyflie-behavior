@@ -1,8 +1,8 @@
 # pyright: basic
 # Basic mode because cflib has no type hints (ADR-0004). Everything this module
 # exposes is fully typed; the looseness stays inside this file.
-"""The Crazyflie adapter's radio link: opening and closing it, the parameters and decks, the lost link and the drone
-profile (ADR-0093).
+"""The Crazyflie adapter's radio link: opening and closing it, the decks and the lost link (ADR-0093). Also the drone
+profile, the parameters written at connect.
 
 Makes and owns cflib's `SyncCrazyflie`, a new one for each link.
 """
@@ -38,8 +38,8 @@ def _get_reported_text(value: int | float) -> str:
 
 
 class CrazyflieLink:
-    """One radio link to a Crazyflie: opening and closing it, the parameters and decks, the lost link and the
-    drone profile (ADR-0093). It opens once: the next `connect()` makes a new one."""
+    """One radio link to a Crazyflie: opening and closing it, the decks and the lost link (ADR-0093). It opens once: the
+    next `connect()` makes a new one."""
 
     _are_drivers_initialized: ClassVar[bool] = False
     """On the class, not each link: `connect()` builds a new link, and cflib's driver list is one for the program."""
@@ -50,22 +50,11 @@ class CrazyflieLink:
         uri: str,
         cache_directory: str,
         *,
-        take_over_flight: bool,
         link_tuning: LinkTuning,
-        drone_profile: DroneProfile,
     ) -> None:
-        """`take_over_flight`: leave the drone profile unwritten, since the drone is possibly flying (ADR-0061)."""
         self._clock = clock
         self._link_tuning = link_tuning
-        self._take_over_flight = take_over_flight
         self._sync_crazyflie = SyncCrazyflie(uri, cf=Crazyflie(rw_cache=cache_directory))
-        self._profile_parameters: dict[str, tuple[str, int | float]] = {
-            _THRUST_BASE_PARAMETER: ("Thrust base", drone_profile.thrust_base),
-            **{name: (label, drone_profile.velocity_cap) for name, label in _VELOCITY_CAP_PARAMETERS.items()},
-        }
-        """Each drone profile parameter written at connect: its name in the log and its value (ADR-0061, ADR-0126)."""
-        self._is_profile_parameter_confirmed = dict.fromkeys(self._profile_parameters, False)
-        """Whether the drone's latest report of each was the value written. Written on cflib's background thread."""
         self._lost_link_message: str | None = None
         """cflib's message for a lost link (ADR-0084). Written on whichever thread cflib reports it from."""
         self._is_lost_link_raised = False
@@ -75,15 +64,6 @@ class CrazyflieLink:
     def crazyflie(self) -> Crazyflie:
         """The link's cflib `Crazyflie`, from before it opens until after it closes."""
         return self._sync_crazyflie.cf
-
-    @property
-    def is_thrust_base_confirmed(self) -> bool:
-        return self._is_profile_parameter_confirmed[_THRUST_BASE_PARAMETER]
-
-    @property
-    def is_velocity_cap_confirmed(self) -> bool:
-        """On all three axes."""
-        return all(self._is_profile_parameter_confirmed[name] for name in _VELOCITY_CAP_PARAMETERS)
 
     @property
     def is_lost(self) -> bool:
@@ -187,36 +167,6 @@ class CrazyflieLink:
                 pass  # this firmware doesn't know the parameter: not attached
         return False
 
-    def write_drone_profile(self) -> None:
-        """Write the drone profile's thrust base and velocity cap, and log what the drone reports back, unless taking
-        over a flight (ADR-0061, ADR-0126)."""
-        if self._take_over_flight:
-            # The drone is possibly flying: a new thrust base would change its thrust at once.
-            logger.info("Thrust base and velocity cap left as they are: the drone is possibly flying.")
-            return
-        param = self.crazyflie.param
-        for complete_name, (label, value) in self._profile_parameters.items():
-            group, name = complete_name.split(".")
-            param.add_update_callback(group=group, name=name, cb=self._on_profile_parameter_reported)
-            try:
-                param.set_value(complete_name, value)
-            except (KeyError, AttributeError):
-                # cflib raises these for a parameter the firmware lacks or can't write, and once the link is
-                # lost. The take-off warns and flies on without it.
-                cause = "the link is closed" if self.crazyflie.link is None else "the firmware can't write it"
-                logger.warning("%s not sent: %s.", label, cause)
-
-    def _on_profile_parameter_reported(self, name: str, value: str) -> None:
-        # cflib calls this on its background thread, inside its parameter writer: an exception here would block
-        # every later parameter write. So the value is compared as text, never parsed.
-        label, written_value = self._profile_parameters[name]
-        is_confirmed = value == _get_reported_text(written_value)
-        self._is_profile_parameter_confirmed[name] = is_confirmed
-        if is_confirmed:
-            logger.info("%s confirmed: the drone reports %s.", label, value)
-        else:
-            logger.warning("%s not confirmed: the drone reports %s, not %s.", label, value, written_value)
-
     def raise_if_lost(self) -> None:
         """Raise after a lost link, so the run ends with an error (ADR-0084)."""
         message = self._lost_link_message
@@ -229,3 +179,55 @@ class CrazyflieLink:
         # cflib calls this on whichever thread found the link error, the tick's included: store and log only.
         self._lost_link_message = str(message)
         logger.error("The radio link to the drone was lost: %s", message)
+
+
+class WrittenProfile:
+    """The drone profile's parameters, written once at connect, and whether the drone confirmed each one (ADR-0061,
+    ADR-0126)."""
+
+    def __init__(self, drone_profile: DroneProfile) -> None:
+        self._parameters: dict[str, tuple[str, int | float]] = {
+            _THRUST_BASE_PARAMETER: ("Thrust base", drone_profile.thrust_base),
+            **{name: (label, drone_profile.velocity_cap) for name, label in _VELOCITY_CAP_PARAMETERS.items()},
+        }
+        """Each one's name in the log and its value."""
+        self._is_confirmed = dict.fromkeys(self._parameters, False)
+        """Whether the drone's latest report of each was the value written. Written on cflib's background thread."""
+
+    @property
+    def is_thrust_base_confirmed(self) -> bool:
+        return self._is_confirmed[_THRUST_BASE_PARAMETER]
+
+    @property
+    def is_velocity_cap_confirmed(self) -> bool:
+        """On all three axes."""
+        return all(self._is_confirmed[name] for name in _VELOCITY_CAP_PARAMETERS)
+
+    def write(self, crazyflie: Crazyflie, *, take_over_flight: bool) -> None:
+        """Write the thrust base and the velocity cap, and log what the drone reports back, unless taking over a
+        flight."""
+        if take_over_flight:
+            # The drone is possibly flying: a new thrust base would change its thrust at once.
+            logger.info("Thrust base and velocity cap left as they are: the drone is possibly flying.")
+            return
+        for complete_name, (label, value) in self._parameters.items():
+            group, name = complete_name.split(".")
+            crazyflie.param.add_update_callback(group=group, name=name, cb=self._on_profile_parameter_reported)
+            try:
+                crazyflie.param.set_value(complete_name, value)
+            except (KeyError, AttributeError):
+                # cflib raises these for a parameter the firmware lacks or can't write, and once the link is
+                # lost. The take-off warns and flies on without it.
+                cause = "the link is closed" if crazyflie.link is None else "the firmware can't write it"
+                logger.warning("%s not sent: %s.", label, cause)
+
+    def _on_profile_parameter_reported(self, name: str, value: str) -> None:
+        # cflib calls this on its background thread, inside its parameter writer: an exception here would block
+        # every later parameter write. So the value is compared as text, never parsed.
+        label, written_value = self._parameters[name]
+        is_confirmed = value == _get_reported_text(written_value)
+        self._is_confirmed[name] = is_confirmed
+        if is_confirmed:
+            logger.info("%s confirmed: the drone reports %s.", label, value)
+        else:
+            logger.warning("%s not confirmed: the drone reports %s, not %s.", label, value, written_value)
