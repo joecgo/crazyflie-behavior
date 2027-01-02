@@ -354,9 +354,10 @@ it was found.
   (Joe, 2026-12-15).
 - **Loose plain values as a class's state.** A status, a flag and a start
   time kept in fields of their own, each changed on its own line, can
-  disagree, and nothing says which combinations make sense. Keep state in one
-  frozen dataclass, in one field, and replace the whole object when something
-  changes, as the tick step does with `_state`.
+  disagree, and nothing says which combinations make sense. Keep values that
+  must agree in one frozen dataclass, in one field, and replace the whole
+  object when something changes, as the tick step does with `_state`. Values
+  that can't disagree get a field each, as its `_log_streaks` does.
   The exception, for now, is a reference to an object that lives as long as
   the class does, passed in and never reassigned: `self._drone`,
   `self._behavior`, `self._recorder`, a tuning group.

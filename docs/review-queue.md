@@ -46,6 +46,8 @@ reviewed (a commit or range, or "uncommitted" and the files), its level, and
 - 2027-01-01, #221: 0e3e42e..ee3072f, high, fresh. No bug that would change a flight. 2,000 random flights of
   whole programs on the fake cflib, main against the branch, sent the drone the same calls in the same order.
   Ten findings, below, most serious first.
+- 2027-01-01, #221: `e18e6ee` alone, the fix of finding 6, very short, fresh. No change in behavior found, and simpler.
+  The link closed the right way after Ctrl+C at each of 418 points. Two low findings, the last two below.
 
 ## Findings
 
@@ -72,7 +74,8 @@ One line each: date, `file:line`, the finding in a few words, its outcome
   snapshot is a field of its own, and `connect()` keeps no copy.
 - 2027-01-01, #221, `docs/coding-style.md:358`: "one frozen dataclass, in one field ... as the tick step does with
   `_state`", but the tick step has two such fields now (`loop/tick_step.py:70`), and `PacketReceiver` has four. Both
-  were approved, so it's the sentence that's out of date (open: the new sentence waits for my OK).
+  were approved, so it's the sentence that's out of date. Fixed in the commit that changes this line: values that must agree go in
+  one field, and values that can't disagree get a field each.
 - 2027-01-01, #221, `docs/next-up.md:48`: the records still have #221 to build, and its five classes to decide on:
   there, in backlog row 221 and in the plan. The decisions made while building aren't in the list above. Fixed in
   the commit that changes this line.
@@ -84,6 +87,12 @@ One line each: date, `file:line`, the finding in a few words, its outcome
   docstring and the comment at line 70 don't agree at first sight, `drone/fake_drone.py:118` moves the drone in
   `reset_estimate`, and `timing/clock.py:32` names a backlog item that doesn't exist. Fixed in `7eebd05`, with three
   names.
+- 2027-01-01, #221, `drone/crazyflie/adapter.py:184`: no test notices if the line in `connect()` that clears the old
+  snapshot goes. It does no harm today, since `connect()` always takes a new snapshot before anything reads one. Stays
+  as it is (my call).
+- 2027-01-01, #221, `drone/crazyflie/adapter.py:222`: the last `replace` in `connect()` must start from the newest
+  connection, or the floor check is forgotten. It's right today, and a slip fails one test and errs the safe way. Stays
+  as it is (my call).
 
 ## Explain-backs
 
