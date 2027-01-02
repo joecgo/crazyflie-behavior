@@ -528,6 +528,11 @@ def give_up_when_refused(state: None, tick: TickContext, refusals: tuple[Refusal
     return Decision(BehaviorStatus.RUNNING, state, movement=STEERING)
 
 
+def keep_steering(state: None, tick: TickContext, refusals: tuple[Refusal, ...]) -> Decision[None]:
+    """Asks for something that's always refused, then hovers."""
+    return Decision(BehaviorStatus.RUNNING, state, movement=HOVER if refusals else STEERING)
+
+
 def test_an_error_in_the_tick_logger_is_logged_and_the_landing_still_goes_out(
     sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -543,6 +548,20 @@ def test_an_error_in_the_tick_logger_is_logged_and_the_landing_still_goes_out(
     [error] = [record for record in caplog.records if record.levelno == logging.ERROR]
     assert error.exc_info is not None
     assert get_steps(drone.sent_commands) == [VelocitySetpoint]
+
+
+def test_a_refusal_on_every_tick_is_logged_once(sim_clock: SimClock, caplog: pytest.LogCaptureFixture) -> None:
+    """The tick step keeps the log's streaks from one tick to the next."""
+    caplog.set_level(logging.INFO)
+    tick_step = connect(taken_over(sim_clock), Behavior(None, keep_steering))
+
+    for _ in range(3):
+        tick_step.run(sim_clock.now(), TICK_PERIOD)
+        sim_clock.advance(TICK_PERIOD)
+
+    assert [message.split(":")[0] for message in caplog.messages if message.startswith("Refused")] == [
+        f"Refused {STEERING}"
+    ]
 
 
 # --- The recording (ADR-0088) -------------------------------------------------------

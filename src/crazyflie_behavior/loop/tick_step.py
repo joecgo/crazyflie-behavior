@@ -15,7 +15,7 @@ from crazyflie_behavior.flight_state import (
     start_phase,
 )
 from crazyflie_behavior.log_helpers import format_yes_or_no
-from crazyflie_behavior.loop.tick_logger import TickLogger
+from crazyflie_behavior.loop.tick_logger import LogStreaks, write_tick_messages
 from crazyflie_behavior.loop.tick_plan import (
     TickPlan,
     TickStepState,
@@ -67,7 +67,7 @@ class BehaviorTickStep[StateT]:
         self._decision_tuning = decision_tuning
         self._tick_tuning = tick_tuning
         self._recorder = recorder
-        self._tick_logger = TickLogger()
+        self._log_streaks = LogStreaks()
         self._state: TickStepState[StateT] | None = None
         """None until `connect()` has returned."""
 
@@ -94,7 +94,7 @@ class BehaviorTickStep[StateT]:
         )
         self._state = plan.next_state
         # Before the send, so the log gives the behavior's message before the command it led to (ADR-0129).
-        self._tick_logger.write(plan)
+        self._log_streaks = write_tick_messages(plan, self._log_streaks)
         try:
             if plan.error is not None:
                 raise plan.error
