@@ -10,6 +10,7 @@ import logging
 import math
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TextIO
 
 from crazyflie_behavior.timing.clock import Clock
@@ -55,6 +56,15 @@ class HangWatchdog:
         faulthandler.cancel_dump_traceback_later()
 
 
+@dataclass(frozen=True, slots=True)
+class _PauseTotals:
+    """The garbage collector's pauses so far, in seconds."""
+
+    count: int
+    total: float
+    worst: float
+
+
 class _GarbageCollectorPauses:
     """Measures every garbage-collector pause while the loop runs (ADR-0024).
 
@@ -66,11 +76,7 @@ class _GarbageCollectorPauses:
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
         self._started_at: float | None = None
-        self._count_before_tick = 0
-        self._total_before_tick = 0.0
-        self.count = 0
-        self.total = 0.0
-        self.worst = 0.0
+        self.totals = _PauseTotals(count=0, total=0.0, worst=0.0)
 
     def on_collection(self, phase: str, _info: dict[str, int]) -> None:
         if phase == "start":
@@ -78,52 +84,34 @@ class _GarbageCollectorPauses:
         elif self._started_at is not None:
             pause = self._clock.now() - self._started_at
             self._started_at = None
-            self.count += 1
-            self.total += pause
-            self.worst = max(self.worst, pause)
-
-    def start_tick(self) -> None:
-        """Start counting this tick's pauses."""
-        self._count_before_tick = self.count
-        self._total_before_tick = self.total
-
-    @property
-    def count_this_tick(self) -> int:
-        return self.count - self._count_before_tick
-
-    @property
-    def total_this_tick(self) -> float:
-        return self.total - self._total_before_tick
+            totals = self.totals
+            self.totals = _PauseTotals(totals.count + 1, totals.total + pause, max(totals.worst, pause))
 
 
-class _TimingRecord:
-    """Every tick's lateness and work time, for the summary at the end of a run."""
+@dataclass(frozen=True, slots=True)
+class _TickTiming:
+    """How one tick kept time, in seconds."""
 
-    def __init__(self) -> None:
-        self.lateness: list[float] = []
-        self.work_time: list[float] = []
-        self.overrun_count = 0
+    lateness: float
+    work_time: float
+    is_overrun: bool
 
-    @property
-    def tick_count(self) -> int:
-        return len(self.work_time)
 
-    def add(self, lateness: float, work_time: float) -> None:
-        self.lateness.append(lateness)
-        self.work_time.append(work_time)
-
-    def format_summary(self, pauses: _GarbageCollectorPauses) -> str:
-        if self.tick_count == 0:
-            return "no ticks ran"
-        return (
-            f"ticks: {self.tick_count}, overruns: {self.overrun_count}. "
-            f"Lateness: worst {_format_ms(max(self.lateness))}, "
-            f"99th percentile {_format_ms(_compute_percentile_99(self.lateness))}. "
-            f"Work time: worst {_format_ms(max(self.work_time))}, "
-            f"99th percentile {_format_ms(_compute_percentile_99(self.work_time))}. "
-            f"Garbage collector: pauses: {pauses.count}, worst {_format_ms(pauses.worst)}, "
-            f"total {_format_ms(pauses.total)}."
-        )
+def _format_summary(timings: list[_TickTiming], pauses: _PauseTotals) -> str:
+    """Every tick's timing in one line, for the end of a run."""
+    if not timings:
+        return "no ticks ran"
+    lateness = [timing.lateness for timing in timings]
+    work_time = [timing.work_time for timing in timings]
+    return (
+        f"ticks: {len(timings)}, overruns: {sum(timing.is_overrun for timing in timings)}. "
+        f"Lateness: worst {_format_ms(max(lateness))}, "
+        f"99th percentile {_format_ms(_compute_percentile_99(lateness))}. "
+        f"Work time: worst {_format_ms(max(work_time))}, "
+        f"99th percentile {_format_ms(_compute_percentile_99(work_time))}. "
+        f"Garbage collector: pauses: {pauses.count}, worst {_format_ms(pauses.worst)}, "
+        f"total {_format_ms(pauses.total)}."
+    )
 
 
 def _compute_percentile_99(values: list[float]) -> float:
@@ -187,20 +175,20 @@ class TickLoop:
 
     def run(self) -> None:
         """Run ticks until the tick step reports it's done."""
-        record = _TimingRecord()
+        timings: list[_TickTiming] = []
         pauses = _GarbageCollectorPauses(self._clock)
         logger.info("Tick loop starting at %g Hz", self._tick_rate)
         try:
             # Added inside the try that removes it, so no interruption can leave it behind.
             gc.callbacks.append(pauses.on_collection)
-            self._run_ticks(record, pauses)
+            self._run_ticks(timings, pauses)
         finally:
             # Also on an error, so the log shows how the loop was keeping time.
             if pauses.on_collection in gc.callbacks:
                 gc.callbacks.remove(pauses.on_collection)
-            logger.info("Tick loop summary: %s", record.format_summary(pauses))
+            logger.info("Tick loop summary: %s", _format_summary(timings, pauses.totals))
 
-    def _run_ticks(self, record: _TimingRecord, pauses: _GarbageCollectorPauses) -> None:
+    def _run_ticks(self, timings: list[_TickTiming], pauses: _GarbageCollectorPauses) -> None:
         due_time = self._clock.now()
         previous_start: float | None = None
         while True:
@@ -208,7 +196,7 @@ class TickLoop:
             start = self._clock.now()
             dt = 0.0 if previous_start is None else start - previous_start
             previous_start = start
-            pauses.start_tick()
+            pauses_before = pauses.totals
             try:
                 # Watched until the tick's logging is done too, so a hang there
                 # (a blocked console, say) is also reported.
@@ -218,44 +206,45 @@ class TickLoop:
                     done = self._run_tick(start, dt, self._stop_requested.is_set())
                 finally:
                     # Also when the tick step raises, so that tick's timing is logged too.
-                    due_time = self._finish_tick(record, pauses, due_time, start)
+                    due_time = self._finish_tick(timings, pauses_before, pauses.totals, due_time, start)
             finally:
                 self._hang_watchdog.disarm()
 
             if done:
-                logger.info("Tick step done: tick loop stopping (ticks run: %d)", record.tick_count)
+                logger.info("Tick step done: tick loop stopping (ticks run: %d)", len(timings))
                 return
 
     def _finish_tick(
         self,
-        record: _TimingRecord,
-        pauses: _GarbageCollectorPauses,
+        timings: list[_TickTiming],
+        pauses_before: _PauseTotals,
+        pauses: _PauseTotals,
         due_time: float,
         start: float,
     ) -> float:
         """Record and log the tick that just ran. Returns the next tick's due time."""
         end = self._clock.now()
-        tick_number = record.tick_count
+        tick_number = len(timings)
         lateness = start - due_time
         work_time = end - start  # includes arming the hang watchdog
-        record.add(lateness, work_time)
+        next_due_time = due_time + self._tick_period
+        is_overrun = end > next_due_time
+        timings.append(_TickTiming(lateness, work_time, is_overrun))
         if logger.isEnabledFor(logging.DEBUG):
             message = f"Tick {tick_number}: lateness {_format_ms(lateness)}, work time {_format_ms(work_time)}"
-            if pauses.count_this_tick > 0:
-                message += (
-                    f", garbage collector {_format_ms(pauses.total_this_tick)} (pauses: {pauses.count_this_tick})"
-                )
+            pause_count = pauses.count - pauses_before.count
+            if pause_count > 0:
+                pause_total = _format_ms(pauses.total - pauses_before.total)
+                message += f", garbage collector {pause_total} (pauses: {pause_count})"
             logger.debug(message)
         if self._on_tick_measured is not None:
             self._on_tick_measured(lateness, work_time)
 
-        next_due_time = due_time + self._tick_period
-        if end <= next_due_time:
+        if not is_overrun:
             return next_due_time
         # Overrun: start the next tick at once and restart the due times from here,
         # never catching up (ADR-0024). Every overrun gets its own warning, even
         # several in a row, and even on the last tick (ADR-0026).
-        record.overrun_count += 1
         logger.warning(
             "Overrun on tick %d: work time %s, %s past the next due time",
             tick_number,

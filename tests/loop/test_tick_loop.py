@@ -536,22 +536,36 @@ def test_a_tick_that_raises_is_still_timed_and_logged(caplog: pytest.LogCaptureF
 # --- Garbage-collector pauses (ADR-0024) -----------------------------------------
 
 
-class CollectingTickStep:
-    """A fake tick step that runs the garbage collector on its only tick."""
-
-    def run(self, time: float, dt: float, is_stop_requested: bool) -> bool:
-        gc.collect()
-        return True
-
-
-def test_garbage_collector_pauses_show_in_the_tick_log(caplog: pytest.LogCaptureFixture, sim_clock: SimClock) -> None:
+@pytest.mark.usefixtures("no_automatic_garbage_collection")
+def test_each_ticks_log_line_has_its_own_garbage_collector_pauses_and_the_summary_has_them_all(
+    caplog: pytest.LogCaptureFixture, sim_clock: SimClock
+) -> None:
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
+    collections_per_tick = iter([1, 0, 2])
 
-    make_loop(sim_clock, CollectingTickStep().run).run()
+    def take_an_eighth_of_a_second(phase: str, _info: dict[str, int]) -> None:
+        if phase == "stop":
+            sim_clock.advance(0.125)
 
-    tick_lines = messages(caplog, logging.DEBUG)
-    assert len(tick_lines) == 1
-    assert "garbage collector" in tick_lines[0]
+    def run_tick(time: float, dt: float, is_stop_requested: bool) -> bool:
+        collection_count = next(collections_per_tick)
+        for _ in range(collection_count):
+            gc.collect()
+        return collection_count == 2
+
+    gc.callbacks.append(take_an_eighth_of_a_second)
+    try:
+        make_loop(sim_clock, run_tick).run()
+    finally:
+        gc.callbacks.remove(take_an_eighth_of_a_second)
+
+    assert messages(caplog, logging.DEBUG) == [
+        "Tick 0: lateness 0.00 ms, work time 125.00 ms, garbage collector 125.00 ms (pauses: 1)",
+        "Tick 1: lateness 0.00 ms, work time 0.00 ms",
+        "Tick 2: lateness 0.00 ms, work time 250.00 ms, garbage collector 250.00 ms (pauses: 2)",
+    ]
+    [summary] = [message for message in messages(caplog, logging.INFO) if message.startswith("Tick loop summary")]
+    assert summary.endswith("Garbage collector: pauses: 3, worst 125.00 ms, total 375.00 ms.")
 
 
 def test_the_loop_stops_measuring_the_garbage_collector_after_a_run(sim_clock: SimClock) -> None:
